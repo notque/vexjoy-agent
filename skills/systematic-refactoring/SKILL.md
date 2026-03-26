@@ -9,6 +9,7 @@ description: |
   Do NOT use for bug fixes or new feature implementation.
 version: 2.0.0
 user-invocable: false
+promoted_to: pipelines/systematic-refactoring
 success-criteria:
   - "Characterization tests pass before and after changes"
   - "Zero references to old names remaining in codebase"
@@ -36,6 +37,8 @@ routing:
     - "move to separate file"
   category: process
 ---
+
+> **Note**: This skill has been promoted to a pipeline. See `pipelines/systematic-refactoring/SKILL.md` for the phase-gated version.
 
 # Systematic Refactoring Skill
 
