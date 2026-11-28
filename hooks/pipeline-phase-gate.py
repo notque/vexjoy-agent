@@ -337,8 +337,16 @@ def main() -> None:
             )
             sys.exit(2)
 
-        # Check all 13 phases passed
-        required_phases = {
+        # Check pipeline completion: accept either Human Pipeline v3 (5 phases)
+        # or legacy 13-phase voice pipeline markers.
+        v3_required_phases = {
+            "BRIEF",
+            "DRAFT",
+            "SURGERY",
+            "WABI-SABI",
+            "OUTPUT",
+        }
+        legacy_required_phases = {
             "LOAD",
             "GROUND",
             "STATS-CHECKPOINT",
@@ -354,8 +362,10 @@ def main() -> None:
             "CLEANUP",
         }
         passed = set(marker.get("phases_passed", []))
-        missing = required_phases - passed
-        if missing:
+        v3_missing = v3_required_phases - passed
+        legacy_missing = legacy_required_phases - passed
+        if v3_missing and legacy_missing:
+            missing = v3_missing if len(v3_missing) <= len(legacy_missing) else legacy_missing
             print(
                 f"[pipeline-phase-gate] BLOCKED: .voice-pipeline-complete is missing phases: "
                 f"{', '.join(sorted(missing))}. Pipeline incomplete.",
