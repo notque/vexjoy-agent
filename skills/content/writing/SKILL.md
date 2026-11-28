@@ -78,6 +78,7 @@ Eight modes. Match the request to the correct mode and follow its section.
 | Signal | Load | Content |
 |---|---|---|
 | Narrative validation, 500+ word content | `references/narrative-patterns.md` | 13-check rubric (StoryScope-derived) |
+| Voice writing pipeline (v3, 5 phases) | `references/human-pipeline-v3.md` | 5-phase wabi-sabi-first workflow & rationale |
 | Professional-communication examples | `references/pc-examples.md` | Worked transformation examples |
 | Professional-communication templates | `references/pc-templates.md` | Status templates, phrase transformations |
 | Voice creation: pattern extraction | `references/cv-pattern-identification.md` | Phrase fingerprints, architectures |
@@ -95,39 +96,26 @@ Eight modes. Match the request to the correct mode and follow its section.
 
 ---
 
-## Mode 1: Voice Writing
+## Mode 1: Voice Writing (Human Pipeline v3.1 — 5 Phases, Wabi-Sabi-First)
 
-13-phase pipeline for voice-profiled articles and blog posts. Each phase runs as a separate agent dispatch. Phase artifacts are files in `.voice-phase/`, not context between agents.
+5-phase pipeline for human-sounding, voice-profiled articles and blog posts (replaces the legacy 13-phase pipeline, validated via order-swapped blind A/B testing). Load `references/human-pipeline-v3.md` for full rules and phase rationale. Each phase runs with fresh context using `.voice-phase/` artifacts.
 
-Set `VOICE_WRITER_ACTIVE=1` before dispatching any phase agent.
+Set `VOICE_WRITER_ACTIVE=1` before writing the final post.
 
 ### Phases
 
-1. **LOAD**: Identify voice profile. Run `ls ~/.claude/skills/ | grep voice-` for available profiles. Read `profile.json`, all `references/`, and the target site's `CLAUDE.md`. Output: `.voice-phase/01-load.json`.
+1. **BRIEF & ANCHORS** (`.voice-phase/01-brief.md`): Identify the voice profile, target site `CLAUDE.md`, and **2-3 full-length real human anchor pieces in the same format** (blog posts for blog posts, never short-form comment averages alone). Distill raw facts into a story-first substance brief: core vex/joy arc, vivid conversational specifics (cut raw commit SHAs and diff-stat noise), one productive aside, honest blunt moments, and one open question left standing.
 
-2. **GROUND**: Anchor in lived experience. Identify: core problem, personal experience, the "vex" (frustration) and "joy" (resolution), 3-5 concrete details, single reader takeaway. Output: `.voice-phase/02-grounding.md`.
+2. **IMMERSED DRAFT** (`.voice-phase/02-draft.md`): Read the 2-3 full-length anchor pieces, the voice skill's hard bans/corrections, and `.voice-phase/01-brief.md`. Draft the full piece in one natural sitting—format-natural paragraphs (**30-50%** 4-6 sentence story blocks mixed with 2-3 sentence paragraphs and **4-6** natural 1-sentence pivots), crisp spoken sentences (mean 10-13 words, zero `, [verb]-ing` participial chains, max 3-4 numbers/sentence), subject-first spoken cadence, natural spoken contraction density (`>= 2.0` opps/100w, ~75-85% contracted), and genuine wabi-sabi roughness from the start.
 
-3. **STATS-CHECKPOINT**: Extract target ranges from profile (sentence/paragraph length, pronoun density, contraction rate, banned patterns). Output: `.voice-phase/03-stats-baseline.json`.
+3. **NARRATIVE & VOICE SURGERY** (`.voice-phase/03-edited-draft.md`): **One** fresh-eyes human editor pass reading the draft aloud from top to bottom. Fix opening pull, StoryScope 13-check narrative flow (`references/narrative-patterns.md`), vague euphemisms or telemetry-cram sentences, unexplained forward references, repeated sentence/paragraph templates (`"Short thesis. Dense while-clause."`, `"I [verb]"` drumbeats), joy-without-fake-cheerfulness framing, and a natural human ending (candid reflection, honest doubt, or plain stop—never a summary, callback, aphoristic button, or Jira status update). Hard cap: one pass.
 
-4. **GENERATE**: Draft from a substance brief (thesis, facts, quotes, outline) so the model isolates style from substance. When only a topic is given, gather the substance into a brief first. Write the full draft in target voice. Apply narrative structure guidance: let evidence speak, mix emotional registers, weave secondary threads, leave room for uncertainty, reference specifically, vary intensity, include one unpredicted event, acknowledge the reader, vary temporal structure, close with forward motion, subvert one expectation. Target 1200-2000 words. Output: `.voice-phase/04-draft.md`.
+4. **WABI-SABI & DETERMINISTIC GUARD** (`.voice-phase/04-wabisabi-draft.md`): Non-negotiable wabi-sabi preservation pass + full deterministic guardrails.
+   - Run `voice-stylometry.py`, `scan-ai-patterns.py`, and `scan-negative-framing.py`; fix every true deterministic failure (burstiness, mean sentence length, punctuation, contraction rate & density, curly quotes, paragraph breathing, fronted comma openers, `, [verb]-ing` participial chains, telemetry cram, uniform paragraphs, true-positive AI clichés).
+   - Diff `.voice-phase/02-draft.md` vs. `.voice-phase/03-edited-draft.md` and restore any organic human roughness, 4-6 sentence story breath, or candid aside that Phase 3 over-polished or chopped into a stub.
+   - Cut leftover LLM giveaways (negation-contrast pivots, aphoristic buttons, performed honesty). **Never** manufacture fake typos or artificial comma splices—keep wabi-sabi organic.
 
-5. **HOOK-GATE**: Check opening for at least one concrete number, specific date, or unexpected detail. Score 1-10. If < 8, pull the most surprising finding from the body into the opening. Max 3 attempts. Output: `.voice-phase/05-hook-score.json`.
-
-6. **VALIDATE**: Run Voice Validation below. Measure metrics against Phase 3 targets. Flag deviations > 1 stddev. Output: `.voice-phase/06-validation-report.json`.
-
-7. **REFINE**: Fix failed metrics. Tighten prose. Verify code examples. Re-validate changed sections. Output: `.voice-phase/07-refined-draft.md`.
-
-8. **VARIETY-GATE**: Sentence length clusters: short (1-7 words) 30-45%, medium (8-20) 35-50%, long (21+) 10-25%. Every paragraph 3 sentences or fewer. At least 1 single-sentence paragraph per 500 words. Variety score (stddev) >= 8.0. Max 3 attempts. Output: `.voice-phase/08-variety-score.json`.
-
-9. **JOY-CHECK**: Call the Skill tool with `joy-check`. Ensure the article celebrates problem-solving, not grievance. Output: `.voice-phase/09-joy-report.json`.
-
-10. **ANTI-AI**: Run the private de-AI editor skill. Strip generic transitions, hedge stacking, summary conclusions, self-narrating structure. Voice profile overrides anti-AI rules -- if a flagged pattern exists in the voice profile's corpus, preserve it. Output: `.voice-phase/10-antiai-report.json`.
-
-11. **CLOSE-GATE**: Verify closing uses one of 5 modes (Honest Uncertainty, Practical Trailing Observation, Self-Deprecating Admission, Specific Next Step, Just Stops). Must not summarize, callback to opening, or use "In conclusion". Score >= 7. Max 3 attempts. Output: `.voice-phase/11-close-score.json`.
-
-12. **OUTPUT**: Apply front matter, write to `content/posts/YYYY-MM-DD-slug.md`. Report all gate scores. Write `.voice-pipeline-complete` marker. Output: final file.
-
-13. **CLEANUP**: Report word count, reading time, preview URL. Flag gates that required multiple attempts.
+5. **OUTPUT & VERIFY**: Apply front matter, write to `content/posts/YYYY-MM-DD-slug.md`, re-verify with `voice-stylometry.py`, `scan-ai-patterns.py`, `scan-negative-framing.py`, and site build (`hugo --minify` to temp dir). Record `.voice-pipeline-complete` with `phases_passed: ["BRIEF", "DRAFT", "SURGERY", "WABI-SABI", "OUTPUT"]` (supported directly by `hooks/pipeline-phase-gate.py`) and clean up `.voice-phase/`.
 
 ---
 

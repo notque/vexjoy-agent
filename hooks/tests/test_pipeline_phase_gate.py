@@ -50,3 +50,57 @@ def test_non_adr_synthesis_still_requires_perspectives_analysis(tmp_path: Path) 
     res = _run_hook(str(target), tmp_path)
     assert res.returncode == 2
     assert "perspectives-analysis.md" in res.stderr
+
+
+def test_blog_post_allows_human_pipeline_v3_marker(tmp_path: Path) -> None:
+    """Writing content/posts/*.md succeeds with a complete 5-phase Human Pipeline v3 marker."""
+    post = tmp_path / "content" / "posts" / "2026-11-28-sample.md"
+    post.parent.mkdir(parents=True)
+    marker = {
+        "target_file": "content/posts/2026-11-28-sample.md",
+        "phases_passed": ["BRIEF", "DRAFT", "SURGERY", "WABI-SABI", "OUTPUT"],
+    }
+    (tmp_path / ".voice-pipeline-complete").write_text(json.dumps(marker), encoding="utf-8")
+    res = _run_hook(str(post), tmp_path)
+    assert res.returncode == 0, res.stderr
+
+
+def test_blog_post_still_blocks_incomplete_v3_marker(tmp_path: Path) -> None:
+    """Incomplete 5-phase v3 markers (missing WABI-SABI) must remain blocked."""
+    post = tmp_path / "content" / "posts" / "2026-11-28-sample.md"
+    post.parent.mkdir(parents=True)
+    marker = {
+        "target_file": "content/posts/2026-11-28-sample.md",
+        "phases_passed": ["BRIEF", "DRAFT", "SURGERY", "OUTPUT"],
+    }
+    (tmp_path / ".voice-pipeline-complete").write_text(json.dumps(marker), encoding="utf-8")
+    res = _run_hook(str(post), tmp_path)
+    assert res.returncode == 2
+    assert "WABI-SABI" in res.stderr
+
+
+def test_blog_post_preserves_legacy_13_phase_marker_compatibility(tmp_path: Path) -> None:
+    """Legacy 13-phase .voice-pipeline-complete markers continue to pass."""
+    post = tmp_path / "content" / "posts" / "2026-11-28-legacy.md"
+    post.parent.mkdir(parents=True)
+    marker = {
+        "target_file": "content/posts/2026-11-28-legacy.md",
+        "phases_passed": [
+            "LOAD",
+            "GROUND",
+            "STATS-CHECKPOINT",
+            "GENERATE",
+            "HOOK-GATE",
+            "VALIDATE",
+            "REFINE",
+            "VARIETY-GATE",
+            "JOY-CHECK",
+            "ANTI-AI",
+            "CLOSE-GATE",
+            "OUTPUT",
+            "CLEANUP",
+        ],
+    }
+    (tmp_path / ".voice-pipeline-complete").write_text(json.dumps(marker), encoding="utf-8")
+    res = _run_hook(str(post), tmp_path)
+    assert res.returncode == 0, res.stderr
