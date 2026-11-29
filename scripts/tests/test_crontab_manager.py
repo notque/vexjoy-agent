@@ -314,7 +314,10 @@ class TestGenerateWrapper:
         assert "flock" in content
         assert "Do the thing" in content
         assert "1.50" in content
-        assert "claude-cron-test-job" in content  # lockfile name
+        assert 'LOCKFILE="$LOG_DIR/.lock"' in content
+        assert 'mkdir -p "$LOG_DIR" && chmod 700 "$LOG_DIR"' in content
+        assert "/tmp/claude-cron-" not in content
+        assert "set +e" in content and "set -e" in content
 
     def test_refuses_overwrite(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         out_dir = tmp_path / "scripts"
@@ -447,3 +450,91 @@ class TestGenerateWrapper:
         stdout = capsys.readouterr().out
         assert f"2. Test:   {script}" in stdout
         assert f"./{script}" not in stdout
+
+    def test_find_tag_lines_and_remove_skip_blank_lines(self, tmp_path: Path) -> None:
+        content = (
+            "# claude-cron: spaced-job\n\n\n0 4 * * * /usr/local/bin/job.sh\n# claude-cron: keep\n0 5 * * * /keep.sh\n"
+        )
+        start, end = crontab_manager._find_tag_lines(content, "spaced-job")
+        assert (start, end) == (0, 4)
+
+        fake = FakeCrontab(content)
+        with (
+            patch.object(crontab_manager.subprocess, "run", fake.run),
+            patch.object(crontab_manager, "BACKUP_DIR", tmp_path),
+        ):
+            assert crontab_manager.cmd_remove(_args(tag="spaced-job")) == 0
+        assert "/usr/local/bin/job.sh" not in fake.content
+        assert "# claude-cron: keep" in fake.content
+        assert "/keep.sh" in fake.content
+
+    def test_verify_handles_quoted_path_and_binary_script(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        spaced_dir = tmp_path / "dir with space"
+        spaced_dir.mkdir()
+        script = spaced_dir / "job-cron.sh"
+        script.write_text("#!/bin/bash\nflock -n 9\nLOG_DIR=x\nmkdir -p $LOG_DIR\n", encoding="utf-8")
+        script.chmod(0o755)
+
+        quoted_crontab = f"# claude-cron: quoted\n0 3 * * * '{script}' --execute\n"
+        fake = FakeCrontab(quoted_crontab)
+        with patch.object(crontab_manager.subprocess, "run", fake.run):
+            assert crontab_manager.cmd_verify(_args(tag="quoted")) == 0
+
+        binary_script = tmp_path / "binary-job"
+        binary_script.write_bytes(b"\x80\x81\x82\xff\x00")
+        binary_script.chmod(0o755)
+        bin_crontab = f"# claude-cron: binary\n0 3 * * * {binary_script}\n"
+        fake_bin = FakeCrontab(bin_crontab)
+        with patch.object(crontab_manager.subprocess, "run", fake_bin.run):
+            rc = crontab_manager.cmd_verify(_args(tag="binary"))
+        assert rc == 1
+        out = capsys.readouterr().out
+        assert "[FAIL] has lockfile (flock)" in out
+
+    def test_rapid_backups_do_not_overwrite_and_set_private_permissions(self, tmp_path: Path) -> None:
+        backup_dir = tmp_path / "backups"
+        with patch.object(crontab_manager, "BACKUP_DIR", backup_dir):
+            first = crontab_manager._backup_crontab("first\n")
+            second = crontab_manager._backup_crontab("second\n")
+        assert first != second
+        assert first.read_text(encoding="utf-8") == "first\n"
+        assert second.read_text(encoding="utf-8") == "second\n"
+        if os.name == "posix":
+            assert (backup_dir.stat().st_mode & 0o777) == 0o700
+            assert (first.stat().st_mode & 0o777) == 0o600
+
+    @pytest.mark.skipif(os.name != "posix", reason="Generated wrapper is a bash script")
+    def test_generated_wrapper_logs_footer_when_claude_fails(self, tmp_path: Path) -> None:
+        import subprocess
+
+        fake_claude = tmp_path / "fake-claude"
+        fake_claude.write_text("#!/usr/bin/env bash\necho 'boom'\nexit 42\n", encoding="utf-8")
+        fake_claude.chmod(0o755)
+
+        fake = FakeCrontab("")
+        with (
+            patch.object(crontab_manager.subprocess, "run", fake.run),
+            patch.object(crontab_manager, "_find_claude_path", return_value=str(fake_claude)),
+        ):
+            rc = crontab_manager.cmd_generate_wrapper(
+                _args(
+                    name="fail-job",
+                    prompt="test",
+                    schedule="0 0 * * *",
+                    workdir=str(tmp_path),
+                    budget="1.00",
+                    allowed_tools="Read",
+                    logdir=str(tmp_path / "logs"),
+                    output_dir=str(tmp_path / "scripts"),
+                    force=False,
+                )
+            )
+        assert rc == 0
+        script = tmp_path / "scripts" / "fail-job-cron.sh"
+        proc = subprocess.run(["bash", str(script)], capture_output=True, text=True, check=False)
+        assert proc.returncode == 42
+        assert "Run complete:" in proc.stdout
+        assert "exit: 42" in proc.stdout
+        assert (tmp_path / "logs" / ".lock").exists()

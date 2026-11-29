@@ -149,7 +149,9 @@ for ((i=0; i<${#IFACE_NAMES[@]}; i++)); do
 done
 
 # Sort for stable output
-IFS=$'\n' MISSING=($(sort <<<"${MISSING[*]}")); unset IFS
+if [[ ${#MISSING[@]} -gt 0 ]]; then
+    mapfile -t MISSING < <(printf '%s\n' "${MISSING[@]}" | sort)
+fi
 
 # Truncation
 TOTAL=${#MISSING[@]}
@@ -168,14 +170,16 @@ if $JSON_OUTPUT; then
     for ((i=0; i<${#IFACE_NAMES[@]}; i++)); do
         SORTED_INDICES+=("$i|${IFACE_NAMES[$i]}")
     done
-    IFS=$'\n' SORTED_INDICES=($(sort -t'|' -k2 <<<"${SORTED_INDICES[*]}")); unset IFS
+    if [[ ${#SORTED_INDICES[@]} -gt 0 ]]; then
+        mapfile -t SORTED_INDICES < <(printf '%s\n' "${SORTED_INDICES[@]}" | sort -t'|' -k2)
+    fi
 
     for entry in "${SORTED_INDICES[@]}"; do
         i="${entry%%|*}"
         iface_name="${IFACE_NAMES[$i]}"
         location="${IFACE_LOCATIONS[$i]}"
-        file="${location%%:*}"
-        line="${location#*:}"
+        file="${location%:*}"
+        line="${location##*:}"
         $first || echo ","
         first=false
         printf '    {"name":"%s","file":"%s","line":%s}' "$(json_escape "$iface_name")" "$(json_escape "$file")" "$line"
@@ -186,8 +190,8 @@ if $JSON_OUTPUT; then
     first=true
     for entry in "${MISSING[@]+"${MISSING[@]}"}"; do
         IFS='|' read -r name location <<< "$entry"
-        file="${location%%:*}"
-        line="${location#*:}"
+        file="${location%:*}"
+        line="${location##*:}"
         $first || echo ","
         first=false
         printf '    {"name":"%s","file":"%s","line":%s}' "$(json_escape "$name")" "$(json_escape "$file")" "$line"

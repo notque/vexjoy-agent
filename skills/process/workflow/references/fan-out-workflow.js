@@ -21,6 +21,7 @@
 //     bit-stable across replay). This script uses neither.
 
 import {
+  enterPhase,
   mandatoryInjections,
   modelFor,
   skillDirectives,
@@ -98,16 +99,6 @@ const SYNTH_SCHEMA = {
 };
 
 // --- Helpers ------------------------------------------------------------------
-
-// Defensive phase marker: the native runtime guarantees agent/parallel/budget,
-// but does NOT document a phase() global. Guard the call so the real runtime
-// never throws if phase is absent, while the conformance harness's mock records
-// the entered phase. Phase titles match meta.contract.phases.
-function enterPhase(title) {
-  if (typeof phase === "function") {
-    phase(title);
-  }
-}
 
 // Build one worker's prompt from its roster entry. The roster entry supplies the
 // dispatched specialist (agentType), the FULL skill stack it attaches by name

@@ -144,6 +144,8 @@ log ""
 GO_EXIT=0
 if $JSON_OUTPUT; then
     go test "${BENCH_ARGS[@]}" "$PACKAGE" 2>&1 | tee "$TMPFILE" >&2 || GO_EXIT=$?
+elif [[ $LIMIT -gt 0 ]]; then
+    go test "${BENCH_ARGS[@]}" "$PACKAGE" >"$TMPFILE" 2>&1 || GO_EXIT=$?
 else
     go test "${BENCH_ARGS[@]}" "$PACKAGE" 2>&1 | tee "$TMPFILE" || GO_EXIT=$?
 fi
@@ -153,6 +155,20 @@ BENCH_COUNT=$(grep -cE '^Benchmark' "$TMPFILE" || true)
 TRUNCATED=false
 if [[ $LIMIT -gt 0 && $BENCH_COUNT -gt $LIMIT ]]; then
     TRUNCATED=true
+fi
+
+if ! $JSON_OUTPUT && [[ $LIMIT -gt 0 ]]; then
+    bench_seen=0
+    while IFS= read -r line; do
+        if [[ "$line" =~ ^Benchmark ]]; then
+            bench_seen=$((bench_seen + 1))
+            if [[ $bench_seen -le $LIMIT ]]; then
+                echo "$line"
+            fi
+        else
+            echo "$line"
+        fi
+    done < "$TMPFILE"
 fi
 
 if ! $JSON_OUTPUT && $TRUNCATED; then

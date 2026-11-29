@@ -14,21 +14,25 @@
 #   7 2 * * * /home/feedgen/vexjoy-agent/scripts/auto-dream-cron.sh --execute >> /home/feedgen/vexjoy-agent/cron-logs/auto-dream/cron.log 2>&1
 
 # Ensure claude CLI is in PATH (cron doesn't inherit user PATH)
-export PATH="$HOME/.local/bin:$HOME/.nvm/versions/node/$(ls $HOME/.nvm/versions/node/ 2>/dev/null | tail -1)/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
+if [ -d "$HOME/.nvm/versions/node" ]; then
+    _nvm_ver="$(ls -1 "$HOME/.nvm/versions/node" 2>/dev/null | sort -V | tail -1)"
+    [ -n "$_nvm_ver" ] && export PATH="$HOME/.nvm/versions/node/$_nvm_ver/bin:$PATH"
+fi
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 LOG_DIR="$REPO_DIR/cron-logs/auto-dream"
-LOCKFILE="/tmp/auto-dream.lock"
+LOCK_DIR="$HOME/.claude/state"
+LOCKFILE="$LOCK_DIR/auto-dream.lock"
 MAX_BUDGET="${MAX_BUDGET_USD:-3.00}"
 EXECUTE=""
 
-# Cleanup function: release lock FD and remove lockfile on any exit
+# Cleanup function: release lock FD on any exit (keep 0-byte lockfile on disk so flock inode exclusion cannot race)
 cleanup() {
-    exec 9>&- 2>/dev/null
-    rm -f "$LOCKFILE"
+    exec 9>&- 2>/dev/null || true
 }
 
 # Parse args
@@ -39,8 +43,9 @@ for arg in "$@"; do
     esac
 done
 
-# Create log directory
+# Create log and private state directories
 mkdir -p "$LOG_DIR"
+mkdir -p "$LOCK_DIR" && chmod 700 "$LOCK_DIR"
 
 # Prevent concurrent runs
 exec 9>"$LOCKFILE"
@@ -69,7 +74,8 @@ export DREAM_LEARNING_DB="$HOME/.claude/learning/learning.db"
 export DREAM_STATE_DIR="$HOME/.claude/state"
 export DREAM_REPO_DIR="$PROJECT_PATH"
 export DREAM_PROJECT_HASH="$PROJECT_HASH"
-export DREAM_DATE="$(date +%Y-%m-%d)"
+DREAM_DATE="$(date +%Y-%m-%d)"
+export DREAM_DATE
 
 # Ensure state directory exists
 mkdir -p "$DREAM_STATE_DIR"
