@@ -192,7 +192,7 @@ def _atomic_write_state(path: Path, text: str) -> None:
     """Atomically write *text* to *path* and enforce ``0o600`` mode on POSIX."""
     _ensure_state_dir(path.parent)
     if _shared_atomic_write_text is not None:
-        _shared_atomic_write_text(path, text, encoding="utf-8")
+        _shared_atomic_write_text(path, text, encoding="utf-8", mode=0o600)
     else:  # pragma: no cover - standalone fallback
         fd = -1
         tmp_path: str | None = None
@@ -203,6 +203,11 @@ def _atomic_write_state(path: Path, text: str) -> None:
                 handle.write(text.encode("utf-8"))
                 handle.flush()
                 os.fsync(handle.fileno())
+            if os.name == "posix":
+                try:
+                    os.chmod(tmp_path, 0o600)
+                except OSError:
+                    pass
             os.replace(tmp_path, path)
             tmp_path = None
         except BaseException:
@@ -214,11 +219,6 @@ def _atomic_write_state(path: Path, text: str) -> None:
                 except OSError:
                     pass
             raise
-    if os.name == "posix":
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            pass
 
 
 class PerPRLock:
