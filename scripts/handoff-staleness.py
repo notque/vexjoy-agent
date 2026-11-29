@@ -175,9 +175,9 @@ def parse_handoff_markdown(content: str) -> HandoffMetadata:
         val = _strip_scalar(val_raw)
 
         if key in ("commit", "sha", "base_sha", "head") and not meta.commit and val:
-            meta.commit = val.split()[0]
+            meta.commit = _strip_scalar(val.split()[0])
         elif key == "branch" and not meta.branch and val:
-            meta.branch = val.split()[0]
+            meta.branch = _strip_scalar(val.split()[0])
         elif key in ("date", "created", "created_at", "timestamp") and not meta.created_at and val:
             meta.created_at = val
             meta.timestamp_source = "metadata"
@@ -313,10 +313,11 @@ def check_handoff(
     # 3. File drift
     changed_files: list[str] = []
     deleted_files: list[str] = []
+    invalid_files: list[str] = []
 
     for rel in meta.files:
         if not _is_safe_relpath(repo_path, rel):
-            deleted_files.append(rel)
+            invalid_files.append(rel)
             reasons.append(f"recorded file path invalid or outside repo: {rel}")
             continue
         target = repo_path / rel
@@ -364,6 +365,7 @@ def check_handoff(
         or (commits_since is not None and commits_since > 0)
         or changed_files
         or deleted_files
+        or invalid_files
     )
 
     if drifted:

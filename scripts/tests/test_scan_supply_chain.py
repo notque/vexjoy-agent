@@ -236,6 +236,51 @@ class TestGitHubActionsWorkflowChecks:
         assert pr_target[0]["severity"] == "CRITICAL"
         assert pr_target[0]["file"].endswith("unsafe-pr.yml")
 
+    def test_pull_request_target_head_ref_and_refs_pull_variants(self, tmp_path: Path) -> None:
+        self._write_workflow(
+            tmp_path,
+            "head-ref.yml",
+            (
+                "name: Head Ref\n"
+                "on: pull_request_target\n"
+                "permissions:\n"
+                "  contents: read\n"
+                "jobs:\n"
+                "  check:\n"
+                "    runs-on: ubuntu-latest\n"
+                "    steps:\n"
+                "      - uses: actions/checkout@0a5c61591373683505ea898e09a3ea4f39ef2b9c\n"
+                "        with:\n"
+                "          ref: ${{ github.head_ref }}\n"
+            ),
+        )
+        self._write_workflow(
+            tmp_path,
+            "refs-pull.yml",
+            (
+                "name: Refs Pull\n"
+                "on: [pull_request_target]\n"
+                "permissions:\n"
+                "  contents: read\n"
+                "jobs:\n"
+                "  check:\n"
+                "    runs-on: ubuntu-latest\n"
+                "    steps:\n"
+                "      - uses: actions/checkout@0a5c61591373683505ea898e09a3ea4f39ef2b9c\n"
+                "        with:\n"
+                "          ref: refs/pull/${{ github.event.pull_request.number }}/merge\n"
+                "      - uses: actions/checkout@0a5c61591373683505ea898e09a3ea4f39ef2b9c\n"
+                "        with:\n"
+                "          ref: refs/pull/${{ github.event.number }}/head\n"
+            ),
+        )
+        findings = scanner.scan_dirs([tmp_path], excludes=set(), verbose=False)
+        pr_target = [f for f in findings if f["category"] == "gha-pr-target-checkout"]
+        assert len(pr_target) == 3
+        assert all(f["severity"] == "CRITICAL" for f in pr_target)
+        assert any(f["file"].endswith("head-ref.yml") for f in pr_target)
+        assert sum(1 for f in pr_target if f["file"].endswith("refs-pull.yml")) == 2
+
     def test_untrusted_expression_injection_in_run_positive_and_negative(self, tmp_path: Path) -> None:
         self._write_workflow(
             tmp_path,

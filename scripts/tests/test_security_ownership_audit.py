@@ -200,6 +200,40 @@ class TestBusFactorAndCodeowners:
         assert by_path["crypto/keys.py"]["orphaned"] is True
         assert by_path["crypto/keys.py"]["reasons"] == ["missing_codeowners"]
 
+    def test_codeowners_dir_star_matches_direct_children_only(self, tmp_path: Path) -> None:
+        repo = _init_repo(tmp_path)
+        now = int(time.time())
+        _commit_files(
+            repo,
+            {
+                ".github/CODEOWNERS": "/auth/* @sec-team\n",
+                "auth/login.py": "v1\n",
+                "auth/sub/token.py": "v1\n",
+            },
+            author_name="Alice",
+            author_email="alice@example.com",
+            timestamp=now - 3600,
+        )
+        _commit_files(
+            repo,
+            {
+                "auth/login.py": "v2\n",
+                "auth/sub/token.py": "v2\n",
+            },
+            author_name="Bob",
+            author_email="bob@example.com",
+            timestamp=now - 1800,
+        )
+
+        report = audit_mod.audit_repository(repo, now_ts=float(now))
+        by_path = {f["path"]: f for f in report["files"]}
+
+        assert by_path["auth/login.py"]["codeowners"] == ["@sec-team"]
+        assert by_path["auth/login.py"]["orphaned"] is False
+        assert by_path["auth/sub/token.py"]["codeowners"] == []
+        assert by_path["auth/sub/token.py"]["orphaned"] is True
+        assert by_path["auth/sub/token.py"]["reasons"] == ["missing_codeowners"]
+
 
 class TestCliFlagsAndOutput:
     def test_fail_on_orphans_exits_1_when_flagged(self, tmp_path: Path) -> None:

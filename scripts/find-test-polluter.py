@@ -7,7 +7,7 @@ mutates ``--target``.
 
 Exit codes:
   0  No polluter found
-  1  Polluter identified
+  1  Polluter identified or unresolved pollution
   2  Bad arguments, target already present before start, or command error
 """
 
@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -52,8 +53,23 @@ class RunRecord:
 
 def snapshot_target(target: Path) -> TargetSnapshot:
     """Capture existence, metadata, content digest, or directory listing for target."""
-    if not target.exists():
+    if not (target.exists() or target.is_symlink()):
         return TargetSnapshot(exists=False, kind="missing", mtime_ns=0, size=0, digest="", entries=())
+
+    if target.is_symlink() and not target.exists():
+        lstat = target.lstat()
+        try:
+            link_target = os.readlink(target)
+        except OSError:
+            link_target = ""
+        return TargetSnapshot(
+            exists=True,
+            kind="dangling_symlink",
+            mtime_ns=lstat.st_mtime_ns,
+            size=lstat.st_size,
+            digest=link_target,
+            entries=(),
+        )
 
     stat = target.stat()
     if target.is_file():
@@ -100,7 +116,7 @@ def _safe_clean_target(target: Path, cwd: Path) -> None:
     cwd_resolved = cwd.resolve()
     if resolved == cwd_resolved or resolved == resolved.parent:
         raise PolluterError(f"refusing to clean unsafe target path: {resolved}")
-    if not target.exists():
+    if not (target.exists() or target.is_symlink()):
         return
     try:
         if target.is_dir() and not target.is_symlink():
@@ -168,10 +184,15 @@ def find_polluter(
     if not cwd.exists() or not cwd.is_dir():
         raise PolluterError(f"--cwd does not exist or is not a directory: {cwd_arg}")
 
+    posix = os.name != "nt"
     try:
-        cmd_tokens = shlex.split(cmd_template)
+        cmd_tokens = shlex.split(cmd_template, posix=posix)
     except ValueError as exc:
         raise PolluterError(f"invalid --cmd template: {exc}") from exc
+    if not posix:
+        cmd_tokens = [
+            tok[1:-1] if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in ("'", '"') else tok for tok in cmd_tokens
+        ]
     if not cmd_tokens:
         raise PolluterError("--cmd template must not be empty")
 
@@ -179,13 +200,13 @@ def find_polluter(
     if not target.is_absolute():
         target = cwd / target
 
-    if target.exists():
+    if target.exists() or target.is_symlink():
         raise PolluterError(f"target already exists before start: {target}")
 
     history: list[RunRecord] = []
 
     def run_subset(subset: list[str]) -> bool:
-        if clean_target and target.exists():
+        if clean_target and (target.exists() or target.is_symlink()):
             _safe_clean_target(target, cwd)
 
         before = snapshot_target(target)
@@ -210,6 +231,7 @@ def find_polluter(
         return polluted
 
     polluter: str | None = None
+    full_polluted = False
 
     if mode == "linear":
         for test_file in test_files:
@@ -218,7 +240,8 @@ def find_polluter(
                 break
     else:
         # Bisect mode: verify full list first
-        if run_subset(test_files):
+        full_polluted = run_subset(test_files)
+        if full_polluted:
             candidates = list(test_files)
             confirmed_single = len(candidates) == 1
             while len(candidates) > 1:
@@ -236,7 +259,12 @@ def find_polluter(
                 if confirmed_single or run_subset(candidates):
                     polluter = candidates[0]
 
-    status = "polluted" if polluter is not None else "clean"
+    if polluter is not None:
+        status = "polluted"
+    elif full_polluted:
+        status = "unresolved"
+    else:
+        status = "clean"
     return {
         "status": status,
         "mode": mode,
@@ -259,6 +287,11 @@ def _format_human(result: dict[str, Any]) -> str:
     ]
     if result["polluter"] is not None:
         lines.append(f"Polluter: {result['polluter']}")
+    elif result["status"] == "unresolved":
+        lines.append(
+            "Polluter: unresolved (full run polluted target, but single-file isolation did not reproduce; "
+            "retry with --clean-target or check for multi-test interaction)"
+        )
     else:
         lines.append("Polluter: none")
     return "\n".join(lines)
@@ -318,7 +351,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print(_format_human(result))
 
-    return 1 if result["polluter"] is not None else 0
+    return 1 if result["status"] != "clean" else 0
 
 
 if __name__ == "__main__":
