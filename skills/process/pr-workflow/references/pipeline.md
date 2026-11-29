@@ -253,7 +253,7 @@ This pipeline will NOT auto-merge protected-org PRs.
 
 **Goal**: Wait for CI and report final status. Always check CI status before marking the pipeline complete because merging without CI confirmation risks shipping broken code.
 
-Use `python3 scripts/pr-wait.py --pr "$PR_NUM"` (or `gh pr checks --watch`) to monitor all required checks and reviews for the pushed head, not just the latest run. If checks fail, investigate and fix within existing authorization, rerun affected local checks, push, and verify the new head. Keep the PR open until all checks pass. A status-only request permits reporting, not edits.
+Use `python3 ~/.claude/scripts/pr-wait.py --pr "$PR_NUM"` (or `gh pr checks --watch`) to monitor all required checks and reviews for the pushed head, not just the latest run. If checks fail, investigate and fix within existing authorization, rerun affected local checks, push, and verify the new head. Keep the PR open until all checks pass. A status-only request permits reporting, not edits.
 
 Before merging, fetch the base branch (`git fetch origin`) and check `mergeStateStatus` (`gh pr view --json mergeStateStatus,mergeable`) to catch conflicts or overlapping base changes first.
 
@@ -352,7 +352,7 @@ Cause: `gh pr view` or `gh pr checks` hit the GraphQL hourly quota
 Solution:
 1. Check remaining quota: `gh api rate_limit --jq .resources.graphql`
 2. Switch to REST endpoints: `gh api repos/<owner>/<repo>/pulls/<num>`, `.../commits/<sha>/check-runs`, and `.../commits/<sha>/status`
-3. Use `python3 scripts/pr-wait.py --pr "$PR_NUM"` to monitor CI and reviews over REST until GraphQL quota resets
+3. Use `python3 ~/.claude/scripts/pr-wait.py --pr "$PR_NUM"` to monitor CI and reviews over REST until GraphQL quota resets
 
 ---
 

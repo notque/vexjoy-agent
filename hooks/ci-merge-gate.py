@@ -415,7 +415,7 @@ def _check_merge_state(
     mergeable = str(pr_state.get("mergeable") or "").upper()
 
     if merge_state == "DIRTY" or mergeable == "CONFLICTING":
-        detail = merge_state or mergeable
+        detail = merge_state if merge_state == "DIRTY" else mergeable
         print(f"[ci-merge-gate] BLOCKED: PR #{pr_number} has merge conflicts ({detail}).", file=sys.stderr)
         record_governance(
             "approval_requested",
@@ -493,7 +493,10 @@ def main() -> None:
     # Verify CI status for every merge invocation (or a single fallback entry on parse failure).
     targets = invocations or [{"pre_repo": None, "args": [], "cwd": base_cwd}]
     for inv in targets:
-        pr_number, repo, _ = _parse_merge_args(inv["args"], inv["pre_repo"])  # type: ignore[arg-type]
+        pr_number, repo, inv_flags = _parse_merge_args(inv["args"], inv["pre_repo"])  # type: ignore[arg-type]
+        if _is_bool_flag_enabled(inv_flags, "--disable-auto") and not _is_bool_flag_enabled(inv_flags, "--auto"):
+            print("[ci-merge-gate] Allowing --disable-auto without CI gate.", file=sys.stderr)
+            continue
         effective_cwd: str | None = inv["cwd"]  # type: ignore[assignment]
         run_cwd = effective_cwd if (effective_cwd and os.path.isdir(effective_cwd)) else None
         repo_args = ["-R", repo] if repo else []

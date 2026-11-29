@@ -80,11 +80,11 @@ The check string is case-insensitive `copilot`: the bot appears as `Copilot` in 
 
 ## 6. Wait with a deadline
 
-Use `scripts/pr-wait.py` to monitor CI checks and reviews over REST with a 2-poll stability guard (no ad-hoc `sleep 30` loop):
+Use `~/.claude/scripts/pr-wait.py` to monitor CI checks and reviews over REST with a 2-poll stability guard (no ad-hoc `sleep 30` loop):
 
 ```bash
 PR_NUM="$PR"
-python3 scripts/pr-wait.py --pr "$PR_NUM" --interval 30 --timeout 1800
+python3 ~/.claude/scripts/pr-wait.py --pr "$PR_NUM" --interval 30 --timeout 1800
 WAIT_RC=$?
 ```
 
@@ -94,7 +94,7 @@ Run the watcher in the background. Exit codes:
 - `2`: usage error or another watcher holds the per-PR lock.
 - `3`: timeout after 30 minutes; report pending checks and Copilot state to the owner without re-pushing.
 
-When `HOST` is `github.com`, also verify Copilot posted a review on the current head before declaring the round complete (`gh api "repos/$REPO/pulls/$NUM/reviews"`).
+When `HOST` is `github.com`, also verify Copilot posted a review on the current head before declaring the round complete (`gh api --paginate "repos/$REPO/pulls/$NUM/reviews"`).
 
 ## 7. Results
 
