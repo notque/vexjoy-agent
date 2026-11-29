@@ -28,8 +28,6 @@ def load_registry() -> dict:
 
 
 def save_registry(registry: dict) -> None:
-    import os
-
     try:
         from scripts.lib.atomic_io import atomic_write_text
     except ImportError:
@@ -38,12 +36,8 @@ def save_registry(registry: dict) -> None:
             sys.path.insert(0, _script_dir)
         from lib.atomic_io import atomic_write_text
 
-    REGISTRY_PATH.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write_text(REGISTRY_PATH, json.dumps(registry, indent=2))
-    try:
-        os.chmod(REGISTRY_PATH, 0o600)
-    except OSError:
-        pass
+    REGISTRY_PATH.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    atomic_write_text(REGISTRY_PATH, json.dumps(registry, indent=2), mode=0o600)
 
 
 def cmd_list(args: argparse.Namespace) -> None:

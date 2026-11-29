@@ -67,10 +67,11 @@ def atomic_write_text(
 
         if mode is not None:
             target_mode = mode
-        elif target.exists():
-            target_mode = target.stat().st_mode & 0o7777
         else:
-            target_mode = _default_file_mode()
+            try:
+                target_mode = target.stat().st_mode & 0o7777
+            except FileNotFoundError:
+                target_mode = _default_file_mode()
         try:
             os.chmod(tmp_path, target_mode)
         except OSError:
