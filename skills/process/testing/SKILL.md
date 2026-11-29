@@ -149,6 +149,8 @@ Load `references/mode-playbooks.md` for full phase playbooks and error recovery:
 - **Agent Testing:** TDD in fresh subagents (min counts: Reviewer 6, Implementation 5, Analysis 4, Routing 4) across RED -> GREEN -> REFACTOR.
 - **E2E (Playwright):** SCAFFOLD (`playwright.config.ts`) -> BUILD (POM + `data-testid`) -> RUN (`--repeat-each=5` flaky isolation, `test.fixme()` quarantine) -> VALIDATE (`e2e-report.md`).
 
+When tests leave unexpected files or mutate shared state across runs, isolate the offending file with `python3 ~/.claude/scripts/find-test-polluter.py --target <path> <test-files...>`.
+
 ---
 
 ## Test Audit
