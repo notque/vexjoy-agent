@@ -373,6 +373,73 @@ def _is_bool_flag_enabled(flags: set[str], flag: str) -> bool:
     return False
 
 
+def _check_merge_state(
+    pr_number: str,
+    repo_args: list[str],
+    run_cwd: str | None,
+    command: str,
+) -> None:
+    """Block merge on DIRTY/CONFLICTING state and warn on BEHIND.
+
+    Degrades gracefully when ``gh pr view`` fails or returns non-object JSON so
+    older stubs or transient CLI errors do not cause false-positive blocks.
+    """
+    try:
+        state_res = subprocess.run(
+            ["gh", "pr", "view", pr_number, "--json", "mergeStateStatus,mergeable", *repo_args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            cwd=run_cwd,
+            timeout=8,
+        )
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        print(
+            "[ci-merge-gate] WARNING: Could not check PR mergeStateStatus (gh not available or timeout).",
+            file=sys.stderr,
+        )
+        return
+
+    if state_res.returncode != 0:
+        return
+
+    try:
+        pr_state = json.loads(state_res.stdout)
+    except json.JSONDecodeError:
+        return
+    if not isinstance(pr_state, dict):
+        return
+
+    merge_state = str(pr_state.get("mergeStateStatus") or "").upper()
+    mergeable = str(pr_state.get("mergeable") or "").upper()
+
+    if merge_state == "DIRTY" or mergeable == "CONFLICTING":
+        detail = merge_state or mergeable
+        print(f"[ci-merge-gate] BLOCKED: PR #{pr_number} has merge conflicts ({detail}).", file=sys.stderr)
+        record_governance(
+            "approval_requested",
+            hook_name="ci-merge-gate",
+            tool_name="Bash",
+            hook_phase="pre",
+            severity="medium",
+            blocked=True,
+            command=command,
+        )
+        deny_tool_use(
+            "PreToolUse",
+            f"PR #{pr_number} has merge conflicts ({detail}). Rebase or resolve conflicts before merging.",
+        )
+        sys.exit(0)
+
+    if merge_state == "BEHIND":
+        print(
+            f"[ci-merge-gate] WARNING: PR #{pr_number} is BEHIND its base branch. "
+            "Consider updating from base before merging.",
+            file=sys.stderr,
+        )
+
+
 def main() -> None:
     if os.environ.get(_BYPASS_ENV) == "1":
         if os.environ.get("CLAUDE_HOOKS_DEBUG"):
@@ -442,7 +509,7 @@ def main() -> None:
                     encoding="utf-8",
                     errors="replace",
                     cwd=run_cwd,
-                    timeout=10,
+                    timeout=8,
                 )
                 if result.returncode == 0 and result.stdout.strip().isdigit():
                     pr_number = result.stdout.strip()
@@ -463,7 +530,7 @@ def main() -> None:
                 encoding="utf-8",
                 errors="replace",
                 cwd=run_cwd,
-                timeout=15,
+                timeout=12,
             )
         except (subprocess.TimeoutExpired, FileNotFoundError):
             print(
@@ -475,11 +542,13 @@ def main() -> None:
         if result.returncode != 0:
             # gh pr checks failed — might be no checks configured
             if "no checks" in result.stderr.lower():
+                _check_merge_state(pr_number, repo_args, run_cwd, command)
                 continue
             print(
                 f"[ci-merge-gate] WARNING: Could not fetch CI checks: {result.stderr.strip()}",
                 file=sys.stderr,
             )
+            _check_merge_state(pr_number, repo_args, run_cwd, command)
             continue
 
         try:
@@ -551,6 +620,9 @@ def main() -> None:
                 "Wait for all checks to complete before merging.",
             )
             sys.exit(0)
+
+        # Check PR mergeStateStatus / mergeable before approving merge
+        _check_merge_state(pr_number, repo_args, run_cwd, command)
 
         # All checks passed
         # PreToolUse stdout is protocol-only. Human-readable diagnostics must use

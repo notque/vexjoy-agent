@@ -100,6 +100,8 @@ For each VALID comment:
 
 For NEEDS-DISCUSSION items the user chose to address, apply the same process.
 
+**Diff-growth guard:** After applying review fixes, run `git diff --shortstat <base>`. If review grew the diff, cut first; prefer deleting or narrowing code over adding new helpers or options.
+
 **Gate**: All approved fixes applied. Code still compiles/passes basic checks.
 
 ### Phase 5: COMMIT & PUSH
@@ -126,6 +128,8 @@ git push
 ```
 
 Repos that are not non-fork `github.com/notque` repos: run `ruff check`/`ruff format` and the repo's own formatters and linters before the fix commit; before `git push`, run `/pr-review` on the fix commit, fix any Critical or Important finding, and re-review until it records the SHA. The push gate blocks an unreviewed commit.
+
+**Verify URL before resolving threads:** When posting a reply or review on GitHub, verify the API response returned the comment or review URL before resolving the review thread. Never resolve a thread before its reply posts.
 
 ### Phase 6: FINAL REPORT
 
