@@ -7,6 +7,7 @@ import os
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from . import accounts as accounts_mod
 from . import external, gitutil, interp
@@ -393,7 +394,7 @@ def apply_settings(ctx: Context, ledger: Ledger, guard: Guard, *, desired: dict 
     home = ctx.home
     spath = home / ".claude" / "settings.json"
     install = desired is None
-    if install:
+    if desired is None:
         repo_settings = ctx.source_root / ".claude" / "settings.json"
         if not repo_settings.is_file():
             return {"skipped": "repo .claude/settings.json missing"}
@@ -739,7 +740,7 @@ def run_uninstall(opts: Options) -> Result:
             ts = utc_ts()
             trash = Trash(root=sdir / "trash", ts=ts, guard=guard)
             removed, skipped = [], []
-            settings_report = None
+            settings_report: dict[str, Any] | None = None
 
             def record_point() -> None:
                 rollback_mod.record(

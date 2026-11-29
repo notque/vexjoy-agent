@@ -73,7 +73,7 @@ Before submitting:
 
 - `ruff check . --config pyproject.toml` passes
 - `ruff format --check . --config pyproject.toml` passes
-- `python3 scripts/validate-references.py --agent <name>` passes for each agent whose references you added; CI also runs it with `--check-do-framing`, `--check-placeholders`, `--check-size`, and `--check-skill-calls`
+- `python3 scripts/validate-references.py --check-do-framing --check-placeholders --check-size --check-skill-calls` passes for all `skills/**/SKILL.md` and `skills/**/references/*.md` files
 - New components appear in INDEX after running generators
 - No secrets in committed files
 

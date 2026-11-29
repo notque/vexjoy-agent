@@ -465,9 +465,9 @@ class ShellChecker:
                 )
 
 
-def get_checker(language: str) -> Optional[object]:
+def get_checker(language: str) -> PythonChecker | JavaScriptChecker | ShellChecker | None:
     """Get the appropriate checker for a language."""
-    checkers = {
+    checkers: dict[str, type[PythonChecker] | type[JavaScriptChecker] | type[ShellChecker]] = {
         "python": PythonChecker,
         "javascript": JavaScriptChecker,
         "typescript": JavaScriptChecker,

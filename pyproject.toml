@@ -15,7 +15,6 @@ dependencies = [
 [project.optional-dependencies]
 reddit = [
     "praw>=7.7",
-    "python-dotenv>=1.0",
 ]
 gemini = [
     "google-genai>=1.0",
@@ -32,7 +31,6 @@ dev = [
     "mypy>=1.13.0",
     "pytest>=8.0.0",
     "pytest-xdist>=3.5",
-    "pillow",
     "numpy",
 ]
 # Local-only mutation testing (scripts/cosmic-ray-jev-*.toml). Not a CI

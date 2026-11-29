@@ -143,6 +143,7 @@ rollback() {
     # Only the first line: a later "skipped: <path>" line may hold any text.
     if [ "$DRY_RUN" = false ] && [[ ${out%%$'\n'*} == "[rollback] run "*" (uninstall)" ]]; then
         install_git_hooks
+        install_no_agent_summary
     fi
     return "$rc"
 }
@@ -353,12 +354,13 @@ ${NAS_END}
 NASEOF
 }
 
-# nas_shellrc set|remove: scripts/vexinstall/shellrc.py edits only the block, in place, writes
+# nas_shellrc set|remove [rc]: scripts/vexinstall/shellrc.py edits only the block, in place, writes
 # nothing when it is current, keeps a symlinked rc a link, backs the old file up first, and leaves
 # the file alone when a marker line is missing.
 nas_shellrc() {
-    PYTHONPATH="${SCRIPT_DIR}/scripts${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON_CMD" -m vexinstall.shellrc "$1" \
-        "$NAS_RC" "$NAS_BEGIN" "$NAS_END" --backup-dir "${STATE_DIR}/backups" --label no-agent-summary
+    local action=$1 rc="${2:-$NAS_RC}"
+    PYTHONPATH="${SCRIPT_DIR}/scripts${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON_CMD" -m vexinstall.shellrc "$action" \
+        "$rc" "$NAS_BEGIN" "$NAS_END" --backup-dir "${STATE_DIR}/backups" --label no-agent-summary
 }
 
 install_no_agent_summary() {
@@ -371,11 +373,25 @@ install_no_agent_summary() {
     cp "$src" "$NAS_HOOK"
     cp "$SCRIPT_DIR/hooks/no-agent-summary/status.sh" "$NAS_DEST/status.sh"
     echo -e "${GREEN}  ✓ no-agent-summary: deployed ${NAS_HOOK}${NC}"
-    nas_block | nas_shellrc set || echo -e "${YELLOW}  ⚠ no-agent-summary: ${NAS_RC} not updated (see above)${NC}"
+    local rc
+    local -a rcs=("$NAS_RC")
+    if [ -f "$HOME/.zshrc" ] || [ -L "$HOME/.zshrc" ] || [[ "${SHELL:-}" == */zsh ]]; then
+        rcs+=("$HOME/.zshrc")
+    fi
+    for rc in "${rcs[@]}"; do
+        nas_block | nas_shellrc set "$rc" || echo -e "${YELLOW}  ⚠ no-agent-summary: ${rc} not updated (see above)${NC}"
+    done
 }
 
 uninstall_no_agent_summary() {
-    nas_shellrc remove || echo -e "${YELLOW}  ⚠ no-agent-summary: ${NAS_RC} not updated (see above)${NC}"
+    local rc
+    local -a rcs=("$NAS_RC")
+    if [ -f "$HOME/.zshrc" ] || [ -L "$HOME/.zshrc" ] || [[ "${SHELL:-}" == */zsh ]]; then
+        rcs+=("$HOME/.zshrc")
+    fi
+    for rc in "${rcs[@]}"; do
+        nas_shellrc remove "$rc" || echo -e "${YELLOW}  ⚠ no-agent-summary: ${rc} not updated (see above)${NC}"
+    done
     # Remove the deployed JS file and status script.
     rm -f "$NAS_HOOK" "$NAS_DEST/status.sh"
     echo -e "${GREEN}  ✓ no-agent-summary: removed ${NAS_HOOK}${NC}"

@@ -522,10 +522,12 @@ class TestPrePushHardeningRegressions:
         assert invocations[0]["cwd"] == r"C:\Users\dev\repo"
         assert invocations[0]["args"] == ["42"]
 
+        import types
+
         import git_cmd
 
         with monkeypatch.context() as m:
-            m.setattr(git_cmd.os, "name", "nt")
+            m.setattr(git_cmd, "os", types.SimpleNamespace(name="nt", path=os.path))
             msys_invocations = mod._parse_merge_invocations("cd /c/Users/dev/repo && gh pr merge 42")
         assert len(msys_invocations) == 1
         assert msys_invocations[0]["cwd"] == "C:/Users/dev/repo"

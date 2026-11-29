@@ -365,15 +365,16 @@ def update_task_status(plan: PlanInfo, task_num: int, completed: bool) -> Result
 
 
 def _atomic_write(path: Path, content: str) -> None:
-    """Write file atomically using temp file + rename."""
-    temp_fd, temp_path = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    """Write file atomically using shared atomic_io helper."""
     try:
-        with open(temp_fd, "w", encoding="utf-8") as f:
-            f.write(content)
-        Path(temp_path).replace(path)
-    except Exception:
-        Path(temp_path).unlink(missing_ok=True)
-        raise
+        from scripts.lib.atomic_io import atomic_write_text
+    except ImportError:
+        _script_dir = str(Path(__file__).resolve().parent)
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+        from lib.atomic_io import atomic_write_text
+
+    atomic_write_text(path, content)
 
 
 def move_to_completed(plan: PlanInfo) -> Result:

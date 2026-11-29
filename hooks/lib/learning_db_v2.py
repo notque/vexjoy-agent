@@ -1054,9 +1054,6 @@ def accumulate_rightsizing(
         confidence = CATEGORY_DEFAULTS.get("effectiveness", 0.5)
 
     key = f"rightsizing:tier{int(tier)}"
-    has_findings = critical is not None and high is not None and medium is not None
-    has_tokens = tokens is not None
-    has_wall = wall_clock_s is not None
 
     with get_connection() as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -1067,15 +1064,15 @@ def accumulate_rightsizing(
         sums = _parse_rightsizing_sums(row["value"]) if row else dict.fromkeys(_RIGHTSIZING_SUM_FIELDS, 0)
 
         sums["reviews"] += 1
-        if has_findings:
+        if critical is not None and high is not None and medium is not None:
             sums["sum_critical"] += int(critical)
             sums["sum_high"] += int(high)
             sums["sum_medium"] += int(medium)
             sums["n_findings"] += 1
-        if has_tokens:
+        if tokens is not None:
             sums["sum_tokens"] += int(tokens)
             sums["n_tokens"] += 1
-        if has_wall:
+        if wall_clock_s is not None:
             sums["sum_wall_clock_s"] += int(wall_clock_s)
             sums["n_wall"] += 1
 
@@ -1171,19 +1168,23 @@ _COMPACTION_INT_FIELDS = (
 def _opt_int(value: object) -> int | None:
     if value is None or isinstance(value, bool):
         return None
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
+    if isinstance(value, (int, float, str, bytes, bytearray)):
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return None
+    return None
 
 
 def _opt_float(value: object) -> float | None:
     if value is None or isinstance(value, bool):
         return None
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return None
+    if isinstance(value, (int, float, str, bytes, bytearray)):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+    return None
 
 
 def _now_iso() -> str:
@@ -1528,7 +1529,7 @@ def record_compaction_event(
             ),
         )
         conn.commit()
-        return cur.rowcount > 0
+        return bool(cur.rowcount > 0)
 
 
 def record_session_usage(
@@ -1564,7 +1565,7 @@ def record_session_usage(
             ),
         )
         conn.commit()
-        return cur.rowcount > 0
+        return bool(cur.rowcount > 0)
 
 
 def _bounded_text(value: object, limit: int = 2000) -> str | None:
@@ -1677,22 +1678,19 @@ def _upsert_evidence_event(
     metadata_text = _bounded_text(_json_text(metadata), 4000)
     target_hash = _target_hash(target)
     ts = _bounded_text(ts, 80)
-    event_id = _bounded_text(
-        event_id
-        or _event_id(
-            datetime.now(timezone.utc).isoformat(timespec="microseconds"),
-            event_type,
-            source,
-            session_id,
-            agent,
-            skill,
-            tool_name,
-            route_key,
-            action,
-            target_hash,
-        ),
-        160,
+    raw_event_id = event_id or _event_id(
+        datetime.now(timezone.utc).isoformat(timespec="microseconds"),
+        event_type,
+        source,
+        session_id,
+        agent,
+        skill,
+        tool_name,
+        route_key,
+        action,
+        target_hash,
     )
+    resolved_event_id = _bounded_text(raw_event_id, 160) or str(raw_event_id)[:160]
     if record_session_row:
         _record_evidence_session(conn, session_id, project_path)
     conn.execute(
@@ -1721,7 +1719,7 @@ def _upsert_evidence_event(
             metadata = excluded.metadata
         """,
         (
-            event_id,
+            resolved_event_id,
             session_id,
             ts,
             event_type,
@@ -1740,7 +1738,7 @@ def _upsert_evidence_event(
             metadata_text,
         ),
     )
-    return event_id
+    return resolved_event_id
 
 
 def record_evidence_event(
@@ -2369,7 +2367,7 @@ def boost_confidence(topic: str, key: str, delta: float = 0.10) -> float:
         if not row:
             conn.rollback()
             return 0.0
-        new_conf = min(1.0, row["confidence"] + delta)
+        new_conf = float(min(1.0, row["confidence"] + delta))
         conn.execute(
             "UPDATE learnings SET confidence = ?, success_count = success_count + 1, last_seen = ? WHERE topic = ? AND key = ?",
             (new_conf, now, topic, key),
@@ -2391,7 +2389,7 @@ def decay_confidence(topic: str, key: str, delta: float = 0.10) -> float:
         if not row:
             conn.rollback()
             return 0.0
-        new_conf = max(0.0, row["confidence"] - delta)
+        new_conf = float(max(0.0, row["confidence"] - delta))
         conn.execute(
             "UPDATE learnings SET confidence = ?, failure_count = failure_count + 1, last_seen = ? WHERE topic = ? AND key = ?",
             (new_conf, now, topic, key),
@@ -2517,7 +2515,7 @@ def resolve_governance_event(
                 (resolved_at, resolution, event_id),
             )
             conn.commit()
-            return result.rowcount > 0
+            return bool(result.rowcount > 0)
     except Exception:
         return False
 
@@ -2748,7 +2746,7 @@ def prune(min_confidence: float = 0.3, older_than_days: int = 90) -> int:
             (min_confidence, cutoff),
         )
         conn.commit()
-        return result.rowcount
+        return int(result.rowcount)
 
 
 # ─── Import / Export ───────────────────────────────────────────

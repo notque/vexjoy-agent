@@ -29,6 +29,7 @@ import json
 import os
 import posixpath
 import re
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -154,18 +155,15 @@ def write_receipt(request: str, intent: str, result: dict[str, Any], phase: str)
             "questions_version": result.get("questions_version"),
             "ts": time.time(),
         }
-        fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                json.dump(body, fh)
-            try:
-                os.chmod(tmp_name, 0o600)
-            except OSError:
-                pass
-            os.replace(tmp_name, path)
-        except BaseException:
-            Path(tmp_name).unlink(missing_ok=True)
-            raise
+            from scripts.lib.atomic_io import atomic_write_text
+        except ImportError:
+            _script_dir = str(Path(__file__).resolve().parent)
+            if _script_dir not in sys.path:
+                sys.path.insert(0, _script_dir)
+            from lib.atomic_io import atomic_write_text
+
+        atomic_write_text(path, json.dumps(body), mode=0o600)
         return path
     except Exception:
         return None

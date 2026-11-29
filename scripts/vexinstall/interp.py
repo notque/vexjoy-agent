@@ -245,10 +245,19 @@ class Pin:
     target: str | None = None
 
 
+def _strip_win_extended_prefix(path: str) -> str:
+    """Strip Windows extended-length prefixes returned by ``os.readlink`` (``\\\\?\\C:\\...``, ``\\\\?\\UNC\\...``)."""
+    if path[:8].upper() == "\\\\?\\UNC\\":
+        return "\\\\" + path[8:]
+    if path.startswith("\\\\?\\") and len(path) >= 6 and path[5] == ":":
+        return path[4:]
+    return path
+
+
 def read_pin(link: Path) -> Pin:
     """Classify *link*: a script pin is a regular file whose first lines carry :data:`PIN_SCRIPT_MARK`."""
     if os.path.islink(link):
-        return Pin("link", os.readlink(link))
+        return Pin("link", _strip_win_extended_prefix(os.readlink(link)))
     if not os.path.lexists(link):
         return Pin("missing")
     if not os.path.isfile(link):
@@ -271,8 +280,10 @@ def _posix(path: str) -> str:
 
 
 def _same_path(a: str, b: str) -> bool:
-    """True for two spellings of one path (Windows readlink returns backslashes for a forward-slash target)."""
-    return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
+    """True for two spellings of one path (Windows readlink returns backslashes and ``\\\\?\\`` prefixes)."""
+    return os.path.normcase(os.path.normpath(_strip_win_extended_prefix(a))) == os.path.normcase(
+        os.path.normpath(_strip_win_extended_prefix(b))
+    )
 
 
 def pin_script_bytes(interpreter_path: str) -> bytes:

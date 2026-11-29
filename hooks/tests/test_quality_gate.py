@@ -218,14 +218,16 @@ def test_run_tool_on_windows_uses_argv_without_shell_or_single_quotes(tmp_path: 
     monkeypatch.setattr(quality_gate.shutil, "which", lambda _name: None)
     monkeypatch.setattr(quality_gate.subprocess, "run", fake_run)
 
-    # Scope os.name patch tightly so pytest/pathlib teardown sees the real platform.
-    with patch.object(quality_gate.os, "name", "nt"):
-        result = quality_gate.run_tool(
-            "lint",
-            {"cmd": "ruff check {files}", "optional": False},
-            [spaced],
-            "python",
-        )
+    import types
+
+    # Stand-in on the module only: patching stdlib os.name breaks pathlib under pytest.
+    monkeypatch.setattr(quality_gate, "os", types.SimpleNamespace(name="nt"))
+    result = quality_gate.run_tool(
+        "lint",
+        {"cmd": "ruff check {files}", "optional": False},
+        [spaced],
+        "python",
+    )
 
     assert result.passed is True
     assert captured["shell"] is False

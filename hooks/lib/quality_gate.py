@@ -124,7 +124,7 @@ def detect_language_from_file(file_path: Path) -> Optional[str]:
 
     for lang, config in registry.get("languages", {}).items():
         if suffix in config.get("extensions", []):
-            return lang
+            return str(lang)
 
     return None
 

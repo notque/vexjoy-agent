@@ -562,9 +562,15 @@ def check_mcp_servers() -> list[dict]:
         ]
 
     try:
-        spec = importlib.util.spec_from_file_location("mcp_registry", registry_path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        try:
+            from scripts.lib.script_loader import load_script_module
+        except ImportError:
+            _script_dir = str(script_dir)
+            if _script_dir not in sys.path:
+                sys.path.insert(0, _script_dir)
+            from lib.script_loader import load_script_module
+
+        mod = load_script_module(registry_path, "mcp_registry")
         registry = getattr(mod, "REGISTRY", None)
     except Exception as e:
         return [

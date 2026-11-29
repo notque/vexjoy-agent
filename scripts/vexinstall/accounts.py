@@ -178,7 +178,7 @@ def plan_account(
     if links:
         _plan_links(ctx.home, cfg, plan)
     install = desired is None
-    if install:
+    if desired is None:
         desired = filter_settings_hooks(settings_mod.desired_from_repo(ctx.source_root), ctx.profile)
         check = deployed or settings_mod.deployed_by_plan(ctx.home, ctx.source_root)
         desired, plan.not_registered = settings_mod.drop_undeployed(desired, ctx.home, check)

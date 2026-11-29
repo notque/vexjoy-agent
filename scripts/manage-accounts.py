@@ -32,11 +32,14 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ACCOUNTS_ROOT = Path.home() / ".claude-accounts"
@@ -76,7 +79,7 @@ def _shell_safe_entry(alias: str, cfg: str) -> bool:
 
 def load_registry() -> dict[str, dict]:
     """Return the accounts registry, creating it if absent."""
-    ACCOUNTS_ROOT.mkdir(parents=True, exist_ok=True)
+    ACCOUNTS_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
     if not REGISTRY.exists():
         return {}
     try:
@@ -88,9 +91,37 @@ def load_registry() -> dict[str, dict]:
 
 
 def save_registry(accounts: dict[str, dict]) -> None:
-    """Persist the registry to disk."""
-    ACCOUNTS_ROOT.mkdir(parents=True, exist_ok=True)
-    REGISTRY.write_text(json.dumps(accounts, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    """Persist the registry atomically with owner-only permissions."""
+    ACCOUNTS_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        ACCOUNTS_ROOT.chmod(0o700)
+    except OSError:
+        pass
+    payload = (json.dumps(accounts, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    fd = -1
+    tmp_path: str | None = None
+    try:
+        fd, tmp_path = tempfile.mkstemp(dir=REGISTRY.parent, prefix=f".{REGISTRY.name}.", suffix=".tmp")
+        with os.fdopen(fd, "wb") as f:
+            fd = -1
+            f.write(payload)
+            f.flush()
+            os.fsync(f.fileno())
+        try:
+            os.chmod(tmp_path, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp_path, REGISTRY)
+        tmp_path = None
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise
 
 
 def config_dir(name: str) -> Path:
@@ -129,8 +160,11 @@ def cmd_add(args: argparse.Namespace) -> int:
         return 1
 
     cfg = config_dir(name)
-    cfg.mkdir(parents=True, exist_ok=True)
-    cfg.chmod(0o700)
+    cfg.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        cfg.chmod(0o700)
+    except OSError:
+        pass
 
     accounts[name] = {"alias": alias, "config_dir": str(cfg)}
     save_registry(accounts)
@@ -192,7 +226,12 @@ def _merge_into(dest: Path, src: Path) -> None:
     for child in list(dest.iterdir()):
         target = src / child.name
         if not os.path.lexists(target):
-            child.rename(target)
+            try:
+                child.rename(target)
+            except OSError as exc:
+                if exc.errno != errno.EXDEV:
+                    raise
+                shutil.move(str(child), str(target))
         elif child.is_dir() and not child.is_symlink() and target.is_dir() and not target.is_symlink():
             _merge_into(child, target)
             if not any(child.iterdir()):
@@ -209,7 +248,7 @@ def cmd_link(args: argparse.Namespace) -> int:
             print(f"error: account '{name}' not found", file=sys.stderr)
             return 1
         cfg = Path(accounts[name].get("config_dir", str(config_dir(name))))
-        cfg.mkdir(parents=True, exist_ok=True)
+        cfg.mkdir(parents=True, exist_ok=True, mode=0o700)
         problems += len(_link_shared(cfg))
     if problems:
         return 1
@@ -254,6 +293,17 @@ def cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _is_valid_shared_link(cfg: Path, entry: str) -> bool:
+    """Return True when cfg/entry is a non-dangling symlink resolving to DEFAULT_CONFIG/entry."""
+    link = cfg / entry
+    if not link.is_symlink() or not link.exists():
+        return False
+    try:
+        return link.resolve() == (DEFAULT_CONFIG / entry).resolve()
+    except OSError:
+        return False
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     """Validate that all registered alias targets exist and have credentials."""
     accounts = load_registry()
@@ -275,7 +325,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         logged_in = creds.exists() or (history.exists() and history.stat().st_size > 0)
         if not logged_in:
             issues.append(f"  {alias} ({name}): logged out — run: CLAUDE_CONFIG_DIR={cfg} claude, then /login")
-        unlinked = [e for e in SHARED_ENTRIES if not (cfg / e).is_symlink()]
+        unlinked = [e for e in SHARED_ENTRIES if not _is_valid_shared_link(cfg, e)]
         if unlinked:
             issues.append(f"  {alias} ({name}): {', '.join(unlinked)} not shared — run: manage-accounts.py link {name}")
 
@@ -303,7 +353,7 @@ def cmd_launch(args: argparse.Namespace) -> int:
             return 1
 
     cfg = Path(accounts[name].get("config_dir", str(config_dir(name))))
-    cfg.mkdir(parents=True, exist_ok=True)
+    cfg.mkdir(parents=True, exist_ok=True, mode=0o700)
     env = {**os.environ, "CLAUDE_CONFIG_DIR": str(cfg)}
     extra = args.extra or []
     print(f"launching claude for account '{name}' (config: {cfg})")
@@ -327,6 +377,7 @@ def cmd_remove(args: argparse.Namespace) -> int:
     print(f"✓ account '{name}' removed from registry")
     print(f"  config dir preserved: {cfg}")
     print("  delete it manually if you want to remove credentials.")
+    _do_install_aliases(shell=None, dry_run=False)
     return 0
 
 
@@ -393,12 +444,8 @@ def _upsert_managed_block(filepath: Path, block: str, header: str, footer: str) 
 
 
 def _do_install_aliases(shell: str | None, dry_run: bool) -> int:
-    """Core logic for installing aliases. Called by cmd_add and cmd_install_aliases."""
+    """Core logic for installing aliases. Called by cmd_add, cmd_remove, and cmd_install_aliases."""
     accounts = load_registry()
-    if not accounts:
-        print("no accounts registered — add some first:")
-        print("  python3 scripts/manage-accounts.py add <name>")
-        return 0
 
     resolved_shell = shell or _detect_shell()
     if resolved_shell == "fish":
@@ -413,6 +460,18 @@ def _do_install_aliases(shell: str | None, dry_run: bool) -> int:
     else:
         print(f"error: unsupported shell '{resolved_shell}' — use fish, bash, or zsh", file=sys.stderr)
         return 1
+
+    if not accounts:
+        has_block = False
+        if cfg_file.exists():
+            try:
+                has_block = header in cfg_file.read_text(encoding="utf-8")
+            except OSError:
+                has_block = False
+        if not has_block:
+            print("no accounts registered — add some first:")
+            print("  python3 scripts/manage-accounts.py add <name>")
+            return 0
 
     if dry_run:
         print(f"[dry-run] would write to: {cfg_file}")
