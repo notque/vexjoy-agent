@@ -272,3 +272,31 @@ def test_apply_writes_settings_and_ledger_when_the_pin_cannot_be_written(
     res = world.run("sync", "--target", "claude")
     assert res.code == 0
     assert any("warning: python pin" in line and "pin locked" in line for line in res.err), res.err
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (
+            r"\\?\C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe",
+            r"C:\hostedtoolcache\windows\Python\3.12.10\x64\python.exe",
+        ),
+        (r"\\?\UNC\server\share\python.exe", r"\\server\share\python.exe"),
+        (r"\\?\unc\server\share\python.exe", r"\\server\share\python.exe"),
+        (
+            r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\python.exe",
+            r"\\?\Volume{01234567-89ab-cdef-0123-456789abcdef}\python.exe",
+        ),
+        (r"C:\Python312\python.exe", r"C:\Python312\python.exe"),
+        ("/usr/bin/python3", "/usr/bin/python3"),
+    ],
+)
+def test_read_pin_strips_windows_extended_length_prefix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raw: str, expected: str
+) -> None:
+    """Windows os.readlink returns ``\\\\?\\`` prefixes; read_pin and _same_path normalize them."""
+    link = interp.link_path(tmp_path)
+    monkeypatch.setattr(os.path, "islink", lambda p: Path(p) == link)
+    monkeypatch.setattr(os, "readlink", lambda _p: raw)
+    assert interp.read_pin(link) == interp.Pin("link", expected)
+    assert interp._same_path(raw, expected)
