@@ -21,11 +21,25 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import logging
+import os
 import sys
+import tempfile
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:
+    fcntl = None  # type: ignore[assignment]
+
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None  # type: ignore[assignment]
 
 logger = logging.getLogger("sprite-pipeline.row_job_status")
 
@@ -41,6 +55,60 @@ MANIFEST_FILENAME = "row-jobs.json"
 def _manifest_path(work_dir: Path) -> Path:
     """Return path to the row-jobs manifest."""
     return work_dir / MANIFEST_FILENAME
+
+
+def _lock_path(work_dir: Path) -> Path:
+    """Return path to the cross-platform lock file for row-jobs.json."""
+    return work_dir / f"{MANIFEST_FILENAME}.lock"
+
+
+@contextlib.contextmanager
+def _manifest_lock(work_dir: Path) -> Iterator[None]:
+    """Acquire an exclusive cross-platform lock around manifest read-modify-write."""
+    work_dir.mkdir(parents=True, exist_ok=True)
+    lock_file = _lock_path(work_dir)
+    if fcntl is not None:
+        with open(lock_file, "a+", encoding="utf-8") as fh:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    elif msvcrt is not None:
+        with open(lock_file, "a+b") as fh:
+            # Ensure the lock file has at least 1 byte for byte-range locking on Windows
+            fh.seek(0, os.SEEK_END)
+            if fh.tell() == 0:
+                fh.write(b"\x00")
+                fh.flush()
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                fh.seek(0)
+                msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        yield
+
+
+def _write_manifest_atomic(work_dir: Path, manifest: dict) -> None:
+    """Atomically write manifest JSON via temp file + os.replace."""
+    work_dir.mkdir(parents=True, exist_ok=True)
+    target = _manifest_path(work_dir)
+    payload = json.dumps(manifest, indent=2)
+    fd, tmp_name = tempfile.mkstemp(dir=work_dir, prefix=f".{MANIFEST_FILENAME}.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as tmp_fh:
+            tmp_fh.write(payload)
+            tmp_fh.flush()
+            os.fsync(tmp_fh.fileno())
+        os.replace(tmp_path, target)
+    except Exception:
+        with contextlib.suppress(OSError):
+            tmp_path.unlink()
+        raise
 
 
 def init_manifest(preset_name: str, work_dir: Path) -> dict:
@@ -78,9 +146,9 @@ def init_manifest(preset_name: str, work_dir: Path) -> dict:
         "jobs": jobs,
     }
 
-    work_dir.mkdir(parents=True, exist_ok=True)
+    with _manifest_lock(work_dir):
+        _write_manifest_atomic(work_dir, manifest)
     out = _manifest_path(work_dir)
-    out.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     logger.info("[row-jobs] init: %d rows from preset %r -> %s", len(rows), preset_name, out)
     return manifest
 
@@ -98,9 +166,9 @@ def load_manifest(work_dir: Path) -> dict:
 
 
 def save_manifest(work_dir: Path, manifest: dict) -> None:
-    """Write manifest back to work_dir."""
-    path = _manifest_path(work_dir)
-    path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    """Write manifest back to work_dir atomically under a file lock."""
+    with _manifest_lock(work_dir):
+        _write_manifest_atomic(work_dir, manifest)
 
 
 def mark_row(
@@ -128,21 +196,22 @@ def mark_row(
     if status not in VALID_STATUSES:
         raise ValueError(f"Invalid status {status!r}. Choose from {VALID_STATUSES}")
 
-    manifest = load_manifest(work_dir)
-    jobs = manifest["jobs"]
-    if row_index < 0 or row_index >= len(jobs):
-        raise ValueError(f"row_index {row_index} out of range [0, {len(jobs)})")
+    with _manifest_lock(work_dir):
+        manifest = load_manifest(work_dir)
+        jobs = manifest["jobs"]
+        if row_index < 0 or row_index >= len(jobs):
+            raise ValueError(f"row_index {row_index} out of range [0, {len(jobs)})")
 
-    job = jobs[row_index]
-    job["status"] = status
-    job["updated_at"] = datetime.now(timezone.utc).isoformat()
-    if output_path is not None:
-        job["output_path"] = output_path
-    if error is not None:
-        job["error"] = error
+        job = jobs[row_index]
+        job["status"] = status
+        job["updated_at"] = datetime.now(timezone.utc).isoformat()
+        if output_path is not None:
+            job["output_path"] = output_path
+        if error is not None:
+            job["error"] = error
 
-    save_manifest(work_dir, manifest)
-    return manifest
+        _write_manifest_atomic(work_dir, manifest)
+        return manifest
 
 
 def get_status_summary(manifest: dict) -> dict[str, int]:

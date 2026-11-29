@@ -426,8 +426,7 @@ def slice_with_content_awareness(
 
     # Compute per-component metadata: centroid, bbox, area, owner-cell.
     component_meta: dict[int, dict] = {}
-    for label_id in range(1, n_labels + 1):
-        ys, xs = np.where(labels == label_id)
+    for label_id, ys, xs in _iter_label_coords(labels, n_labels):
         if len(ys) < 8:  # discard tiny noise blobs
             continue
         cx = float(xs.mean())
@@ -485,22 +484,25 @@ def slice_with_content_awareness(
             ey1 = min(int(y1 + max_expand_y), union_y1, raw_h)
 
             # Clamp the expansion so it cannot reach the centroid of a
-            # NEIGHBOR cell's component. If a neighbor's component centroid is
-            # closer than our expansion would reach, stop at its centroid -
-            # that content belongs to the neighbor.
+            # NEIGHBOR cell's component in the same row/column band. If a
+            # neighbor's component centroid is closer than our expansion would
+            # reach, stop at its centroid - that content belongs to the neighbor.
             for nlid, nmeta in component_meta.items():
                 if nlid in owned_components:
                     continue
                 ncx, ncy = nmeta["centroid"]
-                # Right neighbor: only matters if ncx > x1 (in a column to our right)
-                if ncx > x1 and ncx < ex1:
-                    ex1 = max(int(x1), int(ncx))
-                if ncx < x0 and ncx > ex0:
-                    ex0 = min(int(x0), int(ncx))
-                if ncy > y1 and ncy < ey1:
-                    ey1 = max(int(y1), int(ncy))
-                if ncy < y0 and ncy > ey0:
-                    ey0 = min(int(y0), int(ncy))
+                # Horizontal clamping: only neighbors overlapping this cell's vertical band
+                if y0 <= ncy < y1:
+                    if ncx > x1 and ncx < ex1:
+                        ex1 = max(int(x1), int(ncx))
+                    if ncx < x0 and ncx > ex0:
+                        ex0 = min(int(x0), int(ncx))
+                # Vertical clamping: only neighbors overlapping this cell's horizontal band
+                if x0 <= ncx < x1:
+                    if ncy > y1 and ncy < ey1:
+                        ey1 = max(int(y1), int(ncy))
+                    if ncy < y0 and ncy > ey0:
+                        ey0 = min(int(y0), int(ncy))
 
             # Build a mask that ONLY includes owned components. Pixels in the
             # extended region that belong to OTHER cells' components are
@@ -633,6 +635,35 @@ def _label_components_bfs(mask) -> tuple[object, int]:
     return labels, next_label
 
 
+def _iter_label_coords(labels, n_labels: int):
+    """Yield (label_id, ys, xs) for each non-empty label in 1..n_labels.
+
+    Uses scipy.ndimage.find_objects(labels) to slice each label's bounding box
+    in O(H*W) total instead of O(N*H*W) full-image scans.
+    """
+    try:
+        from scipy.ndimage import find_objects
+
+        slices = find_objects(labels)
+    except ImportError:
+        slices = None
+
+    if slices is not None:
+        for label_id, slc in enumerate(slices, start=1):
+            if slc is None:
+                continue
+            ys_rel, xs_rel = np.where(labels[slc] == label_id)
+            if ys_rel.size == 0:
+                continue
+            yield label_id, ys_rel + slc[0].start, xs_rel + slc[1].start
+    else:
+        for label_id in range(1, n_labels + 1):
+            ys, xs = np.where(labels == label_id)
+            if ys.size == 0:
+                continue
+            yield label_id, ys, xs
+
+
 def extract_components(
     img: Image.Image,
     chroma: tuple[int, int, int] = MAGENTA,
@@ -656,8 +687,7 @@ def extract_components(
 
     crops: list[Image.Image] = []
     metas: list[Component] = []
-    for label_id in range(1, n_labels + 1):
-        ys, xs = np.where(labels == label_id)
+    for _label_id, ys, xs in _iter_label_coords(labels, n_labels):
         if len(ys) < min_pixels:
             continue
         top = int(ys.min())

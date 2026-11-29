@@ -26,9 +26,11 @@
 // remaining() bounds the tail. No Date.now()/Math.random()/new Date().
 
 import {
+  enterPhase,
   mandatoryInjections,
   modelFor,
   referenceDirective,
+  safeLog,
   skillDirectives,
   validateModelOverride,
 } from "./workflow-helpers.js";
@@ -178,16 +180,6 @@ const REPORT_SCHEMA = {
 };
 
 // --- Helpers ------------------------------------------------------------------
-
-// Defensive phase marker: the native runtime guarantees agent/parallel/budget,
-// but does NOT document a phase() global. Guard the call so the real runtime
-// never throws if phase is absent, while the conformance harness's mock records
-// the entered phase. Phase titles match meta.contract.phases.
-function enterPhase(title) {
-  if (typeof phase === "function") {
-    phase(title);
-  }
-}
 
 // Build one gather agent's prompt for its assigned angle. skillDirectives emits
 // one exact Skill-tool call per element of the research-subagent-executor skill stack

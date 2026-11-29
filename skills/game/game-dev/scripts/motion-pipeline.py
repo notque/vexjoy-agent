@@ -77,7 +77,7 @@ class Motion:
 
     @property
     def total_time(self) -> float:
-        return (self.num_frames - 1) / self.framerate
+        return max(0, self.num_frames - 1) / self.framerate
 
     @property
     def delta_time(self) -> float:
@@ -102,9 +102,12 @@ class Motion:
         """
         positions = self.bone_positions(bone_indices)
         velocities = np.zeros_like(positions)
+        if self.num_frames < 2:
+            return velocities
         dt = self.delta_time
         # Central difference for interior frames
-        velocities[1:-1] = (positions[2:] - positions[:-2]) / (2.0 * dt)
+        if self.num_frames > 2:
+            velocities[1:-1] = (positions[2:] - positions[:-2]) / (2.0 * dt)
         # Forward/backward at boundaries
         velocities[0] = (positions[1] - positions[0]) / dt
         velocities[-1] = (positions[-1] - positions[-2]) / dt
@@ -271,6 +274,9 @@ def load_bvh(path: str | Path, scale: float = 1.0) -> Motion:
                 except ValueError:
                     continue
 
+                if frame_index >= fnum:
+                    break
+
                 cursor = 0
                 for joint_idx, num_ch in enumerate(channel_counts):
                     if num_ch == 0:
@@ -393,7 +399,7 @@ def extract_contacts(
         results["bones"][bone] = {
             "contact_frames": contact_frames,
             "contact_count": len(contact_frames),
-            "contact_ratio": round(len(contact_frames) / motion.num_frames, 3),
+            "contact_ratio": round(len(contact_frames) / motion.num_frames, 3) if motion.num_frames > 0 else 0.0,
             "height_threshold": hi,
             "velocity_threshold": vi,
         }
@@ -431,10 +437,12 @@ def decompose(motion: Motion, hip_name: str | None = None) -> dict:
 
     # Root velocity (finite difference)
     root_vel = np.zeros_like(root_positions)
-    dt = motion.delta_time
-    root_vel[1:-1] = (root_positions[2:] - root_positions[:-2]) / (2.0 * dt)
-    root_vel[0] = (root_positions[1] - root_positions[0]) / dt
-    root_vel[-1] = (root_positions[-1] - root_positions[-2]) / dt
+    if motion.num_frames >= 2:
+        dt = motion.delta_time
+        if motion.num_frames > 2:
+            root_vel[1:-1] = (root_positions[2:] - root_positions[:-2]) / (2.0 * dt)
+        root_vel[0] = (root_positions[1] - root_positions[0]) / dt
+        root_vel[-1] = (root_positions[-1] - root_positions[-2]) / dt
 
     # Facing direction: extract forward vector from root rotation (Z column)
     facing = root_rot_matrices[:, :, 2]  # (F, 3) -- Z forward convention

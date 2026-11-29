@@ -42,9 +42,11 @@
 import {
   branchRule,
   editBlocker,
+  enterPhase,
   mandatoryInjections,
   modelFor,
   referenceDirective,
+  safeLog,
   skillDirectives,
   tierOrFull,
   validateAgentName,
@@ -140,10 +142,6 @@ const ROLE_REFS = {
 };
 const WORKER_AGENT = "general-purpose";
 
-// The mandated minimum EVALUATE size: the prose Wave 1 of 10 foundation
-// dimensions, all dispatched in one parallel barrier. Deeper runs scale ABOVE
-// this floor with the deep-dive + adversarial waves, never below it.
-const MIN_EVALUATE_AGENTS = 10;
 const COORDINATOR_AGENT = "research-coordinator";
 // Edits to skills, agents, routing, and docs, plus the VALIDATE and REMEDIATE
 // passes, go to the governance engineer. The coordinator never edits files.
@@ -373,16 +371,6 @@ const RECORD_SCHEMA = {
 
 // --- Helpers ------------------------------------------------------------------
 
-// Defensive phase marker: the native runtime guarantees agent/parallel/budget,
-// but does NOT document a phase() global. Guard the call so the real runtime
-// never throws if phase is absent, while the conformance harness's mock records
-// the entered phase. Phase titles match meta.contract.phases.
-function enterPhase(title) {
-  if (typeof phase === "function") {
-    phase(title);
-  }
-}
-
 // Build one evaluator's prompt for its assigned dimension + wave. skillDirectives
 // emits one exact Skill-tool call per element of the research-subagent-executor stack
 // (resolves path-independent inside a native Workflow agent() dispatch).
@@ -473,12 +461,10 @@ function makeAgentCap(maxAgents) {
       const cut = items.slice(kept.length).map(label);
       if (cut.length > 0) {
         dropped.push({ phase: phaseTitle, agents: cut });
-        if (typeof log === "function") {
-          log(
-            `toolkit-improvement: maxAgents=${limit} reached in ${phaseTitle}; ` +
-              `dropped ${cut.length}: ${cut.join("; ")}`,
-          );
-        }
+        safeLog(
+          `toolkit-improvement: maxAgents=${limit} reached in ${phaseTitle}; ` +
+            `dropped ${cut.length}: ${cut.join("; ")}`,
+        );
       }
       return kept;
     },
@@ -724,7 +710,7 @@ export default async function run({
   const { approved: clusters, unreviewed } = splitClusters(synthesis, critique);
   const unreviewedTitles = unreviewed.map((c) => c.title);
   if (unreviewed.length > 0) {
-    log(
+    safeLog(
       `toolkit-improvement: ${unreviewed.length} cluster(s) have no critique ` +
         `disposition and are not implemented: ${unreviewedTitles.join(", ")}`,
     );
