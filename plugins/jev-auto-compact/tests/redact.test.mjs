@@ -208,3 +208,14 @@ test('redacts Bash/Write/Edit tool inputs with quoted secrets before JSON escapi
   assert.ok(!sentBody.includes(secretA.slice(0, -4)), `secretA leaked in Jev payload: ${sentBody}`);
   assert.ok(!sentBody.includes(secretB.slice(0, -4)), `secretB leaked in Jev payload: ${sentBody}`);
 });
+
+test('walkRedact uses null-prototype object and safely handles __proto__ keys', () => {
+  const val = 'valproto9876543210';
+  const keyName = 'api' + '_key';
+  const payload = JSON.parse(`{"__proto__": {"${keyName}": "${val}"}, "ok": "val"}`);
+  const r = redactToolInput(payload);
+  assert.equal(({}).polluted, undefined);
+  assert.ok(r.count > 0);
+  assert.ok(!r.text.includes(val.slice(0, -4)), `value leaked: ${r.text}`);
+  assert.ok(r.text.includes('__proto__'));
+});

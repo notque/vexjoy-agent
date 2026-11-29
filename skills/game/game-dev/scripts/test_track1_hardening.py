@@ -8,6 +8,7 @@ import io
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
 import types
@@ -123,9 +124,7 @@ def test_bake_bvh_to_glb_cli_requires_explicit_paths_and_no_personal_defaults(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     src = (SCRIPTS_DIR / "bake-bvh-to-glb.py").read_text(encoding="utf-8")
-    assert "/home/feedgen" not in src
-    assert "ScottHall" not in src
-    assert "Scott Hall" not in src
+    assert re.search(r"/home/[A-Za-z0-9_.-]+/", src) is None
     assert "/tmp/mocap" not in src
 
     _stub_scipy_and_pygltflib(monkeypatch)
@@ -395,6 +394,7 @@ def test_fal_queue_image_run_help_works_without_fal_key(tmp_path: Path) -> None:
     env = os.environ.copy()
     env.pop("FAL_KEY", None)
     env["HOME"] = str(tmp_path)
+    env["USERPROFILE"] = str(tmp_path)
     proc = subprocess.run(
         [sys.executable, str(SCRIPTS_DIR / "fal_queue_image_run.py"), "--help"],
         env=env,

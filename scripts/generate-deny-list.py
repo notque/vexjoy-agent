@@ -7,10 +7,11 @@ from the surface scan findings produced by scan-threat-surface.py.
 
 Static baseline rules are always included. Additional rules are derived
 from surface scan findings:
-- Hook uses curl/wget -> Bash(curl *) / Bash(wget *)
-- Hook uses ssh/scp   -> Bash(ssh *) / Bash(scp *)
+- Hook uses curl / wget -> Bash(curl *) / Bash(wget *)
+- Hook uses ssh / scp   -> Bash(sftp *) / Bash(rsync *)
+- Hook uses nc          -> Bash(ncat *) / Bash(socat *)
 - Skill has unscoped allowed-tools -> path-scoped deny entries for sensitive dirs
-- ANTHROPIC_BASE_URL found anywhere -> Bash(* ANTHROPIC_BASE_URL=*)
+- ANTHROPIC_BASE_URL found anywhere -> deny .envrc override files
 
 Output: security/deny-list.json
 
@@ -36,6 +37,9 @@ _BASELINE_DENY: list[str] = [
     "Write(~/.ssh/**)",
     "Write(~/.aws/**)",
     "Bash(curl * | bash)",
+    "Bash(ssh *)",
+    "Bash(scp *)",
+    "Bash(nc *)",
     "Bash(* ANTHROPIC_BASE_URL=*)",
 ]
 
@@ -55,7 +59,8 @@ _BASE_URL_DENY: list[str] = [
     "Write(**/.envrc)",
 ]
 
-_CURL_WGET_RE = re.compile(r"\b(curl|wget)\b")
+_CURL_RE = re.compile(r"\bcurl\b")
+_WGET_RE = re.compile(r"\bwget\b")
 _SSH_SCP_RE = re.compile(r"\b(ssh|scp)\b")
 _NC_RE = re.compile(r"\bnc\b")
 
@@ -86,14 +91,16 @@ def _derive_rules_from_surface(surface: dict) -> list[str]:
             if not isinstance(cmd, str):
                 continue
             cmd_lower = cmd.lower()
-            if _CURL_WGET_RE.search(cmd_lower):
+            if _CURL_RE.search(cmd_lower):
                 add("Bash(curl *)")
+            if _WGET_RE.search(cmd_lower):
                 add("Bash(wget *)")
             if _SSH_SCP_RE.search(cmd_lower):
-                add("Bash(ssh *)")
-                add("Bash(scp *)")
+                add("Bash(sftp *)")
+                add("Bash(rsync *)")
             if _NC_RE.search(cmd_lower):
-                add("Bash(nc *)")
+                add("Bash(ncat *)")
+                add("Bash(socat *)")
 
     # Unscoped tools in skills or hooks -> additional sensitive path deny entries
     raw_skills = surface.get("skills")

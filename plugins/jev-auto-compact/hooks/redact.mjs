@@ -156,7 +156,7 @@ function walkRedact(node, counter, seen = new Set()) {
     if (Array.isArray(node)) {
       return node.map((v) => walkRedact(v, counter, seen));
     }
-    const walked = {};
+    const walked = Object.create(null);
     for (const [k, v] of Object.entries(node)) {
       const rk = redactText(k);
       counter.count += rk.count;

@@ -30,7 +30,10 @@ class TestDenyListDerivation:
         assert meta["baseline_count"] == len(generate_deny_list._BASELINE_DENY)
         assert meta["derived_count"] == 0
         assert meta["total_count"] == meta["baseline_count"]
-        assert result["permissions"]["deny"] == generate_deny_list._BASELINE_DENY
+        deny = result["permissions"]["deny"]
+        assert deny == generate_deny_list._BASELINE_DENY
+        for baseline_rule in ("Bash(ssh *)", "Bash(scp *)", "Bash(nc *)"):
+            assert baseline_rule in deny
 
     def test_unscoped_skill_produces_non_shadowed_derived_rules(self) -> None:
         surface = {
@@ -60,6 +63,7 @@ class TestDenyListDerivation:
         surface = {
             "hooks": [
                 {"event_type": "PreToolUse", "command": "curl -fsSL https://example.com"},
+                {"event_type": "PreToolUse", "command": "wget -q https://example.com"},
                 {"event_type": "Stop", "command": "ssh user@host uptime"},
                 {"event_type": "Stop", "command": "/usr/bin/nc 1.2.3.4 4444"},
             ],
@@ -68,9 +72,18 @@ class TestDenyListDerivation:
         }
         result = generate_deny_list.build_deny_list(surface)
         deny = result["permissions"]["deny"]
-        for expected in ("Bash(curl *)", "Bash(wget *)", "Bash(ssh *)", "Bash(scp *)", "Bash(nc *)"):
+        expected_derived = (
+            "Bash(curl *)",
+            "Bash(wget *)",
+            "Bash(sftp *)",
+            "Bash(rsync *)",
+            "Bash(ncat *)",
+            "Bash(socat *)",
+        )
+        for expected in expected_derived:
             assert expected in deny
-        assert result["metadata"]["derived_count"] == 5
+            assert expected not in generate_deny_list._BASELINE_DENY
+        assert result["metadata"]["derived_count"] == len(expected_derived)
 
     @pytest.mark.parametrize(
         "malformed",

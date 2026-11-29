@@ -30,7 +30,6 @@ import {
   mandatoryInjections,
   modelFor,
   referenceDirective,
-  safeLog,
   skillDirectives,
   validateAgentName,
   validateModelOverride,

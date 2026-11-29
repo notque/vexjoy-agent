@@ -32,6 +32,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from contextlib import contextmanager
@@ -532,16 +533,15 @@ def _write_pid_file(pid_file: Path, pid: int) -> None:
         os.chmod(pid_file.parent, 0o700)
     except OSError:
         pass
-    tmp_path = pid_file.parent / f".{pid_file.name}.{pid}.tmp"
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    fd = os.open(str(tmp_path), flags, 0o600)
+    fd, tmp_name = tempfile.mkstemp(dir=pid_file.parent, prefix=f".{pid_file.name}.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            try:
+                os.chmod(tmp_path, 0o600)
+            except OSError:
+                pass
             fh.write(f"{pid}\n")
-        try:
-            os.chmod(tmp_path, 0o600)
-        except OSError:
-            pass
         os.replace(tmp_path, pid_file)
     except Exception:
         tmp_path.unlink(missing_ok=True)
@@ -564,6 +564,8 @@ class Scheduler:
         self._cron_thread: threading.Thread | None = None
         self._webhook_server: ThreadingHTTPServer | None = None
         self._webhook_thread: threading.Thread | None = None
+        self._webhook_bind: str | None = None
+        self._webhook_port: int | None = None
         self._file_watchers: list[threading.Thread] = []
 
     @property
@@ -953,11 +955,23 @@ class Scheduler:
             log.error("Cannot bind webhook port %d: %s", port, exc)
             return
 
+        self._webhook_bind = bind_address
+        self._webhook_port = port
         log.info("Webhook server listening on %s:%d (%d jobs)", bind_address, port, len(webhook_jobs))
         self._webhook_thread = threading.Thread(
             target=self._webhook_server.serve_forever, daemon=True, name="webhook-server"
         )
         self._webhook_thread.start()
+
+    def _stop_webhook_server(self) -> None:
+        """Stop and close the active webhook HTTP server, if running."""
+        if self._webhook_server is not None:
+            self._webhook_server.shutdown()
+            self._webhook_server.server_close()
+            self._webhook_server = None
+            self._webhook_thread = None
+            self._webhook_bind = None
+            self._webhook_port = None
 
     # --- File watcher ---
 
@@ -1087,15 +1101,18 @@ class Scheduler:
         if self._get_jobs_by_trigger("cron") and (self._cron_thread is None or not self._cron_thread.is_alive()):
             self.start_cron()
 
-        # Reconcile webhook subsystem: start if newly added, stop if all removed
+        # Reconcile webhook subsystem: start if newly added, stop if all removed,
+        # or restart if webhook_bind or webhook_port changed.
         has_webhooks = bool(self._get_jobs_by_trigger("webhook"))
+        desired_bind = str(self.config.get("webhook_bind", "127.0.0.1"))
+        desired_port = int(self.config.get("webhook_port", 9100))
         if has_webhooks and self._webhook_server is None:
             self.start_webhook_server()
+        elif has_webhooks and (desired_bind != self._webhook_bind or desired_port != self._webhook_port):
+            self._stop_webhook_server()
+            self.start_webhook_server()
         elif not has_webhooks and self._webhook_server is not None:
-            self._webhook_server.shutdown()
-            self._webhook_server.server_close()
-            self._webhook_server = None
-            self._webhook_thread = None
+            self._stop_webhook_server()
 
         # Reconcile file watchers: stop stale threads and start current watchers
         self._stop_file_watchers()
