@@ -62,3 +62,15 @@ Load `${CLAUDE_SKILL_DIR}/references/codex-review-invocation.md` for detailed st
 - Phase 4: produce unified report and clean up temp file
 
 The reference also covers "What NOT to Do" pitfalls and the error-handling catalog (missing command, non-zero exit, empty output, malformed output).
+
+---
+
+### Bounded iterative review loop
+
+Optional when running more than one Codex round on the same change:
+
+1. Assign each finding a stable ID (`S1`, `S2`, ...) and track its status in a `fixed` / `disagree` / `declined` ledger.
+2. Scope Round 2 and later to open IDs and code changed since the previous round only.
+3. Cap at 3 rounds (5 rounds for security, auth, data-loss, or concurrency changes).
+4. After each fix round, run `git diff --shortstat <base>` to catch review-driven diff growth; prefer deleting or narrowing code over adding helpers or options.
+5. Escalate to the user after 2 replies on a stuck dispute. Reaching the round cap is not approval.
