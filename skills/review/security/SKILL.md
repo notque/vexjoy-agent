@@ -255,6 +255,8 @@ the deterministic layer did not run.
 ## References
 
 - Detection rules: `scripts/security-review-scan.py` (single source of truth)
+- Supply-chain and GitHub Actions workflow scanner: `python3 ~/.claude/scripts/scan-supply-chain.py` (checks hooks, skills, agents, and `.github/workflows/*.{yml,yaml}` for unpinned actions, broad or missing `permissions:`, `pull_request_target` head checkouts, and untrusted expression injection in `run:` blocks)
+- Ownership and bus-factor auditor: `python3 ~/.claude/scripts/security-ownership-audit.py` (computes recency-weighted bus factor and verifies `CODEOWNERS` coverage on sensitive paths)
 - Review taxonomy (40 classes + severity + FP filters + language guidance): `references/coverage.md`
 - Security reviewer role: `skills/review/review/SKILL.md` (Parallel mode, Reviewer 1)
 - Auto-run hook: `hooks/security-review-hook.py`
