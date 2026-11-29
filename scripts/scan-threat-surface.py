@@ -7,7 +7,7 @@ Enumerates the active attack surface of the current toolkit installation:
 - Installed MCP servers (from ~/.claude/mcp.json and .mcp.json)
 - Installed skills (from skills/) with allowed-tools entries
 - Files in hooks/, skills/, agents/ containing ANTHROPIC_BASE_URL
-- Files in hooks/, skills/ with unscoped allowed-tools (Read(*) or Write(*))
+- Files in hooks/, skills/ with unscoped allowed-tools (Read(*), Write(*), Edit(*), Bash(*), or bare Read/Write/Edit/Bash)
 
 Output: security/surface-report.json
 
@@ -31,10 +31,14 @@ from pathlib import Path
 # ─── Patterns ──────────────────────────────────────────────────
 
 _BASE_URL_PATTERN = re.compile(r"ANTHROPIC_BASE_URL", re.IGNORECASE)
-_UNSCOPED_TOOL_PATTERN = re.compile(r"\b(Read|Write)\(\s*\*\s*\)")
-_CURL_WGET_PATTERN = re.compile(r"\b(curl|wget)\b")
-_SSH_SCP_PATTERN = re.compile(r"\b(ssh|scp)\b")
-_NC_PATTERN = re.compile(r"\bnc\b")
+_UNSCOPED_TOOL_PATTERN = re.compile(r"\b(Read|Write|Edit|Bash)\(\s*\*\s*\)")
+_BARE_UNSCOPED_TOOL_PATTERN = re.compile(r"^(Read|Write|Edit|Bash)$")
+
+
+def _is_unscoped_tool(tool: str) -> bool:
+    """Return True if *tool* is a wildcard or bare unscoped file/shell tool."""
+    cleaned = tool.strip().strip('"').strip("'")
+    return bool(_UNSCOPED_TOOL_PATTERN.search(cleaned) or _BARE_UNSCOPED_TOOL_PATTERN.fullmatch(cleaned))
 
 
 # ─── Helpers ───────────────────────────────────────────────────
@@ -56,7 +60,7 @@ def _scan_hooks_config(settings_path: Path, verbose: bool, parse_errors: list[di
     """Parse registered hooks from ~/.claude/settings.json."""
     hooks = []
     data, err = _load_json_file(settings_path)
-    if not data:
+    if not isinstance(data, dict):
         if err is not None:
             parse_errors.append({"file": str(settings_path), "error": err})
             if verbose:
@@ -66,29 +70,48 @@ def _scan_hooks_config(settings_path: Path, verbose: bool, parse_errors: list[di
                 print(f"  [surface] No hooks data in {settings_path}", file=sys.stderr)
         return hooks
 
-    raw_hooks = data.get("hooks", {})
+    raw_hooks = data.get("hooks") or {}
+    if not isinstance(raw_hooks, dict):
+        return hooks
+
+    def _append_hook_item(event_type: str, item: object) -> None:
+        if isinstance(item, dict):
+            cmd = item.get("command")
+            hooks.append(
+                {
+                    "event_type": event_type,
+                    "command": cmd if isinstance(cmd, str) else "",
+                    "timeout": item.get("timeout"),
+                    "source": str(settings_path),
+                }
+            )
+        elif isinstance(item, str):
+            hooks.append(
+                {
+                    "event_type": event_type,
+                    "command": item,
+                    "timeout": None,
+                    "source": str(settings_path),
+                }
+            )
+
     for event_type, hook_list in raw_hooks.items():
+        if hook_list is None:
+            continue
         if not isinstance(hook_list, list):
             hook_list = [hook_list]
         for entry in hook_list:
             if isinstance(entry, dict):
-                hooks.append(
-                    {
-                        "event_type": event_type,
-                        "command": entry.get("command", ""),
-                        "timeout": entry.get("timeout"),
-                        "source": str(settings_path),
-                    }
-                )
+                nested = entry.get("hooks")
+                if isinstance(nested, list):
+                    for sub in nested:
+                        _append_hook_item(event_type, sub)
+                elif isinstance(nested, dict):
+                    _append_hook_item(event_type, nested)
+                elif "command" in entry:
+                    _append_hook_item(event_type, entry)
             elif isinstance(entry, str):
-                hooks.append(
-                    {
-                        "event_type": event_type,
-                        "command": entry,
-                        "timeout": None,
-                        "source": str(settings_path),
-                    }
-                )
+                _append_hook_item(event_type, entry)
     return hooks
 
 
@@ -96,7 +119,7 @@ def _scan_mcp_config(mcp_path: Path, verbose: bool, parse_errors: list[dict]) ->
     """Parse MCP servers from an mcp.json file."""
     servers = []
     data, err = _load_json_file(mcp_path)
-    if not data:
+    if not isinstance(data, dict):
         if err is not None:
             parse_errors.append({"file": str(mcp_path), "error": err})
             if verbose:
@@ -111,12 +134,17 @@ def _scan_mcp_config(mcp_path: Path, verbose: bool, parse_errors: list[dict]) ->
     for name, cfg in raw.items():
         if not isinstance(cfg, dict):
             continue
+        raw_env = cfg.get("env")
+        env_keys = list(raw_env.keys()) if isinstance(raw_env, dict) else []
+        raw_args = cfg.get("args")
+        args_list = raw_args if isinstance(raw_args, list) else []
+        cmd = cfg.get("command")
         servers.append(
             {
                 "name": name,
-                "command": cfg.get("command", ""),
-                "args": cfg.get("args", []),
-                "env": list(cfg.get("env", {}).keys()),
+                "command": cmd if isinstance(cmd, str) else "",
+                "args": args_list,
+                "env": env_keys,
                 "source": str(mcp_path),
             }
         )
@@ -147,7 +175,7 @@ def _scan_skill_frontmatter(skill_file: Path, verbose: bool) -> dict | None:
         stripped = line.strip()
         # Detect the allowed-tools: key
         if stripped.startswith("allowed-tools:") and not stripped.startswith("- "):
-            in_allowed_tools = True
+            in_allowed_tools = "[" not in stripped
             continue
         # Another YAML key at the same indentation level ends the block
         if stripped and not stripped.startswith("- ") and ":" in stripped and in_allowed_tools:
@@ -158,19 +186,21 @@ def _scan_skill_frontmatter(skill_file: Path, verbose: bool) -> dict | None:
         if stripped.startswith("name:"):
             name = stripped[5:].strip().strip('"').strip("'")
         if stripped.startswith("- ") and in_allowed_tools:
-            tool = stripped[2:].strip()
-            allowed_tools.append(tool)
-            if _UNSCOPED_TOOL_PATTERN.search(tool):
-                unscoped = True
+            tool = stripped[2:].strip().strip('"').strip("'")
+            if tool:
+                allowed_tools.append(tool)
+                if _is_unscoped_tool(tool):
+                    unscoped = True
 
     # Also check for inline allowed-tools list on same line
     at_match = re.search(r"allowed-tools\s*:\s*\[([^\]]+)\]", frontmatter)
     if at_match:
         for tool in at_match.group(1).split(","):
             t = tool.strip().strip('"').strip("'")
-            allowed_tools.append(t)
-            if _UNSCOPED_TOOL_PATTERN.search(t):
-                unscoped = True
+            if t:
+                allowed_tools.append(t)
+                if _is_unscoped_tool(t):
+                    unscoped = True
 
     return {
         "name": name or skill_file.parent.name,
@@ -250,12 +280,11 @@ def build_report(repo_root: Path, verbose: bool) -> dict:
             if verbose:
                 print(f"  [surface] MCP servers from {mp}: {len(servers)}", file=sys.stderr)
 
-    # 3. Skills from local skills/
+    # 3. Skills from local skills/ (recursive for nested skills/<category>/<skill>/SKILL.md)
     skills_dir = repo_root / "skills"
     if skills_dir.exists():
-        for skill_dir in sorted(skills_dir.iterdir()):
-            skill_file = skill_dir / "SKILL.md"
-            if skill_file.exists():
+        for skill_file in sorted(skills_dir.rglob("SKILL.md")):
+            if skill_file.is_file():
                 info = _scan_skill_frontmatter(skill_file, verbose)
                 if info:
                     report["skills"].append(info)

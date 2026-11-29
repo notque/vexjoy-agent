@@ -39,7 +39,9 @@ _DEFAULT_CONFIG = _REPO_ROOT / "schedules.json"
 _DEFAULT_MODEL = "opus"
 _DB_DIR = Path.home() / ".claude" / "learning"
 _DB_PATH = _DB_DIR / "scheduler-results.db"
-_PID_FILE = Path("/tmp/agent-scheduler.pid")
+_PID_FILE = Path(
+    os.environ.get("VEXJOY_SCHEDULER_PID_FILE") or str(Path.home() / ".claude" / "state" / "agent-scheduler.pid")
+)
 
 
 # ---------------------------------------------------------------------------
@@ -94,10 +96,10 @@ def _get_daemon_pid() -> int | None:
     if not _PID_FILE.exists():
         return None
     try:
-        pid = int(_PID_FILE.read_text().strip())
+        pid = int(_PID_FILE.read_text(encoding="utf-8").strip())
         os.kill(pid, 0)  # Check if process exists
         return pid
-    except (ValueError, ProcessLookupError):
+    except (ValueError, ProcessLookupError, PermissionError, OSError):
         return None
 
 
@@ -159,10 +161,12 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(f"Running job '{args.job_name}' (model={model}, timeout={timeout}s)...")
 
     if allowed_tools:
-        # Per-job tool scoping: pass --allowedTools instead of --dangerously-skip-permissions
+        # Per-job tool scoping: pass --allowedTools
         cmd = ["claude", "-p", prompt, "--model", model, "--allowedTools", ",".join(allowed_tools), "--print"]
-    else:
+    elif job.get("dangerously_skip_permissions") is True:
         cmd = ["claude", "-p", prompt, "--model", model, "--dangerously-skip-permissions", "--print"]
+    else:
+        cmd = ["claude", "-p", prompt, "--model", model, "--permission-mode", "auto", "--print"]
 
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=str(_REPO_ROOT))
@@ -343,7 +347,7 @@ def cmd_reload(_args: argparse.Namespace) -> int:
         os.kill(pid, signal.SIGHUP)
         print(f"Sent SIGHUP to scheduler (pid={pid}). Config will be reloaded.")
         return 0
-    except ProcessLookupError:
+    except (ProcessLookupError, PermissionError):
         print("Error: Scheduler process not found", file=sys.stderr)
         _PID_FILE.unlink(missing_ok=True)
         return 1

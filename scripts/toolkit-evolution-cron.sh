@@ -14,15 +14,20 @@
 #   7 3 * * * /home/feedgen/vexjoy-agent/scripts/toolkit-evolution-cron.sh --execute >> /home/feedgen/vexjoy-agent/cron-logs/toolkit-evolution/cron.log 2>&1
 
 # Ensure claude CLI is in PATH (cron doesn't inherit user PATH)
-export PATH="$HOME/.local/bin:$HOME/.nvm/versions/node/$(ls $HOME/.nvm/versions/node/ 2>/dev/null | tail -1)/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
+if [ -d "$HOME/.nvm/versions/node" ]; then
+    _nvm_ver="$(ls -1 "$HOME/.nvm/versions/node" 2>/dev/null | sort -V | tail -1)"
+    [ -n "$_nvm_ver" ] && export PATH="$HOME/.nvm/versions/node/$_nvm_ver/bin:$PATH"
+fi
 
 # Ensure GitHub CLI auth for PR creation (cron doesn't source .bashrc/.zshrc)
 if [ -z "${GH_TOKEN:-}" ]; then
-    export GH_TOKEN=$(python3 -c "
+    GH_TOKEN="$(python3 -c "
 import subprocess
 r = subprocess.run(['git', 'credential', 'fill'], input='protocol=https\nhost=github.com\n', capture_output=True, text=True)
 print(next((l.split('=',1)[1] for l in r.stdout.split('\n') if l.startswith('password=')), ''))
-" 2>/dev/null)
+" 2>/dev/null)"
+    export GH_TOKEN
 fi
 
 # Preflight: verify GitHub auth is functional before running the full cycle.
@@ -43,14 +48,14 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 LOG_DIR="$REPO_DIR/cron-logs/toolkit-evolution"
-LOCKFILE="/tmp/toolkit-evolution.lock"
+LOCK_DIR="$HOME/.claude/state"
+LOCKFILE="$LOCK_DIR/toolkit-evolution.lock"
 MAX_BUDGET="${MAX_BUDGET_USD:-15.00}"
 EXECUTE=""
 
-# Cleanup function: release lock FD and remove lockfile on any exit
+# Cleanup function: release lock FD on any exit (keep 0-byte lockfile on disk so flock inode exclusion cannot race)
 cleanup() {
-    exec 9>&- 2>/dev/null
-    rm -f "$LOCKFILE"
+    exec 9>&- 2>/dev/null || true
 }
 
 # Parse args
@@ -61,8 +66,9 @@ for arg in "$@"; do
     esac
 done
 
-# Create log directory
+# Create log and private state directories
 mkdir -p "$LOG_DIR"
+mkdir -p "$LOCK_DIR" && chmod 700 "$LOCK_DIR"
 
 # Prevent concurrent runs
 exec 9>"$LOCKFILE"
@@ -113,8 +119,14 @@ fi
 
 cd "$REPO_DIR"
 
+# Keep GH_TOKEN out of claude's environment unless --execute is active with valid GitHub auth
+CLAUDE_CMD=(env -u GH_TOKEN claude)
+if [ -n "$EXECUTE" ] && [ -n "$GH_AUTH_VALID" ]; then
+    CLAUDE_CMD=(claude)
+fi
+
 set +e
-claude -p "$PROMPT" \
+"${CLAUDE_CMD[@]}" -p "$PROMPT" \
     --output-format text \
     --dangerously-skip-permissions \
     --max-budget-usd "$MAX_BUDGET" \

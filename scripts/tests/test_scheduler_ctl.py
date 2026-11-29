@@ -248,6 +248,39 @@ class TestCmdStatus:
         data = json.loads(capsys.readouterr().out)
         assert data["running"] is False
 
+    def test_pid_file_matches_agent_scheduler_and_handles_permission_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        agent_scheduler = importlib.import_module("agent-scheduler")
+        assert scheduler_ctl._PID_FILE == agent_scheduler._PID_FILE
+        assert not str(scheduler_ctl._PID_FILE).startswith("/tmp/")
+
+        pid_file = tmp_path / "recycled.pid"
+        pid_file.write_text("424242\n", encoding="utf-8")
+        monkeypatch.setattr(scheduler_ctl, "_PID_FILE", pid_file)
+
+        def _raise_perm(_pid: int, _sig: int) -> None:
+            raise PermissionError("Operation not permitted")
+
+        monkeypatch.setattr(scheduler_ctl.os, "kill", _raise_perm)
+        assert scheduler_ctl._get_daemon_pid() is None
+
+    def test_cmd_run_defaults_to_permission_mode_auto(
+        self, sample_config: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from unittest.mock import MagicMock
+
+        monkeypatch.setattr(scheduler_ctl, "_DEFAULT_CONFIG", sample_config)
+        mock_run = MagicMock(return_value=MagicMock(returncode=0, stdout="ok", stderr=""))
+        monkeypatch.setattr(scheduler_ctl.subprocess, "run", mock_run)
+
+        rc = scheduler_ctl.cmd_run(_args(job_name="test-job"))
+        assert rc == 0
+        cmd = mock_run.call_args[0][0]
+        assert "--permission-mode" in cmd
+        assert "auto" in cmd
+        assert "--dangerously-skip-permissions" not in cmd
+
 
 # ---------------------------------------------------------------------------
 # cmd_enable / cmd_disable
