@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Read-only Git worktree inventory and pruning-safety classifier.
 
-Inspects all worktrees for a Git repository without modifying repository state.
-Reports branch/HEAD status, dirty and untracked file counts, ahead/behind counts
-against upstream and base branch, squash-merge status via ``git merge-tree``,
-and a deterministic pruning recommendation for each worktree.
+Inspects all worktrees for a Git repository without modifying index, refs, or
+working trees. Reports branch/HEAD status, dirty and untracked file counts,
+ahead/behind counts against upstream and base branch, squash-merge status via
+``git merge-tree --write-tree`` (which may write loose tree objects; degrades
+safely on a read-only ``.git``), and a deterministic pruning recommendation for
+each worktree.
 
 Exit codes:
   0  Inventory completed
@@ -246,6 +248,7 @@ def _is_squash_merged(repo_path: Path, base_ref: str, head_sha: str, base_tree: 
 def _classify_recommendation(
     *,
     is_main: bool,
+    locked: bool = False,
     exists: bool,
     is_dirty: bool,
     ahead_upstream: int | None,
@@ -253,6 +256,8 @@ def _classify_recommendation(
 ) -> str:
     if is_main:
         return "main-checkout"
+    if locked:
+        return "keep-locked"
     if not exists:
         return "safe-to-prune-missing"
     if is_dirty:
@@ -326,6 +331,7 @@ def collect_inventory(repo_arg: str, base_arg: str | None = None) -> dict[str, A
 
         recommendation = _classify_recommendation(
             is_main=is_main,
+            locked=raw.locked,
             exists=exists,
             is_dirty=is_dirty,
             ahead_upstream=ahead_upstream,

@@ -151,3 +151,38 @@ def test_deleted_recorded_file_triggers_drifted(tmp_path: Path) -> None:
     data = json.loads(proc.stdout)
     assert data["verdict"] == "DRIFTED"
     assert data["checks"]["deleted_files"] == ["app.py"]
+
+
+def test_backticked_commit_and_branch_with_trailing_note_parsed_cleanly(tmp_path: Path) -> None:
+    repo, sha = _init_repo(tmp_path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    handoff = tmp_path / "handoff.md"
+    handoff.write_text(
+        f"# Handoff\nCommit: `{sha}` (wip)\nBranch: `main` (active)\nDate: {now_iso}\nFiles: app.py\n",
+        encoding="utf-8",
+    )
+
+    proc = _run_cli(str(handoff), "--repo", str(repo), "--json")
+    assert proc.returncode == 0, proc.stderr
+    data = json.loads(proc.stdout)
+    assert data["verdict"] == "FRESH"
+    assert data["recorded"]["commit"] == sha
+    assert data["recorded"]["branch"] == "main"
+
+
+def test_outside_repo_file_not_duplicated_in_deleted_files(tmp_path: Path) -> None:
+    repo, sha = _init_repo(tmp_path)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    handoff = tmp_path / "handoff.md"
+    handoff.write_text(
+        f"---\ncommit: {sha}\nbranch: main\ncreated_at: {now_iso}\nfiles:\n  - ../outside.py\n---\n",
+        encoding="utf-8",
+    )
+
+    proc = _run_cli(str(handoff), "--repo", str(repo), "--json")
+    assert proc.returncode == 1
+    data = json.loads(proc.stdout)
+    assert data["verdict"] == "DRIFTED"
+    assert data["checks"]["deleted_files"] == []
+    assert any("invalid or outside repo" in r for r in data["reasons"])
+    assert not any("deleted:" in r for r in data["reasons"])

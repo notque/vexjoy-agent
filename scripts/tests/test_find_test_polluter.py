@@ -41,7 +41,7 @@ def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
 
 def test_linear_mode_finds_polluter(tmp_path: Path) -> None:
     files = _make_suite(tmp_path, count=4, polluter_index=2)
-    cmd = f"{sys.executable} -m pytest -q -o addopts="
+    cmd = f'"{sys.executable}" -m pytest -q -o addopts='
 
     proc = _run_cli(
         "--target",
@@ -64,7 +64,7 @@ def test_linear_mode_finds_polluter(tmp_path: Path) -> None:
 
 def test_bisect_mode_finds_polluter_in_8_file_suite_in_log_n_runs(tmp_path: Path) -> None:
     files = _make_suite(tmp_path, count=8, polluter_index=5)
-    cmd = f"{sys.executable} -m pytest -q -o addopts="
+    cmd = f'"{sys.executable}" -m pytest -q -o addopts='
 
     proc = _run_cli(
         "--target",
@@ -89,7 +89,7 @@ def test_bisect_mode_finds_polluter_in_8_file_suite_in_log_n_runs(tmp_path: Path
 
 def test_clean_suite_exits_0(tmp_path: Path) -> None:
     files = _make_suite(tmp_path, count=4, polluter_index=None)
-    cmd = f"{sys.executable} -m pytest -q -o addopts="
+    cmd = f'"{sys.executable}" -m pytest -q -o addopts='
 
     proc = _run_cli(
         "--target",
@@ -114,7 +114,7 @@ def test_preexisting_target_exits_2_without_deleting(tmp_path: Path) -> None:
     files = _make_suite(tmp_path, count=2, polluter_index=None)
     preexisting = tmp_path / "leaked.tmp"
     preexisting.write_text("already here\n", encoding="utf-8")
-    cmd = f"{sys.executable} -m pytest -q -o addopts="
+    cmd = f'"{sys.executable}" -m pytest -q -o addopts='
 
     proc = _run_cli(
         "--target",
@@ -132,7 +132,7 @@ def test_preexisting_target_exits_2_without_deleting(tmp_path: Path) -> None:
 
 def test_glob_discovery_and_json_schema(tmp_path: Path) -> None:
     _make_suite(tmp_path, count=4, polluter_index=1)
-    cmd = f"{sys.executable} -m pytest -q -o addopts="
+    cmd = f'"{sys.executable}" -m pytest -q -o addopts='
 
     proc = _run_cli(
         "--target",
@@ -151,3 +151,83 @@ def test_glob_discovery_and_json_schema(tmp_path: Path) -> None:
     assert set(data.keys()) == {"status", "mode", "target", "cwd", "cmd", "total_files", "runs", "polluter", "history"}
     assert data["total_files"] == 4
     assert data["polluter"] == "test_case_01.py"
+
+
+def test_bisect_unresolved_multi_test_interaction_exits_1(tmp_path: Path) -> None:
+    (tmp_path / "test_step_00.py").write_text(
+        "import os\ndef test_stage():\n    os.environ['VEX_POLLUTE_STAGE'] = '1'\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "test_step_01.py").write_text(
+        "import os\nfrom pathlib import Path\n"
+        "def test_trigger():\n"
+        "    if os.environ.get('VEX_POLLUTE_STAGE') == '1':\n"
+        "        Path('leaked.tmp').write_text('combo\\n', encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    cmd = f'"{sys.executable}" -m pytest -q -o addopts='
+
+    proc_json = _run_cli(
+        "--target",
+        "leaked.tmp",
+        "--cmd",
+        cmd,
+        "--mode",
+        "bisect",
+        "--cwd",
+        str(tmp_path),
+        "--clean-target",
+        "--json",
+        "test_step_00.py",
+        "test_step_01.py",
+    )
+    assert proc_json.returncode == 1, proc_json.stderr
+    data = json.loads(proc_json.stdout)
+    assert data["status"] == "unresolved"
+    assert data["polluter"] is None
+
+    (tmp_path / "leaked.tmp").unlink(missing_ok=True)
+    proc_human = _run_cli(
+        "--target",
+        "leaked.tmp",
+        "--cmd",
+        cmd,
+        "--mode",
+        "bisect",
+        "--cwd",
+        str(tmp_path),
+        "--clean-target",
+        "test_step_00.py",
+        "test_step_01.py",
+    )
+    assert proc_human.returncode == 1, proc_human.stderr
+    assert "unresolved" in proc_human.stdout
+    assert "--clean-target" in proc_human.stdout
+
+
+def test_dangling_symlink_detected_as_pollution(tmp_path: Path) -> None:
+    (tmp_path / "test_ok.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    (tmp_path / "test_link.py").write_text(
+        "import os\ndef test_leak_link():\n    os.symlink('nonexistent_target', 'leaked.link')\n",
+        encoding="utf-8",
+    )
+    cmd = f'"{sys.executable}" -m pytest -q -o addopts='
+
+    proc = _run_cli(
+        "--target",
+        "leaked.link",
+        "--cmd",
+        cmd,
+        "--mode",
+        "bisect",
+        "--cwd",
+        str(tmp_path),
+        "--clean-target",
+        "--json",
+        "test_ok.py",
+        "test_link.py",
+    )
+    assert proc.returncode == 1, proc.stderr
+    data = json.loads(proc.stdout)
+    assert data["status"] == "polluted"
+    assert data["polluter"] == "test_link.py"

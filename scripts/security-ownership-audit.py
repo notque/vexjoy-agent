@@ -77,7 +77,11 @@ def _compile_codeowners_pattern(pattern: str) -> re.Pattern[str]:
     if dir_only:
         raw = raw[:-1]
 
-    has_slash = "/" in raw
+    direct_children_only = not dir_only and raw.endswith("/*")
+    if direct_children_only:
+        raw = raw[:-2]
+
+    has_slash = "/" in raw or direct_children_only
 
     # Convert glob tokens to regex pieces.
     parts: list[str] = []
@@ -105,8 +109,8 @@ def _compile_codeowners_pattern(pattern: str) -> re.Pattern[str]:
 
     body = "".join(parts)
 
-    if raw == "*":
-        return re.compile(r"^.*$")
+    if raw == "*" and not direct_children_only:
+        return re.compile(r"^[^/]+$" if anchored else r"^.*$")
 
     if anchored or has_slash:
         prefix = "^"
@@ -115,6 +119,8 @@ def _compile_codeowners_pattern(pattern: str) -> re.Pattern[str]:
 
     if dir_only:
         suffix = "/.*$"
+    elif direct_children_only:
+        suffix = "/[^/]+$"
     else:
         suffix = "(?:/.*)?$"
 
@@ -240,6 +246,8 @@ def collect_ownership(
 
     cmd = [
         "git",
+        "-c",
+        "core.quotepath=false",
         "-C",
         str(repo),
         "log",

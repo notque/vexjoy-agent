@@ -189,3 +189,20 @@ def test_invalid_base_ref_exits_2(tmp_path: Path) -> None:
     proc = _run_cli("--repo", str(repo), "--base", "--evil-flag")
     assert proc.returncode == 2
     assert "error:" in proc.stderr
+
+
+def test_locked_worktree_classified_keep_locked(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    wt_dir = tmp_path / "wt-locked"
+    _git(repo, "worktree", "add", "-b", "feat/locked", str(wt_dir), "main")
+    _git(repo, "worktree", "lock", str(wt_dir))
+
+    proc = _run_cli("--repo", str(repo), "--base", "main", "--json")
+    assert proc.returncode == 0, proc.stderr
+    data = json.loads(proc.stdout)
+
+    by_path = {Path(w["path"]).resolve(): w for w in data["worktrees"]}
+    rec = by_path[wt_dir.resolve()]
+    assert rec["locked"] is True
+    assert rec["merged_into_base"] is True
+    assert rec["recommendation"] == "keep-locked"

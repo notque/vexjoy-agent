@@ -185,7 +185,11 @@ _GHA_TOP_PERMISSIONS_RE = re.compile(r"^permissions\s*:")
 _GHA_TOP_ON_INLINE_RE = re.compile(r"^on\s*:\s*(.+)$")
 _GHA_TOP_ON_HEADER_RE = re.compile(r"^on\s*:\s*(?:#.*)?$")
 _GHA_PR_TARGET_KEY_RE = re.compile(r"^\s*(?:-\s*)?pull_request_target(?:\s*:|\s*$|\s+#)")
-_GHA_CHECKOUT_REF_RE = re.compile(r"^\s*ref\s*:.*\bgithub\.event\.pull_request\.head\.(?:sha|ref)\b")
+_GHA_CHECKOUT_REF_RE = re.compile(
+    r"^\s*ref\s*:.*(?:\bgithub\.event\.pull_request\.head\.(?:sha|ref)\b"
+    r"|\bgithub\.head_ref\b"
+    r"|refs/pull/\$\{\{[^}]*\}\}/(?:head|merge))"
+)
 _GHA_RUN_KEY_RE = re.compile(r"^(\s*(?:-\s*)?)run\s*:\s*(.*)$")
 _GHA_BLOCK_SCALAR_RE = re.compile(r"^[|>][+-]?\d*(?:\s+#.*)?$")
 _GHA_UNTRUSTED_EXPR_RE = re.compile(
