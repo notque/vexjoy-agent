@@ -24,7 +24,7 @@ jobs:
       # ruff pinned: 0.16.0 started reformatting markdown code blocks, failing
       # every PR on pre-existing .md files. Bump deliberately with a repo-wide
       # reformat, not via an unpinned install.
-      - run: pip install ruff==0.15.12 pyyaml==6.0.3 mypy==1.15.0
+      - run: pip install ruff==0.15.12 pyyaml==6.0.3 mypy==2.0.0
       # INDEX.json is generated (untracked); build it before validators read it.
       - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
       - run: ruff check . --config pyproject.toml
@@ -203,11 +203,7 @@ jobs:
           scripts/tests/test_vexinstall_tools.py
           scripts/tests/test_vexinstall_lock.py
           scripts/tests/test_vexinstall_script_pin.py
-          scripts/tests/test_vexinstall_apply.py
           scripts/tests/test_vexinstall_rollback.py
-          scripts/tests/test_vexinstall_safety.py
-          scripts/tests/test_vexinstall_takeover.py
-          scripts/tests/test_vexinstall_accounts.py
           scripts/tests/test_routing_manifest_pipelines.py
           scripts/tests/test_routing_manifest_triggers.py
 

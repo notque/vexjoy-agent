@@ -84,7 +84,10 @@ def _extract_post_merge_hook() -> str:
     return _extract_git_hook("post-merge")
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
+needs_bash = pytest.mark.skipif(os.name == "nt" or shutil.which("bash") is None, reason="POSIX bash required")
+
+
+@needs_bash
 @pytest.mark.parametrize("name", ["post-merge", "pre-commit"])
 def test_generated_git_hooks_are_valid_bash(tmp_path, name):
     body = _extract_git_hook(name)
@@ -108,7 +111,6 @@ _LEGACY_HOOK = (
 )
 # Passes install.sh's version probe (`python -c ...`); fails every `-m vexinstall` call.
 _PROBE_ONLY_PYTHON = '#!/bin/sh\n[ "$1" = -c ] && exit 0\nexit 1\n'
-needs_bash = pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
 
 
 def _install_world(tmp_path: Path, python: str = _PROBE_ONLY_PYTHON) -> tuple[Path, Path, dict[str, str]]:
@@ -365,7 +367,7 @@ def _run_post_merge(hook: Path, tmp_path: Path) -> tuple[int, list[str]]:
     return r.returncode, log.read_text().splitlines() if log.exists() else []
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
+@needs_bash
 def test_post_merge_calls_only_vexinstall_sync_all(tmp_path):
     hook, _ = _post_merge_world(tmp_path)
     rc, calls = _run_post_merge(hook, tmp_path)
@@ -374,7 +376,7 @@ def test_post_merge_calls_only_vexinstall_sync_all(tmp_path):
     assert calls == [f"vexinstall sync --target all --source-root {repo}"], calls
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
+@needs_bash
 def test_post_merge_engine_failure_still_exits_zero(tmp_path):
     hook, _ = _post_merge_world(tmp_path, fail=True)
     rc, calls = _run_post_merge(hook, tmp_path)
@@ -382,6 +384,7 @@ def test_post_merge_engine_failure_still_exits_zero(tmp_path):
     assert len(calls) == 1 and calls[0].startswith("vexinstall sync --target all"), calls
 
 
+@needs_bash
 @pytest.mark.skipif(shutil.which("git") is None, reason="git not available")
 @pytest.mark.parametrize(("checker_rc", "hook_rc"), [(0, 0), (1, 1), (2, 0)])
 def test_pre_commit_hook_blocks_only_on_leak(tmp_path, checker_rc, hook_rc):
