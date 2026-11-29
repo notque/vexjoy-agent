@@ -80,27 +80,21 @@ The check string is case-insensitive `copilot`: the bot appears as `Copilot` in 
 
 ## 6. Wait with a deadline
 
+Use `scripts/pr-wait.py` to monitor CI checks and reviews over REST with a 2-poll stability guard (no ad-hoc `sleep 30` loop):
+
 ```bash
-SHA=$(git rev-parse HEAD)
-COPILOT=1; [ "$HOST" = "github.com" ] || COPILOT=0
-checks_done() {
-  out=$(gh pr checks "$PR" --json bucket 2>/dev/null)
-  python3 -c 'import json, sys; c = json.loads(sys.argv[1] or "[]"); sys.exit(0 if c and all(x["bucket"] != "pending" for x in c) else 1)' "$out"
-}
-copilot_done() {
-  [ "$COPILOT" = 0 ] && return 0
-  gh api --paginate "repos/$REPO/pulls/$NUM/reviews" --jq ".[] | select(.commit_id==\"$SHA\") | .user.login" 2>/dev/null | grep -qi copilot
-}
-sleep 60                                     # grace period: checks register after the push
-deadline=$((SECONDS + 1800))
-until checks_done && copilot_done; do
-  if [ "$SECONDS" -ge "$deadline" ]; then echo "TIMEOUT after 30 min"; break; fi
-  sleep 30
-done
-gh pr checks "$PR" --json name,bucket
+PR_NUM="$PR"
+python3 scripts/pr-wait.py --pr "$PR_NUM" --interval 30 --timeout 1800
+WAIT_RC=$?
 ```
 
-`checks_done` needs at least one check, so "no checks reported" right after a push keeps waiting. Run the block in the background. On `TIMEOUT`, report the pending checks and the Copilot state to the owner; do not re-push.
+Run the watcher in the background. Exit codes:
+- `0`: checks are stable green and no blockers remain (or PR merged).
+- `1`: action needed (failed check, changes requested, review or Copilot comment, merge conflict, base file overlap, or closed unmerged).
+- `2`: usage error or another watcher holds the per-PR lock.
+- `3`: timeout after 30 minutes; report pending checks and Copilot state to the owner without re-pushing.
+
+When `HOST` is `github.com`, also verify Copilot posted a review on the current head before declaring the round complete (`gh api "repos/$REPO/pulls/$NUM/reviews"`).
 
 ## 7. Results
 

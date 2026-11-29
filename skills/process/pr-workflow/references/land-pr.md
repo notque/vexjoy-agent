@@ -63,7 +63,16 @@ git rebase "temp/land-pr-$prnum"
 
 Resolve conflicts only when the resolution is obvious from the diff; otherwise `git rebase --abort` and ask the user.
 
+After rebasing, verify commit integrity with `git range-diff <old-base>..<old-head> <new-base>..<new-head>`.
+
 **Gate**: Rebase completes; PR branch now sits on the current base tip.
+
+### Aging-PR modernize check and takeover rules
+
+Apply these checks when landing an aging PR or taking over a PR on a replacement branch:
+
+- **Pre-rebase conceptual audit:** Before rebasing an aging PR, inspect base commits since divergence (`git log --oneline <merge-base>..<base>`) for conceptual conflicts: already solved in base, shifted boundaries, dual ownership, or a reverted fix. Choose a disposition before pushing: `MODERNIZE`, `REWORK`, or `CLOSE`. Never close a PR without owner approval.
+- **Replacement-branch takeover:** When taking over another contributor's or agent's PR on a new branch, preserve human `Co-Authored-By:` trailers across squashes (distinct from this repo's ban on AI/Claude attribution trailers), do not defend prior agent code, and recheck the source PR for upstream updates before publishing.
 
 ### Step 4: FIX, Test, Changelog Credit
 
@@ -179,4 +188,4 @@ Solution: Ask the contributor to enable "Allow edits by maintainers", or post th
 
 ### Error: Merge blocked by required checks
 Cause: CI has not finished or failed on the rebased head.
-Solution: Wait for CI (see `ci-check.md`); if checks fail, fix from Step 4 — leave the PR open, never close it.
+Solution: Wait for CI with `python3 scripts/pr-wait.py --pr "$PR"` (or `gh pr checks --watch`); if checks fail, fix from Step 4 and leave the PR open, never close it.

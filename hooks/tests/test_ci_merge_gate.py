@@ -56,12 +56,16 @@ def test_registered_timeout_exceeds_worst_subprocess_path():
     assert registrations[0]["timeout"] > worst_path_s
 
 
-def _install_fake_gh(tmp_dir: str, checks_json: str) -> str:
+def _install_fake_gh(
+    tmp_dir: str,
+    checks_json: str,
+    merge_state_json: str | None = '{"mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE"}',
+) -> str:
     """Write a fake `gh` onto a bin dir and return that dir for PATH injection.
 
     The fake handles the two subcommands the hook invokes:
       * `gh pr checks <n> ...` -> prints ``checks_json`` (deterministic CI state)
-      * `gh pr view ...`       -> prints a PR number (current-branch fallback)
+      * `gh pr view ...`       -> prints PR number or mergeStateStatus JSON
     Any other invocation exits non-zero so unexpected calls surface loudly.
     """
     bin_dir = os.path.join(tmp_dir, "bin")
@@ -76,6 +80,7 @@ def _install_fake_gh(tmp_dir: str, checks_json: str) -> str:
         "import sys\n"
         "args = sys.argv[1:]\n"
         f"CHECKS = {checks_json!r}\n"
+        f"MERGE_STATE = {merge_state_json!r}\n"
         "if args[:2] == ['pr', 'checks']:\n"
         "    # Contract: gh pr checks <PR> --json name,state,bucket\n"
         "    if len(args) < 3 or not args[2].lstrip('#').isdigit():\n"
@@ -87,10 +92,16 @@ def _install_fake_gh(tmp_dir: str, checks_json: str) -> str:
         "    print(CHECKS)\n"
         "    sys.exit(0)\n"
         "if args[:2] == ['pr', 'view']:\n"
-        "    # Contract: gh pr view --json number --jq .number (no PR number)\n"
+        "    # Contract: gh pr view [--json number --jq .number | <PR> --json mergeStateStatus,mergeable]\n"
         "    if '--json' not in args:\n"
         "        sys.stderr.write('fake gh: pr view missing --json: %r\\n' % (args,))\n"
         "        sys.exit(2)\n"
+        "    if any('mergeStateStatus' in a for a in args):\n"
+        "        if MERGE_STATE is None:\n"
+        "            sys.stderr.write('fake gh: simulated pr view failure\\n')\n"
+        "            sys.exit(1)\n"
+        "        print(MERGE_STATE)\n"
+        "        sys.exit(0)\n"
         "    print('55')\n"
         "    sys.exit(0)\n"
         "sys.stderr.write('fake gh: unexpected args %r\\n' % (args,))\n"
@@ -107,6 +118,7 @@ def run_hook(
     env_overrides: dict | None = None,
     *,
     gh_checks_json: str = _FAKE_GH_CHECKS_PASS,
+    gh_merge_state_json: str | None = '{"mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE"}',
     tmp_path=None,
 ) -> subprocess.CompletedProcess:
     """Run the hook with a synthetic PreToolUse event and a stubbed `gh`.
@@ -123,7 +135,7 @@ def run_hook(
     if env_overrides:
         env.update(env_overrides)
     if tmp_path is not None:
-        bin_dir = _install_fake_gh(str(tmp_path), gh_checks_json)
+        bin_dir = _install_fake_gh(str(tmp_path), gh_checks_json, gh_merge_state_json)
         env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
     return subprocess.run(
         [sys.executable, HOOK],
@@ -616,3 +628,46 @@ class TestTrackAMergeGateRegressions:
         r = run_hook("gh pr merge 77 --squash", gh_checks_json=skipped, tmp_path=tmp_path)
         assert r.returncode == 0
         assert _last_decision(r.stdout) is None
+
+
+class TestMergeStateGate:
+    """Pre-merge mergeStateStatus / mergeable checks after CI passes."""
+
+    def test_dirty_merge_state_denies(self, tmp_path):
+        dirty = '{"mergeStateStatus": "DIRTY", "mergeable": "CONFLICTING"}'
+        r = run_hook("gh pr merge 55 --squash", gh_merge_state_json=dirty, tmp_path=tmp_path)
+        assert r.returncode == 0
+        out = json.loads(r.stdout.strip().split("\n")[-1])
+        assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
+        reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+        assert "conflict" in reason.lower()
+        assert "#55" in reason
+
+    def test_conflicting_mergeable_denies_even_without_dirty_status(self, tmp_path):
+        conflicting = '{"mergeStateStatus": "UNKNOWN", "mergeable": "CONFLICTING"}'
+        r = run_hook("gh pr merge 55 --squash", gh_merge_state_json=conflicting, tmp_path=tmp_path)
+        assert r.returncode == 0
+        assert _last_decision(r.stdout) == "deny"
+
+    def test_clean_merge_state_allows(self, tmp_path):
+        clean = '{"mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE"}'
+        r = run_hook("gh pr merge 55 --squash", gh_merge_state_json=clean, tmp_path=tmp_path)
+        assert r.returncode == 0
+        assert _last_decision(r.stdout) is None
+        assert r.stdout == ""
+        assert "Merge allowed" in r.stderr
+
+    def test_behind_merge_state_warns_without_blocking(self, tmp_path):
+        behind = '{"mergeStateStatus": "BEHIND", "mergeable": "MERGEABLE"}'
+        r = run_hook("gh pr merge 55 --squash", gh_merge_state_json=behind, tmp_path=tmp_path)
+        assert r.returncode == 0
+        assert _last_decision(r.stdout) is None
+        assert r.stdout == ""
+        assert "BEHIND" in r.stderr
+        assert "Merge allowed" in r.stderr
+
+    def test_unreadable_merge_state_degrades_gracefully(self, tmp_path):
+        r = run_hook("gh pr merge 55 --squash", gh_merge_state_json=None, tmp_path=tmp_path)
+        assert r.returncode == 0
+        assert _last_decision(r.stdout) is None
+        assert "Merge allowed" in r.stderr
