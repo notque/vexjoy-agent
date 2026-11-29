@@ -208,6 +208,10 @@ blank line, before any `Claude-Session:` trailer. The
 `pretool-commit-verification-gate` hook checks this in observe mode by default.
 To find unverified commits: `git log --grep='^Verified-By: none'`.
 
+### Worktree Inventory
+
+Before removing branches or worktrees in cleanup mode, run `python3 ~/.claude/scripts/worktree-inventory.py` for a read-only classification of dirty, unpushed, merged, and missing worktrees.
+
 ### Authorization Tiers
 
 Every PR task carries a tier. Act up to the last tier granted, then stop.

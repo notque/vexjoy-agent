@@ -125,6 +125,8 @@ uniqueness ratio. Focus on most recent 50 commits if the branch has hundreds.
 
 **Step 4: Check working tree.** Run `git status --short`, check for orphaned
 worktrees (`git worktree list --porcelain | grep "prunable"`), and locate plan files.
+When a test run leaves unexpected files or mutates shared state, isolate the
+offending file with `python3 ~/.claude/scripts/find-test-polluter.py --target <path> <test-files...>`.
 
 **GATE**: Git history available, branch identified. Proceed to DETECT.
 

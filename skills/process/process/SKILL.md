@@ -95,7 +95,7 @@ Gate: every process has a copy-paste command; every pending step is ordered.
 
 ### Pickup (starting on existing work)
 
-1. Read the handoff and repository instructions.
+1. Read the handoff and repository instructions. Run `python3 ~/.claude/scripts/handoff-staleness.py <handoff.md>` to check branch, commit, file, and age drift before trusting saved state.
 2. Confirm branch, local commits, worktree path (`git status -sb`).
 3. Check CI/PR (`gh pr view --comments`).
 4. Check live processes from the handoff. Attach or tail logs.
