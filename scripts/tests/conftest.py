@@ -4,16 +4,12 @@ Pytest configuration and shared fixtures.
 Provides:
 - Jev state isolation (autouse): every test gets its own JEV_STATE_DIR so
   no test reads or writes the real ~/.claude/state breaker/cache files.
-- Live-key isolation (autouse): gateway keys and transport switches are cleared
-  so no test calls a live service because the shell had a key set.
 - Path fixtures for the fixtures directory
 - Content fixtures for sample good/bad files
 - Expected output fixtures for golden file testing
 """
 
 import json
-import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -56,29 +52,6 @@ def _isolate_jev_state(tmp_path, monkeypatch):
             _jrc._cache_conn_path = None
     except Exception:
         pass  # Module may not be importable in every test context
-
-
-# Live-service credentials and transport switches. A developer shell often has
-# these set; any of them turns an offline test into a live call. Tests that need
-# a key set it with monkeypatch.setenv, which runs after this fixture.
-_LIVE_KEY_ENV = (
-    "AI_GATEWAY_API_KEY",
-    "TYPESAFE_API_KEY",
-    "JEV_TRANSPORT",
-    "JEV_KEY_ONLY",
-    "TEXT_MODEL_API_KEY",
-    "ANTHROPIC_API_KEY",
-    "JEV_ALT_MODEL_API_KEY",
-    "JEV_ALT_MODEL_BACKEND",
-    "JEV_MAX_RUN_TOKENS",  # an opt-in cap in the shell would refuse calls once the suite's run total grew
-)
-
-
-@pytest.fixture(autouse=True)
-def _no_live_keys(monkeypatch):
-    """Clear live gateway keys so every test runs the same with or without them."""
-    for var in _LIVE_KEY_ENV:
-        monkeypatch.delenv(var, raising=False)
 
 
 @pytest.fixture
@@ -201,18 +174,3 @@ def voice_b_profile() -> dict:
             "uses_second_person": True,
         },
     }
-
-
-@pytest.fixture(autouse=True)
-def _isolate_installed_index(tmp_path, monkeypatch):
-    """Pin routing readers to their repo/fixture index (installer spec 7.2).
-
-    ``VEXJOY_INDEX_DIR`` set to an absent dir makes ``resolve_index`` skip the
-    real ``~/.claude/vexjoy/index`` and fall back to the tracked + legacy local
-    index each test supplies. Tests of the resolver override this. Also sets
-    ``VEXJOY_NO_GIT_HOOKS`` so install.sh runs never touch the real
-    checkout's ``.git/hooks``.
-    """
-    monkeypatch.setenv("VEXJOY_NO_GIT_HOOKS", "1")
-    monkeypatch.setenv("VEXJOY_INDEX_DIR", str(tmp_path / "no-installed-index"))
-    monkeypatch.delenv("VEXJOY_INDEX_TARGET", raising=False)

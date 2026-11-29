@@ -12,12 +12,24 @@
 
 set -euo pipefail
 
+usage() {
+    cat << 'EOF'
+Usage: bash scripts/worktree-cleanup.sh [options]
+
+  --dry-run    report only, no deletions
+  --force      delete zombie branches without prompts
+  -h, --help   show this help message and exit
+EOF
+}
+
 DRY_RUN=0
 FORCE=0
 for arg in "$@"; do
     case "$arg" in
         --dry-run) DRY_RUN=1 ;;
         --force)   FORCE=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *)         echo "Unknown option: $arg" >&2; usage >&2; exit 2 ;;
     esac
 done
 

@@ -2,7 +2,7 @@
 """
 Rules Compiler — deduplicate, categorize, and score extracted programming rules.
 
-Caller: skills/workflow/references/github-profile-rules.md (Phases 4-6)
+Caller: skills/process/workflow/references/github-profile-rules.md (Phases 4-6)
 Purpose: Deterministic processing of raw pattern data into confidence-scored,
          categorized rules. Produces both CLAUDE.md-compatible markdown and
          structured JSON output.
@@ -18,7 +18,6 @@ Exit codes: 0 = success, 1 = error.
 
 import argparse
 import json
-import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -42,9 +41,19 @@ CONFIDENCE_THRESHOLDS = {
 }
 
 
+def _load_json_safe(path: Path) -> object | None:
+    """Read and parse a UTF-8 JSON file, returning None on I/O or decode error."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        print(f"WARNING: Could not read '{path}': {exc}", file=sys.stderr)
+        return None
+
+
 def load_input_data(input_dir: str) -> dict:
     """Load all JSON and markdown data files from input directory."""
-    data = {
+    data: dict = {
         "repos": None,
         "file_samples": [],
         "pr_reviews": None,
@@ -52,36 +61,42 @@ def load_input_data(input_dir: str) -> dict:
     }
 
     input_path = Path(input_dir)
-    if not input_path.exists():
+    if not input_path.is_dir():
         print(f"ERROR: Input directory '{input_dir}' not found.", file=sys.stderr)
         return data
 
     # Load repos.json
     repos_file = input_path / "repos.json"
     if repos_file.exists():
-        with open(repos_file) as f:
-            data["repos"] = json.load(f)
+        loaded = _load_json_safe(repos_file)
+        if isinstance(loaded, dict):
+            data["repos"] = loaded
 
     # Load file sample JSONs
-    for json_file in input_path.glob("files-*.json"):
-        with open(json_file) as f:
-            data["file_samples"].append(json.load(f))
+    for json_file in sorted(input_path.glob("files-*.json")):
+        loaded = _load_json_safe(json_file)
+        if isinstance(loaded, dict):
+            data["file_samples"].append(loaded)
 
     # Load PR reviews
     reviews_file = input_path / "pr-reviews.json"
     if reviews_file.exists():
-        with open(reviews_file) as f:
-            data["pr_reviews"] = json.load(f)
+        loaded = _load_json_safe(reviews_file)
+        if isinstance(loaded, dict):
+            data["pr_reviews"] = loaded
 
     # Load research markdown files
-    for md_file in input_path.glob("research-*.md"):
-        with open(md_file) as f:
-            data["research_files"].append(
-                {
-                    "name": md_file.stem,
-                    "content": f.read(),
-                }
-            )
+    for md_file in sorted(input_path.glob("research-*.md")):
+        try:
+            with open(md_file, encoding="utf-8") as f:
+                data["research_files"].append(
+                    {
+                        "name": md_file.stem,
+                        "content": f.read(),
+                    }
+                )
+        except (OSError, UnicodeDecodeError) as exc:
+            print(f"WARNING: Could not read '{md_file}': {exc}", file=sys.stderr)
 
     return data
 
@@ -192,7 +207,10 @@ def validate_rules(rules: list[dict]) -> list[dict]:
             ("semicolons", "no semicolons"),
         ]
         for t1, t2 in opposites:
-            has_t1 = any(t1 in t for t in texts)
+            if t1 in t2:
+                has_t1 = any(t1 in t.replace(t2, "") for t in texts)
+            else:
+                has_t1 = any(t1 in t for t in texts)
             has_t2 = any(t2 in t for t in texts)
             if has_t1 and has_t2:
                 issues.append(
@@ -309,6 +327,11 @@ def cmd_compile(args: argparse.Namespace) -> int:
     input_dir = args.input_dir
     output = args.output
 
+    input_path = Path(input_dir)
+    if not input_path.is_dir():
+        print(f"ERROR: Input directory '{input_dir}' not found.", file=sys.stderr)
+        return 1
+
     data = load_input_data(input_dir)
 
     # Build a skeleton structure for rules
@@ -317,22 +340,38 @@ def cmd_compile(args: argparse.Namespace) -> int:
     rules: list[dict] = []
 
     # Check if compiled rules already exist (from LLM phase)
-    compiled_path = Path(input_dir) / "patterns.json"
+    compiled_path = input_path / "patterns.json"
     if compiled_path.exists():
-        with open(compiled_path) as f:
-            raw_rules = json.load(f)
-            if isinstance(raw_rules, list):
-                rules = raw_rules
-            elif isinstance(raw_rules, dict) and "rules" in raw_rules:
-                rules = raw_rules["rules"]
+        try:
+            with open(compiled_path, encoding="utf-8") as f:
+                raw_rules = json.load(f)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            print(f"ERROR: Failed to read '{compiled_path}': {exc}", file=sys.stderr)
+            return 1
+
+        if isinstance(raw_rules, list):
+            extracted = raw_rules
+        elif isinstance(raw_rules, dict) and isinstance(raw_rules.get("rules"), list):
+            extracted = raw_rules["rules"]
+        else:
+            print(f"ERROR: Invalid rules structure in '{compiled_path}'.", file=sys.stderr)
+            return 1
+
+        if not all(isinstance(r, dict) for r in extracted):
+            print(f"ERROR: Every rule in '{compiled_path}' must be a JSON object.", file=sys.stderr)
+            return 1
+        rules = extracted
 
     # Deduplicate
     rules = deduplicate_rules(rules)
 
     # Ensure confidence scores
     for rule in rules:
-        repos_count = len(rule.get("repos_observed", []))
+        repos_observed = rule.get("repos_observed", [])
+        repos_count = len(repos_observed) if isinstance(repos_observed, list) else 0
         review_signals = rule.get("review_signals", 0)
+        if not isinstance(review_signals, int) or isinstance(review_signals, bool):
+            review_signals = 0
         if "confidence" not in rule:
             rule["confidence"] = compute_confidence(repos_count, review_signals)
         if "score" not in rule:
@@ -342,16 +381,16 @@ def cmd_compile(args: argparse.Namespace) -> int:
     rules.sort(key=lambda r: r.get("score", 0), reverse=True)
 
     # Build metadata
+    repos_data = data["repos"] if isinstance(data["repos"], dict) else {}
+    reviews_data = data["pr_reviews"] if isinstance(data["pr_reviews"], dict) else {}
     metadata = {
-        "repos_analyzed": (data["repos"].get("repos_fetched", 0) if data["repos"] else 0),
-        "files_sampled": sum(fs.get("files_sampled", 0) for fs in data["file_samples"]),
-        "reviews_mined": (data["pr_reviews"].get("reviews_fetched", 0) if data["pr_reviews"] else 0),
+        "repos_analyzed": repos_data.get("repos_fetched", 0),
+        "files_sampled": sum(fs.get("files_sampled", 0) for fs in data["file_samples"] if isinstance(fs, dict)),
+        "reviews_mined": reviews_data.get("reviews_fetched", 0),
     }
 
     # Determine username
-    username = "unknown"
-    if data["repos"]:
-        username = data["repos"].get("username", "unknown")
+    username = repos_data.get("username", "unknown")
 
     output_data = {
         "username": username,
@@ -363,9 +402,13 @@ def cmd_compile(args: argparse.Namespace) -> int:
 
     # Write output
     if output:
-        Path(output).parent.mkdir(parents=True, exist_ok=True)
-        with open(output, "w") as f:
-            json.dump(output_data, f, indent=2)
+        try:
+            Path(output).parent.mkdir(parents=True, exist_ok=True)
+            with open(output, "w", encoding="utf-8") as f:
+                json.dump(output_data, f, indent=2)
+        except OSError as exc:
+            print(f"ERROR: Failed to write '{output}': {exc}", file=sys.stderr)
+            return 1
         print(f"Compiled {len(rules)} rules to {output}", file=sys.stderr)
 
     print(json.dumps(output_data, indent=2))
@@ -387,10 +430,24 @@ def cmd_validate(args: argparse.Namespace) -> int:
         print(f"ERROR: No compiled rules found in '{input_dir}'.", file=sys.stderr)
         return 1
 
-    with open(compiled_path) as f:
-        data = json.load(f)
+    try:
+        with open(compiled_path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        print(f"ERROR: Failed to read '{compiled_path}': {exc}", file=sys.stderr)
+        return 1
 
-    rules = data.get("rules", []) if isinstance(data, dict) else data
+    if isinstance(data, dict):
+        rules = data.get("rules", [])
+    elif isinstance(data, list):
+        rules = data
+    else:
+        print(f"ERROR: Expected JSON object or array in '{compiled_path}'.", file=sys.stderr)
+        return 1
+
+    if not isinstance(rules, list) or not all(isinstance(r, dict) for r in rules):
+        print(f"ERROR: Invalid rules list in '{compiled_path}'.", file=sys.stderr)
+        return 1
 
     # Run validation
     issues = validate_rules(rules)
@@ -403,9 +460,13 @@ def cmd_validate(args: argparse.Namespace) -> int:
     }
 
     if output:
-        Path(output).parent.mkdir(parents=True, exist_ok=True)
-        with open(output, "w") as f:
-            json.dump(result, f, indent=2)
+        try:
+            Path(output).parent.mkdir(parents=True, exist_ok=True)
+            with open(output, "w", encoding="utf-8") as f:
+                json.dump(result, f, indent=2)
+        except OSError as exc:
+            print(f"ERROR: Failed to write '{output}': {exc}", file=sys.stderr)
+            return 1
 
     print(json.dumps(result, indent=2))
 
@@ -423,25 +484,49 @@ def cmd_format(args: argparse.Namespace) -> int:
         print(f"ERROR: Input file '{input_file}' not found.", file=sys.stderr)
         return 1
 
-    with open(input_file) as f:
-        data = json.load(f)
+    try:
+        with open(input_file, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        print(f"ERROR: Failed to read '{input_file}': {exc}", file=sys.stderr)
+        return 1
+
+    if not isinstance(data, dict):
+        print(f"ERROR: Expected JSON object in '{input_file}', got {type(data).__name__}.", file=sys.stderr)
+        return 1
 
     rules = data.get("rules", [])
+    if not isinstance(rules, list) or not all(isinstance(r, dict) for r in rules):
+        print(f"ERROR: Invalid rules list in '{input_file}'.", file=sys.stderr)
+        return 1
+
     username = data.get("username", "unknown")
+    if not isinstance(username, str):
+        username = "unknown"
     metadata = data.get("metadata", {})
+    if not isinstance(metadata, dict):
+        metadata = {}
 
     if output_md:
         md_content = format_rules_markdown(rules, username, metadata)
-        Path(output_md).parent.mkdir(parents=True, exist_ok=True)
-        with open(output_md, "w") as f:
-            f.write(md_content)
+        try:
+            Path(output_md).parent.mkdir(parents=True, exist_ok=True)
+            with open(output_md, "w", encoding="utf-8") as f:
+                f.write(md_content)
+        except OSError as exc:
+            print(f"ERROR: Failed to write '{output_md}': {exc}", file=sys.stderr)
+            return 1
         print(f"Written markdown to {output_md}", file=sys.stderr)
 
     if output_json:
         json_content = format_rules_json(rules, username, metadata)
-        Path(output_json).parent.mkdir(parents=True, exist_ok=True)
-        with open(output_json, "w") as f:
-            f.write(json_content)
+        try:
+            Path(output_json).parent.mkdir(parents=True, exist_ok=True)
+            with open(output_json, "w", encoding="utf-8") as f:
+                f.write(json_content)
+        except OSError as exc:
+            print(f"ERROR: Failed to write '{output_json}': {exc}", file=sys.stderr)
+            return 1
         print(f"Written JSON to {output_json}", file=sys.stderr)
 
     return 0

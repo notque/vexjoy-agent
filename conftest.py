@@ -45,9 +45,9 @@ def isolate_hook_error_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> P
     Tests that drive a hook with empty or malformed stdin make it call
     `hook_utils.hook_error`, which appends to `~/.claude/learning/hook-errors.jsonl`.
     Those synthetic entries then read as production crash streaks in
-    `scripts/validate-hook-health.py`. `hooks/tests/conftest.py` already isolated
-    its own directory; this covers `tests/` and `scripts/tests/` too. The env var
-    carries the redirect into hooks spawned as subprocesses.
+    `scripts/validate-hook-health.py`. Covers `hooks/tests/`, `tests/`, and
+    `scripts/tests/`. The env var carries the redirect into hooks spawned as
+    subprocesses.
     """
     path = tmp_path / "hook-errors.jsonl"
     monkeypatch.setattr(hook_utils, "_DEFAULT_HOOK_ERRORS_PATH", path)
@@ -60,8 +60,8 @@ def isolate_hook_error_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> P
 # - session ids: hooks key /tmp state on CLAUDE_SESSION_ID (pretool-file-backup
 #   writes /tmp/.claude-backups/<sid>/), so an inherited id makes tests write
 #   into the live session's backup dir and collide across parallel runs;
-# - API keys: with a real key, default Jev/text-model helpers make live network
-#   calls from tests that are meant to be offline.
+# - API keys and Jev transport switches: with a real key or switch, default
+#   Jev/text-model helpers make live network calls from offline tests.
 # A test that needs one sets it itself with monkeypatch.setenv.
 _LIVE_ENV_VARS = (
     "CLAUDE_SESSION_ID",
@@ -69,8 +69,13 @@ _LIVE_ENV_VARS = (
     "JEV_AGENT_ID",
     "TYPESAFE_API_KEY",
     "AI_GATEWAY_API_KEY",
+    "JEV_TRANSPORT",
+    "JEV_KEY_ONLY",
     "TEXT_MODEL_API_KEY",
     "ANTHROPIC_API_KEY",
+    "JEV_ALT_MODEL_API_KEY",
+    "JEV_ALT_MODEL_BACKEND",
+    "JEV_MAX_RUN_TOKENS",
     "CLAUDE_AFK_MODE",
     "GH_TOKEN",
     "GITHUB_TOKEN",
@@ -90,11 +95,26 @@ def isolate_live_session_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _assert_db_is_isolated(phase: str) -> None:
     """Fail if the learning DB resolves inside the real ~/.claude tree."""
-    resolved = learning_db_v2.get_db_path().resolve()
+    resolved = (learning_db_v2.get_db_dir() / "learning.db").resolve()
     assert not resolved.is_relative_to(_PRODUCTION_CLAUDE_DIR), (
         f"learning DB resolved to {resolved} at {phase}: tests must never read "
         f"or write anything under {_PRODUCTION_CLAUDE_DIR}"
     )
+
+
+@pytest.fixture(autouse=True)
+def _isolate_installed_index(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin routing readers to their repo/fixture index (installer spec 7.2).
+
+    ``VEXJOY_INDEX_DIR`` set to an absent dir makes ``resolve_index`` skip the
+    real ``~/.claude/vexjoy/index`` and fall back to the tracked + legacy local
+    index each test supplies. Tests of the resolver override this. Also sets
+    ``VEXJOY_NO_GIT_HOOKS`` so install.sh runs never touch the real
+    checkout's ``.git/hooks``.
+    """
+    monkeypatch.setenv("VEXJOY_NO_GIT_HOOKS", "1")
+    monkeypatch.setenv("VEXJOY_INDEX_DIR", str(tmp_path / "no-installed-index"))
+    monkeypatch.delenv("VEXJOY_INDEX_TARGET", raising=False)
 
 
 @pytest.fixture(autouse=True)
