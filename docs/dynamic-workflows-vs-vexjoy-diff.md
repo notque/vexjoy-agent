@@ -1,3 +1,10 @@
+---
+summary: "Comparison of Anthropic native dynamic workflows against VexJoy prose-driven orchestration across determinism, parallelism, resume, schemas, and budgets."
+read_when:
+  - "evaluating workflow runtime tradeoffs against VexJoy pipelines"
+  - "designing orchestration or budget enforcement changes"
+---
+
 # Dynamic Workflows: Native (Anthropic) vs VexJoy Homegrown Orchestration
 
 > Generated 2026-05-28 by a native dynamic workflow (run `wf_a28e3be7-adb`): 7 parallel

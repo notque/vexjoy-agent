@@ -441,7 +441,8 @@ def parse_frontmatter(content: str) -> Optional[dict[str, Any]]:
     yaml = _yaml()
     if yaml is not None:
         try:
-            return yaml.safe_load(frontmatter)
+            loaded = yaml.safe_load(frontmatter)
+            return loaded if isinstance(loaded, dict) else None
         except yaml.YAMLError:
             pass
 
@@ -555,12 +556,15 @@ def _redact_secrets(text: str) -> str:
     """Strip secrets from error and telemetry text via ``secret_redact``."""
     if not text:
         return text
-    try:
-        from secret_redact import redact_text
-    except ImportError:
+    if TYPE_CHECKING:
         from .secret_redact import redact_text
+    else:
+        try:
+            from secret_redact import redact_text
+        except ImportError:
+            from .secret_redact import redact_text
 
-    return redact_text(text)
+    return str(redact_text(text))
 
 
 def _tighten_if_owned(fd: int) -> None:
@@ -797,7 +801,7 @@ def record_governance(
 
         from learning_db_v2 import record_governance_event
 
-        return record_governance_event(
+        recorded = record_governance_event(
             event_type,
             session_id=session_id,
             tool_name=tool_name,
@@ -807,6 +811,7 @@ def record_governance(
             blocked=blocked,
             event_id=event_id,
         )
+        return str(recorded) if recorded is not None else None
     except Exception:
         return None
 
@@ -914,8 +919,9 @@ def get_tool_output(result: object) -> str:
         return result["output"] or ""
     if "stdout" in result:
         return result["stdout"] or ""
-    if isinstance(result.get("text"), str):
-        return result["text"]
+    text_val = result.get("text")
+    if isinstance(text_val, str):
+        return text_val
     if "content" in result:
         return get_tool_output(result["content"])
     return ""
@@ -1107,7 +1113,9 @@ class DiffDedup:
     def _load(self) -> dict:
         try:
             if self.state_file.exists():
-                return json.loads(self.state_file.read_text())
+                loaded = json.loads(self.state_file.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    return loaded
         except (json.JSONDecodeError, OSError, ValueError):
             pass
         return {}
@@ -1141,20 +1149,16 @@ class DiffDedup:
             "cwd": cwd or "",
         }
         try:
-            import tempfile
+            if TYPE_CHECKING:
+                from .atomic_io import atomic_write_text
+            else:
+                try:
+                    from .atomic_io import atomic_write_text
+                except ImportError:
+                    from atomic_io import atomic_write_text
 
             self.state_dir.mkdir(parents=True, exist_ok=True)
-            fd, tmp = tempfile.mkstemp(dir=str(self.state_dir), suffix=".tmp")
-            try:
-                with os.fdopen(fd, "w") as f:
-                    json.dump(state, f)
-                os.replace(tmp, str(self.state_file))
-            except Exception:
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
-                raise
+            atomic_write_text(self.state_file, json.dumps(state))
         except Exception:
             # At worst we double-review on the next event — the existing behavior.
             pass

@@ -1,3 +1,10 @@
+---
+summary: "Layout contract for the vexinstall engine across supported runtimes and verified runtime behaviors."
+read_when:
+  - "modifying scripts/vexinstall/ adapters or install paths"
+  - "diagnosing vexinstall doctor findings"
+---
+
 # Installer layout contract
 
 This page is the layout contract for the `vexinstall` engine (`scripts/vexinstall/`). The engine installs each runtime from this contract, and `vexinstall doctor` checks it.

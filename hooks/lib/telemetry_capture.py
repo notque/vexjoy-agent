@@ -72,7 +72,12 @@ def git_sha_cached(session_id: str = "") -> str | None:
         if state.exists():
             data = json.loads(state.read_text(encoding="utf-8"))
             cached = data.get("git_sha")
-            if cached and data.get("cwd", cur_cwd) == cur_cwd and data.get("head_mtime", head_mtime) == head_mtime:
+            if (
+                isinstance(cached, str)
+                and cached
+                and data.get("cwd", cur_cwd) == cur_cwd
+                and data.get("head_mtime", head_mtime) == head_mtime
+            ):
                 return cached
     except Exception:
         pass  # corrupt cache => recompute

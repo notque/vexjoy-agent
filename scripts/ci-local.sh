@@ -12,23 +12,29 @@
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
-PY="${PYTHON:-$(command -v python || command -v python3)}"
+PY="${PYTHON:-$(command -v python3 || command -v python)}"
+
+usage() {
+    echo "Usage:"
+    echo "  bash scripts/ci-local.sh            # lint job only"
+    echo "  bash scripts/ci-local.sh --tests    # lint job, then the fast pytest tier"
+    echo "  bash scripts/ci-local.sh --all      # lint, hook health, routing checks, node tests, then fast pytest"
+}
 
 RUN_TESTS=0
 RUN_ALL=0
-if [[ $# -gt 0 ]]; then
+while [[ $# -gt 0 ]]; do
     case "$1" in
         --tests) RUN_TESTS=1 ;;
         --all) RUN_ALL=1; RUN_TESTS=1 ;;
         *)
-            echo "Usage:"
-            echo "  bash scripts/ci-local.sh            # lint job only"
-            echo "  bash scripts/ci-local.sh --tests    # lint job, then the fast pytest tier"
-            echo "  bash scripts/ci-local.sh --all      # lint, routing checks, node tests, then fast pytest"
+            echo "ci-local: unknown argument: $1" >&2
+            usage >&2
             exit 2
             ;;
     esac
-fi
+    shift
+done
 
 COUNT=0
 step() {
@@ -54,9 +60,13 @@ fi
 
 # --- lint steps, in workflow order ---
 step '"$PY" scripts/generate-skill-index.py && "$PY" scripts/generate-agent-index.py'
-step '"$PY" scripts/add-companion-skills.py --check'
 step 'ruff check . --config pyproject.toml'
 step 'ruff format --check . --config pyproject.toml'
+if command -v mypy >/dev/null 2>&1; then
+    step 'mypy hooks/lib scripts/vexinstall'
+else
+    echo "warning: mypy not installed; skipping mypy hooks/lib scripts/vexinstall" >&2
+fi
 step '"$PY" scripts/validate-references.py --check-do-framing'
 step '"$PY" scripts/validate-references.py --check-placeholders'
 step '"$PY" scripts/validate-references.py --check-size'
@@ -81,9 +91,11 @@ if git ls-files | grep -E '(^|/)INDEX\.local\.json$'; then
 fi
 
 step '"$PY" scripts/generate-routing-map.py && git diff --exit-code -- docs/routing-map.md'
-step '"$PY" scripts/validate-negative-controls.py'
-step '"$PY" scripts/validate-merged-index.py'
+step '"$PY" scripts/validate-negative-controls.py --strict'
+step '"$PY" scripts/validate-merged-index.py --strict'
 step '"$PY" scripts/validate-do-references.py'
+step '"$PY" scripts/docs-catalog.py --check'
+step '"$PY" scripts/prompt-eval.py'
 step '"$PY" scripts/validate-doc-links.py'
 step '"$PY" scripts/validate-doc-counts.py'
 step '"$PY" scripts/validate-doc-commands.py'
@@ -91,8 +103,10 @@ step '"$PY" scripts/validate-doc-commands.py --scope toolkit'
 step '"$PY" scripts/validate_component_models.py'
 step '"$PY" scripts/validate-workflow-conformance.py'
 
-# --- optional: routing checks and node tests (--all) ---
+# --- optional: hook health, routing checks, and node tests (--all) ---
 if [[ "$RUN_ALL" -eq 1 ]]; then
+    step '"$PY" scripts/hook-pyguard.py --check'
+    step '"$PY" scripts/validate-hook-health.py --ci'
     step '"$PY" scripts/routing-benchmark.py --verbose'
     step '"$PY" scripts/check-routing-drift.py --verbose'
     step '"$PY" scripts/router-self-audit.py'

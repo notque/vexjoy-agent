@@ -19,12 +19,13 @@ Profile-disabled hooks are dropped. Keys other than ``hooks`` are kept.
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import json
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
+from typing import TYPE_CHECKING
 
 from . import settings as settings_mod
 from .common import SETTINGS_BACKUPS_KEEP, utc_ts
@@ -33,6 +34,16 @@ from .profile import Profile, filter_settings_hooks
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 _MODULES: dict[str, ModuleType | None] = {}
+
+if TYPE_CHECKING:
+    from scripts.lib.script_loader import load_script_module
+else:
+    try:
+        from scripts.lib.script_loader import load_script_module
+    except ImportError:
+        if str(_SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(_SCRIPTS_DIR))
+        from lib.script_loader import load_script_module
 
 
 @dataclass
@@ -59,12 +70,11 @@ def _load(filename: str) -> ModuleType | None:
         return _MODULES[filename]
     mod: ModuleType | None = None
     try:
-        spec = importlib.util.spec_from_file_location(
-            "_vexinstall_ext_" + filename[:-3].replace("-", "_"), _SCRIPTS_DIR / filename
+        mod = load_script_module(
+            _SCRIPTS_DIR / filename,
+            "_vexinstall_ext_" + filename[:-3].replace("-", "_"),
+            cache=False,
         )
-        if spec is not None and spec.loader is not None:
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
     except Exception:
         mod = None
     _MODULES[filename] = mod

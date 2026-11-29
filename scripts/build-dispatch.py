@@ -1184,13 +1184,15 @@ _LOCAL_SENSITIVE_BASENAME_RE = re.compile(
 def _sensitive_path_checker():
     """`hook_utils.is_sensitive_path` when importable, else the local list."""
     try:
-        import importlib.util
+        try:
+            from scripts.lib.script_loader import load_script_module
+        except ImportError:
+            _script_dir = str(Path(__file__).resolve().parent)
+            if _script_dir not in sys.path:
+                sys.path.insert(0, _script_dir)
+            from lib.script_loader import load_script_module
 
-        spec = importlib.util.spec_from_file_location(
-            "_bd_hook_utils", INSTALL_ROOT / "hooks" / "lib" / "hook_utils.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
+        module = load_script_module(INSTALL_ROOT / "hooks" / "lib" / "hook_utils.py", "_bd_hook_utils")
         checker = module.is_sensitive_path
         checker("probe")
         return checker
@@ -1492,13 +1494,18 @@ def load_build_subagent_spec_fn():
     spec_path = Path(__file__).resolve().parent / "build-subagent-spec.py"
     if not spec_path.is_file():
         return None
-    import importlib.util
+    try:
+        from scripts.lib.script_loader import load_script_module
+    except ImportError:
+        _script_dir = str(Path(__file__).resolve().parent)
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+        from lib.script_loader import load_script_module
 
-    spec = importlib.util.spec_from_file_location("build_subagent_spec", spec_path)
-    if not spec or not spec.loader:
+    try:
+        mod = load_script_module(spec_path, "build_subagent_spec")
+    except ImportError:
         return None
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
     return getattr(mod, "build_subagent_spec", None)
 
 

@@ -110,7 +110,7 @@ Exit `0` passes. What exit `2` does depends on the event in Claude Code:
 | `Stop`, `SubagentStop` | Blocks stopping, so the model keeps working. |
 | `SessionStart`, `PreCompact` | Blocks nothing. |
 
-A PreToolUse hook can also deny with `permissionDecision: "deny"` in JSON on exit 0; most toolkit gates do. A Stop or SubagentStop hook blocks only with exit 2 or `"decision": "block"`. A PreToolUse-style deny there is ignored, which is why `subagent-completion-guard` never blocks. Blocking hooks must preserve their denial code. `once: true` limits a hook to the first matching event in a session.
+A PreToolUse hook can also deny with `permissionDecision: "deny"` in JSON on exit 0; most toolkit gates do. A Stop or SubagentStop hook blocks only with exit 2 or `"decision": "block"` — a PreToolUse-style deny there is ignored. Blocking hooks must preserve their denial code. `once: true` limits a hook to the first matching event in a session.
 
 Hook output is part of the user-facing contract. `additionalContext` changes the model's working context; `userMessage` is text the user must see. A hook that has nothing actionable to add should stay silent. Blocking decisions must be deterministic enough to explain from the submitted tool call, because retries and alternate clients still need the same boundary.
 

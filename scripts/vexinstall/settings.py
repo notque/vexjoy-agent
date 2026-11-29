@@ -350,7 +350,7 @@ def merge_repo_keys(settings: dict, source_root: Path, migrated: set[str]) -> Re
 
 def owned_entries(settings: dict, rule: OwnerRule) -> list[tuple[str, dict, dict]]:
     """(event, group meta, entry) for every owned entry in *settings*."""
-    out = []
+    out: list[tuple[str, dict, dict]] = []
     hooks = settings.get("hooks", {})
     if not isinstance(hooks, dict):
         return out

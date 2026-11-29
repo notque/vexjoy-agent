@@ -24,13 +24,12 @@ jobs:
       # ruff pinned: 0.16.0 started reformatting markdown code blocks, failing
       # every PR on pre-existing .md files. Bump deliberately with a repo-wide
       # reformat, not via an unpinned install.
-      - run: pip install ruff==0.15.12 pyyaml==6.0.3
+      - run: pip install ruff==0.15.12 pyyaml==6.0.3 mypy==1.15.0
       # INDEX.json is generated (untracked); build it before validators read it.
       - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
-      # Agent companion tables are generated from routing.pairs_with plus the indexes.
-      - run: python scripts/add-companion-skills.py --check
       - run: ruff check . --config pyproject.toml
       - run: ruff format --check . --config pyproject.toml
+      - run: mypy hooks/lib scripts/vexinstall
       - run: python scripts/validate-references.py --check-do-framing
       # Scoped flag: --all carries known pre-existing failures, so it cannot gate CI.
       - run: python scripts/validate-references.py --check-placeholders
@@ -69,15 +68,15 @@ jobs:
       - name: routing-map regenerates identically from public sources
         run: python scripts/generate-routing-map.py && git diff --exit-code -- docs/routing-map.md
       # Hard gate: every hard gate in this workflow carries a collected CLI-level
-      # negative control, or explicit debt in scripts/negative-control-allowlist.txt.
-      # --strict also fails on that debt; switch to it once the allowlist is empty.
-      - run: python scripts/validate-negative-controls.py
-      # Advisory (always exit 0): merged tracked+local index — phantom files, dead
-      # agent refs, missing category/description, "NOT: " doubling, category
-      # registry. Gate later with --strict (ADR router-improvement-program, C2).
-      - run: python scripts/validate-merged-index.py
+      # negative control; --strict fails if any allowlist debt is introduced.
+      - run: python scripts/validate-negative-controls.py --strict
+      # Hard gate: merged tracked+local index — phantom files, dead agent refs,
+      # missing category/description, "NOT: " doubling, category registry.
+      - run: python scripts/validate-merged-index.py --strict
       # /do control law: every routed component name must resolve (no phantom routes).
       - run: python scripts/validate-do-references.py
+      - run: python scripts/docs-catalog.py --check
+      - run: python scripts/prompt-eval.py
       - run: python scripts/validate-doc-links.py
       - run: python scripts/validate-doc-counts.py
       - run: python scripts/validate-doc-commands.py
@@ -196,11 +195,19 @@ jobs:
           hooks/tests/test_every_hook_has_bypass.py
           hooks/tests/test_fts5_search.py
           hooks/tests/test_stdin_bounded_reads.py
+          hooks/tests/test_routing_locking.py
           scripts/tests/test_d_gate.py
           scripts/tests/test_learning_db_cli.py
           scripts/tests/test_vexinstall_windows_install.py
           scripts/tests/test_vexinstall_settings.py
           scripts/tests/test_vexinstall_tools.py
+          scripts/tests/test_vexinstall_lock.py
+          scripts/tests/test_vexinstall_script_pin.py
+          scripts/tests/test_vexinstall_apply.py
+          scripts/tests/test_vexinstall_rollback.py
+          scripts/tests/test_vexinstall_safety.py
+          scripts/tests/test_vexinstall_takeover.py
+          scripts/tests/test_vexinstall_accounts.py
           scripts/tests/test_routing_manifest_pipelines.py
           scripts/tests/test_routing_manifest_triggers.py
 

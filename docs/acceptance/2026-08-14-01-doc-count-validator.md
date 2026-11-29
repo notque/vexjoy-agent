@@ -1,3 +1,9 @@
+---
+summary: "Acceptance record for gating the README Four Layers count table with scripts/validate-doc-counts.py."
+read_when:
+  - "reviewing acceptance history for validate-doc-counts.py"
+---
+
 # Acceptance: README doc-count validator
 
 - Date: 2026-08-14

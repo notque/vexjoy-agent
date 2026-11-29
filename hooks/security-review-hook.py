@@ -304,8 +304,19 @@ def _load_scanner_module():
         return None
     try:
         spec = importlib.util.spec_from_file_location("security_review_scan", scanner)
+        if spec is None or spec.loader is None:
+            return None
         mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+        previous = sys.modules.get("security_review_scan")
+        sys.modules["security_review_scan"] = mod
+        try:
+            spec.loader.exec_module(mod)
+        except BaseException:
+            if previous is None:
+                sys.modules.pop("security_review_scan", None)
+            else:
+                sys.modules["security_review_scan"] = previous
+            raise
         return mod
     except Exception:
         return None
@@ -408,8 +419,9 @@ def _has_reviewable_content(diff: str) -> bool:
 
     Security-relevant means: at least one scannable source file has at least one
     ADDED line. Pure deletions, doc/config-only diffs, mode-only and pure-rename
-    diffs are all non-triggering. An added line in a real source file (a new
-    `eval(...)` in a `.py`) MUST still pass — true positives are preserved. (nosec: doc example, not a real eval call)
+    diffs are all non-triggering. An added line in a real source file (such as a
+    new dynamic code-execution call in a `.py`) MUST still pass — true positives
+    are preserved.
     """
     return has_reviewable_content(diff, _scannable_extensions())
 
