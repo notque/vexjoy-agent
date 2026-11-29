@@ -192,9 +192,13 @@ ruff check . --config pyproject.toml
 ruff format --check . --config pyproject.toml
 ```
 
-After push, identify the run with `gh run list --branch "$BRANCH" --commit "$HEAD_SHA"`.
+After push, monitor required checks and reviews with `python3 ~/.claude/scripts/pr-wait.py` (or identify the run with `gh run list --branch "$BRANCH" --commit "$HEAD_SHA"`).
 Retry if absent (GitHub can take 5-10s). Use `gh run view <id> --log-failed` for failures.
 Do not treat an earlier green run or "no checks reported" as success.
+
+### GraphQL to REST fallback
+
+Check GraphQL quota with `gh api rate_limit --jq .resources.graphql`. If GraphQL quota is exhausted, switch to REST endpoints (`gh api repos/<owner>/<repo>/pulls/<num>`, `.../commits/<sha>/check-runs`, `.../commits/<sha>/status`) or run `python3 ~/.claude/scripts/pr-wait.py`, which polls REST first.
 
 ### Commit verification trailer
 
@@ -216,8 +220,11 @@ Every PR task carries a tier. Act up to the last tier granted, then stop.
 | Merge | "merge", "land it", "ship it" | Merge the approved, green PR. |
 | Release | "release", "deploy" | Tag, publish, deploy per release process. |
 
-Tiers nest (merge includes implement and push). Grants are per task. When
-ambiguous, take the lower tier and present a Decision Brief:
+Tiers nest (merge includes implement and push). Grants are per task.
+
+**Push-tier auto-merge disarm:** When your authorization stops at `Push` (no `Merge` grant), check before starting work and before pushing whether auto-merge or a merge queue is active (`gh pr view --json autoMergeRequest,mergeQueueEntry`). If auto-merge is active, run `gh pr merge --disable-auto`. If you cannot prevent an automatic merge, stop and ask the owner before pushing.
+
+When ambiguous, take the lower tier and present a Decision Brief:
 
 ```
 **Decision: <one-line subject>**

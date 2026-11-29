@@ -111,3 +111,7 @@ IF suggestion seems wrong:
 IF can't easily verify:
   Say so: "I can't verify this without [X]. Should I investigate/proceed?"
 ```
+
+## Diff-growth alarm
+
+After applying review feedback, run `git diff --shortstat <base>`. If review grew the diff, cut first before adding more code. Prefer deleting or narrowing code over adding new guards, caches, or options.
