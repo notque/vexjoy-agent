@@ -192,13 +192,13 @@ ruff check . --config pyproject.toml
 ruff format --check . --config pyproject.toml
 ```
 
-After push, monitor required checks and reviews with `python3 scripts/pr-wait.py` (or identify the run with `gh run list --branch "$BRANCH" --commit "$HEAD_SHA"`).
+After push, monitor required checks and reviews with `python3 ~/.claude/scripts/pr-wait.py` (or identify the run with `gh run list --branch "$BRANCH" --commit "$HEAD_SHA"`).
 Retry if absent (GitHub can take 5-10s). Use `gh run view <id> --log-failed` for failures.
 Do not treat an earlier green run or "no checks reported" as success.
 
 ### GraphQL to REST fallback
 
-Check GraphQL quota with `gh api rate_limit --jq .resources.graphql`. If GraphQL quota is exhausted, switch to REST endpoints (`gh api repos/<owner>/<repo>/pulls/<num>`, `.../commits/<sha>/check-runs`, `.../commits/<sha>/status`) or run `python3 scripts/pr-wait.py`, which polls REST first.
+Check GraphQL quota with `gh api rate_limit --jq .resources.graphql`. If GraphQL quota is exhausted, switch to REST endpoints (`gh api repos/<owner>/<repo>/pulls/<num>`, `.../commits/<sha>/check-runs`, `.../commits/<sha>/status`) or run `python3 ~/.claude/scripts/pr-wait.py`, which polls REST first.
 
 ### Commit verification trailer
 

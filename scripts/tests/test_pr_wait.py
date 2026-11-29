@@ -626,3 +626,307 @@ class TestGhesJsonAndWindowsSafety:
                 PRW.PerPRLock(lock_path).acquire()
             lock1.release()
         assert calls == [(2, 1), (2, 1), (0, 1)]
+
+
+class TestReviewHardeningRegressions:
+    def test_strict_hostname_repo_and_credential_url_validation(self, capsys: pytest.CaptureFixture[str]) -> None:
+        gh = FakeGh()
+        client = PRW.GhClient(runner=gh)
+
+        # Credential-in-URL rejected before calling gh pr view.
+        assert PRW.parse_pr_url("https://user:pass@github.com/octo/repo/pull/42") is None
+        assert PRW.parse_pr_url("https://token@github.com/octo/repo/pull/42") is None
+        with pytest.raises(ValueError):
+            PRW.resolve_target(
+                "https://user:pass@github.com/octo/repo/pull/42",
+                repo_arg=None,
+                hostname_arg=None,
+                client=client,
+            )
+
+        # Flag-like hostnames rejected in resolve_target, GhClient, and CLI main.
+        for bad_host in ("-H", "--hostname", "bad host", "user@github.com", "github.com:99999"):
+            with pytest.raises(ValueError):
+                PRW.resolve_target("42", repo_arg="octo/repo", hostname_arg=bad_host, client=client)
+            with pytest.raises(ValueError):
+                client.api_json("repos/octo/repo/pulls/42", hostname=bad_host)
+            assert PRW.main(["--pr", "42", "--repo", "octo/repo", f"--hostname={bad_host}"]) == 2
+
+        # Traversal, flag-like, and userinfo repo names rejected before gh pr view.
+        for bad_repo in ("owner/..", "../repo", "./repo", "-evil/repo", "owner/-repo", "user@host/repo"):
+            with pytest.raises(ValueError):
+                PRW.resolve_target("42", repo_arg=bad_repo, hostname_arg=None, client=client)
+            assert PRW.parse_pr_url(f"https://github.com/{bad_repo}/pull/42") is None
+
+        # None of the invalid inputs ever invoked gh.
+        assert gh.calls == []
+        assert "pr-wait:" in capsys.readouterr().err
+
+    def test_pagination_collects_page_two_comments_reviews_and_check_runs(self, tmp_path: Path) -> None:
+        gh = FakeGh()
+        _configure_base_repo(gh)
+
+        page1_runs = [
+            {"id": i, "name": f"check-{i}", "status": "completed", "conclusion": "success"} for i in range(1, 101)
+        ]
+        page2_runs = [
+            {
+                "id": 101,
+                "name": "page2-failing-check",
+                "status": "completed",
+                "conclusion": "failure",
+                "html_url": "https://github.com/octo/repo/actions/runs/101",
+            }
+        ]
+        gh.on(
+            "repos/octo/repo/commits/aaaa1111bbbb2222/check-runs?per_page=100&page=1",
+            {"total_count": 101, "check_runs": page1_runs},
+        )
+        gh.on(
+            "repos/octo/repo/commits/aaaa1111bbbb2222/check-runs?per_page=100&page=2",
+            {"total_count": 101, "check_runs": page2_runs},
+        )
+
+        # 100 self comments on page 1 + 1 human comment on page 2.
+        page1_comments = [
+            {"id": i, "user": {"login": "alice"}, "body": f"note {i}", "html_url": f"https://example/{i}"}
+            for i in range(1, 101)
+        ]
+        page2_comments = [
+            {
+                "id": 201,
+                "user": {"login": "reviewer2"},
+                "body": "Page 2 comment needs fix",
+                "html_url": "https://example/201",
+            }
+        ]
+        gh.on("repos/octo/repo/issues/42/comments?per_page=100&page=1", page1_comments)
+        gh.on("repos/octo/repo/issues/42/comments?per_page=100&page=2", page2_comments)
+
+        # 100 self reviews on page 1 + 1 CHANGES_REQUESTED review on page 2.
+        page1_reviews = [
+            {"id": i, "user": {"login": "alice"}, "state": "COMMENTED", "body": "", "html_url": f"https://example/r{i}"}
+            for i in range(1, 101)
+        ]
+        page2_reviews = [
+            {
+                "id": 301,
+                "user": {"login": "reviewer3"},
+                "state": "CHANGES_REQUESTED",
+                "body": "Page 2 review blocker",
+                "html_url": "https://example/r301",
+            }
+        ]
+        gh.on("repos/octo/repo/pulls/42/reviews?per_page=100&page=1", page1_reviews)
+        gh.on("repos/octo/repo/pulls/42/reviews?per_page=100&page=2", page2_reviews)
+
+        w, out, _err, _ = _make_watcher(tmp_path, gh, once=True)
+        assert w.run() == 1
+        text = out.getvalue()
+        assert "CHECKS_FAILED #42" in text and "page2-failing-check" in text
+        assert "REVIEW_COMMENT #42 reviewer2: Page 2 comment needs fix" in text
+        assert "CHANGES_REQUESTED #42 reviewer3: Page 2 review blocker" in text
+
+    def test_reset_state_does_not_delete_active_watcher_state_when_locked(self, tmp_path: Path) -> None:
+        gh = FakeGh()
+        _configure_base_repo(
+            gh,
+            check_runs=[{"id": 1, "name": "ci", "status": "completed", "conclusion": "success"}],
+            issue_comments=[
+                {
+                    "id": 701,
+                    "user": {"login": "bob"},
+                    "body": "Initial review comment",
+                    "html_url": "https://example/701",
+                }
+            ],
+        )
+        w1, _, _, _ = _make_watcher(tmp_path, gh, once=True)
+        assert w1.run() == 1
+        assert w1.state_path.exists()
+        original_text = w1.state_path.read_text(encoding="utf-8")
+        assert "ic:701" in original_text
+
+        lock1 = PRW.PerPRLock(w1.lock_path)
+        lock1.acquire()
+        try:
+            w2, out2, err2, _ = _make_watcher(tmp_path, gh, once=True, reset_state=True)
+            assert w2.run() == 2
+            assert out2.getvalue() == ""
+            assert "already holds" in err2.getvalue()
+            assert w1.state_path.exists()
+            assert w1.state_path.read_text(encoding="utf-8") == original_text
+        finally:
+            lock1.release()
+
+    def test_fetch_required_checks_url_encodes_base_ref_and_does_not_cache_transient_error(
+        self, tmp_path: Path
+    ) -> None:
+        gh = FakeGh()
+        _configure_base_repo(
+            gh,
+            base_ref="release/v1.0",
+            pr_payload=_make_pr_payload(base_ref="release/v1.0"),
+            check_runs=[{"id": 1, "name": "lint", "status": "completed", "conclusion": "success"}],
+        )
+        encoded = "release%2Fv1.0"
+        # First poll: rulesets fails with persistent 500 (5 attempts -> GhError), protection 404.
+        # Second poll: rulesets succeeds and reports required check "req-ci".
+        gh.on_sequence(
+            f"repos/octo/repo/rules/branches/{encoded}",
+            [
+                ("", 1, "HTTP 500 Internal Server Error"),
+                ("", 1, "HTTP 500 Internal Server Error"),
+                ("", 1, "HTTP 500 Internal Server Error"),
+                ("", 1, "HTTP 500 Internal Server Error"),
+                ("", 1, "HTTP 500 Internal Server Error"),
+                (
+                    [
+                        {
+                            "type": "required_status_checks",
+                            "parameters": {"required_status_checks": [{"context": "req-ci"}]},
+                        }
+                    ],
+                    0,
+                    "",
+                ),
+            ],
+        )
+        gh.on(
+            f"repos/octo/repo/branches/{encoded}/protection/required_status_checks",
+            "",
+            returncode=1,
+            stderr="HTTP 404 Not Found",
+        )
+
+        w, _out, err, _ = _make_watcher(tmp_path, gh, once=True)
+        first = w.fetch_required_checks("release/v1.0")
+        assert first == set()
+        assert "release/v1.0" not in w._required_cache
+        assert "could not read branch rulesets" in err.getvalue()
+
+        second = w.fetch_required_checks("release/v1.0")
+        assert second == {"req-ci"}
+        assert w._required_cache["release/v1.0"] == {"req-ci"}
+        assert any(f"rules/branches/{encoded}" in " ".join(cmd) for cmd in gh.calls)
+        assert any(f"branches/{encoded}/protection/required_status_checks" in " ".join(cmd) for cmd in gh.calls)
+
+    def test_startup_failure_conclusion_maps_to_fail(self, tmp_path: Path) -> None:
+        gh = FakeGh()
+        _configure_base_repo(
+            gh,
+            check_runs=[
+                {
+                    "id": 12,
+                    "name": "workflow-syntax",
+                    "status": "completed",
+                    "conclusion": "startup_failure",
+                    "html_url": "https://github.com/octo/repo/actions/runs/12",
+                }
+            ],
+        )
+        w, out, _err, _ = _make_watcher(tmp_path, gh, once=True)
+        assert w.run() == 1
+        assert "CHECKS_FAILED #42" in out.getvalue()
+        assert "workflow-syntax" in out.getvalue()
+
+    def test_force_pushed_base_sha_404_logs_warning_and_advances_state(self, tmp_path: Path) -> None:
+        gh = FakeGh()
+        _configure_base_repo(
+            gh,
+            pr_payload=_make_pr_payload(base_sha="oldbase11"),
+            check_runs=[{"id": 1, "name": "ci", "status": "completed", "conclusion": "success"}],
+            pr_files=[{"filename": "src/auth.py"}],
+        )
+        w1, _, _, _ = _make_watcher(tmp_path, gh, once=True)
+        assert w1.run() == 0
+
+        gh.on("repos/octo/repo/pulls/42", _make_pr_payload(base_sha="newbase22"))
+        gh.on("repos/octo/repo/compare/oldbase11...newbase22", "", returncode=1, stderr="HTTP 404 Not Found")
+        w2, out2, err2, _ = _make_watcher(tmp_path, gh, once=True)
+        assert w2.run() == 0
+        assert "READY #42" in out2.getvalue()
+        assert "force-pushed" in err2.getvalue()
+        saved = json.loads(w2.state_path.read_text(encoding="utf-8"))
+        assert saved["base_sha"] == "newbase22"
+
+    def test_explicit_gating_and_advisory_bots_override_default_ignore_bots(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        gh = FakeGh()
+        _configure_base_repo(
+            gh,
+            check_runs=[{"id": 1, "name": "ci", "status": "completed", "conclusion": "success"}],
+            issue_comments=[
+                {
+                    "id": 10,
+                    "user": {"login": "github-actions[bot]"},
+                    "body": "Security scan failed",
+                    "html_url": "https://example/10",
+                },
+                {
+                    "id": 11,
+                    "user": {"login": "codecov[bot]"},
+                    "body": "Coverage 95%",
+                    "html_url": "https://example/11",
+                },
+            ],
+        )
+        w, out, _err, _ = _make_watcher(
+            tmp_path,
+            gh,
+            once=True,
+            gating_bots={"github-actions[bot]"},
+            advisory_bots={"codecov[bot]"},
+        )
+        assert w.run() == 1
+        text = out.getvalue()
+        assert "REVIEW_COMMENT #42 github-actions[bot]: Security scan failed" in text
+        assert "ADVISORY_COMMENT #42 codecov[bot]: Coverage 95%" in text
+
+        # Verify CLI main() subtracts explicit gating/advisory bots from DEFAULT_IGNORE_BOTS.
+        captured: dict[str, Any] = {}
+
+        class FakeWatcher:
+            def __init__(self, cfg: Any) -> None:
+                captured["config"] = cfg
+
+            def run(self) -> int:
+                return 0
+
+        monkeypatch.setattr(PRW, "PRWatcher", FakeWatcher)
+        rc = PRW.main(
+            [
+                "--pr",
+                "42",
+                "--repo",
+                "octo/repo",
+                "--gating-bot",
+                "github-actions[bot]",
+                "--advisory-bot",
+                "codecov",
+                "--once",
+            ]
+        )
+        assert rc == 0
+        assert "github-actions[bot]" not in captured["config"].ignore_bots
+        assert "codecov[bot]" not in captured["config"].ignore_bots
+        assert "dependabot[bot]" in captured["config"].ignore_bots
+
+    def test_per_pr_lock_cleans_up_on_post_lock_error(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        lock_path = tmp_path / "fail.lock"
+        lock1 = PRW.PerPRLock(lock_path)
+
+        def boom() -> int:
+            raise RuntimeError("simulated pid error")
+
+        with monkeypatch.context() as m:
+            m.setattr(PRW.os, "getpid", boom)
+            with pytest.raises(RuntimeError, match="simulated pid error"):
+                lock1.acquire()
+        assert lock1._handle is None
+
+        # Lock must have been released and handle closed so a second acquire succeeds.
+        lock2 = PRW.PerPRLock(lock_path)
+        lock2.acquire()
+        lock2.release()

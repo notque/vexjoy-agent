@@ -29,7 +29,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 try:
     import fcntl
@@ -62,6 +62,8 @@ DEFAULT_IGNORE_BOTS: tuple[str, ...] = (
 )
 
 _MAX_GH_RETRIES = 5
+_API_PER_PAGE = 100
+_MAX_API_PAGES = 50
 _TRANSIENT_RE = re.compile(
     r"HTTP (?:5\d\d|429)|secondary rate limit|rate limit|timed? ?out|"
     r"connection (?:reset|refused)|EOF|temporar|could not resolve host|"
@@ -69,8 +71,11 @@ _TRANSIENT_RE = re.compile(
     re.IGNORECASE,
 )
 _HTTP_403_404_RE = re.compile(r"HTTP 40[34]\b|404 Not Found|403 Forbidden|Branch not protected", re.IGNORECASE)
-_PR_URL_RE = re.compile(r"^https?://([^/\s]+)/([^/\s]+/[^/\s]+)/pull/(\d+)(?:[/?#]\S*)?$")
-_REPO_RE = re.compile(r"^[\w.-]+/[\w.-]+$")
+_HOSTNAME_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::\d{1,5})?$"
+)
+_PR_PATH_RE = re.compile(r"^/([^/]+/[^/]+)/pull/(\d+)(?:/.*)?$")
+_REPO_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*/[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 _SAFE_KEY_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 _BUCKET_RANK: dict[str, int] = {
@@ -241,59 +246,87 @@ class PerPRLock:
 
     def _acquire_posix(self) -> None:
         handle = self.lock_path.open("a+", encoding="utf-8")
+        locked = False
         try:
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as exc:
-            handle.seek(0)
-            pid = handle.read().strip() or "unknown"
-            handle.close()
-            raise LockError(f"another watcher (pid {pid}) already holds {self.lock_path.name}") from exc
-        if os.name == "posix":
             try:
-                os.chmod(self.lock_path, 0o600)
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                locked = True
+            except OSError as exc:
+                handle.seek(0)
+                pid = handle.read().strip() or "unknown"
+                raise LockError(f"another watcher (pid {pid}) already holds {self.lock_path.name}") from exc
+            if os.name == "posix":
+                try:
+                    os.chmod(self.lock_path, 0o600)
+                except OSError:
+                    pass
+            handle.seek(0)
+            handle.truncate()
+            handle.write(f"{os.getpid()}\n")
+            handle.flush()
+            self._handle = handle
+        except BaseException:
+            if locked and fcntl is not None:
+                try:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+                except OSError:
+                    pass
+            try:
+                handle.close()
             except OSError:
                 pass
-        handle.seek(0)
-        handle.truncate()
-        handle.write(f"{os.getpid()}\n")
-        handle.flush()
-        self._handle = handle
+            raise
 
     def _acquire_windows(self) -> None:  # pragma: no cover - exercised via unit mocks on POSIX
         handle = self.lock_path.open("a+b")
+        locked = False
         try:
-            handle.seek(0, os.SEEK_END)
-            if handle.tell() == 0:
-                handle.write(b" ")
-                handle.flush()
+            try:
+                handle.seek(0, os.SEEK_END)
+                if handle.tell() == 0:
+                    handle.write(b" ")
+                    handle.flush()
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                locked = True
+            except OSError as exc:
+                raise LockError(f"another watcher already holds {self.lock_path.name}") from exc
             handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            handle.truncate()
+            handle.write(f"{os.getpid()}\n".encode("ascii"))
+            handle.flush()
             self._locked_win = True
-        except OSError as exc:
-            handle.close()
-            raise LockError(f"another watcher already holds {self.lock_path.name}") from exc
-        handle.seek(0)
-        handle.truncate()
-        handle.write(f"{os.getpid()}\n".encode("ascii"))
-        handle.flush()
-        self._handle = handle
+            self._handle = handle
+        except BaseException:
+            if locked and msvcrt is not None:
+                try:
+                    handle.seek(0)
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                except OSError:
+                    pass
+            try:
+                handle.close()
+            except OSError:
+                pass
+            raise
 
     def release(self) -> None:
         """Release the lock if held."""
         handle = self._handle
         self._handle = None
         if handle is None:
+            self._locked_win = False
             return
         try:
             if self._locked_win and msvcrt is not None:  # pragma: no cover - Windows
                 handle.seek(0)
                 msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-                self._locked_win = False
             elif fcntl is not None:
                 fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
         except OSError:
             pass
         finally:
+            self._locked_win = False
             try:
                 handle.close()
             except OSError:
@@ -318,6 +351,35 @@ def _default_subprocess_run(cmd: list[str], *, timeout: int = 30) -> subprocess.
     )
 
 
+def validate_hostname(hostname: str) -> str:
+    """Validate and normalize a GitHub hostname (optional ``:port``)."""
+    norm = hostname.strip().lower()
+    if not norm or "@" in norm or not _HOSTNAME_RE.fullmatch(norm):
+        raise ValueError(f"invalid GitHub hostname: {hostname!r}")
+    if ":" in norm:
+        port = int(norm.rsplit(":", 1)[1])
+        if port < 1 or port > 65535:
+            raise ValueError(f"invalid GitHub hostname port: {hostname!r}")
+    return norm
+
+
+def validate_repo(repo: str) -> str:
+    """Validate an ``owner/repo`` identifier, rejecting traversal, flags, and userinfo."""
+    cleaned = repo.strip()
+    if not cleaned or "@" in cleaned or not _REPO_RE.fullmatch(cleaned):
+        raise ValueError(f"invalid or missing repository (expected owner/repo, got {repo!r})")
+    owner, name = cleaned.split("/", 1)
+    if owner in (".", "..") or name in (".", ".."):
+        raise ValueError(f"invalid repository segment: {repo!r}")
+    return cleaned
+
+
+def _with_page_params(endpoint: str, *, page: int, per_page: int = _API_PER_PAGE) -> str:
+    """Append ``per_page`` and ``page`` query parameters to *endpoint*."""
+    sep = "&" if "?" in endpoint else "?"
+    return f"{endpoint}{sep}per_page={per_page}&page={page}"
+
+
 class GhClient:
     """Thin REST-first wrapper around ``gh api`` and ``gh pr view``."""
 
@@ -329,7 +391,7 @@ class GhClient:
         sleep_fn: Callable[[float], None] = time.sleep,
         log_fn: Callable[[str], None] | None = None,
     ) -> None:
-        self.hostname = hostname or "github.com"
+        self.hostname = validate_hostname(hostname or "github.com")
         self._runner = runner or _default_subprocess_run
         self._sleep = sleep_fn
         self._log = log_fn or (lambda msg: print(f"pr-wait: {msg}", file=sys.stderr, flush=True))
@@ -367,9 +429,9 @@ class GhClient:
 
     def api_json(self, endpoint: str, *, hostname: str | None = None) -> Any:
         """Call ``gh api <endpoint>`` and parse the JSON response."""
-        host = (hostname or self.hostname or "github.com").strip()
+        host = validate_hostname(hostname if hostname is not None else (self.hostname or "github.com"))
         args = ["api"]
-        if host and host.lower() != "github.com":
+        if host != "github.com":
             args.extend(["--hostname", host])
         args.append(endpoint)
         proc = self.run_gh(args)
@@ -380,6 +442,52 @@ class GhClient:
             return json.loads(raw)
         except json.JSONDecodeError as exc:
             raise GhError(f"invalid JSON from gh api {endpoint}: {exc}", transient=False) from exc
+
+    def api_paginated_list(
+        self,
+        endpoint: str,
+        *,
+        hostname: str | None = None,
+        per_page: int = _API_PER_PAGE,
+        max_pages: int = _MAX_API_PAGES,
+    ) -> list[Any]:
+        """Fetch all pages of a bare-list GitHub REST endpoint."""
+        items: list[Any] = []
+        for page in range(1, max_pages + 1):
+            resp = self.api_json(_with_page_params(endpoint, page=page, per_page=per_page), hostname=hostname)
+            if not isinstance(resp, list):
+                break
+            items.extend(resp)
+            if len(resp) < per_page:
+                break
+        return items
+
+    def api_paginated_wrapped(
+        self,
+        endpoint: str,
+        items_key: str,
+        *,
+        total_key: str = "total_count",
+        hostname: str | None = None,
+        per_page: int = _API_PER_PAGE,
+        max_pages: int = _MAX_API_PAGES,
+    ) -> list[Any]:
+        """Fetch all pages of an object-wrapped GitHub REST list endpoint."""
+        items: list[Any] = []
+        for page in range(1, max_pages + 1):
+            resp = self.api_json(_with_page_params(endpoint, page=page, per_page=per_page), hostname=hostname)
+            if not isinstance(resp, dict):
+                break
+            batch = resp.get(items_key)
+            if not isinstance(batch, list):
+                break
+            items.extend(batch)
+            total = resp.get(total_key)
+            if isinstance(total, int) and len(items) >= total:
+                break
+            if len(batch) < per_page:
+                break
+        return items
 
     def pr_view_json(self, pr_selector: str | None, *, repo: str | None = None) -> JsonDict:
         """Call ``gh pr view`` to resolve current-branch or selector PR metadata."""
@@ -399,14 +507,42 @@ class GhClient:
         return data
 
 
+def _hostname_from_parsed_url(parsed: Any) -> str | None:
+    """Extract a validated hostname[:port] from a ``urlparse`` result, rejecting userinfo."""
+    if parsed.username is not None or parsed.password is not None or "@" in (parsed.netloc or ""):
+        return None
+    if not parsed.hostname:
+        return None
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    cand = f"{parsed.hostname}:{port}" if port is not None else parsed.hostname
+    try:
+        return validate_hostname(cand)
+    except ValueError:
+        return None
+
+
 def parse_pr_url(url: str) -> tuple[str, str, int] | None:
     """Extract ``(hostname, owner/repo, pr_number)`` from a GitHub or GHES PR URL."""
-    match = _PR_URL_RE.match(url.strip())
+    raw = url.strip()
+    if not raw or any(ch.isspace() for ch in raw):
+        return None
+    parsed = urlparse(raw)
+    if parsed.scheme not in ("http", "https"):
+        return None
+    hostname = _hostname_from_parsed_url(parsed)
+    if hostname is None:
+        return None
+    match = _PR_PATH_RE.match(parsed.path)
     if not match:
         return None
-    hostname = match.group(1).lower()
-    repo = match.group(2)
-    pr_number = int(match.group(3))
+    try:
+        repo = validate_repo(match.group(1))
+    except ValueError:
+        return None
+    pr_number = int(match.group(2))
     if pr_number <= 0:
         return None
     return hostname, repo, pr_number
@@ -420,8 +556,8 @@ def resolve_target(
     client: GhClient,
 ) -> WatchTarget:
     """Resolve hostname, owner/repo, and PR number from CLI args or current branch."""
-    hostname = (hostname_arg or "").strip().lower() or None
-    repo = (repo_arg or "").strip() or None
+    hostname = validate_hostname(hostname_arg) if hostname_arg is not None else None
+    repo = validate_repo(repo_arg) if repo_arg is not None else None
     pr_number: int | None = None
 
     if pr_arg is not None:
@@ -457,16 +593,16 @@ def resolve_target(
         if pr_number is None and isinstance(info.get("number"), int) and info["number"] > 0:
             pr_number = info["number"]
         if not hostname and url:
-            netloc = urlparse(url).netloc.lower()
-            if netloc:
-                hostname = netloc
+            extracted = _hostname_from_parsed_url(urlparse(url))
+            if extracted:
+                hostname = extracted
 
     if pr_number is None or pr_number <= 0:
         raise ValueError("could not resolve PR number from arguments or current branch")
-    if not repo or not _REPO_RE.fullmatch(repo):
-        raise ValueError(f"invalid or missing repository (expected owner/repo, got {repo!r})")
+    final_host = validate_hostname(hostname or "github.com")
+    final_repo = validate_repo(repo or "")
 
-    return WatchTarget(hostname=hostname or "github.com", repo=repo, pr_number=pr_number)
+    return WatchTarget(hostname=final_host, repo=final_repo, pr_number=pr_number)
 
 
 def _check_run_bucket(run: JsonDict) -> str:
@@ -481,7 +617,7 @@ def _check_run_bucket(run: JsonDict) -> str:
         return "skipping"
     if conclusion == "cancelled":
         return "cancel"
-    if conclusion in ("failure", "timed_out", "action_required", "stale"):
+    if conclusion in ("failure", "timed_out", "action_required", "stale", "startup_failure"):
         return "fail"
     return "pending"
 
@@ -535,12 +671,7 @@ class PRWatcher:
         )
         self.state_path = config.state_dir / f"{self.target.safe_key}.json"
         self.lock_path = config.state_dir / f"{self.target.safe_key}.lock"
-        if config.reset_state and self.state_path.exists():
-            try:
-                self.state_path.unlink()
-            except OSError:
-                pass
-        self.state: JsonDict = self.load_state()
+        self.state: JsonDict = _default_state()
         self._required_cache: dict[str, set[str]] = {}
 
     def log(self, message: str) -> None:
@@ -602,25 +733,27 @@ class PRWatcher:
 
         names: set[str] = set()
         repo = self.target.repo
+        encoded_base = quote(base_ref, safe="")
+        had_error = False
 
         # 1. Repository rulesets for the base branch.
         try:
-            rules = self.client.api_json(f"repos/{repo}/rules/branches/{base_ref}")
-            if isinstance(rules, list):
-                for rule in rules:
-                    if not isinstance(rule, dict) or rule.get("type") != "required_status_checks":
-                        continue
-                    params = rule.get("parameters") or {}
-                    for entry in params.get("required_status_checks") or []:
-                        if isinstance(entry, dict) and entry.get("context"):
-                            names.add(str(entry["context"]))
+            rules = self.client.api_paginated_list(f"repos/{repo}/rules/branches/{encoded_base}")
+            for rule in rules:
+                if not isinstance(rule, dict) or rule.get("type") != "required_status_checks":
+                    continue
+                params = rule.get("parameters") or {}
+                for entry in params.get("required_status_checks") or []:
+                    if isinstance(entry, dict) and entry.get("context"):
+                        names.add(str(entry["context"]))
         except GhError as exc:
             if not _HTTP_403_404_RE.search(f"{exc} {exc.status_hint}"):
+                had_error = True
                 self.log(f"could not read branch rulesets for {base_ref}: {exc}")
 
         # 2. Classic branch protection required status checks.
         try:
-            prot = self.client.api_json(f"repos/{repo}/branches/{base_ref}/protection/required_status_checks")
+            prot = self.client.api_json(f"repos/{repo}/branches/{encoded_base}/protection/required_status_checks")
             if isinstance(prot, dict):
                 for ctx in prot.get("contexts") or []:
                     if ctx:
@@ -630,9 +763,11 @@ class PRWatcher:
                         names.add(str(chk["context"]))
         except GhError as exc:
             if not _HTTP_403_404_RE.search(f"{exc} {exc.status_hint}"):
+                had_error = True
                 self.log(f"could not read branch protection for {base_ref}: {exc}")
 
-        self._required_cache[base_ref] = names
+        if not had_error:
+            self._required_cache[base_ref] = names
         return names
 
     def fetch_checks(self, head_sha: str) -> dict[str, JsonDict]:
@@ -640,54 +775,50 @@ class PRWatcher:
         repo = self.target.repo
         merged: dict[str, JsonDict] = {}
 
-        # Check runs (REST).
-        runs_resp = self.client.api_json(f"repos/{repo}/commits/{head_sha}/check-runs?per_page=100")
-        check_runs = runs_resp.get("check_runs") if isinstance(runs_resp, dict) else []
-        if isinstance(check_runs, list):
-            for run in check_runs:
-                if not isinstance(run, dict) or not run.get("name"):
-                    continue
-                name = str(run["name"])
-                bucket = _check_run_bucket(run)
-                run_id = run.get("id") if isinstance(run.get("id"), int) else -1
-                app_slug = str((run.get("app") or {}).get("slug") or "")
-                entry: JsonDict = {
-                    "name": name,
-                    "bucket": bucket,
-                    "id": run_id,
-                    "url": str(run.get("html_url") or run.get("details_url") or ""),
-                    "app": app_slug,
-                    "source": "check_run",
-                }
-                existing = merged.get(name)
-                if existing is None:
+        # Check runs (REST, paginated).
+        check_runs = self.client.api_paginated_wrapped(f"repos/{repo}/commits/{head_sha}/check-runs", "check_runs")
+        for run in check_runs:
+            if not isinstance(run, dict) or not run.get("name"):
+                continue
+            name = str(run["name"])
+            bucket = _check_run_bucket(run)
+            run_id = run.get("id") if isinstance(run.get("id"), int) else -1
+            app_slug = str((run.get("app") or {}).get("slug") or "")
+            entry: JsonDict = {
+                "name": name,
+                "bucket": bucket,
+                "id": run_id,
+                "url": str(run.get("html_url") or run.get("details_url") or ""),
+                "app": app_slug,
+                "source": "check_run",
+            }
+            existing = merged.get(name)
+            if existing is None:
+                merged[name] = entry
+            elif run_id >= 0 and existing["id"] >= 0 and run_id != existing["id"]:
+                if run_id > existing["id"]:
                     merged[name] = entry
-                elif run_id >= 0 and existing["id"] >= 0 and run_id != existing["id"]:
-                    if run_id > existing["id"]:
-                        merged[name] = entry
-                elif _BUCKET_RANK.get(bucket, 2) > _BUCKET_RANK.get(existing["bucket"], 2):
-                    merged[name] = entry
+            elif _BUCKET_RANK.get(bucket, 2) > _BUCKET_RANK.get(existing["bucket"], 2):
+                merged[name] = entry
 
-        # Commit statuses (REST).
-        status_resp = self.client.api_json(f"repos/{repo}/commits/{head_sha}/status")
-        statuses = status_resp.get("statuses") if isinstance(status_resp, dict) else []
-        if isinstance(statuses, list):
-            for st in statuses:
-                if not isinstance(st, dict) or not st.get("context"):
-                    continue
-                name = str(st["context"])
-                bucket = _commit_status_bucket(st.get("state"))
-                entry = {
-                    "name": name,
-                    "bucket": bucket,
-                    "id": st.get("id") if isinstance(st.get("id"), int) else -1,
-                    "url": str(st.get("target_url") or ""),
-                    "app": "",
-                    "source": "status",
-                }
-                existing = merged.get(name)
-                if existing is None or _BUCKET_RANK.get(bucket, 2) > _BUCKET_RANK.get(existing["bucket"], 2):
-                    merged[name] = entry
+        # Commit statuses (REST, paginated).
+        statuses = self.client.api_paginated_wrapped(f"repos/{repo}/commits/{head_sha}/status", "statuses")
+        for st in statuses:
+            if not isinstance(st, dict) or not st.get("context"):
+                continue
+            name = str(st["context"])
+            bucket = _commit_status_bucket(st.get("state"))
+            entry = {
+                "name": name,
+                "bucket": bucket,
+                "id": st.get("id") if isinstance(st.get("id"), int) else -1,
+                "url": str(st.get("target_url") or ""),
+                "app": "",
+                "source": "status",
+            }
+            existing = merged.get(name)
+            if existing is None or _BUCKET_RANK.get(bucket, 2) > _BUCKET_RANK.get(existing["bucket"], 2):
+                merged[name] = entry
 
         return merged
 
@@ -702,9 +833,7 @@ class PRWatcher:
     def fetch_pr_files(self) -> list[str]:
         """Return filenames modified by the PR."""
         repo = self.target.repo
-        files_resp = self.client.api_json(f"repos/{repo}/pulls/{self.target.pr_number}/files?per_page=100")
-        if not isinstance(files_resp, list):
-            return []
+        files_resp = self.client.api_paginated_list(f"repos/{repo}/pulls/{self.target.pr_number}/files")
         return sorted({str(item["filename"]) for item in files_resp if isinstance(item, dict) and item.get("filename")})
 
     def check_base_overlap(self, old_base: str, new_base: str, pr_files: list[str]) -> list[str]:
@@ -712,7 +841,15 @@ class PRWatcher:
         if not pr_files:
             return []
         repo = self.target.repo
-        compare = self.client.api_json(f"repos/{repo}/compare/{old_base}...{new_base}")
+        try:
+            compare = self.client.api_json(f"repos/{repo}/compare/{old_base}...{new_base}")
+        except GhError as exc:
+            if _HTTP_403_404_RE.search(f"{exc} {exc.status_hint}"):
+                self.log(
+                    f"could not compare base {old_base[:7]}...{new_base[:7]} (base may have been force-pushed): {exc}"
+                )
+                return []
+            raise
         if not isinstance(compare, dict):
             return []
         changed_in_base = {
@@ -723,16 +860,16 @@ class PRWatcher:
         return sorted(set(pr_files).intersection(changed_in_base))
 
     def _classify_actor(self, login: str | None, pr_author: str) -> str:
-        """Classify a comment/review author: self, ignore, advisory, gating, or human."""
+        """Classify a comment/review author: self, gating, advisory, ignore, or human."""
         norm = normalize_login(login)
         if not norm or norm == normalize_login(pr_author):
             return "self"
-        if _login_matches_set(norm, self.config.ignore_bots):
-            return "ignore"
-        if _login_matches_set(norm, self.config.advisory_bots):
-            return "advisory"
         if _login_matches_set(norm, self.config.gating_bots):
             return "gating"
+        if _login_matches_set(norm, self.config.advisory_bots):
+            return "advisory"
+        if _login_matches_set(norm, self.config.ignore_bots):
+            return "ignore"
         return "human"
 
     def poll_once(self) -> int | None:
@@ -826,112 +963,109 @@ class PRWatcher:
         seen_reviews: set[str] = set(self.state.get("seen_review_ids") or [])
         seen_comments: set[str] = set(self.state.get("seen_comment_ids") or [])
 
-        reviews = self.client.api_json(f"repos/{repo}/pulls/{pr_num}/reviews?per_page=100")
-        if isinstance(reviews, list):
-            for rev in reviews:
-                if not isinstance(rev, dict) or rev.get("id") is None:
-                    continue
-                rev_id = str(rev["id"])
-                if rev_id in seen_reviews:
-                    continue
-                seen_reviews.add(rev_id)
-                login = str((rev.get("user") or {}).get("login") or "")
-                role = self._classify_actor(login, pr_author)
-                if role in ("self", "ignore"):
-                    continue
-                rstate = str(rev.get("state") or "").upper()
-                body = str(rev.get("body") or "")
-                url = str(rev.get("html_url") or "")
-                if role == "advisory":
-                    if body.strip() or rstate == "CHANGES_REQUESTED":
-                        self.emit_event(
-                            "ADVISORY_COMMENT",
-                            f"{login} ({rstate.lower()}): {_snippet(body)} {url}".strip(),
-                            head_sha=head_sha,
-                            details={"author": login, "review_id": rev_id, "state": rstate, "url": url},
-                        )
-                    continue
-                if rstate == "CHANGES_REQUESTED":
-                    self.emit_event(
-                        "CHANGES_REQUESTED",
-                        f"{login}: {_snippet(body) or 'changes requested'} {url}".strip(),
-                        head_sha=head_sha,
-                        details={"author": login, "review_id": rev_id, "url": url},
-                    )
-                    action_needed = True
-                elif rstate == "COMMENTED" and body.strip():
-                    self.emit_event(
-                        "REVIEW_COMMENT",
-                        f"{login}: {_snippet(body)} {url}".strip(),
-                        head_sha=head_sha,
-                        details={"author": login, "review_id": rev_id, "url": url},
-                    )
-                    action_needed = True
-
-        review_comments = self.client.api_json(f"repos/{repo}/pulls/{pr_num}/comments?per_page=100")
-        if isinstance(review_comments, list):
-            for cmt in review_comments:
-                if not isinstance(cmt, dict) or cmt.get("id") is None:
-                    continue
-                cid = f"rc:{cmt['id']}"
-                if cid in seen_comments:
-                    continue
-                seen_comments.add(cid)
-                login = str((cmt.get("user") or {}).get("login") or "")
-                role = self._classify_actor(login, pr_author)
-                if role in ("self", "ignore"):
-                    continue
-                path = str(cmt.get("path") or "")
-                line = cmt.get("line") or cmt.get("original_line")
-                where = f" on {path}:{line}" if path and line else (f" on {path}" if path else "")
-                url = str(cmt.get("html_url") or "")
-                msg = f"{login}{where}: {_snippet(cmt.get('body'))} {url}".strip()
-                if role == "advisory":
+        reviews = self.client.api_paginated_list(f"repos/{repo}/pulls/{pr_num}/reviews")
+        for rev in reviews:
+            if not isinstance(rev, dict) or rev.get("id") is None:
+                continue
+            rev_id = str(rev["id"])
+            if rev_id in seen_reviews:
+                continue
+            seen_reviews.add(rev_id)
+            login = str((rev.get("user") or {}).get("login") or "")
+            role = self._classify_actor(login, pr_author)
+            if role in ("self", "ignore"):
+                continue
+            rstate = str(rev.get("state") or "").upper()
+            body = str(rev.get("body") or "")
+            url = str(rev.get("html_url") or "")
+            if role == "advisory":
+                if body.strip() or rstate == "CHANGES_REQUESTED":
                     self.emit_event(
                         "ADVISORY_COMMENT",
-                        msg,
+                        f"{login} ({rstate.lower()}): {_snippet(body)} {url}".strip(),
                         head_sha=head_sha,
-                        details={"author": login, "comment_id": cid, "path": path, "url": url},
+                        details={"author": login, "review_id": rev_id, "state": rstate, "url": url},
                     )
-                else:
-                    self.emit_event(
-                        "REVIEW_COMMENT",
-                        msg,
-                        head_sha=head_sha,
-                        details={"author": login, "comment_id": cid, "path": path, "url": url},
-                    )
-                    action_needed = True
+                continue
+            if rstate == "CHANGES_REQUESTED":
+                self.emit_event(
+                    "CHANGES_REQUESTED",
+                    f"{login}: {_snippet(body) or 'changes requested'} {url}".strip(),
+                    head_sha=head_sha,
+                    details={"author": login, "review_id": rev_id, "url": url},
+                )
+                action_needed = True
+            elif rstate == "COMMENTED" and body.strip():
+                self.emit_event(
+                    "REVIEW_COMMENT",
+                    f"{login}: {_snippet(body)} {url}".strip(),
+                    head_sha=head_sha,
+                    details={"author": login, "review_id": rev_id, "url": url},
+                )
+                action_needed = True
 
-        issue_comments = self.client.api_json(f"repos/{repo}/issues/{pr_num}/comments?per_page=100")
-        if isinstance(issue_comments, list):
-            for cmt in issue_comments:
-                if not isinstance(cmt, dict) or cmt.get("id") is None:
-                    continue
-                cid = f"ic:{cmt['id']}"
-                if cid in seen_comments:
-                    continue
-                seen_comments.add(cid)
-                login = str((cmt.get("user") or {}).get("login") or "")
-                role = self._classify_actor(login, pr_author)
-                if role in ("self", "ignore"):
-                    continue
-                url = str(cmt.get("html_url") or "")
-                msg = f"{login}: {_snippet(cmt.get('body'))} {url}".strip()
-                if role == "advisory":
-                    self.emit_event(
-                        "ADVISORY_COMMENT",
-                        msg,
-                        head_sha=head_sha,
-                        details={"author": login, "comment_id": cid, "url": url},
-                    )
-                else:
-                    self.emit_event(
-                        "REVIEW_COMMENT",
-                        msg,
-                        head_sha=head_sha,
-                        details={"author": login, "comment_id": cid, "url": url},
-                    )
-                    action_needed = True
+        review_comments = self.client.api_paginated_list(f"repos/{repo}/pulls/{pr_num}/comments")
+        for cmt in review_comments:
+            if not isinstance(cmt, dict) or cmt.get("id") is None:
+                continue
+            cid = f"rc:{cmt['id']}"
+            if cid in seen_comments:
+                continue
+            seen_comments.add(cid)
+            login = str((cmt.get("user") or {}).get("login") or "")
+            role = self._classify_actor(login, pr_author)
+            if role in ("self", "ignore"):
+                continue
+            path = str(cmt.get("path") or "")
+            line = cmt.get("line") or cmt.get("original_line")
+            where = f" on {path}:{line}" if path and line else (f" on {path}" if path else "")
+            url = str(cmt.get("html_url") or "")
+            msg = f"{login}{where}: {_snippet(cmt.get('body'))} {url}".strip()
+            if role == "advisory":
+                self.emit_event(
+                    "ADVISORY_COMMENT",
+                    msg,
+                    head_sha=head_sha,
+                    details={"author": login, "comment_id": cid, "path": path, "url": url},
+                )
+            else:
+                self.emit_event(
+                    "REVIEW_COMMENT",
+                    msg,
+                    head_sha=head_sha,
+                    details={"author": login, "comment_id": cid, "path": path, "url": url},
+                )
+                action_needed = True
+
+        issue_comments = self.client.api_paginated_list(f"repos/{repo}/issues/{pr_num}/comments")
+        for cmt in issue_comments:
+            if not isinstance(cmt, dict) or cmt.get("id") is None:
+                continue
+            cid = f"ic:{cmt['id']}"
+            if cid in seen_comments:
+                continue
+            seen_comments.add(cid)
+            login = str((cmt.get("user") or {}).get("login") or "")
+            role = self._classify_actor(login, pr_author)
+            if role in ("self", "ignore"):
+                continue
+            url = str(cmt.get("html_url") or "")
+            msg = f"{login}: {_snippet(cmt.get('body'))} {url}".strip()
+            if role == "advisory":
+                self.emit_event(
+                    "ADVISORY_COMMENT",
+                    msg,
+                    head_sha=head_sha,
+                    details={"author": login, "comment_id": cid, "url": url},
+                )
+            else:
+                self.emit_event(
+                    "REVIEW_COMMENT",
+                    msg,
+                    head_sha=head_sha,
+                    details={"author": login, "comment_id": cid, "url": url},
+                )
+                action_needed = True
 
         self.state["seen_review_ids"] = sorted(seen_reviews)
         self.state["seen_comment_ids"] = sorted(seen_comments)
@@ -1031,6 +1165,12 @@ class PRWatcher:
             return 2
 
         try:
+            if self.config.reset_state and self.state_path.exists():
+                try:
+                    self.state_path.unlink()
+                except OSError:
+                    pass
+            self.state = self.load_state()
             deadline = self.monotonic_fn() + self.config.timeout
             while True:
                 try:
@@ -1122,8 +1262,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     state_dir = Path(args.state_dir).expanduser() if args.state_dir else default_state_dir()
-    bootstrap_client = GhClient(hostname=args.hostname or "github.com")
     try:
+        bootstrap_client = GhClient(hostname=args.hostname or "github.com")
         target = resolve_target(
             pr_selector,
             repo_arg=args.repo,
@@ -1134,14 +1274,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"pr-wait: {exc}", file=sys.stderr)
         return 2
 
-    ignore_bots = set(DEFAULT_IGNORE_BOTS) | set(args.ignore_bot)
+    gating_bots = set(args.gating_bot)
+    advisory_bots = set(args.advisory_bot)
+    override_bots = gating_bots | advisory_bots
+    default_ignores = {bot for bot in DEFAULT_IGNORE_BOTS if not _login_matches_set(bot, override_bots)}
+    ignore_bots = default_ignores | set(args.ignore_bot)
     config = WatchConfig(
         target=target,
         interval=args.interval,
         timeout=args.timeout,
         once=args.once,
-        gating_bots=set(args.gating_bot),
-        advisory_bots=set(args.advisory_bot),
+        gating_bots=gating_bots,
+        advisory_bots=advisory_bots,
         ignore_bots=ignore_bots,
         state_dir=state_dir,
         json_output=args.json_output,

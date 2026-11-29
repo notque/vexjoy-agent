@@ -188,4 +188,4 @@ Solution: Ask the contributor to enable "Allow edits by maintainers", or post th
 
 ### Error: Merge blocked by required checks
 Cause: CI has not finished or failed on the rebased head.
-Solution: Wait for CI with `python3 scripts/pr-wait.py --pr "$PR"` (or `gh pr checks --watch`); if checks fail, fix from Step 4 and leave the PR open, never close it.
+Solution: Wait for CI with `python3 ~/.claude/scripts/pr-wait.py --pr "$PR"` (or `gh pr checks --watch`); if checks fail, fix from Step 4 and leave the PR open, never close it.

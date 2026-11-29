@@ -648,6 +648,43 @@ class TestMergeStateGate:
         r = run_hook("gh pr merge 55 --squash", gh_merge_state_json=conflicting, tmp_path=tmp_path)
         assert r.returncode == 0
         assert _last_decision(r.stdout) == "deny"
+        out = json.loads(r.stdout.strip().split("\n")[-1])
+        reason = out["hookSpecificOutput"]["permissionDecisionReason"]
+        assert "CONFLICTING" in reason
+        assert "UNKNOWN" not in reason
+
+    def test_disable_auto_allowed_even_when_checks_fail_pending_or_dirty(self, tmp_path):
+        failing = '[{"name": "build", "state": "FAILURE", "bucket": "fail"}]'
+        pending = '[{"name": "lint", "state": "PENDING", "bucket": "pending"}]'
+        dirty = '{"mergeStateStatus": "DIRTY", "mergeable": "CONFLICTING"}'
+        for checks in (failing, pending):
+            r = run_hook(
+                "gh pr merge 123 --disable-auto",
+                gh_checks_json=checks,
+                gh_merge_state_json=dirty,
+                tmp_path=tmp_path,
+            )
+            assert r.returncode == 0
+            assert _last_decision(r.stdout) is None
+            assert r.stdout == ""
+
+    def test_disable_auto_with_auto_or_admin_still_gated_or_blocked(self, tmp_path):
+        failing = '[{"name": "build", "state": "FAILURE", "bucket": "fail"}]'
+        r_auto = run_hook("gh pr merge 123 --disable-auto --auto", gh_checks_json=failing, tmp_path=tmp_path)
+        assert r_auto.returncode == 0
+        assert _last_decision(r_auto.stdout) == "deny"
+        assert (
+            "build"
+            in json.loads(r_auto.stdout.strip().split("\n")[-1])["hookSpecificOutput"]["permissionDecisionReason"]
+        )
+
+        r_admin = run_hook("gh pr merge 123 --disable-auto --admin", tmp_path=tmp_path)
+        assert r_admin.returncode == 0
+        assert _last_decision(r_admin.stdout) == "deny"
+        assert (
+            "--admin"
+            in json.loads(r_admin.stdout.strip().split("\n")[-1])["hookSpecificOutput"]["permissionDecisionReason"]
+        )
 
     def test_clean_merge_state_allows(self, tmp_path):
         clean = '{"mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE"}'
