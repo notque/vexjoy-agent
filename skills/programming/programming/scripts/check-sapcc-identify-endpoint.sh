@@ -85,12 +85,13 @@ check_file() {
     while IFS= read -r line; do
         line_num=$((line_num + 1))
 
-        # Detect handler function signature: func ... (w http.ResponseWriter, r *http.Request)
-        if [[ "$line" =~ func[[:space:]]+\(?[^)]*\)?[[:space:]]*[a-zA-Z_][a-zA-Z0-9_]*\( ]] && \
-           [[ "$line" =~ http\.ResponseWriter ]] && [[ "$line" =~ \*http\.Request ]]; then
+        # Detect handler function signature (match handler_sig_pat last so BASH_REMATCH is preserved)
+        local handler_sig_pat='func[[:space:]]+(\([^)]*\)[[:space:]]*)?([a-zA-Z_][a-zA-Z0-9_]*)\('
+        if [[ "$line" =~ http\.ResponseWriter ]] && [[ "$line" =~ \*http\.Request ]] && \
+           [[ "$line" =~ $handler_sig_pat ]]; then
             in_handler=true
             handler_line=$line_num
-            handler_name=$(echo "$line" | grep -oE 'func[[:space:]]+(\([^)]+\)[[:space:]]+)?[a-zA-Z_][a-zA-Z0-9_]*' | head -1 | sed 's/func[[:space:]]*//' | sed 's/([^)]*)[[:space:]]*//')
+            handler_name="${BASH_REMATCH[2]}"
             lines_into_body=0
             found_identify=false
             brace_depth=0
@@ -159,8 +160,8 @@ if $JSON_OUTPUT; then
     first=true
     for entry in "${FINDINGS[@]+"${FINDINGS[@]}"}"; do
         IFS='|' read -r location name message <<< "$entry"
-        file="${location%%:*}"
-        line="${location#*:}"
+        file="${location%:*}"
+        line="${location##*:}"
         $first || echo ","
         first=false
         printf '    {"file":"%s","line":%s,"handler":"%s","message":"%s"}' \

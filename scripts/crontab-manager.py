@@ -42,7 +42,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${{BASH_SOURCE[0]}}")" && pwd)"
 WORK_DIR={workdir}
 LOG_DIR={logdir}
-LOCKFILE={lockfile}
 DEFAULT_BUDGET={budget}
 MAX_BUDGET="${{MAX_BUDGET_USD:-$DEFAULT_BUDGET}}"
 EXECUTE=""
@@ -54,7 +53,8 @@ for arg in "$@"; do
     esac
 done
 
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" && chmod 700 "$LOG_DIR"
+LOCKFILE="$LOG_DIR/.lock"
 
 exec 9>"$LOCKFILE"
 if ! flock -n 9; then
@@ -76,6 +76,7 @@ DRY RUN MODE: Show what you WOULD do, but do NOT execute any actions."
 
 cd "$WORK_DIR"
 
+set +e
 {claude_path} -p "$PROMPT" \
     --output-format text \
     --permission-mode auto \
@@ -83,8 +84,8 @@ cd "$WORK_DIR"
     --max-budget-usd "$MAX_BUDGET" \
     --no-session-persistence \
     2>&1 | tee "$LOG_DIR/run-$(date +%Y%m%d-%H%M%S).log"
-
 EXIT_CODE=${{PIPESTATUS[0]}}
+set -e
 
 echo ""
 echo "=== Run complete: $(date -Iseconds) | exit: $EXIT_CODE ==="
@@ -134,11 +135,23 @@ def _install_crontab(content: str) -> None:
 
 
 def _backup_crontab(content: str) -> Path:
-    """Backup current crontab to timestamped file."""
+    """Backup current crontab to timestamped file with owner-only permissions."""
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+    try:
+        os.chmod(BACKUP_DIR, 0o700)
+    except OSError:
+        pass
+    ts = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     backup_path = BACKUP_DIR / f"crontab-{ts}.txt"
-    backup_path.write_text(content)
+    counter = 1
+    while backup_path.exists():
+        backup_path = BACKUP_DIR / f"crontab-{ts}-{counter}.txt"
+        counter += 1
+    backup_path.write_text(content, encoding="utf-8")
+    try:
+        os.chmod(backup_path, 0o600)
+    except OSError:
+        pass
     return backup_path
 
 
@@ -146,17 +159,20 @@ def _find_tag_lines(content: str, tag: str) -> tuple[int, int]:
     """Find start/end line indices for a tagged cron block.
 
     Returns (start, end) where end is exclusive.
-    A block is: tag comment line + the cron command line after it.
+    A block is: tag comment line + optional blank lines + the cron command line after it.
     Returns (-1, -1) if not found.
     """
     lines = content.splitlines()
     marker = f"{TAG_PREFIX} {tag}"
     for i, line in enumerate(lines):
         if line.strip() == marker:
-            # Block = tag line + next non-empty line (the cron entry)
             end = i + 1
-            if end < len(lines) and lines[end].strip():
+            while end < len(lines) and not lines[end].strip():
                 end += 1
+            if end < len(lines) and not lines[end].strip().startswith("#"):
+                end += 1
+            else:
+                end = i + 1
             return i, end
     return -1, -1
 
@@ -351,7 +367,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
         return 1
 
     lines = content.splitlines()
-    cron_line = lines[start + 1] if start + 1 < len(lines) else ""
+    cron_line = lines[end - 1] if end > start + 1 and end - 1 < len(lines) else ""
 
     # Extract the command part (after 5 cron fields)
     parts = cron_line.split(None, 5)
@@ -360,8 +376,12 @@ def cmd_verify(args: argparse.Namespace) -> int:
         return 1
 
     cmd_part = parts[5]
-    # Extract the script path (first token, before any flags/redirect)
-    script_path = cmd_part.split()[0] if cmd_part else ""
+    # Extract the script path using shlex.split so quoted paths with spaces parse safely
+    try:
+        tokens = shlex.split(cmd_part)
+    except ValueError:
+        tokens = []
+    script_path = tokens[0] if tokens else ""
 
     checks = []
 
@@ -376,17 +396,18 @@ def cmd_verify(args: argparse.Namespace) -> int:
     executable = os.access(script_path, os.X_OK) if exists else False
     checks.append(("script executable", executable, script_path))
 
-    # Check 4: lockfile pattern in script
-    has_flock = False
+    # Check 4 & 5: inspect script text safely (binary or unreadable files must not crash)
+    text: str | None = None
     if exists:
-        text = Path(script_path).read_text()
-        has_flock = "flock" in text
+        try:
+            text = Path(script_path).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            text = None
+
+    has_flock = "flock" in text if text is not None else False
     checks.append(("has lockfile (flock)", has_flock, ""))
 
-    # Check 5: log directory exists
-    has_log = False
-    if exists:
-        has_log = "LOG_DIR" in text and "mkdir -p" in text
+    has_log = ("LOG_DIR" in text and "mkdir -p" in text) if text is not None else False
     checks.append(("has logging", has_log, ""))
 
     all_pass = True
@@ -438,7 +459,6 @@ def cmd_generate_wrapper(args: argparse.Namespace) -> int:
         return 1
 
     claude_path = _find_claude_path()
-    lockfile = f"/tmp/claude-cron-{tag}.lock"
 
     content = WRAPPER_TEMPLATE.format(
         description=f"Claude Code headless cron: {name}",
@@ -447,7 +467,6 @@ def cmd_generate_wrapper(args: argparse.Namespace) -> int:
         schedule=schedule,
         workdir=shlex.quote(workdir),
         logdir=shlex.quote(logdir),
-        lockfile=shlex.quote(lockfile),
         budget=shlex.quote(str(budget)),
         name=name,
         prompt=prompt,

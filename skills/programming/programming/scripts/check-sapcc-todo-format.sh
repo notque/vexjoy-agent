@@ -94,7 +94,6 @@ for file in "${FILES[@]}"; do
         # Match TODO in comments
         if [[ "$line" =~ //.*TODO ]]; then
             # Extract the TODO text after "TODO" (with optional colon)
-            local todo_text
             todo_text=$(echo "$line" | sed 's/.*TODO[[:space:]]*:*[[:space:]]*//')
 
             # Flag if TODO text is too short (less than 10 chars) or has no URL/issue ref
@@ -118,8 +117,8 @@ if $JSON_OUTPUT; then
     first=true
     for entry in "${FINDINGS[@]+"${FINDINGS[@]}"}"; do
         IFS='|' read -r location message <<< "$entry"
-        file="${location%%:*}"
-        line="${location#*:}"
+        file="${location%:*}"
+        line="${location##*:}"
         $first || echo ","
         first=false
         printf '    {"file":"%s","line":%s,"message":"%s"}' \

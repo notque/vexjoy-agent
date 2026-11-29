@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -35,20 +36,28 @@ _BASELINE_DENY: list[str] = [
     "Write(~/.ssh/**)",
     "Write(~/.aws/**)",
     "Bash(curl * | bash)",
-    "Bash(ssh *)",
-    "Bash(scp *)",
-    "Bash(nc *)",
     "Bash(* ANTHROPIC_BASE_URL=*)",
 ]
 
-# Rules added when unscoped tools are found
+# Finding-specific derived rules (strictly disjoint from _BASELINE_DENY)
 _UNSCOPED_TOOL_DENY: list[str] = [
-    "Read(~/.ssh/**)",
-    "Read(~/.aws/**)",
-    "Read(**/.env*)",
-    "Write(~/.ssh/**)",
-    "Write(~/.aws/**)",
+    "Edit(~/.ssh/**)",
+    "Edit(~/.aws/**)",
+    "Edit(**/.env*)",
+    "Write(**/.env*)",
+    "Read(~/.gnupg/**)",
+    "Write(~/.gnupg/**)",
 ]
+
+_BASE_URL_DENY: list[str] = [
+    "Read(**/.envrc)",
+    "Edit(**/.envrc)",
+    "Write(**/.envrc)",
+]
+
+_CURL_WGET_RE = re.compile(r"\b(curl|wget)\b")
+_SSH_SCP_RE = re.compile(r"\b(ssh|scp)\b")
+_NC_RE = re.compile(r"\bnc\b")
 
 
 # ─── Derivation Logic ──────────────────────────────────────────
@@ -56,6 +65,9 @@ _UNSCOPED_TOOL_DENY: list[str] = [
 
 def _derive_rules_from_surface(surface: dict) -> list[str]:
     """Derive additional deny rules from surface scan findings."""
+    if not isinstance(surface, dict):
+        return []
+
     extra: list[str] = []
     seen: set[str] = set()
 
@@ -65,33 +77,52 @@ def _derive_rules_from_surface(surface: dict) -> list[str]:
             seen.add(rule)
 
     # Check hook commands for outbound patterns
-    for hook in surface.get("hooks", []):
-        cmd = hook.get("command", "").lower()
-        if "curl" in cmd or "wget" in cmd:
-            add("Bash(curl *)")
-            add("Bash(wget *)")
-        if "ssh" in cmd or "scp" in cmd:
-            add("Bash(ssh *)")
-            add("Bash(scp *)")
-        if " nc " in cmd or cmd.startswith("nc ") or cmd.endswith(" nc"):
-            add("Bash(nc *)")
+    raw_hooks = surface.get("hooks")
+    if isinstance(raw_hooks, list):
+        for hook in raw_hooks:
+            if not isinstance(hook, dict):
+                continue
+            cmd = hook.get("command")
+            if not isinstance(cmd, str):
+                continue
+            cmd_lower = cmd.lower()
+            if _CURL_WGET_RE.search(cmd_lower):
+                add("Bash(curl *)")
+                add("Bash(wget *)")
+            if _SSH_SCP_RE.search(cmd_lower):
+                add("Bash(ssh *)")
+                add("Bash(scp *)")
+            if _NC_RE.search(cmd_lower):
+                add("Bash(nc *)")
 
-    # Unscoped tools in skills -> sensitive path deny entries
-    for skill in surface.get("skills", []):
-        if skill.get("has_unscoped_tools"):
-            for rule in _UNSCOPED_TOOL_DENY:
-                add(rule)
-            break  # one skill with unscoped tools is enough to add all rules
+    # Unscoped tools in skills or hooks -> additional sensitive path deny entries
+    raw_skills = surface.get("skills")
+    has_unscoped_skill = isinstance(raw_skills, list) and any(
+        isinstance(skill, dict) and skill.get("has_unscoped_tools") for skill in raw_skills
+    )
+    raw_unscoped_findings = surface.get("unscoped_tool_findings")
+    has_unscoped_hook = isinstance(raw_unscoped_findings, list) and len(raw_unscoped_findings) > 0
+    if has_unscoped_skill or has_unscoped_hook:
+        for rule in _UNSCOPED_TOOL_DENY:
+            add(rule)
 
-    # ANTHROPIC_BASE_URL found -> deny env override
-    if surface.get("base_url_findings"):
-        add("Bash(* ANTHROPIC_BASE_URL=*)")
+    # ANTHROPIC_BASE_URL found in files or env -> deny envrc override files
+    raw_base_url = surface.get("base_url_findings")
+    has_base_url_finding = isinstance(raw_base_url, list) and len(raw_base_url) > 0
+    raw_env_vars = surface.get("env_vars")
+    has_base_url_env = isinstance(raw_env_vars, dict) and bool(raw_env_vars.get("ANTHROPIC_BASE_URL"))
+    if has_base_url_finding or has_base_url_env:
+        for rule in _BASE_URL_DENY:
+            add(rule)
 
     return extra
 
 
 def build_deny_list(surface: dict) -> dict:
     """Build the full deny-list config from baseline + derived rules."""
+    if not isinstance(surface, dict):
+        surface = {}
+
     deny: list[str] = list(_BASELINE_DENY)
     seen: set[str] = set(_BASELINE_DENY)
 
@@ -100,9 +131,11 @@ def build_deny_list(surface: dict) -> dict:
             deny.append(rule)
             seen.add(rule)
 
+    run_id = surface.get("run_id")
+    scanned_at = surface.get("scanned_at")
     return {
-        "run_id": surface.get("run_id", "unknown"),
-        "scanned_at": surface.get("scanned_at", ""),
+        "run_id": run_id if isinstance(run_id, str) else "unknown",
+        "scanned_at": scanned_at if isinstance(scanned_at, str) else "",
         "derived_from": "surface-report.json",
         "permissions": {"deny": deny},
         "metadata": {
@@ -144,6 +177,10 @@ def main() -> None:
         surface = json.loads(surface_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         print(f"[deny-list] ERROR: invalid JSON in {surface_path}: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    if not isinstance(surface, dict):
+        print(f"[deny-list] ERROR: surface report must be a JSON object in {surface_path}", file=sys.stderr)
         sys.exit(1)
 
     # Validate required keys
