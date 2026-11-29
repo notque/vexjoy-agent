@@ -163,11 +163,7 @@ def write_receipt(request: str, intent: str, result: dict[str, Any], phase: str)
                 sys.path.insert(0, _script_dir)
             from lib.atomic_io import atomic_write_text
 
-        atomic_write_text(path, json.dumps(body))
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            pass
+        atomic_write_text(path, json.dumps(body), mode=0o600)
         return path
     except Exception:
         return None

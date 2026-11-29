@@ -29,7 +29,13 @@ DEFAULT_REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(DEFAULT_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(DEFAULT_REPO_ROOT))
 
-from scripts.lib.atomic_io import atomic_write_text
+try:
+    from scripts.lib.atomic_io import atomic_write_text
+except ImportError:
+    _script_dir = str(Path(__file__).resolve().parent)
+    if _script_dir not in sys.path:
+        sys.path.insert(0, _script_dir)
+    from lib.atomic_io import atomic_write_text
 
 # ---------------------------------------------------------------------------
 # Constants

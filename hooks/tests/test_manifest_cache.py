@@ -231,7 +231,7 @@ def test_atomic_write_avoids_fixed_tmp_collision(tmp_path: Path) -> None:
 
 def test_hooks_atomic_io_cleans_up_on_base_exception(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """BaseException (KeyboardInterrupt) during replace leaves target intact and removes tmp file."""
-    import atomic_io as hook_atomic_io
+    from hooks.lib import atomic_io as hook_atomic_io
 
     target = tmp_path / "state.json"
     target.write_text("original", encoding="utf-8")
@@ -250,7 +250,7 @@ def test_hooks_atomic_io_cleans_up_on_base_exception(tmp_path: Path, monkeypatch
 
 def test_hooks_atomic_io_mode_and_no_fsync(tmp_path: Path) -> None:
     """atomic_write_text supports explicit mode, mode preservation, and fsync=False."""
-    import atomic_io as hook_atomic_io
+    from hooks.lib import atomic_io as hook_atomic_io
 
     target = tmp_path / "secret.json"
     hook_atomic_io.atomic_write_text(target, '{"ok": true}\n', mode=0o600, fsync=False)
