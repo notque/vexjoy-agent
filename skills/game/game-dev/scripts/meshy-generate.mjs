@@ -16,10 +16,9 @@
  *   node meshy-generate.mjs status abc123
  */
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'fs';
-import { createWriteStream } from 'fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync, createWriteStream } from 'fs';
 import { pipeline } from 'stream/promises';
-import { join, dirname, basename } from 'path';
+import { join, dirname } from 'path';
 import { homedir } from 'os';
 
 // ── Env loading ─────────────────────────────────────────────────────────────
@@ -54,6 +53,8 @@ if (!API_KEY) {
 
 // ── HTTP helpers ─────────────────────────────────────────────────────────────
 
+const FETCH_TIMEOUT_MS = 60000;
+
 async function meshyPost(path, body) {
   const resp = await fetch(`${BASE_URL}${path}`, {
     method: 'POST',
@@ -62,6 +63,7 @@ async function meshyPost(path, body) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!resp.ok) {
     const text = await resp.text();
@@ -73,6 +75,7 @@ async function meshyPost(path, body) {
 async function meshyGet(path) {
   const resp = await fetch(`${BASE_URL}${path}`, {
     headers: { 'Authorization': `Bearer ${API_KEY}` },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!resp.ok) {
     const text = await resp.text();
@@ -106,17 +109,19 @@ async function pollTask(endpoint, taskId) {
 
 async function downloadFile(url, outputPath) {
   mkdirSync(dirname(outputPath), { recursive: true });
-  const resp = await fetch(url);
+  const resp = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!resp.ok) throw new Error(`Download failed: ${resp.status}`);
   const dest = createWriteStream(outputPath);
   await pipeline(resp.body, dest);
-  const size = existsSync(outputPath) ? readFileSync(outputPath).length : 0;
+  const size = existsSync(outputPath) ? statSync(outputPath).size : 0;
   if (size === 0) throw new Error(`Downloaded file is empty: ${outputPath}`);
   console.log(`Downloaded ${(size / 1024).toFixed(1)}KB -> ${outputPath}`);
 }
 
 function saveMeta(outputPath, meta) {
-  const metaPath = outputPath.replace(/\.glb$/, '.meta.json');
+  const metaPath = outputPath.endsWith('.glb')
+    ? outputPath.replace(/\.glb$/, '.meta.json')
+    : `${outputPath}.meta.json`;
   writeFileSync(metaPath, JSON.stringify(meta, null, 2));
   console.log(`Meta -> ${metaPath}`);
 }

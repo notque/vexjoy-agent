@@ -86,26 +86,26 @@ check_file() {
     while IFS= read -r line; do
         line_num=$((line_num + 1))
 
-        # Detect handler function
-        if [[ "$line" =~ func[[:space:]] ]] && \
-           [[ "$line" =~ http\.ResponseWriter ]] && [[ "$line" =~ \*http\.Request ]]; then
+        # Detect handler function (match handler_sig_pat last so BASH_REMATCH is preserved)
+        local handler_sig_pat='func[[:space:]]+(\([^)]*\)[[:space:]]*)?([a-zA-Z_][a-zA-Z0-9_]*)\('
+        if [[ "$line" =~ http\.ResponseWriter ]] && [[ "$line" =~ \*http\.Request ]] && \
+           [[ "$line" =~ $handler_sig_pat ]]; then
             in_handler=true
             handler_line=$line_num
-            handler_name=$(echo "$line" | grep -oE 'func[[:space:]]+(\([^)]+\)[[:space:]]+)?[a-zA-Z_][a-zA-Z0-9_]*' | head -1 | sed 's/func[[:space:]]*//' | sed 's/([^)]*)[[:space:]]*//')
+            handler_name="${BASH_REMATCH[2]}"
             found_auth=false
         fi
 
         if $in_handler; then
             # Check for auth call
-            if echo "$line" | grep -qE "$AUTH_PATTERNS"; then
+            if [[ "$line" =~ $AUTH_PATTERNS ]]; then
                 found_auth=true
             fi
 
             # Check for data access before auth
-            if ! $found_auth && echo "$line" | grep -qE "$DATA_PATTERNS"; then
+            if ! $found_auth && [[ "$line" =~ $DATA_PATTERNS ]]; then
                 # Skip comments
-                local trimmed
-                trimmed=$(echo "$line" | sed 's/^[[:space:]]*//')
+                local trimmed="${line#"${line%%[![:space:]]*}"}"
                 if [[ ! "$trimmed" =~ ^// ]]; then
                     FINDINGS+=("${file}:${line_num}|${handler_name}|data access before authentication")
                     in_handler=false  # Only report first violation per handler
@@ -153,8 +153,8 @@ if $JSON_OUTPUT; then
     first=true
     for entry in "${FINDINGS[@]+"${FINDINGS[@]}"}"; do
         IFS='|' read -r location name message <<< "$entry"
-        file="${location%%:*}"
-        line="${location#*:}"
+        file="${location%:*}"
+        line="${location##*:}"
         $first || echo ","
         first=false
         printf '    {"file":"%s","line":%s,"handler":"%s","message":"%s"}' \

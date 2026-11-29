@@ -207,8 +207,8 @@ if $JSON_OUTPUT; then
     first=true
     for entry in "${FINDINGS[@]+"${FINDINGS[@]}"}"; do
         IFS='|' read -r location rule message <<< "$entry"
-        file="${location%%:*}"
-        line="${location#*:}"
+        file="${location%:*}"
+        line="${location##*:}"
         $first || echo ","
         first=false
         printf '    {"file":"%s","line":%s,"rule":"%s","message":"%s"}' \

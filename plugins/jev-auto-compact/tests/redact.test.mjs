@@ -144,3 +144,78 @@ test('plugin module imports its redactor (engine loads plugin-relative imports)'
   const mod = await import('../hooks/jev-auto-compact.mjs');
   assert.equal(typeof mod.register, 'function');
 });
+
+test('redacts Bash/Write/Edit tool inputs with quoted secrets before JSON escaping', async () => {
+  const secretA = 'supersecretvalueA1234';
+  const secretB = 'supersecretvalueB5678';
+  const secretC = 'supersecretvalueC9012';
+  const envName = 'API' + '_KEY';
+  const jsonName = 'api' + '_key';
+  const cases = [
+    ['Bash object', { command: `export ${envName}="${secretA}" && ./run.sh` }, secretA],
+    ['Bash JSON string', JSON.stringify({ command: `export ${envName}="${secretA}" && ./run.sh` }), secretA],
+    ['Write object', { file_path: 'config.json', content: `{"${jsonName}": "${secretB}"}` }, secretB],
+    ['Write JSON string', JSON.stringify({ file_path: 'config.json', content: `{"${jsonName}": "${secretB}"}` }), secretB],
+    ['Edit object', { file_path: 'app.env.example', old_string: `${envName}="${secretA}"`, new_string: `${envName}="${secretC}"` }, secretC],
+    ['Edit JSON string', JSON.stringify({ file_path: 'config.json', old_string: `{"${jsonName}": "${secretA}"}`, new_string: `{"${jsonName}": "${secretC}"}` }), secretC],
+    ['Direct kv object', { [jsonName]: secretB }, secretB],
+  ];
+
+  for (const [label, input, secret] of cases) {
+    const r = redactToolInput(input);
+    assert.ok(r.count > 0, `${label}: expected count > 0, got ${r.count} (${r.text})`);
+    assert.ok(!r.text.includes(secret.slice(0, -4)), `${label}: secret leaked in ${r.text}`);
+    assert.ok(r.text.includes('<redacted:'), `${label}: missing redaction marker in ${r.text}`);
+  }
+
+  // Protected path object input is also withheld whole.
+  const withheld = redactToolInput({ file_path: '/home/u/app/.env' });
+  assert.equal(withheld.text, WITHHELD_INPUT);
+  assert.equal(withheld.count, 1);
+
+  // End-to-end through compact(): outbound Jev payload must contain zero leaked secret chars.
+  const { compact } = await import('../hooks/jev-auto-compact.mjs');
+  const messages = [
+    { role: 'user', text: 'Run the script and update config.' },
+    {
+      role: 'assistant',
+      text: '',
+      toolUses: [
+        { tool_use_id: 'tu_bash', tool: 'Bash', input: { command: `export ${envName}="${secretA}"` } },
+        { tool_use_id: 'tu_write', tool: 'Write', input: { file_path: 'cfg.json', content: `{"${jsonName}": "${secretB}"}` } },
+      ],
+    },
+    {
+      role: 'user',
+      text: '',
+      toolResults: [
+        { tool_use_id: 'tu_bash', text: 'ok' },
+        { tool_use_id: 'tu_write', text: 'written' },
+      ],
+    },
+  ];
+  for (let i = 0; i < 10; i++) messages.push({ role: i % 2 ? 'user' : 'assistant', text: `msg ${i}` });
+
+  let sentBody = '';
+  const fetchFn = async (_url, init) => {
+    sentBody = init.body;
+    const answers = {};
+    for (const k of Object.keys(JSON.parse(init.body).questions)) answers[k] = { noul: 0.9 };
+    return { ok: true, status: 200, text: JSON.stringify({ answers }) };
+  };
+  const { stats } = await compact(fetchFn, 'fake-key', messages);
+  assert.ok(stats.redactions >= 2, `expected >= 2 redactions, got ${stats.redactions}`);
+  assert.ok(!sentBody.includes(secretA.slice(0, -4)), `secretA leaked in Jev payload: ${sentBody}`);
+  assert.ok(!sentBody.includes(secretB.slice(0, -4)), `secretB leaked in Jev payload: ${sentBody}`);
+});
+
+test('walkRedact uses null-prototype object and safely handles __proto__ keys', () => {
+  const val = 'valproto9876543210';
+  const keyName = 'api' + '_key';
+  const payload = JSON.parse(`{"__proto__": {"${keyName}": "${val}"}, "ok": "val"}`);
+  const r = redactToolInput(payload);
+  assert.equal(({}).polluted, undefined);
+  assert.ok(r.count > 0);
+  assert.ok(!r.text.includes(val.slice(0, -4)), `value leaked: ${r.text}`);
+  assert.ok(r.text.includes('__proto__'));
+});

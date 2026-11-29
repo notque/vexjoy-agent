@@ -119,6 +119,7 @@ function collectCalls(messages) {
       seqId: `t${seq}`,
       tool: use.tool || 'unknown',
       input: inputStr,
+      rawInput: use.input,
       resultText,
       resultChars: resultText.length,
       useIdx,
@@ -247,7 +248,7 @@ function fitState(rawMessages, rawCalls, goal) {
     return r.count ? { ...m, text: r.text } : m;
   });
   const calls = rawCalls.map((c) => {
-    const r = redactToolInput(c.input);
+    const r = redactToolInput(c.rawInput !== undefined ? c.rawInput : c.input);
     redactions += r.count;
     return r.count ? { ...c, input: r.text } : c;
   });
@@ -777,6 +778,12 @@ export const register = (on, options) => {
         ((await $.settings.read())?.env || {})['TYPESAFE_API_KEY'];
 
       if (!apiKey) {
+        if (trigger === 'plugin') {
+          $.ui.log('[jev-auto-compact] skipped: no TYPESAFE_API_KEY');
+          await appendEvidence($, { ...base, engine: 'skipped', note: 'no api key' });
+          skippedAt = { messages: event.messages.length, percent: usage.percent };
+          return { skip: 'jev-auto-compact: no api key' };
+        }
         $.ui.log('[jev-auto-compact] no TYPESAFE_API_KEY, falling back to built-in');
         await appendEvidence($, { ...base, engine: 'builtin', note: 'no api key' });
         return next(event);
@@ -851,8 +858,13 @@ export const register = (on, options) => {
       return compacted;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      $.ui.log(`[jev-auto-compact] fallback to built-in (${message})`);
       await appendEvidence($, { ...base, engine: 'error', note: message.substring(0, 200) });
+      if (trigger === 'plugin') {
+        $.ui.log(`[jev-auto-compact] skipped (${message})`);
+        skippedAt = { messages: event.messages.length, percent: usage.percent };
+        return { skip: `jev-auto-compact: ${message}` };
+      }
+      $.ui.log(`[jev-auto-compact] fallback to built-in (${message})`);
       return next(event);
     }
   });

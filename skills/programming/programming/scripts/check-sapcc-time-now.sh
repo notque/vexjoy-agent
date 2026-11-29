@@ -98,12 +98,12 @@ for file in "${FILES[@]}"; do
         continue
     fi
     line_num=0
+    optout_pat='//[[:space:]]*time\.Now[[:space:]]+OK'
     while IFS= read -r line; do
         line_num=$((line_num + 1))
-        if [[ "$line" =~ time\.Now\(\) ]] && [[ ! "$line" =~ "// time.Now OK" ]]; then
+        if [[ "$line" =~ time\.Now\(\) ]] && [[ ! "$line" =~ $optout_pat ]]; then
             # Skip comment lines
-            local trimmed
-            trimmed=$(echo "$line" | sed 's/^[[:space:]]*//')
+            trimmed="${line#"${line%%[![:space:]]*}"}"
             if [[ ! "$trimmed" =~ ^// ]]; then
                 FINDINGS+=("${file}:${line_num}|direct time.Now() call — consider injecting a clock function for testability")
             fi
@@ -124,8 +124,8 @@ if $JSON_OUTPUT; then
     first=true
     for entry in "${FINDINGS[@]+"${FINDINGS[@]}"}"; do
         IFS='|' read -r location message <<< "$entry"
-        file="${location%%:*}"
-        line="${location#*:}"
+        file="${location%:*}"
+        line="${location##*:}"
         $first || echo ","
         first=false
         printf '    {"file":"%s","line":%s,"message":"%s"}' \

@@ -10,7 +10,11 @@
 #   37 3 * * * /home/feedgen/vexjoy-agent/skills/kb/scripts/kb-compile-cron.sh >> /home/feedgen/vexjoy-agent/cron-logs/kb-compile/cron.log 2>&1
 
 # Ensure claude CLI is in PATH (cron doesn't inherit user PATH)
-export PATH="$HOME/.local/bin:$HOME/.nvm/versions/node/$(ls $HOME/.nvm/versions/node/ 2>/dev/null | tail -1)/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
+if [ -d "$HOME/.nvm/versions/node" ]; then
+    _nvm_ver="$(ls -1 "$HOME/.nvm/versions/node" 2>/dev/null | sort -V | tail -1)"
+    [ -n "$_nvm_ver" ] && export PATH="$HOME/.nvm/versions/node/$_nvm_ver/bin:$PATH"
+fi
 
 set -euo pipefail
 
@@ -89,6 +93,10 @@ else
     while IFS= read -r -d '' yaml_file; do
         topic_dir="$(dirname "$yaml_file")"
         topic_name="$(basename "$topic_dir")"
+        if [[ ! "$topic_name" =~ ^[A-Za-z0-9._-]+$ || "$topic_name" == "." || "$topic_name" == ".." ]]; then
+            echo "WARNING: Skipping invalid topic directory name '$topic_name'" >&2
+            continue
+        fi
         TOPICS+=("$topic_name")
     done < <(find "$REPO_DIR/research" -maxdepth 2 -name "kb.yaml" -print0 2>/dev/null | sort -z)
 fi

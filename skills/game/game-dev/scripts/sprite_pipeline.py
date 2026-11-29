@@ -741,6 +741,18 @@ def _run_per_row_pipeline(args: argparse.Namespace, work_dir: Path, name: str) -
     # Also accept --timing-json override
     if getattr(args, "timing_json", None):
         timing_json_path = Path(args.timing_json)
+        if timing_json_path.exists():
+            override_timing = json.loads(timing_json_path.read_text(encoding="utf-8"))
+            if isinstance(override_timing, dict):
+                timing_dict.update(override_timing)
+        else:
+            logger.warning("--timing-json file not found: %s", timing_json_path)
+
+    if getattr(args, "variants", 1) > 1:
+        logger.warning(
+            "--variants=%d requested, but multi-variant auto-curation is not yet implemented; proceeding with 1 variant",
+            args.variants,
+        )
 
     # Use direct assembly call instead of CLI to pass timing
     from sprite_assemble import assemble_outputs
@@ -1174,6 +1186,10 @@ def _run_pipeline_body(args: argparse.Namespace, work_dir: Path, name: str) -> i
 
     # Phase G: skipped when variants == 1
     if args.variants > 1:
+        logger.warning(
+            "--variants=%d requested, but multi-variant auto-curation is not yet implemented; proceeding with 1 variant",
+            args.variants,
+        )
         phases.append({"phase": "G", "name": "auto-curate", "rc": 0, "note": "variants > 1 not yet wired in dry-run"})
 
     # Phase H: assembly (with timing support from --timing-json)
@@ -1528,11 +1544,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     configure_logging(quiet=args.quiet, verbose=args.verbose)
-    # portrait-loop mode delegates to portrait_pipeline.run_portrait_loop
-    if getattr(args, "mode", None) == "portrait-loop":
-        import portrait_pipeline as pp
-
-        return pp.run_portrait_loop(args)
     return run_pipeline(args)
 
 

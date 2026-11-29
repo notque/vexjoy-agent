@@ -26,6 +26,7 @@
 // the loop. No Date.now()/Math.random()/new Date().
 
 import {
+  enterPhase,
   mandatoryInjections,
   modelFor,
   referenceDirective,
@@ -105,6 +106,10 @@ const VERIFY_SCHEMA = {
     verdict: { type: "string", enum: ["clean", "errors_remain"] },
     errors_remaining: { type: "number" },
     files_with_errors: { type: "array", items: { type: "string" } },
+    hits_by_file: {
+      type: "object",
+      additionalProperties: { type: "array", items: { type: "string" } },
+    },
   },
 };
 
@@ -125,16 +130,6 @@ const REPORT_SCHEMA = {
 };
 
 // --- Helpers ------------------------------------------------------------------
-
-// Defensive phase marker: the native runtime guarantees agent/parallel/budget,
-// but does NOT document a phase() global. Guard the call so the real runtime
-// never throws if phase is absent, while the conformance harness's mock records
-// the entered phase. Phase titles match meta.contract.phases.
-function enterPhase(title) {
-  if (typeof phase === "function") {
-    phase(title);
-  }
-}
 
 // Build the per-file FIX roster from the current error-file list: one entry per
 // file, each dispatching the de-AI fix agent with its full skill stack. The
@@ -206,7 +201,7 @@ export default async function run({ scope, tier, roster, modelOverride } = {}) {
   const scanHits = (scope && scope.scanHits) || {};
   const initialErrors = typeof scanHits.total_errors === "number" ? scanHits.total_errors : 0;
   const filesScanned = typeof scanHits.files_scanned === "number" ? scanHits.files_scanned : 0;
-  const hitsByFile = scanHits.hits_by_file || {};
+  let hitsByFile = scanHits.hits_by_file || {};
   const rosterOverride = Array.isArray(roster) ? roster : null;
   const minTailBudget = 8000;
 
@@ -256,17 +251,27 @@ export default async function run({ scope, tier, roster, modelOverride } = {}) {
       prompt:
         `Re-scan these just-fixed files for remaining AI writing patterns (run the ` +
         `deterministic scanner over them). Return verdict clean|errors_remain, the ` +
-        `count of errors remaining, and the files that still have errors. Fixed ` +
+        `count of errors remaining, the files that still have errors, and ` +
+        `hits_by_file mapping each remaining file to its current hits. Fixed ` +
         `files (typed):\n${JSON.stringify(errorFiles)}`,
       schema: VERIFY_SCHEMA,
       model: modelFor("work", modelOverride),
       agentType: fixAgent,
     });
     if (!lastVerify || lastVerify.verdict === "clean") {
-      errorFiles = [];
+      if (lastVerify && lastVerify.verdict === "clean") {
+        errorFiles = [];
+      }
       break;
     }
     errorFiles = Array.isArray(lastVerify.files_with_errors) ? lastVerify.files_with_errors : [];
+    if (
+      lastVerify.hits_by_file &&
+      typeof lastVerify.hits_by_file === "object" &&
+      !Array.isArray(lastVerify.hits_by_file)
+    ) {
+      hitsByFile = lastVerify.hits_by_file;
+    }
   }
 
   // Phase REPORT: the final pipeline report (the prose Phase 4). One pass — does
@@ -293,7 +298,12 @@ export default async function run({ scope, tier, roster, modelOverride } = {}) {
     files_scanned: filesScanned,
     errors_initial: initialErrors,
     files_fixed: allFixes.filter((f) => f.outcome === "fixed").length,
-    errors_remaining: lastVerify && typeof lastVerify.errors_remaining === "number" ? lastVerify.errors_remaining : 0,
+    errors_remaining:
+      lastVerify && typeof lastVerify.errors_remaining === "number"
+        ? lastVerify.errors_remaining
+        : errorFiles.length === 0 && initialErrors === 0
+          ? 0
+          : null,
     report,
     budget_remaining: budget.remaining(),
   };

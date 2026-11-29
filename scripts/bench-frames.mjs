@@ -100,9 +100,16 @@ Examples:
   node scripts/bench-frames.mjs --url http://127.0.0.1:8080/ --runs 10 --json
 `;
 
+class ExitError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'ExitError';
+    this.code = code;
+  }
+}
+
 function fail(message, code = 1) {
-  process.stderr.write(`bench-frames: ${message}\n`);
-  process.exit(code);
+  throw new ExitError(code, message);
 }
 
 function parseArgs(argv) {
@@ -467,4 +474,9 @@ if (process.argv.includes('--write-selftest-page')) {
   process.exit(0);
 }
 
-main().catch((error) => fail(error?.message ?? String(error), 2));
+main().catch((error) => {
+  const code = error instanceof ExitError ? error.code : 2;
+  const message = error?.message ?? String(error);
+  process.stderr.write(`bench-frames: ${message}\n`);
+  process.exit(code);
+});

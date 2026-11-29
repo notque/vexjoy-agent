@@ -255,6 +255,22 @@ export function validateRoster(roster, label = "roster") {
   });
 }
 
+// --- Runtime guards -----------------------------------------------------------
+// The native runtime guarantees agent/parallel/budget, but does NOT document
+// phase() or log() globals. Guard both calls so the real runtime never throws
+// when absent, while the conformance harness's mocks record phases and logs.
+export function enterPhase(title) {
+  if (typeof globalThis.phase === "function") {
+    globalThis.phase(title);
+  }
+}
+
+export function safeLog(...args) {
+  if (typeof globalThis.log === "function") {
+    globalThis.log(...args);
+  }
+}
+
 // Emit the A/B-winning action contract for every validated skill in the list.
 export function skillDirectives(skills) {
   const list = validateSkillNames(skills);
