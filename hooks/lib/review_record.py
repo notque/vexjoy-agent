@@ -21,6 +21,15 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .atomic_io import atomic_write_text
+else:
+    try:
+        from .atomic_io import atomic_write_text
+    except ImportError:
+        from atomic_io import atomic_write_text
 
 RECORD_VERSION = 2
 GIT_TIMEOUT = 5
@@ -85,7 +94,7 @@ def repo_identity(cwd: str | Path | None, git_opts: list[str] | None = None) -> 
 def resolve_commit(rev: str, cwd: str | Path | None, git_opts: list[str] | None = None) -> str | None:
     """Full commit SHA for *rev*, peeling tags, or None."""
     proc = git(["rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"], cwd, git_opts)
-    sha = proc.stdout.strip()
+    sha = str(proc.stdout).strip()
     if proc.returncode != 0 or len(sha) < 40:
         return None
     return sha
@@ -132,7 +141,6 @@ def write_record(
     remotes: dict[str, str] | None = None,
 ) -> Path:
     """Write the record atomically (temp file then rename) and return its path."""
-    import tempfile
     from datetime import datetime, timezone
 
     path = record_path(identity, sha)
@@ -149,13 +157,5 @@ def write_record(
         "findings_path": findings_path,
         "remotes": remotes or {},
     }
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".json")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(data, fh, indent=2)
-            fh.write("\n")
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+    atomic_write_text(path, json.dumps(data, indent=2) + "\n")
     return path

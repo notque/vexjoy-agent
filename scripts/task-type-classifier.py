@@ -7,7 +7,7 @@ matching, then returns the corresponding chain template from canonical-chains.md
 Usage:
     python3 scripts/task-type-classifier.py --request "create a new Helm chart"
     python3 scripts/task-type-classifier.py --request "debug failing tests" --json
-    python3 scripts/task-type-classifier.py --request "deploy to staging" --check-catalog skills/process/workflow/catalog.json
+    python3 scripts/task-type-classifier.py --request "deploy to staging" --check-catalog skills/process/workflow/references/auto-pipeline/references/pipeline-catalog.json
 
 Exit codes:
     0 — Classification successful
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,8 +31,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 CANONICAL_CHAINS: dict[str, list[str]] = {
-    "generation": ["ADR", "RESEARCH", "COMPILE", "GENERATE", "VALIDATE", "REFINE", "OUTPUT"],
-    "review": ["ADR", "RESEARCH", "ASSESS", "REVIEW (3+)", "AGGREGATE", "REPORT"],
+    "generation": ["ADR", "RESEARCH", "COMPILE", "GENERATE", "VALIDATE", "OUTPUT"],
+    "review": ["ADR", "RESEARCH", "ASSESS", "REVIEW", "AGGREGATE", "REPORT"],
     "debugging": ["ADR", "PROBE", "SEARCH", "ASSESS", "PLAN", "EXECUTE", "VERIFY", "OUTPUT"],
     "operations": [
         "ADR",
@@ -41,7 +42,6 @@ CANONICAL_CHAINS: dict[str, list[str]] = {
         "GUARD",
         "EXECUTE",
         "VALIDATE",
-        "MONITOR",
         "OUTPUT",
     ],
     "configuration": [
@@ -51,7 +51,6 @@ CANONICAL_CHAINS: dict[str, list[str]] = {
         "TEMPLATE",
         "CONFORM",
         "VALIDATE",
-        "REFINE",
         "OUTPUT",
     ],
     "analysis": [
@@ -59,9 +58,7 @@ CANONICAL_CHAINS: dict[str, list[str]] = {
         "RESEARCH",
         "COMPILE",
         "ASSESS",
-        "BRAINSTORM",
         "SYNTHESIZE",
-        "REFINE",
         "REPORT",
     ],
     "migration": [
@@ -72,7 +69,6 @@ CANONICAL_CHAINS: dict[str, list[str]] = {
         "SNAPSHOT",
         "EXECUTE",
         "VALIDATE",
-        "COMPARE",
         "OUTPUT",
     ],
     "testing": [
@@ -82,7 +78,6 @@ CANONICAL_CHAINS: dict[str, list[str]] = {
         "CHARACTERIZE",
         "GENERATE",
         "VALIDATE",
-        "REFINE",
         "REPORT",
     ],
 }
@@ -97,6 +92,13 @@ TASK_KEYWORDS: dict[str, list[str]] = {
     "migration": ["migrate", "convert", "upgrade", "transition", "move from"],
     "testing": ["test", "coverage", "fuzz", "characterize", "benchmark suite"],
 }
+
+_TASK_KEYWORD_PATTERNS: dict[str, list[tuple[str, re.Pattern[str]]]] = {
+    task_type: [(kw, re.compile(rf"\b{re.escape(kw)}\b")) for kw in keywords]
+    for task_type, keywords in TASK_KEYWORDS.items()
+}
+
+_WORD_RE = re.compile(r"[a-z0-9-]+")
 
 DEFAULT_TASK_TYPE = "analysis"
 
@@ -143,8 +145,8 @@ def classify_request(request: str) -> ClassificationResult:
     lowered = request.lower()
 
     scores: dict[str, list[str]] = {}
-    for task_type, keywords in TASK_KEYWORDS.items():
-        matched = [kw for kw in keywords if kw in lowered]
+    for task_type, patterns in _TASK_KEYWORD_PATTERNS.items():
+        matched = [kw for kw, pat in patterns if pat.search(lowered)]
         scores[task_type] = matched
 
     max_count = max(len(v) for v in scores.values())
@@ -204,19 +206,37 @@ def load_catalog(catalog_path: Path) -> list[CatalogEntry]:
     except json.JSONDecodeError as e:
         print(f"Error: Invalid JSON in catalog: {e}", file=sys.stderr)
         sys.exit(2)
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
         print(f"Error: Cannot read catalog: {e}", file=sys.stderr)
         sys.exit(2)
 
-    entries: list[CatalogEntry] = []
-    pipelines = data if isinstance(data, list) else data.get("pipelines", [])
+    if isinstance(data, list):
+        pipelines = data
+    elif isinstance(data, dict):
+        pipelines = data.get("pipelines", [])
+    else:
+        print(f"Error: Catalog JSON must be an object or array, got {type(data).__name__}", file=sys.stderr)
+        sys.exit(2)
 
-    for item in pipelines:
-        if isinstance(item, dict) and "name" in item:
-            # Accept both "keywords" and "triggers" fields
-            keywords = item.get("keywords", []) or item.get("triggers", [])
-            if isinstance(keywords, list):
-                entries.append(CatalogEntry(name=item["name"], keywords=keywords))
+    entries: list[CatalogEntry] = []
+    if isinstance(pipelines, list):
+        for item in pipelines:
+            if isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"]:
+                # Accept both "keywords" and "triggers" fields
+                keywords = item.get("keywords") or item.get("triggers") or []
+                if isinstance(keywords, list):
+                    clean_kw = [k for k in keywords if isinstance(k, str)]
+                    entries.append(CatalogEntry(name=item["name"], keywords=clean_kw))
+    elif isinstance(pipelines, dict):
+        for name, item in pipelines.items():
+            if isinstance(name, str) and name and isinstance(item, dict):
+                keywords = item.get("keywords") or item.get("triggers") or []
+                if isinstance(keywords, list):
+                    clean_kw = [k for k in keywords if isinstance(k, str)]
+                    entries.append(CatalogEntry(name=name, keywords=clean_kw))
+    else:
+        print(f"Error: Catalog 'pipelines' must be a list or object, got {type(pipelines).__name__}", file=sys.stderr)
+        sys.exit(2)
 
     return entries
 
@@ -237,7 +257,7 @@ def check_catalog_overlap(request: str, catalog: list[CatalogEntry], threshold: 
     Returns:
         Pipeline name if overlap meets threshold, None otherwise.
     """
-    lowered = request.lower()
+    request_words = set(_WORD_RE.findall(request.lower()))
 
     best_name: str | None = None
     best_overlap: float = 0.0
@@ -247,17 +267,18 @@ def check_catalog_overlap(request: str, catalog: list[CatalogEntry], threshold: 
             continue
 
         # Extract unique words from all trigger phrases
-        trigger_words = set()
-        for kw in entry.keywords:
-            for word in kw.lower().split():
-                if len(word) > 2:  # Skip short words (a, an, to, etc.)
-                    trigger_words.add(word)
+        trigger_words = {
+            word
+            for kw in entry.keywords
+            if isinstance(kw, str)
+            for word in _WORD_RE.findall(kw.lower())
+            if len(word) > 2  # Skip short words (a, an, to, etc.)
+        }
 
         if not trigger_words:
             continue
 
         # Count how many trigger words appear in the request
-        request_words = set(lowered.split())
         matched = len(trigger_words & request_words)
         overlap = matched / len(trigger_words)
 
@@ -346,7 +367,7 @@ def build_parser() -> argparse.ArgumentParser:
             '  python3 scripts/task-type-classifier.py --request "create a new Helm chart"\n'
             '  python3 scripts/task-type-classifier.py --request "debug failing tests" --json\n'
             '  python3 scripts/task-type-classifier.py --request "deploy to staging" '
-            "--check-catalog skills/process/workflow/catalog.json\n"
+            "--check-catalog skills/process/workflow/references/auto-pipeline/references/pipeline-catalog.json\n"
         ),
     )
     parser.add_argument(

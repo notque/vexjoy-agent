@@ -28,22 +28,16 @@ def load_registry() -> dict:
 
 
 def save_registry(registry: dict) -> None:
-    import os
-    import tempfile
-
-    REGISTRY_PATH.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=str(REGISTRY_PATH.parent), suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(registry, f, indent=2)
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, str(REGISTRY_PATH))
-    except Exception:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
+        from scripts.lib.atomic_io import atomic_write_text
+    except ImportError:
+        _script_dir = str(Path(__file__).resolve().parent)
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+        from lib.atomic_io import atomic_write_text
+
+    REGISTRY_PATH.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    atomic_write_text(REGISTRY_PATH, json.dumps(registry, indent=2), mode=0o600)
 
 
 def cmd_list(args: argparse.Namespace) -> None:

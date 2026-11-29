@@ -23,7 +23,14 @@ def _default_file_mode() -> int:
     return 0o644
 
 
-def atomic_write_text(path: Path, text: str, encoding: str = "utf-8") -> None:
+def atomic_write_text(
+    path: Path | str,
+    text: str,
+    encoding: str = "utf-8",
+    *,
+    mode: int | None = None,
+    fsync: bool = True,
+) -> None:
     """Write *text* to *path* so a reader sees the old file or the new one.
 
     A temporary file is written in the same directory and renamed over the
@@ -34,17 +41,21 @@ def atomic_write_text(path: Path, text: str, encoding: str = "utf-8") -> None:
         path: Destination file path.
         text: Content to write.
         encoding: Text encoding (default ``utf-8``).
+        mode: Optional POSIX permission bits (e.g. ``0o600``). When ``None``,
+            preserves the existing file's mode or applies the default mode.
+        fsync: When ``True`` (default), call ``os.fsync`` before replace.
 
     Raises:
         OSError: On any I/O failure (including ``PermissionError``).
             The original file, if present, is left untouched.
     """
+    target = Path(path)
     fd = -1
     tmp_path: str | None = None
     try:
         fd, tmp_path = tempfile.mkstemp(
-            dir=path.parent,
-            prefix=f".{path.name}.",
+            dir=target.parent,
+            prefix=f".{target.name}.",
             suffix=".tmp",
         )
         data = text.encode(encoding)
@@ -52,22 +63,29 @@ def atomic_write_text(path: Path, text: str, encoding: str = "utf-8") -> None:
             fd = -1  # fdopen now owns closing the descriptor
             f.write(data)
             f.flush()
-            os.fsync(f.fileno())
+            if fsync:
+                os.fsync(f.fileno())
 
-        # Preserve existing permissions, or apply default without mutating umask.
-        if path.exists():
-            mode = path.stat().st_mode & 0o7777
+        # Apply explicit mode, preserve existing permissions, or use default without mutating umask.
+        if mode is not None:
+            target_mode = mode
         else:
-            mode = _default_file_mode()
-        os.chmod(tmp_path, mode)
+            try:
+                target_mode = target.stat().st_mode & 0o7777
+            except FileNotFoundError:
+                target_mode = _default_file_mode()
+        try:
+            os.chmod(tmp_path, target_mode)
+        except OSError:
+            pass
 
-        os.replace(tmp_path, path)
+        os.replace(tmp_path, target)
         tmp_path = None  # rename succeeded; nothing to clean up
 
         # Touch the file so its mtime is >= the directory mtime that the
         # rename just updated.  Without this, freshness checks that compare
         # the file against its parent directory see the file as older.
-        os.utime(path)
+        os.utime(target)
     except BaseException:
         if fd >= 0:
             os.close(fd)

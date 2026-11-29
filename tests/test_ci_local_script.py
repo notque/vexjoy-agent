@@ -2,8 +2,11 @@
 
 import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -128,3 +131,47 @@ def test_conftest_strips_session_and_token_env_vars() -> None:
         "CLAUDE_ROUTING_STATE_DIR",
     ):
         assert name not in os.environ, f"{name} leaked into test environment"
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="bash not available")
+def test_ci_local_rejects_unknown_positional_flags() -> None:
+    """All positional arguments are parsed; unknown trailing flags exit 2."""
+    proc = subprocess.run(
+        ["bash", str(_SCRIPT), "--tests", "--unknown-flag"],
+        cwd=str(_REPO_ROOT),
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    assert proc.returncode == 2
+    assert "unknown argument: --unknown-flag" in proc.stderr
+
+
+def test_ci_local_prefers_python3_and_all_includes_hook_health() -> None:
+    """ci-local prefers python3 over python and runs hook health checks under --all."""
+    text = _script_text()
+    assert "command -v python3 || command -v python" in text
+    assert "scripts/hook-pyguard.py --check" in text
+    assert "scripts/validate-hook-health.py --ci" in text
+    assert "add-companion-skills.py" not in text
+
+
+def test_workflow_strict_gates_mypy_and_windows_expansion() -> None:
+    """Workflow enforces strict gates, mypy on shared libs, and expanded Windows tests."""
+    lint_cmds = _lint_steps()
+    assert "mypy hooks/lib scripts/vexinstall" in lint_cmds
+    assert "python scripts/validate-negative-controls.py --strict" in lint_cmds
+    assert "python scripts/validate-merged-index.py --strict" in lint_cmds
+    assert "python scripts/docs-catalog.py --check" in lint_cmds
+    assert "python scripts/prompt-eval.py" in lint_cmds
+    assert all("add-companion-skills.py" not in cmd for cmd in lint_cmds)
+
+    data = yaml.safe_load(_WORKFLOW.read_text(encoding="utf-8"))
+    win_runs = "\n".join(s.get("run", "") for s in data["jobs"]["test-windows"]["steps"] if isinstance(s, dict))
+    for expected in (
+        "hooks/tests/test_routing_locking.py",
+        "scripts/tests/test_vexinstall_lock.py",
+        "scripts/tests/test_vexinstall_script_pin.py",
+        "scripts/tests/test_vexinstall_rollback.py",
+    ):
+        assert expected in win_runs, f"missing from test-windows: {expected}"

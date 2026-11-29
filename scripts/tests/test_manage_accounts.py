@@ -506,3 +506,100 @@ def test_alias_writer_skips_unsafe_config_dir(builder, capsys):
     assert "cg" in block
     assert "cb" not in block
     assert "warning:" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# cmd_remove, empty-accounts alias refresh, symlink checks, atomic save, EXDEV
+# ---------------------------------------------------------------------------
+
+
+def test_cmd_remove_last_account_clears_stale_alias_to_cm0_only(tmp_path, monkeypatch):
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: fake_home))
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    monkeypatch.setattr(ma, "ACCOUNTS_ROOT", tmp_path / "accounts")
+    monkeypatch.setattr(ma, "REGISTRY", tmp_path / "accounts" / "accounts.json")
+
+    assert ma.cmd_add(_make_args(name="work", alias="cwork")) == 0
+    bashrc = fake_home / ".bashrc"
+    assert "alias cwork=" in bashrc.read_text(encoding="utf-8")
+    assert "alias cm0=" in bashrc.read_text(encoding="utf-8")
+
+    assert ma.cmd_remove(_make_args(name="work")) == 0
+    updated = bashrc.read_text(encoding="utf-8")
+    assert "alias cwork=" not in updated
+    assert "alias cm0=" in updated
+
+
+def test_install_aliases_empty_accounts_leaves_missing_rc_alone(tmp_path, monkeypatch):
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: fake_home))
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    monkeypatch.setattr(ma, "ACCOUNTS_ROOT", tmp_path / "accounts")
+    monkeypatch.setattr(ma, "REGISTRY", tmp_path / "accounts" / "accounts.json")
+
+    assert ma._do_install_aliases(shell="bash", dry_run=False) == 0
+    assert not (fake_home / ".bashrc").exists()
+
+
+def test_cmd_check_rejects_dangling_and_wrong_target_symlinks(tmp_path, monkeypatch, _fake_default_config):
+    monkeypatch.setattr(ma, "ACCOUNTS_ROOT", tmp_path)
+    monkeypatch.setattr(ma, "REGISTRY", tmp_path / "accounts.json")
+
+    cfg = tmp_path / "work"
+    cfg.mkdir()
+    (cfg / "credentials.json").write_text("{}", encoding="utf-8")
+    ma._link_shared(cfg)
+    (tmp_path / "accounts.json").write_text(
+        json.dumps({"work": {"alias": "cwork", "config_dir": str(cfg)}}),
+        encoding="utf-8",
+    )
+    assert ma.cmd_check(_make_args()) == 0
+
+    # Replace skills symlink with a dangling symlink
+    (cfg / "skills").unlink()
+    (cfg / "skills").symlink_to(tmp_path / "does-not-exist")
+    assert ma.cmd_check(_make_args()) == 1
+
+    # Replace skills symlink with a valid dir at the WRONG location
+    wrong_dir = tmp_path / "wrong-skills"
+    wrong_dir.mkdir()
+    (cfg / "skills").unlink()
+    (cfg / "skills").symlink_to(wrong_dir)
+    assert ma.cmd_check(_make_args()) == 1
+
+
+def test_save_registry_sets_owner_only_permissions(tmp_path, monkeypatch):
+    import os
+    import stat
+
+    accounts_root = tmp_path / "acc"
+    reg_file = accounts_root / "accounts.json"
+    monkeypatch.setattr(ma, "ACCOUNTS_ROOT", accounts_root)
+    monkeypatch.setattr(ma, "REGISTRY", reg_file)
+
+    ma.save_registry({"work": {"alias": "c1", "config_dir": str(accounts_root / "work")}})
+    assert json.loads(reg_file.read_text(encoding="utf-8"))["work"]["alias"] == "c1"
+    if os.name != "nt":
+        assert stat.S_IMODE(accounts_root.stat().st_mode) == 0o700
+        assert stat.S_IMODE(reg_file.stat().st_mode) == 0o600
+
+
+def test_merge_into_falls_back_to_shutil_move_on_exdev(tmp_path, monkeypatch):
+    import errno
+
+    dest = tmp_path / "dest"
+    src = tmp_path / "src"
+    dest.mkdir()
+    src.mkdir()
+    (dest / "item.txt").write_text("payload", encoding="utf-8")
+
+    def raise_exdev(self, target):
+        raise OSError(errno.EXDEV, "Invalid cross-device link")
+
+    monkeypatch.setattr(Path, "rename", raise_exdev)
+    ma._merge_into(dest, src)
+    assert not (dest / "item.txt").exists()
+    assert (src / "item.txt").read_text(encoding="utf-8") == "payload"

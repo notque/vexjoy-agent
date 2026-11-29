@@ -70,7 +70,15 @@ import tempfile
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .atomic_io import atomic_write_text
+else:
+    try:
+        from .atomic_io import atomic_write_text
+    except ImportError:
+        from atomic_io import atomic_write_text
 
 # Cross-platform exclusive lock on an open fd. POSIX uses fcntl.flock; Windows
 # (no fcntl) uses msvcrt.locking on a 1-byte range. Every writer locks the same
@@ -78,16 +86,7 @@ from typing import Any
 # and no outcome is lost. The previous Windows path was a no-op fcntl shim, which
 # left parallel same-session appends racing (lost updates). See
 # adr/windows-locking-deploy-warning.md.
-try:
-    import fcntl  # POSIX
-
-    def _acquire_lock(fd: int) -> None:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-
-    def _release_lock(fd: int) -> None:
-        fcntl.flock(fd, fcntl.LOCK_UN)
-
-except ImportError:  # Windows
+if sys.platform == "win32":
     import msvcrt
 
     # Use non-blocking LK_NBLCK with bounded polling (~1s) so lock contention
@@ -110,6 +109,15 @@ except ImportError:  # Windows
     def _release_lock(fd: int) -> None:
         os.lseek(fd, 0, os.SEEK_SET)
         msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+else:
+    import fcntl  # POSIX
+
+    def _acquire_lock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+
+    def _release_lock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 _STATE_DIR = Path(tempfile.gettempdir()) if os.name == "nt" else Path("/tmp")
@@ -221,7 +229,7 @@ def _state_lock(path: Path):
 def _load(path: Path) -> dict[str, Any]:
     try:
         if path.exists():
-            data = json.loads(path.read_text())
+            data = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 data.setdefault("seen", [])
                 data.setdefault("pending", [])
@@ -238,17 +246,7 @@ def _load(path: Path) -> dict[str, Any]:
 def _atomic_write(path: Path, data: dict[str, Any]) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=str(path.parent), suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w") as f:
-                json.dump(data, f)
-            os.replace(tmp, str(path))
-        except Exception:
-            try:
-                os.unlink(tmp)
-            except OSError:
-                pass
-            raise
+        atomic_write_text(path, json.dumps(data))
     except Exception as e:
         # Best-effort: at worst we lose one bridge record.
         if os.environ.get("CLAUDE_HOOKS_DEBUG"):
@@ -349,7 +347,8 @@ def finalize_pending_outcomes(session_id: str) -> list[dict[str, Any]]:
         path = _state_file(session_id)
         with _state_lock(path):
             data = _load(path)
-            pending = data.get("pending", [])
+            raw_pending = data.get("pending", [])
+            pending: list[dict[str, Any]] = list(raw_pending) if isinstance(raw_pending, list) else []
             if pending:
                 data["pending"] = []
                 _atomic_write(path, data)

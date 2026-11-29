@@ -157,7 +157,7 @@ These are the keys the active agents and skills use. `scripts/generate-agent-ind
 name: {domain}-{function}-engineer
 description: "One line: what the agent covers."
 color: blue | green | orange | red | purple
-memory: project                  # optional (set by 13 of the agents)
+memory: project                  # optional: agent memory scope
 hooks: {...}                     # optional: agent-scoped lifecycle hooks
 allowed-tools: [Read, Edit, Write, Bash, Glob, Grep, Agent, Skill]
 routing:
@@ -166,7 +166,7 @@ routing:
   pairs_with: [related-skill]
   complexity: Simple | Medium | Medium-Complex | Complex
   category: language | infrastructure | review | meta
-  process-topics: [topic]        # optional (set by 15 of the agents)
+  process-topics: [topic]        # optional: process topics injected for this agent
 ---
 ```
 

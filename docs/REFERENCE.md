@@ -112,7 +112,7 @@ What do you need?
 ## File Locations
 
 ```
-agents/            ← Specialized agents (one .md per agent, optional references/)
+agents/            ← Retired specialist agents (dispatched work uses built-in general-purpose + skills; private overlays live locally)
 skills/            ← skills/{category}/{name}/SKILL.md, each with optional references/
   └─ process/workflow/references/  ← Workflow definitions loaded on demand (formerly pipelines/)
 commands/          ← Slash commands (one .md per command)

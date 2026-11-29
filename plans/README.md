@@ -37,7 +37,7 @@ in "Third run" at the end of this file.
 | [013](013-drift-guard-checked-diff-cache.md) | stop-drift-guard runs its checks once per diff, not once per turn | P1 | S | none | DONE (merged in PR #1159, `2a64f0f6`) |
 | [014](014-safe-hook-benchmark.md) | The hook benchmark times what Claude Code runs, in an isolated HOME | P2 | M | none | DONE (merged in PR #1159, `2a64f0f6`) |
 
-Follow-up cleanup and latency/CI merges since PR #1159: PRs `#1161`–`#1165` (through `c960a200`) landed Windows security/pipeline/telemetry fixes, `vexinstall` Windows and CLI adapter fixes, hook-latency/context/routing follow-ups, slimmed context/routing docs, and telemetry/Windows CI cleanup.
+Follow-up cleanup and latency/CI merges since PR #1159: PRs `#1161`–`#1165` (through `c960a200`) landed Windows security/pipeline/telemetry fixes, `vexinstall` Windows and CLI adapter fixes, hook-latency/context/routing follow-ups, slimmed context/routing docs, and telemetry/Windows CI cleanup. PRs `#1166`–`#1172` (through `49054e0b`) landed deep audit hardening and pinned CI dependencies (`#1166`), demolab and toolkit streamlining (`#1167`), `AGENTS.md` and `README.md` consolidation and improvements (`#1168`–`#1169`), the prompting effectiveness suite (`#1170`), Python hooks/scripts hardening, `feature-state.py` locking, UTC timestamp normalization, and negative-control coverage (`#1171`), and Human Pipeline v3 stylometry (`#1172`).
 
 Status values: TODO, IN PROGRESS, DONE, BLOCKED (one-line reason), REJECTED
 (one-line rationale), STALE (superseded by plan NNN).
@@ -69,11 +69,11 @@ Vetted and real, ranked below the four plans. Plan one with
 
 | Finding | Category | Effort | Confidence | Evidence |
 |---|---|---|---|---|
-| `feature-state.py` ignores a failed `git branch` before `git worktree add`; `retro-record` reads, modifies, and writes state without a lock | bug | S-M | HIGH | `scripts/feature-state.py:870-886`, `:565-610` |
-| mypy is configured and never run | dx | M | HIGH | `pyproject.toml:185`; no CI step |
-| Learning DB mixes naive local and UTC timestamps (investigate: no reader that mixes them found yet) | bug | M | MED | `hooks/lib/learning_db_v2.py:885,1016,2211,2279,2299,2514,2646` vs `:1155,1645,1812` |
+| `feature-state.py` ignores a failed `git branch` before `git worktree add`; `retro-record` reads, modifies, and writes state without a lock | bug | S-M | HIGH | DONE (`git branch` fixed in PR #1154; `retro-record` lock fixed in PR #1171, `f4d107c6`) |
+| mypy is configured and never run | dx | M | HIGH | `pyproject.toml:195`; wired in Track 4 |
+| Learning DB mixes naive local and UTC timestamps (investigate: no reader that mixes them found yet) | bug | M | MED | DONE (UTC timestamps normalized in PR #1171, `0d2bf604` / `04ca1a2f`) |
 | `init_db` opens a second connection and runs the full schema in every hook process (measure first) | perf | M | MED | `hooks/lib/learning_db_v2.py:96-109,341-356` |
-| 11 hard gates lack a CLI-level negative control | tests | M | MED | `scripts/negative-control-allowlist.txt`; `.github/workflows/test.yml:70` |
+| 11 hard gates lack a CLI-level negative control | tests | M | MED | DONE (allowlist emptied in PR #1171, `dde0a562`) |
 | Duplicate `finalize_`/`drain_pending_outcomes`; three timed-stdin readers; five `extract_frontmatter` variants | tech-debt | S-M | HIGH | `hooks/lib/routing_outcome_state.py:332,508`; `scripts/generate-index.py:44`, `generate-skill-index.py:50`, `generate-agent-index.py:35` |
 | `validate-threat-model.py` and `validate-decomposition.py` have no tests and no CI step (agent claim, not re-verified) | tests | S | MED | `scripts/validate-threat-model.py`, `scripts/validate-decomposition.py` |
 | AI review job holds `id-token: write`; the action may need it | security | S | MED | `.github/workflows/pr-ai-review.yml:35-40` |
@@ -210,9 +210,9 @@ Still open after this pass:
 | Reddit moderation script permission mode | Changing an unattended job's flags cannot be verified without running it |
 | GitHub token export in two cron scripts | Same reason; also credential handling |
 | `usage_db.py` schema on every call | Rejected: each hook run is a new process, so a per-process flag saves nothing |
-| `cmd_retro_record` lock in `feature-state.py` | No lock helper exists in the file; needs its own plan |
+| `cmd_retro_record` lock in `feature-state.py` | DONE (merged in PR #1171, `f4d107c6`) |
 | One thread-timing sleep (`test_jev_router_common.py:949`) | No deterministic replacement without changing the code under test |
-| Shared module for the WordPress publish scripts; 78 untested skill scripts; 11-entry negative-control allowlist; mypy; CI pip cache and repeated index generation; unregistered hook files | Larger than a small fix, or not verifiable without a push. Plan each with `/improve plan <description>` |
+| Shared module for the WordPress publish scripts; 78 untested skill scripts; CI pip cache and repeated index generation; unregistered hook files | Larger than a small fix, or not verifiable without a push. Plan each with `/improve plan <description>` (negative-control allowlist emptied in PR #1171, `dde0a562`; CI dependency pins completed in PR #1166, `115e2b6e`) |
 | Writing docs name `voice-validator.py` and `voice-analyzer.py`, which are not in the repo | Found while building the voice eval (`skills/content/writing/SKILL.md:126,150,153`; `references/cv-iteration-guide.md:19,30`). Needs a decision: restore the scripts or rewrite the passages |
 
 Integration (2026-11-16): the five branches were merged into

@@ -19,10 +19,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+DEFAULT_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(DEFAULT_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(DEFAULT_REPO_ROOT))
+
+try:
+    from scripts.lib.atomic_io import atomic_write_text
+except ImportError:
+    _script_dir = str(Path(__file__).resolve().parent)
+    if _script_dir not in sys.path:
+        sys.path.insert(0, _script_dir)
+    from lib.atomic_io import atomic_write_text
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -36,6 +49,7 @@ CATEGORY_MAP = {
     "hooks": "hooks/",
     "scripts": "scripts/",
 }
+_HEX_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
 
 
 # ---------------------------------------------------------------------------
@@ -43,10 +57,14 @@ CATEGORY_MAP = {
 # ---------------------------------------------------------------------------
 
 
-def _git(*args: str) -> str:
+def _git(*args: str, repo_root: Path | None = None) -> str:
     """Run a git command and return stripped stdout. Raises on failure."""
+    cmd = ["git"]
+    if repo_root is not None:
+        cmd.extend(["-C", str(repo_root)])
+    cmd.extend(args)
     result = subprocess.run(
-        ["git", *args],
+        cmd,
         capture_output=True,
         text=True,
         check=True,
@@ -54,33 +72,35 @@ def _git(*args: str) -> str:
     return result.stdout.strip()
 
 
-def _get_head_sha() -> str:
+def _get_head_sha(repo_root: Path = DEFAULT_REPO_ROOT) -> str:
     """Return the full SHA of HEAD."""
-    return _git("rev-parse", "HEAD")
+    return _git("rev-parse", "HEAD", repo_root=repo_root)
 
 
-def _sha_exists(sha: str) -> bool:
-    """Check whether a commit SHA exists in the local repo."""
+def _sha_exists(sha: str, repo_root: Path = DEFAULT_REPO_ROOT) -> bool:
+    """Check whether a hex commit SHA exists in the local repo."""
+    if not isinstance(sha, str) or not _HEX_SHA_RE.fullmatch(sha):
+        return False
     try:
-        _git("cat-file", "-t", sha)
+        _git("cat-file", "-e", f"{sha}^{{commit}}", repo_root=repo_root)
         return True
-    except subprocess.CalledProcessError:
+    except (subprocess.CalledProcessError, OSError):
         return False
 
 
-def _diff_names(base_sha: str, head_sha: str) -> list[str]:
+def _diff_names(base_sha: str, head_sha: str, repo_root: Path = DEFAULT_REPO_ROOT) -> list[str]:
     """Return file paths changed between two SHAs, limited to component dirs."""
     args = ["diff", "--name-status", f"{base_sha}..{head_sha}", "--"]
     args.extend(COMPONENT_DIRS)
-    raw = _git(*args)
+    raw = _git(*args, repo_root=repo_root)
     return raw.splitlines() if raw else []
 
 
-def _list_all_components() -> list[str]:
+def _list_all_components(repo_root: Path = DEFAULT_REPO_ROOT) -> list[str]:
     """Return all tracked files under component directories."""
     args = ["ls-files", "--"]
     args.extend(COMPONENT_DIRS)
-    raw = _git(*args)
+    raw = _git(*args, repo_root=repo_root)
     return raw.splitlines() if raw else []
 
 
@@ -90,17 +110,18 @@ def _list_all_components() -> list[str]:
 
 
 def _read_state() -> dict:
-    """Read state.json, returning empty dict on missing/corrupt file."""
+    """Read state.json, returning empty dict on missing/corrupt/non-dict file."""
     try:
-        return json.loads(STATE_FILE.read_text())
+        data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError, ValueError):
         return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _write_state(state: dict) -> None:
-    """Write state.json, creating parent directory if needed."""
+    """Write state.json atomically, creating parent directory if needed."""
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps(state, indent=2) + "\n")
+    atomic_write_text(STATE_FILE, json.dumps(state, indent=2) + "\n", encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -163,9 +184,9 @@ def _parse_diff_lines(lines: list[str]) -> tuple[dict[str, list[str]], list[str]
     return changed, deleted
 
 
-def _build_full_output(head_sha: str) -> dict:
+def _build_full_output(head_sha: str, repo_root: Path = DEFAULT_REPO_ROOT) -> dict:
     """Build output for full mode (all components)."""
-    all_files = _list_all_components()
+    all_files = _list_all_components(repo_root=repo_root)
     changed: dict[str, list[str]] = {k: [] for k in CATEGORY_MAP}
 
     for path in all_files:
@@ -184,15 +205,17 @@ def _build_full_output(head_sha: str) -> dict:
         "head_sha": head_sha,
         "changed": changed,
         "deleted": [],
+        "total_deleted": 0,
         "total_changed": total,
     }
 
 
-def _build_incremental_output(base_sha: str, head_sha: str) -> dict:
+def _build_incremental_output(base_sha: str, head_sha: str, repo_root: Path = DEFAULT_REPO_ROOT) -> dict:
     """Build output for incremental mode (diff since last upgrade)."""
-    diff_lines = _diff_names(base_sha, head_sha)
+    diff_lines = _diff_names(base_sha, head_sha, repo_root=repo_root)
     changed, deleted = _parse_diff_lines(diff_lines)
-    total = sum(len(v) for v in changed.values())
+    total_deleted = len(deleted)
+    total = sum(len(v) for v in changed.values()) + total_deleted
 
     return {
         "mode": "incremental",
@@ -200,6 +223,7 @@ def _build_incremental_output(base_sha: str, head_sha: str) -> dict:
         "head_sha": head_sha,
         "changed": changed,
         "deleted": deleted,
+        "total_deleted": total_deleted,
         "total_changed": total,
     }
 
@@ -209,45 +233,50 @@ def _build_incremental_output(base_sha: str, head_sha: str) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def cmd_diff(full: bool) -> int:
+def cmd_diff(full: bool, repo_root: Path = DEFAULT_REPO_ROOT) -> int:
     """Main diff command: output changed components as JSON."""
     try:
-        head_sha = _get_head_sha()
-    except subprocess.CalledProcessError as exc:
+        head_sha = _get_head_sha(repo_root=repo_root)
+    except (subprocess.CalledProcessError, OSError) as exc:
         print(f"error: failed to get HEAD SHA: {exc}", file=sys.stderr)
         return 1
 
-    if full:
-        output = _build_full_output(head_sha)
-    else:
-        state = _read_state()
-        base_sha = state.get("last_upgrade_sha")
-
-        if not base_sha or not _sha_exists(base_sha):
-            # First run or stale SHA — fall back to full mode
-            output = _build_full_output(head_sha)
-        elif base_sha == head_sha:
-            # No changes since last upgrade
-            output = {
-                "mode": "incremental",
-                "base_sha": base_sha,
-                "head_sha": head_sha,
-                "changed": {k: [] for k in CATEGORY_MAP},
-                "deleted": [],
-                "total_changed": 0,
-            }
+    try:
+        if full:
+            output = _build_full_output(head_sha, repo_root=repo_root)
         else:
-            output = _build_incremental_output(base_sha, head_sha)
+            state = _read_state()
+            base_sha = state.get("last_upgrade_sha")
+
+            if not isinstance(base_sha, str) or not base_sha or not _sha_exists(base_sha, repo_root=repo_root):
+                # First run or stale/invalid SHA — fall back to full mode
+                output = _build_full_output(head_sha, repo_root=repo_root)
+            elif base_sha == head_sha:
+                # No changes since last upgrade
+                output = {
+                    "mode": "incremental",
+                    "base_sha": base_sha,
+                    "head_sha": head_sha,
+                    "changed": {k: [] for k in CATEGORY_MAP},
+                    "deleted": [],
+                    "total_deleted": 0,
+                    "total_changed": 0,
+                }
+            else:
+                output = _build_incremental_output(base_sha, head_sha, repo_root=repo_root)
+    except (subprocess.CalledProcessError, OSError) as exc:
+        print(f"error: git operation failed: {exc}", file=sys.stderr)
+        return 1
 
     print(json.dumps(output, indent=2))
     return 0
 
 
-def cmd_record() -> int:
+def cmd_record(repo_root: Path = DEFAULT_REPO_ROOT) -> int:
     """Record current HEAD SHA and timestamp in state.json."""
     try:
-        head_sha = _get_head_sha()
-    except subprocess.CalledProcessError as exc:
+        head_sha = _get_head_sha(repo_root=repo_root)
+    except (subprocess.CalledProcessError, OSError) as exc:
         print(f"error: failed to get HEAD SHA: {exc}", file=sys.stderr)
         return 1
 
@@ -290,11 +319,17 @@ def main() -> int:
         action="store_true",
         help="Record current HEAD SHA as the last upgrade point in ~/.claude/state.json.",
     )
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=DEFAULT_REPO_ROOT,
+        help="Path to the git repository root (default: repo containing this script).",
+    )
     args = parser.parse_args()
 
     if args.record:
-        return cmd_record()
-    return cmd_diff(full=args.full)
+        return cmd_record(repo_root=args.repo_root)
+    return cmd_diff(full=args.full, repo_root=args.repo_root)
 
 
 if __name__ == "__main__":

@@ -226,16 +226,16 @@ def apply_outcome(
     if outcome == NEUTRAL:
         return _current_confidence(key)  # no-op: read-only, no count change
     if outcome == FAILURE:
-        return decay_confidence("routing", key, delta=DECAY_DELTA)
+        return float(decay_confidence("routing", key, delta=DECAY_DELTA))
     if outcome == SUCCESS:
-        return boost_confidence("routing", key, delta=BOOST_DELTA)
+        return float(boost_confidence("routing", key, delta=BOOST_DELTA))
     if outcome == WEAK_SUCCESS:
         # Bounded: the delta shrinks to fit under the cap and clamps at 0 once
         # confidence reaches it, so repetition alone can never lift a pair past
         # WEAK_CONFIDENCE_CAP. delta=0 still increments success_count (n accrues).
         current = _current_confidence(key)
         delta = max(0.0, min(WEAK_BOOST_DELTA, WEAK_CONFIDENCE_CAP - current))
-        return boost_confidence("routing", key, delta=delta)
+        return float(boost_confidence("routing", key, delta=delta))
     # Unknown/typo outcome must NOT silently boost. Callers pass the literal
     # SUCCESS/FAILURE/NEUTRAL/WEAK_SUCCESS constants; an unrecognized string is
     # a bug to surface, not a default boost that inflates confidence.

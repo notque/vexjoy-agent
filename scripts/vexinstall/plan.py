@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import os
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import gitutil
 from .adapters import ADAPTERS, Adapter, Collision, DesiredEntry, TargetDesire, desired_for, effective_adapter
@@ -56,14 +57,23 @@ def _retired_agent(dest: Path) -> bool:
         from routing_index_merge import RETIRED_AGENTS
     except ImportError:
         if _RETIRED_FALLBACK is None:
-            mod_path = Path(__file__).resolve().parent.parent / "routing_index_merge.py"
-            spec = importlib.util.spec_from_file_location("_vexinstall_routing_index_merge", mod_path)
-            if spec is None or spec.loader is None:
-                _RETIRED_FALLBACK = frozenset()
+            scripts_dir = Path(__file__).resolve().parent.parent
+            if TYPE_CHECKING:
+                from scripts.lib.script_loader import load_script_module
             else:
-                mod = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(mod)
+                try:
+                    from scripts.lib.script_loader import load_script_module
+                except ImportError:
+                    if str(scripts_dir) not in sys.path:
+                        sys.path.insert(0, str(scripts_dir))
+                    from lib.script_loader import load_script_module
+
+            mod_path = scripts_dir / "routing_index_merge.py"
+            try:
+                mod = load_script_module(mod_path, "_vexinstall_routing_index_merge", cache=False)
                 _RETIRED_FALLBACK = frozenset(mod.RETIRED_AGENTS)
+            except ImportError:
+                _RETIRED_FALLBACK = frozenset()
         RETIRED_AGENTS = _RETIRED_FALLBACK
 
     return dest.name.removesuffix(".md") in RETIRED_AGENTS
