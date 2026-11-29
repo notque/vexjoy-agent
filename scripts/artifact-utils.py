@@ -68,20 +68,20 @@ VERDICT_SCHEMAS: set[str] = {"verdict", "comparison-report", "safety-record"}
 
 STEP_FAMILIES: dict[str, set[str]] = {
     "research-gathering": {"GATHER", "SCAN", "RESEARCH", "FETCH", "SEARCH", "SAMPLE"},
-    "structuring": {"COMPILE", "MAP", "OUTLINE"},
-    "decision-planning": {"ASSESS", "BRAINSTORM", "DECIDE", "RANK", "PLAN", "PRIME", "SYNTHESIZE"},
+    "structuring": {"COMPILE", "MAP", "OUTLINE", "NORMALIZE", "EXTRACT"},
+    "decision-planning": {"ASSESS", "BRAINSTORM", "DECIDE", "PLAN", "PRIME", "SYNTHESIZE"},
     "generation": {"GROUND", "GENERATE", "TEMPLATE", "ADAPT"},
     "validation": {"VALIDATE", "VERIFY", "CHARACTERIZE", "CONFORM", "LINT"},
     "review": {"REVIEW", "AGGREGATE"},
-    "refinement": {"REFINE", "RETRY"},
+    "refinement": {"REFINE"},
     "git-release": {"EXECUTE", "MIGRATE", "STAGE", "COMMIT", "PUSH", "CREATE_PR"},
     "safety-guarding": {"GUARD", "SIMULATE", "SNAPSHOT", "ROLLBACK", "QUARANTINE"},
-    "comparison-evaluation": {"COMPARE", "DIFF", "BENCHMARK", "ABLATE", "SHADOW"},
-    "transformation": {"TRANSFORM", "NORMALIZE", "ENRICH", "EXTRACT"},
+    "comparison-evaluation": {"COMPARE", "DIFF", "BENCHMARK", "RANK", "ABLATE", "SHADOW"},
+    "transformation": {"TRANSFORM", "ENRICH"},
     "observation": {"MONITOR", "PROBE", "TRACE"},
     "domain-extension": {"LINT", "TEMPLATE", "MIGRATE", "CONFORM", "ADAPT"},
     "interaction": {"PROMPT", "NOTIFY", "APPROVE", "PRESENT"},
-    "orchestration": {"DECOMPOSE", "DELEGATE", "CONVERGE", "SEQUENCE"},
+    "orchestration": {"DECOMPOSE", "DELEGATE", "CONVERGE", "SEQUENCE", "RETRY"},
     "state-management": {"CACHE", "RESUME", "HYDRATE", "PERSIST", "EXPIRE"},
     "experimentation": {"CANARY", "FUZZ", "REPLAY", "ABLATE", "SHADOW"},
     "learning-retro": {"WALK", "MERGE", "GATE", "APPLY", "CHECKPOINT"},
@@ -95,7 +95,7 @@ class TypeCompatibility:
     """Defines what schema types a step family consumes and produces."""
 
     consumes: set[str] | None  # None = any
-    produces: str
+    produces: str | None  # None = dynamic (transformation)
 
 
 # From the ADR Type Compatibility Matrix
@@ -319,6 +319,14 @@ def create_manifest(args: argparse.Namespace) -> int:
     if args.parent is not None:
         manifest["parent"] = args.parent
 
+    validation = _validate_manifest_data(manifest)
+    for warning in validation.warnings:
+        print(f"WARNING: {warning}", file=sys.stderr)
+    if not validation.valid:
+        for error in validation.errors:
+            print(f"Error: {error}", file=sys.stderr)
+        return 2
+
     print(json.dumps(manifest, indent=2))
     return 0
 
@@ -361,6 +369,9 @@ def _validate_manifest_data(data: dict[str, Any]) -> ValidationResult:
     for field_name, expected_type in required_fields.items():
         if field_name not in data:
             result.errors.append(f"missing required field: '{field_name}'")
+            result.valid = False
+        elif field_name == "phase" and isinstance(data[field_name], bool):
+            result.errors.append("field 'phase' must be an integer, got bool")
             result.valid = False
         elif not isinstance(data[field_name], expected_type):
             type_label = expected_type.__name__ if isinstance(expected_type, type) else str(expected_type)
@@ -477,7 +488,13 @@ def validate_manifest(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        raw_text = manifest_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read {manifest_path}: {e}", file=sys.stderr)
+        return 2
+
+    try:
+        data = json.loads(raw_text)
     except json.JSONDecodeError as e:
         print(f"Error: invalid JSON in {manifest_path}: {e}", file=sys.stderr)
         return 1
@@ -558,7 +575,13 @@ def validate_chain(args: argparse.Namespace) -> int:
         return 2
 
     try:
-        raw = json.loads(spec_path.read_text(encoding="utf-8"))
+        raw_text = spec_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"Error: cannot read {spec_path}: {e}", file=sys.stderr)
+        return 2
+
+    try:
+        raw = json.loads(raw_text)
     except json.JSONDecodeError as e:
         print(f"Error: invalid JSON in {spec_path}: {e}", file=sys.stderr)
         return 2
@@ -646,6 +669,17 @@ def validate_chain(args: argparse.Namespace) -> int:
         else:
             primary_flow.append(step.schema)
 
+    # Check: every step's declared schema must match what its family produces (including terminal step)
+    for i, step in enumerate(steps):
+        if step.family is None:
+            continue
+        compat = TYPE_COMPAT.get(step.family)
+        if compat is not None and compat.produces is not None and step.schema != compat.produces:
+            errors.append(
+                f"step {i} ({step.step}): family '{step.family}' produces "
+                f"'{compat.produces}', but declared schema is '{step.schema}'"
+            )
+
     # Type compatibility checks — validate output -> input connections
     for i in range(len(steps) - 1):
         current = steps[i]
@@ -663,30 +697,21 @@ def validate_chain(args: argparse.Namespace) -> int:
         if current_compat is None or next_compat is None:
             continue
 
-        # Check: the schema the current step produces must match what it claims
-        if (
-            current_compat.produces is not None
-            and current.schema != current_compat.produces
-            and current.step not in TRANSPARENT_STEPS
-        ):
-            errors.append(
-                f"step {i} ({current.step}): family '{current_family}' produces "
-                f"'{current_compat.produces}', but declared schema is '{current.schema}'"
-            )
-
         # Check: next step can consume what flows to it
         if next_compat.consumes is not None:
-            # For transparent steps, the data that actually flows is the primary data,
-            # not the side-effect schema the step declares
+            # For transparent steps, the primary data passes through alongside
+            # the transparent step's own side-effect schema (e.g. verdict)
             effective_schema = primary_flow[i]
 
-            # Non-transparent next steps also check that what they consume matches
-            # the primary flow, not the declared schema of a transparent predecessor
             if next_step.step in TRANSPARENT_STEPS:
                 # Transparent consumers can accept anything (they just gate/wrap)
                 continue
 
-            if effective_schema not in next_compat.consumes:
+            available_schemas = {effective_schema}
+            if current.step in TRANSPARENT_STEPS:
+                available_schemas.add(current.schema)
+
+            if not (available_schemas & next_compat.consumes):
                 errors.append(
                     f"step {i + 1} ({next_step.step}): family '{next_family}' expects input from "
                     f"{sorted(next_compat.consumes)}, but primary data flow is "
