@@ -85,28 +85,47 @@ function launchOnce(headless, noSandbox) {
   const proc = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
   return new Promise((resolve, reject) => {
     let buf = "";
+    let settled = false;
+    const cleanupProfile = () => {
+      try { rmSync(profile, { recursive: true, force: true }); } catch {}
+    };
     const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
       // Nothing owns this process yet: kill it and drop the profile so a hung
       // Chromium does not outlive the driver.
       try { proc.kill("SIGKILL"); } catch {}
-      try { rmSync(profile, { recursive: true, force: true }); } catch {}
+      cleanupProfile();
       reject(new Error("Chromium did not expose DevTools in time"));
     }, 15000);
     proc.stderr.on("data", (chunk) => {
       buf += chunk.toString();
       const m = buf.match(/DevTools listening on (ws:\/\/\S+)/);
-      if (m) {
+      if (m && !settled) {
+        settled = true;
         clearTimeout(timer);
         proc.stderr.removeAllListeners("data");
         proc.stderr.resume();
         resolve({ proc, wsUrl: m[1], profile });
       }
     });
+    proc.on("error", (err) => {
+      clearTimeout(timer);
+      cleanupProfile();
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
     proc.on("exit", (code) => {
       clearTimeout(timer);
-      const err = new Error(`Chromium exited early (${code}): ${buf.slice(-400)}`);
-      err.noSandboxNeeded = /No usable sandbox/i.test(buf);
-      reject(err);
+      cleanupProfile();
+      if (!settled) {
+        settled = true;
+        const err = new Error(`Chromium exited early (${code}): ${buf.slice(-400)}`);
+        err.noSandboxNeeded = /No usable sandbox/i.test(buf);
+        reject(err);
+      }
     });
   });
 }
@@ -198,6 +217,7 @@ class Tab {
     this.dialogs = [];        // auto-dismissed JS dialogs since the last observe
     this.extraHeaders = null; // [{name, value}] sent only to headerHosts
     this.headerHosts = new Set();
+    this.headerProtocol = ""; // required scheme ("https:" or "http:") matching the home URL
     this.listener = (msg) => {
       if (msg.sessionId !== this.session) return;
       if (msg.method === "Page.frameStartedLoading") this.loading = true;
@@ -223,20 +243,29 @@ class Tab {
   }
   onRequestPaused(p) {
     // Header scoping: the caller's headers (e.g. a staging bypass token) go
-    // only to the home host or an explicit allowlist, never to third parties.
+    // only to the home host or an explicit allowlist, and only when the
+    // request protocol matches the home URL protocol (never attach https:
+    // headers to plaintext http: requests).
     const params = { requestId: p.requestId };
     let host = "";
-    try { host = new URL(p.request?.url || "").hostname.toLowerCase(); } catch {}
-    if (this.extraHeaders && host && this.headerHosts.has(host)) {
+    let protocol = "";
+    try {
+      const parsed = new URL(p.request?.url || "");
+      host = parsed.hostname.toLowerCase();
+      protocol = parsed.protocol.toLowerCase();
+    } catch {}
+    const protocolOk = !this.headerProtocol || protocol === this.headerProtocol;
+    if (this.extraHeaders && host && this.headerHosts.has(host) && protocolOk) {
       const existing = Object.entries(p.request?.headers || {}).map(([name, value]) => ({ name, value: String(value) }));
       const names = new Set(this.extraHeaders.map((h) => h.name.toLowerCase()));
       params.headers = [...existing.filter((h) => !names.has(h.name.toLowerCase())), ...this.extraHeaders];
     }
     this.call("Fetch.continueRequest", params).catch(() => {});
   }
-  async scopeHeaders(headers, hosts) {
+  async scopeHeaders(headers, hosts, protocol = "") {
     this.extraHeaders = Object.entries(headers).map(([name, value]) => ({ name, value: String(value) }));
     this.headerHosts = new Set(hosts.map((h) => String(h).toLowerCase()).filter(Boolean));
+    this.headerProtocol = String(protocol || "").toLowerCase();
     await this.call("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
   }
   async context() {
@@ -469,19 +498,21 @@ class Tab {
 async function main() {
   const headless = process.env.JEV_BROWSER_HEADLESS !== "0";
   const { proc, wsUrl, profile, sandbox } = await launch(headless);
-  const cdp = new CDP(wsUrl);
-  await cdp.ready;
-  let tab = null;
-
-  const reply = (obj) => process.stdout.write(JSON.stringify(obj) + "\n");
+  let cdp = null;
   const shutdown = () => {
-    try { cdp.close(); } catch {}
+    try { cdp?.close(); } catch {}
     try { proc.kill("SIGTERM"); } catch {}
     try { rmSync(profile, { recursive: true, force: true }); } catch {}
   };
   process.on("exit", shutdown);
   process.on("SIGINT", () => process.exit(0));
   process.on("SIGTERM", () => process.exit(0));
+
+  cdp = new CDP(wsUrl);
+  await cdp.ready;
+  let tab = null;
+
+  const reply = (obj) => process.stdout.write(JSON.stringify(obj) + "\n");
 
   const openTab = async (url, headers, headerHosts) => {
     if (tab) {
@@ -496,11 +527,17 @@ async function main() {
     if (headers && typeof headers === "object" && Object.keys(headers).length) {
       // e.g. a staging smoke-bypass token. Values come from the caller's
       // environment, are never echoed back, and reach only the home host
-      // (plus header_hosts): a third-party script or redirect never sees them.
+      // (plus header_hosts) on a matching scheme: a third-party script or
+      // downgrade redirect never sees them.
       let home = "";
-      try { home = new URL(url).hostname.toLowerCase(); } catch {}
+      let protocol = "";
+      try {
+        const parsed = new URL(url);
+        home = parsed.hostname.toLowerCase();
+        protocol = parsed.protocol.toLowerCase();
+      } catch {}
       const hosts = [home, ...(Array.isArray(headerHosts) ? headerHosts : [])];
-      await tab.scopeHeaders(headers, hosts);
+      await tab.scopeHeaders(headers, hosts, protocol);
     }
     // navigate throws on errorText or load timeout; the command loop turns
     // that into {ok:false, error}. The tab stays open for a retry.

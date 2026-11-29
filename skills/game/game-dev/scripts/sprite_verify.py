@@ -163,7 +163,7 @@ def verify_grid_alignment(
     needed.
     """
     if not HAS_NUMPY:
-        return {"violations": [], "passed": True, "error": "numpy required"}
+        return {"violations": [], "passed": False, "error": "numpy required"}
 
     if isinstance(img, (str, Path)):
         img = Image.open(img)
@@ -293,7 +293,7 @@ def verify_anchor_consistency(
     drift would be jarring.
     """
     if not HAS_NUMPY:
-        return {"passed": True, "stddev": 0, "outliers": [], "error": "numpy required"}
+        return {"passed": False, "stddev": 0, "outliers": [], "error": "numpy required"}
     if isinstance(img, (str, Path)):
         img = Image.open(img)
     img = img.convert("RGBA")
@@ -399,7 +399,7 @@ def verify_frames_have_content(
             excluded from the blank-cell check entirely.
     """
     if not HAS_NUMPY:
-        return {"passed": True, "blank_cells": [], "error": "numpy required"}
+        return {"passed": False, "blank_cells": [], "error": "numpy required"}
     if isinstance(img, (str, Path)):
         img = Image.open(img)
     img = img.convert("RGBA")
@@ -505,7 +505,7 @@ def verify_frames_distinct(
     Returns the involved cell indices for diagnosis.
     """
     if not HAS_NUMPY:
-        return {"passed": True, "duplicate_pairs": [], "error": "numpy required"}
+        return {"passed": False, "duplicate_pairs": [], "error": "numpy required"}
     if isinstance(img, (str, Path)):
         img = Image.open(img)
     img = img.convert("RGBA")
@@ -586,7 +586,7 @@ def verify_pixel_preservation(
     too sparse to evaluate ratio meaningfully).
     """
     if not HAS_NUMPY:
-        return {"passed": True, "lossy_cells": [], "error": "numpy required"}
+        return {"passed": False, "lossy_cells": [], "error": "numpy required"}
     raw = Image.open(raw_path).convert("RGBA")
     fin = Image.open(final_sheet_path).convert("RGBA")
     rw, rh = raw.size
@@ -708,7 +708,7 @@ def verify_raw_vs_final_cell_parity(
       ratio_pass: float (cells with content -> cells preserved / total)
     """
     if not HAS_NUMPY:
-        return {"passed": True, "blank_cells": [], "error": "numpy required"}
+        return {"passed": False, "blank_cells": [], "error": "numpy required"}
     raw = Image.open(raw_path).convert("RGBA")
     fin = Image.open(final_sheet_path).convert("RGBA")
     rw, rh = raw.size
@@ -798,7 +798,7 @@ def verify_padding(
         Dict with passed, frames_with_excess_padding, max_padding_pct fields.
     """
     if not HAS_NUMPY:
-        return {"passed": True, "frames_with_excess_padding": [], "max_padding_pct": 0.0, "error": "numpy required"}
+        return {"passed": False, "frames_with_excess_padding": [], "max_padding_pct": 0.0, "error": "numpy required"}
 
     if isinstance(img, (str, Path)):
         img = Image.open(img)

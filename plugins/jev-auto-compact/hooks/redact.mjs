@@ -112,17 +112,95 @@ const PROTECTED_PATH = new RegExp(
 
 export const WITHHELD_INPUT = '[input withheld: protected path]';
 
-/** True when a tool input string names a protected path. */
+function hasProtectedPath(node, seen = new Set()) {
+  if (typeof node === 'string') return PROTECTED_PATH.test(node);
+  if (!node || typeof node !== 'object') return false;
+  if (seen.has(node)) return false;
+  seen.add(node);
+  if (Array.isArray(node)) {
+    return node.some((item) => hasProtectedPath(item, seen));
+  }
+  for (const [k, v] of Object.entries(node)) {
+    if (PROTECTED_PATH.test(k) || hasProtectedPath(v, seen)) return true;
+  }
+  return false;
+}
+
+/** True when a tool input (string or object/array) names a protected path. */
 export function namesProtectedPath(input) {
-  return PROTECTED_PATH.test(String(input ?? ''));
+  if (input && typeof input === 'object') {
+    return hasProtectedPath(input);
+  }
+  const str = String(input ?? '');
+  if (PROTECTED_PATH.test(str)) return true;
+  const trimmed = str.trimStart();
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(str);
+      if (parsed && typeof parsed === 'object') return hasProtectedPath(parsed);
+    } catch { /* not JSON */ }
+  }
+  return false;
+}
+
+function walkRedact(node, counter, seen = new Set()) {
+  if (typeof node === 'string') {
+    const r = redactText(node);
+    counter.count += r.count;
+    return r.text;
+  }
+  if (!node || typeof node !== 'object') return node;
+  if (seen.has(node)) return '[circular]';
+  seen.add(node);
+  try {
+    if (Array.isArray(node)) {
+      return node.map((v) => walkRedact(v, counter, seen));
+    }
+    const walked = {};
+    for (const [k, v] of Object.entries(node)) {
+      const rk = redactText(k);
+      counter.count += rk.count;
+      let newKey = rk.text;
+      while (Object.hasOwn(walked, newKey)) newKey = `${newKey}#`;
+      walked[newKey] = walkRedact(v, counter, seen);
+    }
+    return walked;
+  } finally {
+    seen.delete(node);
+  }
 }
 
 /**
- * Redact a tool input: withheld whole for a protected path, else redactText.
+ * Redact a tool input: withheld whole for a protected path, else walk objects
+ * or arrays before JSON.stringify so redactText sees raw unescaped strings,
+ * then redact the serialized result for key/value pairs across object keys.
  * A withheld input counts as one redaction.
  * @returns {{ text: string, count: number }}
  */
 export function redactToolInput(input) {
   if (namesProtectedPath(input)) return { text: WITHHELD_INPUT, count: 1 };
-  return redactText(input);
+  if (input && typeof input === 'object') {
+    const counter = { count: 0 };
+    const walked = walkRedact(input, counter);
+    const serialized = JSON.stringify(walked);
+    const final = redactText(serialized);
+    return { text: final.text, count: counter.count + final.count };
+  }
+  const str = String(input ?? '');
+  const trimmed = str.trimStart();
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(str);
+      if (parsed && typeof parsed === 'object') {
+        const counter = { count: 0 };
+        const walked = walkRedact(parsed, counter);
+        const serialized = JSON.stringify(walked);
+        const final = redactText(serialized);
+        const total = counter.count + final.count;
+        if (total > 0) return { text: final.text, count: total };
+        return { text: str, count: 0 };
+      }
+    } catch { /* not valid JSON, fall through to plain text */ }
+  }
+  return redactText(str);
 }

@@ -82,7 +82,7 @@ def fal_request(method: str, url: str, body: dict | None = None) -> tuple[dict, 
     }
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req) as resp:
+        with urllib.request.urlopen(req, timeout=60) as resp:
             resp_headers = dict(resp.headers)
             resp_body = json.loads(resp.read())
             return resp_body, resp_headers
@@ -95,7 +95,7 @@ def download_file(url: str, output_path: Path) -> None:
     """Download a file from URL to output_path."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     req = urllib.request.Request(url)
-    with urllib.request.urlopen(req) as resp:
+    with urllib.request.urlopen(req, timeout=60) as resp:
         output_path.write_bytes(resp.read())
     size = output_path.stat().st_size
     if size == 0:
@@ -109,8 +109,6 @@ def download_file(url: str, output_path: Path) -> None:
 def remove_chroma_key(image_path: Path, tolerance: int = 60) -> None:
     """Remove #00FF00 green background, convert to RGBA PNG."""
     try:
-        import struct
-
         from PIL import Image
     except ImportError:
         print("Warning: Pillow not installed. Skipping chroma-key removal.", file=sys.stderr)
@@ -139,8 +137,6 @@ def remove_chroma_key(image_path: Path, tolerance: int = 60) -> None:
 
 
 def main():
-    _ensure_fal_key()
-
     parser = argparse.ArgumentParser(description="fal.ai queue-based image generation")
     parser.add_argument(
         "--model", default="fal-ai/nano-banana-2", help="Model endpoint (default: fal-ai/nano-banana-2)"
@@ -159,6 +155,8 @@ def main():
         "--chroma-tolerance", type=int, default=60, help="Green detection tolerance (0-255, default 60)"
     )
     args = parser.parse_args()
+
+    _ensure_fal_key()
 
     output_path = Path(args.output)
 

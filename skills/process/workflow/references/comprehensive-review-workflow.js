@@ -28,10 +28,12 @@ import {
   branchRule,
   editBlocker,
   engineerForPath,
+  enterPhase,
   mandatoryInjections,
   modelFor,
   referenceDirective,
   referenceForPath,
+  safeLog,
   skillDirectives,
   tierOrFull,
   validateModelOverride,
@@ -263,15 +265,7 @@ function reviewPrompt(roster, scope, priorContext) {
   );
 }
 
-// Defensive phase marker: the native runtime guarantees agent/parallel/pipeline/
-// budget, but does NOT document a phase() global. Guard the call so the real
-// runtime never throws if phase is absent, while the conformance harness's mock
-// records the entered phase. Phase titles match meta.contract.phases.
-function enterPhase(title) {
-  if (typeof phase === "function") {
-    phase(title);
-  }
-}
+
 
 // --- Workflow body ------------------------------------------------------------
 //

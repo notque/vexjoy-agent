@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Bake real walking animation from BVH mocap data into ScottHall.glb.
+"""Bake real walking animation from BVH mocap data into a rigged GLB model.
 
 Replaces single-frame bind-pose animations with actual motion:
 - Clip 0 (idle): subtle weight-shift from BVH standing pose
 - Clip 1 (walk): one full stride cycle extracted from walking BVH
 
 Usage:
-    python3 scripts/bake-bvh-to-glb.py [--bvh PATH] [--glb PATH] [--out PATH] [--dry-run]
+    python3 scripts/bake-bvh-to-glb.py --bvh PATH --glb PATH [--out PATH] [--idle-clip NAME] [--walk-clip NAME] [--dry-run]
 
 The script imports motion-pipeline.py via importlib (same pattern as
 generate-move-ts.py) to parse BVH data without subprocess overhead.
@@ -31,7 +31,6 @@ import argparse
 import importlib.util
 import re
 import shutil
-import struct
 import sys
 import types
 from pathlib import Path
@@ -44,8 +43,6 @@ from scipy.spatial.transform import Rotation as ScipyRotation
 # Constants
 # ---------------------------------------------------------------------------
 
-_BVH_PATH = Path("/tmp/mocap/07_01_walk.bvh")
-_GLB_PATH = Path("/home/feedgen/road-to-aew/public/assets/prototype/models/ScottHall.glb")
 _PIPELINE_PATH = Path(__file__).parent / "motion-pipeline.py"
 
 # Scale BVH positions from cm to metres (same convention as generate-move-ts.py)
@@ -68,9 +65,9 @@ _IDLE_END = 67  # exclusive: 30 frames
 _WALK_KEYFRAMES = 64  # 142 BVH frames -> 64 keyframes (~1 per 2.2 BVH frames) — smooth but compact
 _IDLE_KEYFRAMES = 30  # 30 frames at ~1fps => 30-second slow bob
 
-# Clip names in the existing GLB (Three.js code references these by name)
-_IDLE_CLIP_NAME = "Scott Hall Rigged|Armature"
-_WALK_CLIP_NAME = "Scott Hall Rigged|Armature.001"
+# Default animation clip names (overridable via --idle-clip / --walk-clip)
+_DEFAULT_IDLE_CLIP_NAME = "Idle"
+_DEFAULT_WALK_CLIP_NAME = "Walk"
 
 # glTF accessor component types and element types
 _FLOAT = 5126  # GL_FLOAT
@@ -319,22 +316,17 @@ def _retarget_quats(
 # ---------------------------------------------------------------------------
 
 
-def _append_binary(
-    glb: pygltflib.GLTF2,
+def _append_aligned(
+    blob: bytearray,
     data: bytes,
+    align: int = 4,
 ) -> int:
-    """Append bytes to the GLB binary blob and return the byte offset.
-
-    Args:
-        glb: GLTF2 object (mutated in place).
-        data: Raw bytes to append.
-
-    Returns:
-        Byte offset of the appended data within the blob.
-    """
-    blob = glb.binary_blob() or b""
+    """Pad bytearray to `align`-byte glTF boundary, append `data`, and return byte offset."""
+    rem = len(blob) % align
+    if rem:
+        blob.extend(b"\x00" * (align - rem))
     offset = len(blob)
-    glb.set_binary_blob(blob + data)
+    blob.extend(data)
     return offset
 
 
@@ -475,9 +467,13 @@ def _build_animation(
             )
         )
 
+    # Accumulate all animation data into a single bytearray with 4-byte glTF
+    # float32 alignment, then commit the binary blob once at the end.
+    blob = bytearray(glb.binary_blob() or b"")
+
     # --- Shared timestamps accessor (all channels share the same input accessor) ---
     ts_bytes = timestamps.astype(np.float32).tobytes()
-    ts_offset = _append_binary(glb, ts_bytes)
+    ts_offset = _append_aligned(blob, ts_bytes)
     ts_bv_idx = _add_buffer_view(glb, ts_offset, len(ts_bytes))
     ts_acc_idx = _add_accessor_scalar(
         glb,
@@ -491,7 +487,7 @@ def _build_animation(
     if root_translations is not None and "Hips" in bone_map:
         hips_node_idx = bone_map["Hips"]
         trans_bytes = root_translations.astype(np.float32).tobytes()
-        trans_offset = _append_binary(glb, trans_bytes)
+        trans_offset = _append_aligned(blob, trans_bytes)
         trans_bv_idx = _add_buffer_view(glb, trans_offset, len(trans_bytes))
         trans_acc_idx = _add_accessor_vec3(glb, trans_bv_idx, count=n_frames)
         _add_sampler_and_channel(ts_acc_idx, trans_acc_idx, hips_node_idx, "translation")
@@ -509,10 +505,12 @@ def _build_animation(
                 quats[i] = -quats[i]
 
         q_bytes = quats.tobytes()
-        q_offset = _append_binary(glb, q_bytes)
+        q_offset = _append_aligned(blob, q_bytes)
         q_bv_idx = _add_buffer_view(glb, q_offset, len(q_bytes))
         q_acc_idx = _add_accessor_vec4(glb, q_bv_idx, count=n_frames)
         _add_sampler_and_channel(ts_acc_idx, q_acc_idx, node_idx, "rotation")
+
+    glb.set_binary_blob(bytes(blob))
 
     return pygltflib.Animation(
         name=clip_name,
@@ -565,14 +563,18 @@ def bake(
     glb_path: Path,
     out_path: Path,
     dry_run: bool = False,
+    idle_clip_name: str = _DEFAULT_IDLE_CLIP_NAME,
+    walk_clip_name: str = _DEFAULT_WALK_CLIP_NAME,
 ) -> None:
     """Load BVH, extract animations, and write enhanced GLB.
 
     Args:
         bvh_path: Path to the walking BVH file.
-        glb_path: Path to the source ScottHall.glb.
+        glb_path: Path to the source GLB model.
         out_path: Destination for the enhanced GLB.
         dry_run: If True, perform all computation but skip file writes.
+        idle_clip_name: Name for the baked idle animation clip.
+        walk_clip_name: Name for the baked walk animation clip.
 
     Raises:
         FileNotFoundError: If bvh_path or glb_path do not exist.
@@ -665,20 +667,20 @@ def bake(
     idle_clip_idx: int | None = None
     walk_clip_idx: int | None = None
     for i, anim in enumerate(glb.animations):
-        if anim.name == _IDLE_CLIP_NAME:
+        if anim.name == idle_clip_name:
             idle_clip_idx = i
-        elif anim.name == _WALK_CLIP_NAME:
+        elif anim.name == walk_clip_name:
             walk_clip_idx = i
 
     if idle_clip_idx is None:
-        print(f"WARNING: Idle clip '{_IDLE_CLIP_NAME}' not found. Will append as new.")
+        print(f"WARNING: Idle clip '{idle_clip_name}' not found. Will append as new.")
     if walk_clip_idx is None:
-        print(f"WARNING: Walk clip '{_WALK_CLIP_NAME}' not found. Will append as new.")
+        print(f"WARNING: Walk clip '{walk_clip_name}' not found. Will append as new.")
 
     print("\nBuilding idle animation...")
     idle_anim = _build_animation(
         glb=glb,
-        clip_name=_IDLE_CLIP_NAME,
+        clip_name=idle_clip_name,
         timestamps=idle_timestamps,
         local_quats=idle_quats,
         root_translations=None,  # idle keeps the character stationary
@@ -688,7 +690,7 @@ def bake(
     print("Building walk animation...")
     walk_anim = _build_animation(
         glb=glb,
-        clip_name=_WALK_CLIP_NAME,
+        clip_name=walk_clip_name,
         timestamps=walk_timestamps,
         local_quats=walk_quats,
         root_translations=None,  # game code handles positioning; BVH root translation fights with it
@@ -751,11 +753,17 @@ def bake(
 # ---------------------------------------------------------------------------
 
 
-def validate_saved_glb(out_path: Path) -> bool:
+def validate_saved_glb(
+    out_path: Path,
+    idle_clip_name: str = _DEFAULT_IDLE_CLIP_NAME,
+    walk_clip_name: str = _DEFAULT_WALK_CLIP_NAME,
+) -> bool:
     """Reload the saved GLB and verify animations have real keyframes.
 
     Args:
         out_path: Path to the enhanced GLB file.
+        idle_clip_name: Expected idle clip name.
+        walk_clip_name: Expected walk clip name.
 
     Returns:
         True if validation passes, False otherwise.
@@ -765,7 +773,7 @@ def validate_saved_glb(out_path: Path) -> bool:
 
     all_ok = True
     for anim in glb.animations:
-        if anim.name not in (_IDLE_CLIP_NAME, _WALK_CLIP_NAME):
+        if anim.name not in (idle_clip_name, walk_clip_name):
             continue
 
         if not anim.channels:
@@ -783,13 +791,14 @@ def validate_saved_glb(out_path: Path) -> bool:
             all_ok = False
 
     # Spot-check: read leg rotation data for walk clip
+    left_up_leg_node = _build_bone_map(glb, ["LeftUpLeg"]).get("LeftUpLeg")
     for anim in glb.animations:
-        if anim.name != _WALK_CLIP_NAME:
+        if anim.name != walk_clip_name:
             continue
 
-        # Find a rotation channel for LeftUpLeg (node 73)
+        # Find a rotation channel for LeftUpLeg
         for ch in anim.channels:
-            if ch.target.node == 73 and ch.target.path == "rotation":
+            if left_up_leg_node is not None and ch.target.node == left_up_leg_node and ch.target.path == "rotation":
                 sampler = anim.samplers[ch.sampler]
                 acc_out = glb.accessors[sampler.output]
                 bv = glb.bufferViews[acc_out.bufferView]
@@ -825,25 +834,37 @@ def _build_parser() -> argparse.ArgumentParser:
     """Build argument parser for bake-bvh-to-glb."""
     parser = argparse.ArgumentParser(
         prog="bake-bvh-to-glb",
-        description="Bake BVH mocap animations into ScottHall.glb.",
+        description="Bake BVH mocap animations into a rigged GLB model.",
     )
     parser.add_argument(
         "--bvh",
         type=Path,
-        default=_BVH_PATH,
-        help=f"Path to the walking BVH file (default: {_BVH_PATH})",
+        required=True,
+        help="Path to the input walking BVH file (e.g. walk.bvh).",
     )
     parser.add_argument(
         "--glb",
         type=Path,
-        default=_GLB_PATH,
-        help=f"Path to the source GLB (default: {_GLB_PATH})",
+        required=True,
+        help="Path to the source rigged GLB file (e.g. character.glb).",
     )
     parser.add_argument(
         "--out",
         type=Path,
         default=None,
-        help="Output GLB path (default: overwrites --glb in-place)",
+        help="Output GLB path (default: overwrites --glb in-place).",
+    )
+    parser.add_argument(
+        "--idle-clip",
+        type=str,
+        default=_DEFAULT_IDLE_CLIP_NAME,
+        help=f"Animation clip name for the idle clip (default: {_DEFAULT_IDLE_CLIP_NAME}).",
+    )
+    parser.add_argument(
+        "--walk-clip",
+        type=str,
+        default=_DEFAULT_WALK_CLIP_NAME,
+        help=f"Animation clip name for the walk clip (default: {_DEFAULT_WALK_CLIP_NAME}).",
     )
     parser.add_argument(
         "--dry-run",
@@ -870,13 +891,19 @@ def main(argv: list[str] | None = None) -> int:
             glb_path=args.glb,
             out_path=out_path,
             dry_run=args.dry_run,
+            idle_clip_name=args.idle_clip,
+            walk_clip_name=args.walk_clip,
         )
     except (FileNotFoundError, ValueError) as e:
         print(f"Error: {e}", file=sys.stderr)
         return 1
 
     if not args.dry_run:
-        ok = validate_saved_glb(out_path)
+        ok = validate_saved_glb(
+            out_path,
+            idle_clip_name=args.idle_clip,
+            walk_clip_name=args.walk_clip,
+        )
         if not ok:
             print("\nValidation FAILED", file=sys.stderr)
             return 1

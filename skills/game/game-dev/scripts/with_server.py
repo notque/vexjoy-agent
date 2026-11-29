@@ -21,9 +21,9 @@ Options:
 """
 
 import argparse
+import functools
 import http.server
 import os
-import signal
 import socket
 import subprocess
 import sys
@@ -77,10 +77,10 @@ class SilentHTTPHandler(http.server.SimpleHTTPRequestHandler):
 
 def start_server(host: str, port: int, directory: str) -> http.server.HTTPServer:
     """Start SimpleHTTPServer in a daemon thread and return the server object."""
-    os.chdir(directory)
+    handler = functools.partial(SilentHTTPHandler, directory=directory)
     server = http.server.HTTPServer(
         (host, port),
-        SilentHTTPHandler,
+        handler,
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -192,6 +192,7 @@ Examples:
     finally:
         if server is not None:
             server.shutdown()
+            server.server_close()
             if args.verbose:
                 print("[with_server] Server stopped", file=sys.stderr)
 
