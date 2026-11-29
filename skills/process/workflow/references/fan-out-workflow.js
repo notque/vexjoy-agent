@@ -24,7 +24,6 @@ import {
   enterPhase,
   mandatoryInjections,
   modelFor,
-  safeLog,
   skillDirectives,
   validateAgentName,
   validateModelOverride,

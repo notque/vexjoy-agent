@@ -254,7 +254,7 @@ class Tab {
       host = parsed.hostname.toLowerCase();
       protocol = parsed.protocol.toLowerCase();
     } catch {}
-    const protocolOk = !this.headerProtocol || protocol === this.headerProtocol;
+    const protocolOk = Boolean(this.headerProtocol) && protocol === this.headerProtocol;
     if (this.extraHeaders && host && this.headerHosts.has(host) && protocolOk) {
       const existing = Object.entries(p.request?.headers || {}).map(([name, value]) => ({ name, value: String(value) }));
       const names = new Set(this.extraHeaders.map((h) => h.name.toLowerCase()));
@@ -534,7 +534,8 @@ async function main() {
       try {
         const parsed = new URL(url);
         home = parsed.hostname.toLowerCase();
-        protocol = parsed.protocol.toLowerCase();
+        const scheme = parsed.protocol.toLowerCase();
+        if (scheme === "http:" || scheme === "https:") protocol = scheme;
       } catch {}
       const hosts = [home, ...(Array.isArray(headerHosts) ? headerHosts : [])];
       await tab.scopeHeaders(headers, hosts, protocol);

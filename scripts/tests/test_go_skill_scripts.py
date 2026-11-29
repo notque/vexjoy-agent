@@ -141,6 +141,7 @@ class TestGoCheckScriptsExecution:
         else:
             assert clean_data["total"] == 0
 
+    @pytest.mark.skipif(os.name != "posix", reason="Colon in directory name is invalid on Windows")
     @pytest.mark.parametrize("script_name", sorted(_FIXTURES))
     def test_colon_in_path_preserves_file_and_int_line_in_json(self, tmp_path: Path, script_name: str) -> None:
         script = _GO_SCRIPTS_DIR / script_name

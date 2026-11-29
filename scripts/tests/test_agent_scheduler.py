@@ -805,6 +805,10 @@ class TestHardeningFixes:
 
         assert not str(agent_scheduler._PID_FILE).startswith("/tmp/")
         pid_file = tmp_path / "state" / "agent-scheduler.pid"
+        pid_file.parent.mkdir(parents=True, exist_ok=True)
+        # Pre-existing stale temp file matching the recycled PID must not collide
+        stale_tmp = pid_file.parent / f".{pid_file.name}.12345.tmp"
+        stale_tmp.write_text("stale\n", encoding="utf-8")
         agent_scheduler._write_pid_file(pid_file, 12345)
         assert pid_file.read_text(encoding="utf-8").strip() == "12345"
         if os.name == "posix":
@@ -1014,3 +1018,42 @@ class TestHardeningFixes:
         assert rc == 0
         assert run_called == [True]
         assert not pid_file.exists()
+
+    def test_reload_config_restarts_webhook_server_when_port_or_bind_changes(
+        self, tmp_path: Path, temp_db: Path
+    ) -> None:
+        import socket
+
+        def _free_port() -> int:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind(("127.0.0.1", 0))
+                return int(s.getsockname()[1])
+
+        port1 = _free_port()
+        port2 = _free_port()
+        while port2 == port1:
+            port2 = _free_port()
+
+        cfg_path = tmp_path / "schedules.json"
+        webhook_job = {
+            "name": "hook-job",
+            "trigger": {"type": "webhook", "path": "/webhook/hook"},
+            "prompt": "Handle {payload.ref}",
+        }
+        cfg_path.write_text(json.dumps({"webhook_bind": "127.0.0.1", "webhook_port": port1, "jobs": [webhook_job]}))
+        config = agent_scheduler.load_config(cfg_path)
+        scheduler = agent_scheduler.Scheduler(config, cfg_path)
+        try:
+            scheduler.start_webhook_server()
+            first_server = scheduler._webhook_server
+            assert first_server is not None
+            assert first_server.server_address == ("127.0.0.1", port1)
+
+            cfg_path.write_text(json.dumps({"webhook_bind": "127.0.0.1", "webhook_port": port2, "jobs": [webhook_job]}))
+            scheduler.reload_config()
+            second_server = scheduler._webhook_server
+            assert second_server is not None
+            assert second_server is not first_server
+            assert second_server.server_address == ("127.0.0.1", port2)
+        finally:
+            scheduler.shutdown()
