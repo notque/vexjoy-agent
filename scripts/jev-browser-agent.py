@@ -104,10 +104,15 @@ def _driver_env(drop: set[str] | None = None, base: dict[str, str] | None = None
 
 def _load(name: str):
     """Import a hyphenated sibling script as a module."""
-    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), _SCRIPTS_DIR / f"{name}.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    try:
+        from scripts.lib.script_loader import load_script_module
+    except ImportError:
+        _script_dir = str(_SCRIPTS_DIR)
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+        from lib.script_loader import load_script_module
+
+    return load_script_module(_SCRIPTS_DIR / f"{name}.py", name.replace("-", "_"))
 
 
 # ---------------------------------------------------------------------------

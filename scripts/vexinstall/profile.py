@@ -16,19 +16,30 @@ Absent profile, missing PyYAML, or a malformed file = no filtering.
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import io
 import os
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
+from typing import TYPE_CHECKING
 
 from .interp import strip_launcher
 
 PROFILE_ENV = "VEXJOY_INSTALL_PROFILE"
 _SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 _PARSER: list[ModuleType | None] = []
+
+if TYPE_CHECKING:
+    from scripts.lib.script_loader import load_script_module
+else:
+    try:
+        from scripts.lib.script_loader import load_script_module
+    except ImportError:
+        if str(_SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(_SCRIPTS_DIR))
+        from lib.script_loader import load_script_module
 _PYRUN_PREFIX = re.compile(
     r"""^\s*(?:sh|bash)\s+(?:"[^"]*/hooks/lib/pyrun\.sh"|'[^']*/hooks/lib/pyrun\.sh'|\S*/hooks/lib/pyrun\.sh)\s+"""
 )
@@ -75,10 +86,7 @@ def _parser() -> ModuleType | None:
         return _PARSER[0]
     mod: ModuleType | None = None
     try:
-        spec = importlib.util.spec_from_file_location("_vexinstall_load_profile", _SCRIPTS_DIR / "load-profile.py")
-        if spec is not None and spec.loader is not None:
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
+        mod = load_script_module(_SCRIPTS_DIR / "load-profile.py", "_vexinstall_load_profile", cache=False)
     except Exception:  # PyYAML missing: install.sh's `|| DISABLED_*=""` means no filtering
         mod = None
     _PARSER.append(mod)

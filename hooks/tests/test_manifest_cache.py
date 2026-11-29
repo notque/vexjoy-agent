@@ -213,3 +213,53 @@ def test_hook_generator_failure_is_silent_exit_0(fake_home):
     assert "falls back" in result.stderr
     payload = json.loads(result.stdout)
     assert payload.get("hookSpecificOutput", {}).get("additionalContext") is None
+
+
+def test_atomic_write_avoids_fixed_tmp_collision(tmp_path: Path) -> None:
+    """Regression: manifest_cache._atomic_write uses mkstemp, not a fixed .tmp path."""
+    target = tmp_path / "routing-manifest.txt"
+    # Pre-create the legacy fixed tmp path as a directory; fixed-path writes would fail.
+    legacy_tmp = target.with_suffix(target.suffix + ".tmp")
+    legacy_tmp.mkdir()
+
+    mc._atomic_write(target, "SKILLS:\n  demo\n")
+    assert target.read_text(encoding="utf-8") == "SKILLS:\n  demo\n"
+    assert legacy_tmp.is_dir()
+    leftovers = [p for p in tmp_path.iterdir() if p.name.startswith(".") and p.name.endswith(".tmp")]
+    assert leftovers == []
+
+
+def test_hooks_atomic_io_cleans_up_on_base_exception(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """BaseException (KeyboardInterrupt) during replace leaves target intact and removes tmp file."""
+    import atomic_io as hook_atomic_io
+
+    target = tmp_path / "state.json"
+    target.write_text("original", encoding="utf-8")
+
+    def _interrupt(_src: object, _dst: object) -> None:
+        raise KeyboardInterrupt("simulated interrupt")
+
+    monkeypatch.setattr(hook_atomic_io.os, "replace", _interrupt)
+    with pytest.raises(KeyboardInterrupt, match="simulated interrupt"):
+        hook_atomic_io.atomic_write_text(target, "replacement")
+
+    assert target.read_text(encoding="utf-8") == "original"
+    leftovers = [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
+    assert leftovers == []
+
+
+def test_hooks_atomic_io_mode_and_no_fsync(tmp_path: Path) -> None:
+    """atomic_write_text supports explicit mode, mode preservation, and fsync=False."""
+    import atomic_io as hook_atomic_io
+
+    target = tmp_path / "secret.json"
+    hook_atomic_io.atomic_write_text(target, '{"ok": true}\n', mode=0o600, fsync=False)
+    assert target.read_text(encoding="utf-8") == '{"ok": true}\n'
+    if os.name != "nt":
+        assert (target.stat().st_mode & 0o777) == 0o600
+
+    # Replacing without explicit mode preserves 0o600.
+    hook_atomic_io.atomic_write_text(target, '{"ok": 2}\n')
+    assert target.read_text(encoding="utf-8") == '{"ok": 2}\n'
+    if os.name != "nt":
+        assert (target.stat().st_mode & 0o777) == 0o600

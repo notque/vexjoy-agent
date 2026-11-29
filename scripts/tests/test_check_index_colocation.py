@@ -65,7 +65,7 @@ def _make_repo(tmp_path: Path) -> Path:
     # atomic writer; copy them (and the package marker) so the isolated
     # fixture repo can resolve them.
     lib_dir = SCRIPT.parent / "lib"
-    for lib_file in ("__init__.py", "frontmatter.py", "atomic_io.py"):
+    for lib_file in ("__init__.py", "frontmatter.py", "atomic_io.py", "script_loader.py"):
         (repo / "scripts" / "lib" / lib_file).write_text(
             (lib_dir / lib_file).read_text(encoding="utf-8"), encoding="utf-8"
         )

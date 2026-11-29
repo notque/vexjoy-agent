@@ -32,12 +32,14 @@ from pathlib import Path
 # Reuse the agent index generator's frontmatter parser — single source of truth
 # for what the INDEX captures.
 _SCRIPT_DIR = Path(__file__).resolve().parent
-sys.path.insert(0, str(_SCRIPT_DIR))
-import importlib.util
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+try:
+    from scripts.lib.script_loader import load_script_module
+except ImportError:
+    from lib.script_loader import load_script_module
 
-_gen_spec = importlib.util.spec_from_file_location("generate_agent_index", _SCRIPT_DIR / "generate-agent-index.py")
-_gen = importlib.util.module_from_spec(_gen_spec)
-_gen_spec.loader.exec_module(_gen)
+_gen = load_script_module(_SCRIPT_DIR / "generate-agent-index.py", "generate_agent_index")
 extract_frontmatter = _gen.extract_frontmatter
 
 AGENT_RE = re.compile(r"^agents/[^/]+\.md$")

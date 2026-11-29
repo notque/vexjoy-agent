@@ -62,17 +62,7 @@ def read_stdin_optional(timeout: float = 10.0, max_bytes: int | None = DEFAULT_M
             print(f"[stdin-timeout] WARNING: stdin read failed: {e}", file=sys.stderr)
             return ""
 
-    # Check sys.platform without importing platform (it loads subprocess on Python 3.10)
-    use_thread = sys.platform == "win32" or not hasattr(signal, "setitimer")
-    old_handler = None
-    if not use_thread:
-        try:
-            old_handler = signal.signal(signal.SIGALRM, _timeout_handler)
-        except ValueError:
-            # signal.signal only works in the main thread; fall back to a daemon reader.
-            use_thread = True
-
-    if use_thread:
+    def _read_with_thread() -> str | None:
         import threading
 
         box: list[str] = []
@@ -89,6 +79,16 @@ def read_stdin_optional(timeout: float = 10.0, max_bytes: int | None = DEFAULT_M
         if thread.is_alive():
             return None
         return box[0] if box else ""
+
+    # Check sys.platform without importing platform (it loads subprocess on Python 3.10)
+    if sys.platform == "win32" or not hasattr(signal, "setitimer"):
+        return _read_with_thread()
+
+    try:
+        old_handler = signal.signal(signal.SIGALRM, _timeout_handler)
+    except ValueError:
+        # signal.signal only works in the main thread; fall back to a daemon reader.
+        return _read_with_thread()
 
     try:
         signal.setitimer(signal.ITIMER_REAL, float(timeout))

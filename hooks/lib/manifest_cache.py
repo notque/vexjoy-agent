@@ -24,6 +24,15 @@ import hashlib
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .atomic_io import atomic_write_text
+else:
+    try:
+        from .atomic_io import atomic_write_text
+    except ImportError:
+        from atomic_io import atomic_write_text
 
 CACHE_DIR = Path.home() / ".claude" / "cache"
 CACHE_FILE = CACHE_DIR / "routing-manifest.txt"
@@ -91,9 +100,7 @@ def _stored_hash() -> str:
 
 
 def _atomic_write(path: Path, text: str) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(path)
+    atomic_write_text(path, text)
 
 
 def refresh(scripts_dir: Path, force: bool = False) -> str:

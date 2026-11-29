@@ -1,3 +1,10 @@
+---
+summary: "Mapping of GM journey closure learnings to their owning authority, executable gate, and toolkit-vs-project disposition."
+read_when:
+  - "checking which GM rules belong in the toolkit versus the project repo"
+  - "updating gm-brilliant-implementation governance contracts"
+---
+
 # GM journey learning-to-authority matrix
 
 Evidence source: final 86-row GM ledger and exact-live closure on 2026-08-23.

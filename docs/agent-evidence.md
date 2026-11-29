@@ -1,3 +1,10 @@
+---
+summary: "Schema and CLI guide for the local SQLite agent evidence read model in learning.db."
+read_when:
+  - "querying recent route outcomes or session evidence"
+  - "working with evidence_events or evidence_route_decisions tables"
+---
+
 # Agent Evidence Queries
 
 The agent evidence layer is a local SQLite read model inside `learning.db`. It

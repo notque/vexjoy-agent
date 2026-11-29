@@ -10,12 +10,13 @@ from __future__ import annotations
 import contextlib
 import copy
 import functools
-import importlib.util
 import io
 import os
 import re
+import sys
 from pathlib import Path
 from types import ModuleType
+from typing import TYPE_CHECKING, Any
 
 from .adapters import ADAPTERS
 from .common import utc_iso
@@ -25,6 +26,16 @@ from .sources import skill_md_of
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 _MODULES: dict[str, ModuleType | None] = {}
+
+if TYPE_CHECKING:
+    from scripts.lib.script_loader import load_script_module
+else:
+    try:
+        from scripts.lib.script_loader import load_script_module
+    except ImportError:
+        if str(_SCRIPTS_DIR) not in sys.path:
+            sys.path.insert(0, str(_SCRIPTS_DIR))
+        from lib.script_loader import load_script_module
 
 
 def _memoize_frontmatter(mod: ModuleType) -> None:
@@ -42,7 +53,7 @@ def _memoize_frontmatter(mod: ModuleType) -> None:
     def extract_frontmatter(content: str) -> object:
         return copy.deepcopy(cached(content))
 
-    mod.extract_frontmatter = extract_frontmatter
+    mod.__dict__["extract_frontmatter"] = extract_frontmatter
 
 
 def _load(filename: str) -> ModuleType | None:
@@ -51,12 +62,9 @@ def _load(filename: str) -> ModuleType | None:
     path = _SCRIPTS_DIR / filename
     mod: ModuleType | None = None
     try:
-        spec = importlib.util.spec_from_file_location("_vexinstall_" + filename.replace("-", "_")[:-3], path)
-        if spec is not None and spec.loader is not None:
-            mod = importlib.util.module_from_spec(spec)
-            with contextlib.redirect_stdout(io.StringIO()):
-                spec.loader.exec_module(mod)
-            _memoize_frontmatter(mod)
+        with contextlib.redirect_stdout(io.StringIO()):
+            mod = load_script_module(path, "_vexinstall_" + filename.replace("-", "_")[:-3], cache=False)
+        _memoize_frontmatter(mod)
     except Exception:
         mod = None
     _MODULES[filename] = mod
@@ -93,8 +101,9 @@ def _skill_entry(dest: Path, skills_rel: str, owner: str) -> dict | None:
         fm = _mini_frontmatter(text)
     if not fm:
         return None
+    entry: dict[str, Any]
     if mod is not None:
-        entry = mod.build_entry(frontmatter=fm, skill_dir=dest, dir_prefix=skills_rel)
+        entry = dict(mod.build_entry(frontmatter=fm, skill_dir=dest, dir_prefix=skills_rel))
     else:
         entry = {"description": str(fm.get("description", ""))[:200]}
     rel_md = md.relative_to(dest).as_posix()
