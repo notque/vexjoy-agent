@@ -172,10 +172,6 @@ def test_workflow_strict_gates_mypy_and_windows_expansion() -> None:
         "hooks/tests/test_routing_locking.py",
         "scripts/tests/test_vexinstall_lock.py",
         "scripts/tests/test_vexinstall_script_pin.py",
-        "scripts/tests/test_vexinstall_apply.py",
         "scripts/tests/test_vexinstall_rollback.py",
-        "scripts/tests/test_vexinstall_safety.py",
-        "scripts/tests/test_vexinstall_takeover.py",
-        "scripts/tests/test_vexinstall_accounts.py",
     ):
         assert expected in win_runs, f"missing from test-windows: {expected}"

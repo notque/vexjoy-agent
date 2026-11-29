@@ -80,6 +80,7 @@ def test_rollback_restores_its_own_run_not_a_later_sync(world: Env) -> None:
     assert res.out[0].startswith("[rollback] run run-1 (apply)"), res.out
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlinks required")
 def test_rollback_restores_the_apply_and_the_prune_of_one_run(world: Env) -> None:
     alpha, _ = _user_home(world)
     gone = world.skills("claude") / "gone-skill"
@@ -119,6 +120,7 @@ def test_steps_that_change_nothing_and_syncs_keep_the_last_point(world: Env) -> 
     assert (_state(world) / "rollback.json").read_bytes() == first
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlinks required")
 def test_a_step_without_a_run_id_is_its_own_run(world: Env) -> None:
     _user_home(world)
     gone = world.skills("claude") / "gone-skill"
@@ -175,6 +177,7 @@ def test_missing_trash_or_backup_is_reported(world: Env) -> None:
     assert _point(world)["restored_at"]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlinks required")
 def test_a_damaged_session_is_reported_and_the_rest_still_comes_back(world: Env) -> None:
     alpha, _ = _user_home(world)
     gone = world.skills("claude") / "gone-skill"
@@ -253,6 +256,7 @@ def test_an_uninstall_that_dies_partway_is_the_run_rolled_back(world: Env, monke
     assert not _users_alpha_is_back(alpha), "the uninstall trashed the engine's alpha, which comes back"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlinks required")
 def test_a_prune_that_dies_partway_is_the_run_rolled_back(world: Env, monkeypatch: pytest.MonkeyPatch) -> None:
     alpha, _ = _user_home(world)
     _ok(world.run("apply", "--target", "claude", "--takeover", "--run-id", "run-1"))
