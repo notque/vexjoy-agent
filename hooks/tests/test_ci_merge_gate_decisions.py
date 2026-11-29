@@ -203,13 +203,17 @@ def test_cd_and_event_cwd_forwarded_to_gh_subprocesses(gate, tmp_path: Path):
     gate.set("checks_out", json.dumps([{"name": "ci", "state": "SUCCESS", "bucket": "pass"}]))
     denied, _ = gate.run(f"cd {target_dir} && gh pr merge 42 --squash")
     assert denied is False
-    assert gate.cwds() == [str(target_dir.resolve())]
+    assert gate.calls() == [
+        "pr checks 42 --json name,state,bucket",
+        "pr view 42 --json mergeStateStatus,mergeable",
+    ]
+    assert gate.cwds() == [str(target_dir.resolve()), str(target_dir.resolve())]
 
     target_dir_b = tmp_path / "repo-b"
     target_dir_b.mkdir()
     denied_b, _ = gate.run("gh pr merge 42 --squash", cwd=str(target_dir_b))
     assert denied_b is False
-    assert gate.cwds()[-1] == str(target_dir_b.resolve())
+    assert gate.cwds()[-2:] == [str(target_dir_b.resolve()), str(target_dir_b.resolve())]
 
 
 def test_echo_mentioning_gh_pr_merge_is_ignored(gate):
