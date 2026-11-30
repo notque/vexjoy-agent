@@ -1,6 +1,6 @@
 ---
 name: writing
-description: "Writing: voice creation and validation, prose editing and condensing, anti-AI cleanup, professional communication, translation."
+description: "Writing: voice creation and validation, prose editing and condensing, interface copy cleanup, anti-AI cleanup, professional communication, translation."
 user-invocable: true
 allowed-tools:
   - Read
@@ -51,6 +51,12 @@ routing:
     - "information density"
     - "remove prose"
     - "tighten"
+    - "clean copy"
+    - "interface copy"
+    - "microcopy"
+    - "empty state copy"
+    - "button text"
+    - "toast copy"
   category: content
   pairs_with:
     - joy-check
@@ -60,7 +66,7 @@ routing:
 
 # Writing Skill
 
-Eight modes. Match the request to the correct mode and follow its section.
+Nine modes. Match the request to the correct mode and follow its section.
 
 | Request matches | Mode |
 |---|---|
@@ -72,6 +78,7 @@ Eight modes. Match the request to the correct mode and follow its section.
 | Technical explainer, opinion, or analysis article | Technical Journalism: load `references/technical-journalist-writer.md` |
 | API reference, architecture doc, runbook, integration guide | Technical Documentation: load `references/technical-documentation.md` |
 | Condense prose, cut filler, tighten markdown without losing instructions | Condense: load `references/condense.md` |
+| Interface copy, labels, hints, empty states, toasts, confirmations, button text | Clean Copy: load `references/clean-copy.md` |
 
 ## Deep References
 
@@ -93,6 +100,7 @@ Eight modes. Match the request to the correct mode and follow its section.
 | Technical journalism: explainers, opinion, analysis | `references/technical-journalist-writer.md` | Matter-of-fact voice rules, structure, sourcing; files in `references/technical-journalist-writer/` |
 | Technical documentation: API docs, runbooks, integration guides | `references/technical-documentation.md` | Source-verified docs, templates, standards; files in `references/technical-documentation/` |
 | Condense prose, reduce words, clarity pass, information density | `references/condense.md` | 3-phase prose-density workflow: SCOPE, CONDENSE, VERIFY |
+| Interface copy, UI labels, hints, empty states, toasts, button text | `references/clean-copy.md` | 4-rung deletion ladder, survival criteria, and batch review format for user-facing strings |
 
 ---
 
