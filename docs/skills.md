@@ -53,7 +53,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | `content` | Content operations: editorial calendar, marketing, publishing, social media management. | `/content` |
 | `image-gen` | AI image generation: Gemini and Nano Banana backends; single/series/batch workflows with prompt-to-disk. |  |
 | `video-editing` | Video editing pipeline: cut footage, assemble clips via FFmpeg and Remotion. |  |
-| `writing` | Writing: voice creation and validation, prose editing and condensing, anti-AI cleanup, professional communication, translation. | `/writing` |
+| `writing` | Writing: voice creation and validation, prose editing and condensing, interface copy cleanup, anti-AI cleanup, professional communication, translation. | `/writing` |
 
 ---
 
