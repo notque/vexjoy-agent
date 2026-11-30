@@ -359,3 +359,83 @@ def test_build_dispatch_deeper_preset_banner_and_constraint() -> None:
     preamble = bd.build_preamble(decision, gather=False)
     assert "Prompt presets: --deeper" in preamble
     assert f"**Constraints:** [deeper] {EXPECTED_CONSTRAINTS['deeper']}" in preamble
+
+
+def test_filter_auto_presets_gates_deeper_on_trivial_and_simple() -> None:
+    assert pp.filter_auto_presets(["deeper", "strict-scope"], "trivial") == ["strict-scope"]
+    assert pp.filter_auto_presets(["deeper", "review-only"], "simple") == ["review-only"]
+    assert pp.filter_auto_presets(["deeper", "strict-scope"], "medium") == ["deeper", "strict-scope"]
+    assert pp.filter_auto_presets(["deeper"], "complex") == ["deeper"]
+    # Explicit --deeper always survives the chore gate.
+    assert pp.filter_auto_presets(["deeper"], "simple", explicit_presets=["--deeper"]) == ["deeper"]
+    assert pp.filter_auto_presets(["strict-scope"], "trivial", explicit_presets=["deeper"]) == [
+        "deeper",
+        "strict-scope",
+    ]
+
+
+def test_presets_from_signals_combines_explicit_flags_and_thresholded_signals() -> None:
+    signals = {
+        "deeper_worthy": 0.85,
+        "strict_scope": True,
+        "review_only": 0.4,
+        "spike_requested": 0.6,
+        "ship_requested": False,
+        "local_only": 0.9,
+    }
+    assert pp.presets_from_signals(signals, complexity="medium") == [
+        "strict-scope",
+        "spike",
+        "local-only",
+        "deeper",
+    ]
+    # Simple complexity gates auto deeper_worthy while keeping other auto presets.
+    assert pp.presets_from_signals(signals, complexity="simple") == [
+        "strict-scope",
+        "spike",
+        "local-only",
+    ]
+    # Explicit flag in request text overrides the gate and appears first.
+    assert pp.presets_from_signals(
+        {"deeper_worthy": 0.9},
+        complexity="simple",
+        request_text="--deeper fix typo",
+    ) == ["deeper"]
+
+
+@pytest.mark.usefixtures("use_public_index")
+def test_build_dispatch_auto_prompt_presets_chore_gate_and_byte_identity() -> None:
+    base = {
+        "execution": "main",
+        "skill": "testing",
+        "complexity": "simple",
+        "task_spec": {"request_verbatim": "fix typo in readme", "intent": "Fix typo"},
+    }
+    gated = {**base, "auto_prompt_presets": ["deeper"]}
+    assert bd.build_preamble(gated, gather=False) == bd.build_preamble(base, gather=False)
+
+    # Explicit --deeper in request_verbatim still fires on Simple even when auto_prompt_presets also lists deeper.
+    explicit = {
+        **base,
+        "auto_prompt_presets": ["deeper"],
+        "task_spec": {"request_verbatim": "--deeper fix typo in readme", "intent": "Fix typo"},
+    }
+    out_explicit = bd.build_preamble(explicit, gather=False)
+    assert "Prompt presets: --deeper" in out_explicit
+
+    # Medium complexity keeps auto_prompt_presets=["deeper"].
+    medium = {
+        "skill": "assessment",
+        "complexity": "medium",
+        "model": "opus",
+        "auto_prompt_presets": ["deeper", "review-only"],
+        "task_spec": {"request_verbatim": "audit caching architecture", "intent": "Audit caching"},
+    }
+    out_medium = bd.build_preamble(medium, gather=False)
+    assert "Prompt presets: --deeper, --review-only" in out_medium
+
+    # Invalid auto_prompt_presets fails cleanly with InputError.
+    with pytest.raises(bd.InputError, match="unknown prompt preset"):
+        bd.build_preamble({**medium, "auto_prompt_presets": ["bogus"]}, gather=False)
+    with pytest.raises(bd.InputError, match="'auto_prompt_presets' must be a list"):
+        bd.build_preamble({**medium, "auto_prompt_presets": "deeper"}, gather=False)
