@@ -60,6 +60,16 @@ PRESETS: dict[str, dict[str, Any]] = {
         "summary": "Keep all changes local with zero remote mutations",
         "constraint": ("Keep all changes local: make zero git pushes, PR creations, merges, or remote mutations."),
     },
+    "deeper": {
+        "name": "deeper",
+        "flag": "--deeper",
+        "summary": "Upgrade task depth with expert methods, raw sources, and an outside judge",
+        "constraint": (
+            "Produce a deeper version of the task rather than a bigger one: apply the 4-question "
+            "Depth pass before execution (expert move, rawest primary material, real domain "
+            "instruments/methods, and an executable outside judge that verifies the result independently)."
+        ),
+    },
 }
 
 _PRESET_NAMES_ALT = "|".join(re.escape(name) for name in PRESETS)

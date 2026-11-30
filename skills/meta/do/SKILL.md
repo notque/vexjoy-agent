@@ -49,7 +49,7 @@ Beyond a named file = Simple+ (uncertain → UP; `references/progressive-depth.m
 
 **Creation Detection**: create/scaffold/build/"add new"/"new [component]" targeting skill/pipeline/hook/feature/plugin/workflow/voice at Simple+ → `is_creation=true`, Phase 4 Step 0 (exclude debug/review/fix/refactor/explain/audit).
 
-**Prompt shaping & presets**: `/prompt` or `--shape` → `references/prompt-compiler.md`. Standalone `--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only` auto-inject via `build-dispatch.py` (`prompt_presets.py`).
+**Prompt shaping & presets**: `/prompt`, `--shape`, or `--deeper` → `references/prompt-compiler.md`. Standalone `--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper` auto-inject via `build-dispatch.py` (`prompt_presets.py`).
 
 **Gate**: Complexity set. Creation → `[CREATION REQUEST DETECTED]`. Trivial: direct. Simple+: Phase 2.
 
@@ -161,6 +161,7 @@ Trivial: `Classification: Trivial - [reason]`, `Handling directly`. Main-thread 
 | Observation settles high impact uncertainty | `workflow` (`skills/process/workflow/references/pl-empirical-prototype.md`) |
 | Objective with done-criteria / "loop until done" | Stack `workflow` |
 | Protected PR/security + Go source operand | Keep `pr-workflow`/`security` primary; stack `programming` |
+| `--deeper` or "go deeper" / push ambition (Altitude, Depth, Range) | Load `skills/meta/toolkit/references/prompt-engineering.md` (Ambition axes) and run the 4-question Depth pass before execution |
 
 Review overlap: real-diff row wins; fallback only without diff. Unresolved decisions, triage, or interviews: `references/interview-and-triage.md`. Check `pairs_with` before stacking; skills with built-in verification gates may suffice.
 
