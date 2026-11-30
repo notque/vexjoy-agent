@@ -12,7 +12,7 @@ Observed behavior across VexJoy sessions and routing telemetry shows distinct fa
 | **Gemini / Argon (Antigravity)** | Follows literal instructions tightly and sometimes stops before implied follow-through (linters, doc sync, cleanup). | State every end-to-end done criterion and exact verification command explicitly in `Verify with`. |
 | **GPT / Codex** | Produces terse patches and narrow edits that skip edge-case tests or adjacent callers. | State explicit test cases, edge conditions, and owned file boundaries in the task contract. |
 
-Combine model counters with composable presets via `python3 scripts/prompt_presets.py --list` (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`). For underspecified requests, run the one-turn compiler in `skills/meta/do/references/prompt-compiler.md` (`/prompt`) before editing.
+Combine model counters with composable presets via `python3 scripts/prompt_presets.py --list` (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper`). For underspecified requests, run the one-turn compiler in `skills/meta/do/references/prompt-compiler.md` (`/prompt`) before editing.
 
 ## Five reusable 5-line prompt skeletons
 
@@ -96,4 +96,34 @@ Transformer attention peaks at the beginning and end of a prompt and weakens acr
 
 - Keep raw excerpts bounded to the relevant function, diff hunk, or failing trace rather than pasting entire logs.
 - Put immutable constraints and acceptance checks at both edges when a prompt exceeds ~2,000 tokens so long retrieved evidence in the middle leaves the exit criteria intact.
-- Replace repeated prose rules with a single preset flag (`--strict-scope`, `--review-only`, `--local-only`, `--spike`, `--ship`) so `scripts/build-dispatch.py` injects the exact canonical rule deterministically.
+- Replace repeated prose rules with a single preset flag (`--strict-scope`, `--review-only`, `--local-only`, `--spike`, `--ship`, `--deeper`) so `scripts/build-dispatch.py` injects the exact canonical rule deterministically.
+
+## Ambition axes: Altitude, Depth, and Range
+
+Raise task quality along three orthogonal axes before locking a prompt contract:
+
+| Axis | Core question | Primary move |
+|---|---|---|
+| **Altitude** | What is the goal beyond the immediate task? | Step up to the durable outcome, decision loop, or automated workflow with independent checks. |
+| **Depth** | What would a top specialist do with real instruments? | Switch to domain tools, raw primary data, concrete demanding targets, and an outside judge. |
+| **Range** | Which adjacent fields solve this same verb? | Reframe nouns as verbs and pull concrete research and verification methods from outside disciplines. |
+
+### Altitude (goal beyond the goal)
+
+Step up from one-off fixes to the durable outcome and decision loop: provide full context, ask for the most urgent decisions with explicit for/against cases, or design a durable automated workflow with independent verification. Apply altitude primarily to outcome-driven and operational work rather than open creative exploration.
+
+### Depth (expert instruments, raw data, outside judge)
+
+- **Switch instruments, not vocabulary:** Require real domain tools (databases, statistical models, profilers, compilers, simulators) over prose summaries or hand-waved tables.
+- **Start from the rawest primary material:** Point directly at raw logs, tables, traces, or source artifacts to test existing assumptions adversarially and surface unmeasured blind spots.
+- **Set concrete demanding targets:** Name tight quantitative thresholds (for example, 200 ms latency instead of 5 s) to push past surface patches.
+- **Require an outside judge:** Anchor completion to an executable test suite, benchmark, compiler, simulator, or held-out split that verifies the output independently instead of self-grading.
+
+Use this 4-question Depth rewriter prompt directly (or invoke `/prompt --deeper <request>`):
+
+> I want a deeper version of this task, not a bigger one. Before rewriting it: (1) say what a top professional in this field would do here that I am not asking for; (2) name the rawest material they would start from instead of what has already been digested for me; (3) name the specific methods and tools they would use; (4) say what, other than you or me, would show the result is right. Then rewrite my prompt to ask for exactly that.
+
+### Range (cross-field methods, zero costume roleplay)
+
+- **Replace nouns with verbs:** Reframe artifacts into the underlying problem ("a quarterly deck" -> "getting busy people to decide under uncertainty in 30 minutes") to surface adjacent disciplines.
+- **Assemble a multi-field crew:** Pull concrete research and verification methods from complementary and adversarial red-team fields (such as forensic accounting or short-seller due diligence), focusing on their analytical methods rather than stylistic roleplay.
