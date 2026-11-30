@@ -58,6 +58,7 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 import jev_transport
+import prompt_presets
 import routing_index_merge
 
 JEV_MODEL = "typesafe-ai/jev-1.14.0"
@@ -73,13 +74,23 @@ DEFAULT_TIMEOUT = 6.5
 # request. They are never valid routing targets.
 ROUTER_ENTRY_POINT_SKILLS = {"d", "do"}
 
-NOUL_SIGNAL_KEYS = (
+STACK_NOUL_SIGNAL_KEYS = (
     "tests_requested",
     "research_needed",
     "comprehensive_review",
     "local_only",
     "objective_loop_worthy",
 )
+
+PRESET_NOUL_SIGNAL_KEYS = (
+    "deeper_worthy",
+    "strict_scope",
+    "review_only",
+    "spike_requested",
+    "ship_requested",
+)
+
+NOUL_SIGNAL_KEYS = STACK_NOUL_SIGNAL_KEYS + PRESET_NOUL_SIGNAL_KEYS
 
 VALID_COMPLEXITIES = {"simple", "medium", "complex"}
 
@@ -110,6 +121,32 @@ LOCAL_ONLY_INSTRUCTIONS = (
 OBJECTIVE_LOOP_WORTHY_INSTRUCTIONS = (
     "True when the request states an objective with explicit done-criteria and asks the work to continue, "
     'retrying or iterating, until that objective is met (e.g. "loop until done", an explicit definition of done).'
+)
+DEEPER_WORTHY_INSTRUCTIONS = (
+    "True when the request is a substantive design, architecture, analysis, investigation, benchmark, or "
+    "strategy task that benefits from expert methods, primary sources, or an independent judge, or explicitly "
+    'asks to "go deeper". False for mechanical chores: typos, renames, formatting, version bumps, simple '
+    "single-file edits, or quick factual lookups."
+)
+STRICT_SCOPE_INSTRUCTIONS = (
+    "True when the request explicitly restricts edits to exact files, symbols, or the stated fix and forbids "
+    'unrelated changes or refactors (e.g. "only touch X", "minimal diff", "no refactoring", "don\'t touch other '
+    'files"). False for ordinary tasks with no explicit scope restriction.'
+)
+REVIEW_ONLY_INSTRUCTIONS = (
+    "True when the request asks for read-only inspection, review, or audit with zero file edits or mutations "
+    '(e.g. "review only", "read-only audit", "don\'t edit", "just inspect and report findings"). '
+    "False when the user wants code fixed, changed, or implemented."
+)
+SPIKE_REQUESTED_INSTRUCTIONS = (
+    "True when the request asks for a time-boxed prototype, throwaway proof-of-concept, or disposable experiment "
+    'to answer a feasibility question (e.g. "quick spike", "throwaway prototype", "POC to test whether"). '
+    "False for production features or permanent implementations."
+)
+SHIP_REQUESTED_INSTRUCTIONS = (
+    "True when the request explicitly asks to deliver end-to-end through tests, PR creation/update, CI, or merge "
+    '(e.g. "ship it", "open a PR and merge when green", "deliver end-to-end"). '
+    "False when the request asks for local-only work, review only, or only local code edits."
 )
 
 # Domain-attachment Nouls, multi-select. The primary `skill` slot holds ONE
@@ -182,6 +219,11 @@ NOUL_INSTRUCTIONS = {
     "comprehensive_review": COMPREHENSIVE_REVIEW_INSTRUCTIONS,
     "local_only": LOCAL_ONLY_INSTRUCTIONS,
     "objective_loop_worthy": OBJECTIVE_LOOP_WORTHY_INSTRUCTIONS,
+    "deeper_worthy": DEEPER_WORTHY_INSTRUCTIONS,
+    "strict_scope": STRICT_SCOPE_INSTRUCTIONS,
+    "review_only": REVIEW_ONLY_INSTRUCTIONS,
+    "spike_requested": SPIKE_REQUESTED_INSTRUCTIONS,
+    "ship_requested": SHIP_REQUESTED_INSTRUCTIONS,
 }
 
 
@@ -448,12 +490,14 @@ def prepare(request_text: str, timeout: float, project: dict | None = None) -> d
     """Guard and gather attachment evidence for one request string. Never raises."""
     pre_route = _run_pre_route(request_text)
     forced = _forced(pre_route)
+    explicit_presets, _cleaned = prompt_presets.extract_presets(request_text)
     result: dict = {
         "available": False,
         "jev_called": False,
         "source": "pre-route-force" if forced else "session",
         "forced": forced,
         "stack": list(forced["stack"]) if forced else [],
+        "explicit_presets": explicit_presets,
         "project": project,
         "signals": None,
         "signal_scores": None,
@@ -521,7 +565,7 @@ def _derive_complexity(pipeline: str | None, workers: list[dict], signals: dict 
     """Fallback when the decision carries no valid complexity."""
     if pipeline or workers:
         return "complex"
-    if any((signals or {}).values()):
+    if any((signals or {}).get(key) for key in STACK_NOUL_SIGNAL_KEYS):
         return "medium"
     return "simple"
 
@@ -544,7 +588,7 @@ def _workers(raw: object, skill_names: set[str], problems: list[str]) -> list[di
     return workers
 
 
-SIGNAL_KEYS = ("tests_requested", "research_needed", "comprehensive_review", "local_only", "objective_loop_worthy")
+SIGNAL_KEYS = NOUL_SIGNAL_KEYS
 
 
 def _signals(prepared: dict, decision: dict) -> tuple[dict | None, str]:
@@ -624,6 +668,30 @@ def finalize(
     complexity = _norm(decision.get("complexity"))
     if complexity not in VALID_COMPLEXITIES:
         complexity = _derive_complexity(pipeline, workers, route["signals"])
+    explicit_presets: list[str] = []
+    for source_list in (prepared.get("explicit_presets"), decision.get("prompt_presets")):
+        if isinstance(source_list, list):
+            for item in source_list:
+                if not isinstance(item, str) or not item.strip():
+                    continue
+                norm_name = item.strip().lower().removeprefix("--")
+                if norm_name in prompt_presets.PRESETS:
+                    explicit_presets.append(norm_name)
+                else:
+                    problems.append(f"prompt_preset {item!r} is not a known preset")
+    request_texts = [
+        str(decision.get("request_verbatim") or ""),
+        str((decision.get("task_spec") or {}).get("request_verbatim") or "")
+        if isinstance(decision.get("task_spec"), dict)
+        else "",
+    ]
+    resolved_presets = prompt_presets.presets_from_signals(
+        route["signals"],
+        complexity=complexity,
+        request_text="\n".join(t for t in request_texts if t),
+        explicit_presets=explicit_presets,
+        threshold=STACK_SIGNAL_THRESHOLD,
+    )
     confidence = _norm(decision.get("confidence"))
     return {
         "source": "pre-route-force" if forced_applied else "session",
@@ -633,6 +701,7 @@ def finalize(
         "pipeline": pipeline,
         "workers": workers,
         "attach": attach,
+        "prompt_presets": resolved_presets,
         "stack": route["stack"],
         "complexity": complexity,
         "confidence": confidence if confidence in {"high", "medium", "low"} else "medium",
@@ -652,6 +721,7 @@ def _error_route(exc: Exception, reason_prefix: str) -> dict:
         "source": "error",
         "forced": None,
         "stack": [],
+        "explicit_presets": [],
         "project": None,
         "signals": None,
         "signal_scores": None,

@@ -1104,19 +1104,31 @@ def build_token_line(decision: dict, settings_path: Path = SETTINGS_PATH) -> str
 
 
 def resolve_prompt_presets(decision: dict) -> list[dict[str, str]]:
-    """Resolve optional ``prompt_presets`` plus standalone flags in ``task_spec.request_verbatim``."""
+    """Resolve explicit ``prompt_presets``, complexity-gated ``auto_prompt_presets``, and standalone flags."""
     raw = decision.get("prompt_presets")
     if raw is not None and (isinstance(raw, (str, bytes)) or not isinstance(raw, list)):
         raise InputError("'prompt_presets' must be a list of strings")
+    auto_raw = decision.get("auto_prompt_presets")
+    if auto_raw is not None and (isinstance(auto_raw, (str, bytes)) or not isinstance(auto_raw, list)):
+        raise InputError("'auto_prompt_presets' must be a list of strings")
     spec = decision.get("task_spec")
     if spec is not None and not isinstance(spec, dict):
         raise InputError("'task_spec' must be an object")
     request_text = str(spec.get("request_verbatim") or "") if isinstance(spec, dict) else ""
     if _prompt_presets is None:
-        if raw:
+        if raw or auto_raw:
             raise InputError("prompt_presets requires scripts/prompt_presets.py next to build-dispatch.py")
         return []
     try:
+        if auto_raw:
+            extracted, _cleaned = _prompt_presets.extract_presets(request_text)
+            explicit: list[str] = list(raw or []) + extracted
+            merged = _prompt_presets.filter_auto_presets(
+                auto_raw,
+                str(decision.get("complexity") or "").strip().lower() or None,
+                explicit_presets=explicit,
+            )
+            return _prompt_presets.resolve_presets(merged)
         return _prompt_presets.resolve_presets(raw, request_text)
     except ValueError as exc:
         raise InputError(str(exc)) from None
