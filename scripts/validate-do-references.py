@@ -70,6 +70,7 @@ sys.path.append(str(REPO_ROOT / "scripts" / "lib"))
 from index_freshness import ensure_fresh_indexes
 
 sys.path.append(str(REPO_ROOT / "scripts"))
+from prompt_presets import PRESETS as PROMPT_PRESETS
 from routing_index_merge import RETIRED_AGENTS
 
 SKILL_FILE = REPO_ROOT / "skills" / "meta" / "do" / "SKILL.md"
@@ -193,7 +194,9 @@ def main() -> int:
     )
     shared_patterns = {p.stem for p in (root / "skills" / "shared-patterns").glob("*.md")}
     hooks = {p.stem for p in (root / "hooks").glob("*.py")}
-    resolvable = skills | agents | pipelines | shared_patterns | hooks | BUILTIN_AGENTS | PROSE_TERMS
+    resolvable = (
+        skills | agents | pipelines | shared_patterns | hooks | set(PROMPT_PRESETS) | BUILTIN_AGENTS | PROSE_TERMS
+    )
 
     if not args.skill_file.exists():
         print(f"ERROR: skill file not found: {args.skill_file}")
