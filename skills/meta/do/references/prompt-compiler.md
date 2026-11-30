@@ -8,6 +8,7 @@ Run the prompt compiler when any of these triggers apply:
 
 - The user invokes `/prompt <request>`.
 - The request includes `--shape` or asks to "shape this prompt".
+- The request includes `--deeper` or asks for a deeper version of the task (upgrade depth, expert methods, raw sources, outside judge).
 - `scripts/jev-intent-align.py` flags low `has_actionable_outcome` or sets `clarification_needed`.
 
 Skip the compiler when the request already names a concrete target, clear scope boundaries, and a verification command or observable proof. Proceed directly to `/do` or `/d`.
@@ -16,7 +17,7 @@ Skip the compiler when the request already names a concrete target, clear scope 
 
 Before drafting the card, inspect up to 5 relevant files or run read-only repository checks (`git status`, `git branch`, directory listings, symbol searches) to anchor file paths and assumptions in real repository state. Make zero file edits and run zero mutating commands during compilation.
 
-If the prompt includes standalone preset flags (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`), write the raw request to a temp file and extract them via `$SDIR` so shell quoting and leading flags stay safe:
+If the prompt includes standalone preset flags (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper`), write the raw request to a temp file and extract them via `$SDIR` so shell quoting and leading flags stay safe:
 
 ```bash
 SDIR="${HOME}/.claude/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.gemini/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.hermes/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.factory/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.codex/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.reasonix/scripts"
@@ -29,6 +30,19 @@ rm -f "$REQUEST_FILE"
 ```
 
 Reflect the extracted presets in the card's scope and verification lines.
+
+## Depth-upgrade mode (`--deeper`)
+
+When `--deeper` is present or the user asks for a deeper version of the task, produce a **deeper** version of the task rather than a bigger one.
+
+Before emitting the 5-line ratification card, print a 4-line depth pass:
+
+1. **Expert move:** what a top professional in this field would do here that the current prompt leaves unasked.
+2. **Rawest material:** the rawest primary data, logs, traces, or source artifacts they would start from instead of pre-digested summaries.
+3. **Methods and instruments:** the specific domain tools and methods they would run (databases, profilers, statistical models, compilers, simulators — switching actual instruments rather than vocabulary alone).
+4. **Outside judge:** what, other than the model or user, proves the result is right (executable test, benchmark, held-out split, compiler, simulator).
+
+Then rewrite the 5-line ratification card to ask for that upgraded task: wire the outside judge into Line 3 (`Verify with`) and the raw sources and domain instruments into Line 4 (`Owned paths / assumptions`). `--deeper` is a first-class `prompt_presets.py` preset, so `build-dispatch.py` also injects its constraint banner automatically when passed to `/do` or `/d`.
 
 ## Five-line ratification card
 

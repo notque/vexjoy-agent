@@ -185,6 +185,7 @@ names exactly; `build-dispatch.py` rejects names absent from
 | `domain_scores` at 0.6 or higher | `programming`, `frontend`, `kubernetes`, `testing`, `building-with-jev`, `research` |
 | `tests_requested` / `comprehensive_review` / `objective_loop_worthy` | `testing` / `review` / `workflow` |
 | `local_only` | `local-only` shared pattern |
+| `--deeper` or "go deeper" / push ambition (Altitude, Depth, Range) | Load `skills/meta/toolkit/references/prompt-engineering.md` (Ambition axes) and run the 4-question Depth pass before execution |
 
 At most three beyond `skill`. Two calls stay with you: `comprehensive_review`
 attached `review` and a real multi-file diff exists → `right-size-review.py`
@@ -217,7 +218,7 @@ that proves the work), and `task_spec.scenario` when `files` touch the
 installer, hooks, or routing scripts: a real-scenario run, not only unit tests.
 The script refuses without them and prints the closing verifier step.
 
-It prints the marker (`router=d`, recorded for telemetry), any active prompt presets (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only` auto-extracted from `request_verbatim` or passed via `"prompt_presets"`), the Skill-tool
+It prints the marker (`router=d`, recorded for telemetry), any active prompt presets (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper` auto-extracted from `request_verbatim` or passed via `"prompt_presets"`), the Skill-tool
 calls, the pipeline's phases, the reference-loading rule, and the local-only
 block when `local-only` is in the stack. Call the Skill tool as printed, read
 the matching references, and do the work in this thread, running every
