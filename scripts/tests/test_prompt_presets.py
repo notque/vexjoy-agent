@@ -48,11 +48,16 @@ EXPECTED_CONSTRAINTS = {
         "verify exit codes, open/update PR, and wait for green CI before merging."
     ),
     "local-only": ("Keep all changes local: make zero git pushes, PR creations, merges, or remote mutations."),
+    "deeper": (
+        "Produce a deeper version of the task rather than a bigger one: apply the 4-question "
+        "Depth pass before execution (expert move, rawest primary material, real domain "
+        "instruments/methods, and an executable outside judge that verifies the result independently)."
+    ),
 }
 
 
-def test_all_five_presets_defined_with_expected_constraints() -> None:
-    assert list(pp.PRESETS) == ["strict-scope", "spike", "review-only", "ship", "local-only"]
+def test_all_six_presets_defined_with_expected_constraints() -> None:
+    assert list(pp.PRESETS) == ["strict-scope", "spike", "review-only", "ship", "local-only", "deeper"]
     for name, expected_text in EXPECTED_CONSTRAINTS.items():
         entry = pp.PRESETS[name]
         assert entry["name"] == name
@@ -68,6 +73,8 @@ def test_all_five_presets_defined_with_expected_constraints() -> None:
         ("fix the auth bug --local-only", ["local-only"], "fix the auth bug"),
         ("fix --review-only the --spike module", ["review-only", "spike"], "fix the module"),
         ("--SHIP --STRICT-SCOPE deploy fix", ["ship", "strict-scope"], "deploy fix"),
+        ("--deeper analyze query latency", ["deeper"], "analyze query latency"),
+        ("--DEEPER --local-only profile hot path", ["deeper", "local-only"], "profile hot path"),
         ("--strict-scope", ["strict-scope"], ""),
         ("--strict-scope\nfix auth\n--local-only", ["strict-scope", "local-only"], "fix auth"),
         ("plain prompt without flags", [], "plain prompt without flags"),
@@ -88,6 +95,7 @@ def test_extract_presets_basic_and_case_insensitive(
         "foo--ship bar",
         "run --shipping check",
         "pass --ship-it to cli",
+        "pass --deeper-dive to cli",
         "edit path/to/--spike/file.py",
         "inspect ./--local-only",
         "cmd --ship=true --review-only.md",
@@ -335,3 +343,19 @@ def test_cli_extract_file_handles_single_flag_metachars_and_stdin(tmp_path: Path
     )
     assert res_missing.returncode == 2
     assert "error reading" in res_missing.stderr
+
+
+@pytest.mark.usefixtures("use_public_index")
+def test_build_dispatch_deeper_preset_banner_and_constraint() -> None:
+    decision = {
+        "skill": "assessment",
+        "complexity": "medium",
+        "model": "opus",
+        "task_spec": {
+            "request_verbatim": "--deeper profile query latency on production logs",
+            "intent": "Diagnose query latency root causes",
+        },
+    }
+    preamble = bd.build_preamble(decision, gather=False)
+    assert "Prompt presets: --deeper" in preamble
+    assert f"**Constraints:** [deeper] {EXPECTED_CONSTRAINTS['deeper']}" in preamble
