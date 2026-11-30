@@ -157,7 +157,7 @@ Trivial: `Classification: Trivial - [reason]`, `Handling directly`. Main-thread 
 | Complex implementation | Offer `process` |
 | "local only"/"no push"/"stay local" | Inject `shared-patterns/local-only.md` + `prompt_presets: ["local-only"]` |
 | Explicit scope limit ("only touch X", "minimal diff", "no unrelated refactors") | `prompt_presets: ["strict-scope"]` |
-| Read-only audit/inspection ("review only", "read-only", "inspect without editing") | `prompt_presets: ["review-only"]` |
+| Read-only audit/inspection ("review only", "read only", "inspect without editing") | `prompt_presets: ["review-only"]` |
 | Time-boxed prototype/POC ("quick spike", "throwaway prototype") | `prompt_presets: ["spike"]` |
 | End-to-end delivery ("ship it", "open PR and merge when green") | `prompt_presets: ["ship"]` |
 | Voice profile (e.g. voice-example-profile) | Stack `writing`; voice-*=profile |
