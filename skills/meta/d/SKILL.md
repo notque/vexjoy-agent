@@ -66,8 +66,9 @@ JSON, unprinted:
 
 When `JEV_RESULT.error` is set, add `"signals": {...}` with your own true/false
 for `tests_requested`, `research_needed`, `comprehensive_review`,
-`local_only`, and `objective_loop_worthy` (`/do`'s Phase 3 signals);
-finalize attaches from them instead of Jev's.
+`local_only`, `objective_loop_worthy`, `deeper_worthy`, `strict_scope`,
+`review_only`, `spike_requested`, and `ship_requested` (`/do`'s Phase 3
+signals); finalize attaches skills and `prompt_presets` from them instead of Jev's.
 
 `stack` names the domain skill when `skill` is a methodology (e.g. `programming` for Go); `workers` holds independent fan-out parts (`[]` for one thread); add `"agent": "<AGENTS: name>"` only for a matching private overlay agent (keeping `skill`). When `JEV_RESULT.forced` is set, its `skill` and `pipeline` win in Step 3 while your `stack` and `workers` stand.
 
@@ -78,9 +79,11 @@ python3 "$SDIR/jev-route.py" --finalize --result-file "$RESULT_FILE" --decision-
 ```
 
 Hold the output as `ROUTE` (`agent`, `skill`, `pipeline`, `workers`, `attach`,
-`complexity`, `confidence`, `reasoning`, `source`, `problems`). The script
-checks names against the live manifest, applies the safety force route, fills
-an empty skill with `workflow`, and builds `attach`. `problems` set: fix the
+`prompt_presets`, `complexity`, `confidence`, `reasoning`, `source`, `problems`).
+The script checks names against the live manifest, applies the safety force
+route, fills an empty skill with `workflow`, builds `attach`, and resolves
+`prompt_presets` (combining explicit flags with preset Noul signals while
+gating auto-inferred `deeper` off Trivial/Simple chores). `problems` set: fix the
 decision and finalize once more; carry what remains into `task_spec.gaps`. An
 `error` key with no route fields: use your decision with `attach` `[]`.
 
@@ -184,8 +187,9 @@ names exactly; `build-dispatch.py` rejects names absent from
 | Domain floor: your decision's `stack` | e.g. `programming` for Go, Kotlin, PHP, and Swift work; `kubernetes`; `frontend` |
 | `domain_scores` at 0.6 or higher | `programming`, `frontend`, `kubernetes`, `testing`, `building-with-jev`, `research` |
 | `tests_requested` / `comprehensive_review` / `objective_loop_worthy` | `testing` / `review` / `workflow` |
-| `local_only` | `local-only` shared pattern |
-| `--deeper` or "go deeper" / push ambition (Altitude, Depth, Range) | Load `skills/meta/toolkit/references/prompt-engineering.md` (Ambition axes) and run the 4-question Depth pass before execution |
+| `local_only` | `local-only` shared pattern and `--local-only` preset |
+| `strict_scope` / `review_only` / `spike_requested` / `ship_requested` (at 0.6+) | `--strict-scope` / `--review-only` / `--spike` / `--ship` in `ROUTE.prompt_presets` |
+| Explicit `--deeper` or `deeper_worthy` at 0.6+ (Medium/Complex only) | `--deeper` in `ROUTE.prompt_presets`; load `skills/meta/toolkit/references/prompt-engineering.md` (Ambition axes), run the 4-question Depth pass inline, and proceed directly (pause only on `/prompt` or `--shape`). Auto `--deeper` skips Trivial/Simple chores; explicit `--deeper` always applies. |
 
 At most three beyond `skill`. Two calls stay with you: `comprehensive_review`
 attached `review` and a real multi-file diff exists → `right-size-review.py`
@@ -207,6 +211,7 @@ python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_FILE"
 {"router": "d", "execution": "main", "skill": "<ROUTE.skill>",
  "pipeline": "<ROUTE.pipeline; omit when null>", "complexity": "<ROUTE.complexity>",
  "stack": ["<ROUTE.attach, in order>", "anti-rationalization-core"],
+ "prompt_presets": ["<ROUTE.prompt_presets; omit when empty>"],
  "task_spec": {"request_verbatim": "<user message, unchanged>", "intent": "<PROPOSED_INTENT>",
                "constraints": "<rules, limits, authorization>", "gaps": "<open alignment issues>",
                "acceptance": "<command> -> <expected>", "files": "<planned paths>",
