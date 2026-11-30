@@ -276,9 +276,59 @@ def test_complexity_comes_from_the_decision_or_is_derived() -> None:
 
 def test_finalize_output_is_usable_as_the_intent_validator_route_file() -> None:
     route = jev_route.finalize({}, {"skill": "workflow", "reasoning": "r"}, ENTRIES)
-    for key in ("agent", "skill", "pipeline", "complexity", "source", "reasoning", "attach", "workers"):
+    for key in (
+        "agent",
+        "skill",
+        "pipeline",
+        "complexity",
+        "source",
+        "reasoning",
+        "attach",
+        "workers",
+        "prompt_presets",
+    ):
         assert key in route
     json.dumps(route)
+
+
+def test_prepare_and_finalize_auto_presets_and_chore_gate() -> None:
+    # Preset Noul signals piggyback onto the single Jev call.
+    prepared = _prepare(
+        {"matched": False},
+        _jev_answers(deeper_worthy=0.92, strict_scope=0.85, review_only=0.1, local_only=0.8),
+    )
+    assert prepared["_calls"] == 1
+    assert set(jev_route.PRESET_NOUL_SIGNAL_KEYS).issubset(set(prepared["signals"]))
+
+    # Medium task keeps auto deeper alongside strict-scope and local-only.
+    med = jev_route.finalize(prepared, {"skill": "workflow", "complexity": "medium"}, ENTRIES)
+    assert med["prompt_presets"] == ["strict-scope", "local-only", "deeper"]
+
+    # Simple task drops auto deeper but keeps strict-scope and local-only.
+    simple = jev_route.finalize(prepared, {"skill": "workflow", "complexity": "simple"}, ENTRIES)
+    assert simple["prompt_presets"] == ["strict-scope", "local-only"]
+
+    # Preset-only signals do not inflate omitted complexity from simple to medium.
+    preset_only = _prepare({"matched": False}, _jev_answers(deeper_worthy=0.95, strict_scope=0.9))
+    derived = jev_route.finalize(preset_only, {"skill": "workflow"}, ENTRIES)
+    assert derived["complexity"] == "simple"
+    assert derived["prompt_presets"] == ["strict-scope"]
+
+    # Explicit --deeper in request_text survives the Simple chore gate.
+    with (
+        mock.patch.object(jev_route, "_run_pre_route", return_value={"matched": False}),
+        mock.patch.object(jev_route.jev_transport, "available", return_value=(True, "")),
+        mock.patch.object(jev_route, "_call_jev", return_value=(_jev_answers(deeper_worthy=0.1), 8.0)),
+    ):
+        prep_explicit = jev_route.prepare("--deeper fix small parser bug", 5)
+    assert prep_explicit["explicit_presets"] == ["deeper"]
+    route_explicit = jev_route.finalize(prep_explicit, {"skill": "workflow", "complexity": "simple"}, ENTRIES)
+    assert route_explicit["prompt_presets"] == ["deeper"]
+
+    # Unknown preset in decision["prompt_presets"] is dropped with a problem rather than crashing.
+    bad_preset = jev_route.finalize({}, {"skill": "workflow", "prompt_presets": ["nonexistent", "spike"]}, ENTRIES)
+    assert bad_preset["prompt_presets"] == ["spike"]
+    assert any("not a known preset" in p for p in bad_preset["problems"])
 
 
 # ---------------------------------------------------------------- CLI

@@ -49,7 +49,7 @@ Beyond a named file = Simple+ (uncertain → UP; `references/progressive-depth.m
 
 **Creation Detection**: create/scaffold/build/"add new"/"new [component]" targeting skill/pipeline/hook/feature/plugin/workflow/voice at Simple+ → `is_creation=true`, Phase 4 Step 0 (exclude debug/review/fix/refactor/explain/audit).
 
-**Prompt shaping & presets**: `/prompt`, `--shape`, or `--deeper` → `references/prompt-compiler.md`. Standalone `--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper` auto-inject via `build-dispatch.py` (`prompt_presets.py`).
+**Prompt shaping & presets**: `/prompt` or `--shape` pauses with the 5-line ratification card (`references/prompt-compiler.md`). Standalone flags (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper`) and Phase 3 auto-detected presets inject via `build-dispatch.py` (`prompt_presets.py`). Auto-triggered `--deeper` runs the 4-question Depth pass inline and proceeds directly.
 
 **Gate**: Complexity set. Creation → `[CREATION REQUEST DETECTED]`. Trivial: direct. Simple+: Phase 2.
 
@@ -155,13 +155,17 @@ Trivial: `Classification: Trivial - [reason]`, `Handling directly`. Main-thread 
 | Full review or 5+ files, no diff | `review` (Security, BizLogic, Arch) |
 | Multi-file review, real diff | `right-size-review.py`; pass tier only if `tier_signal: true` (else all waves). Outranks `comprehensive-review`. |
 | Complex implementation | Offer `process` |
-| "local only"/"no push"/"stay local" | Inject `shared-patterns/local-only.md` |
+| "local only"/"no push"/"stay local" | Inject `shared-patterns/local-only.md` + `prompt_presets: ["local-only"]` |
+| Explicit scope limit ("only touch X", "minimal diff", "no unrelated refactors") | `prompt_presets: ["strict-scope"]` |
+| Read-only audit/inspection ("review only", "read only", "inspect without editing") | `prompt_presets: ["review-only"]` |
+| Time-boxed prototype/POC ("quick spike", "throwaway prototype") | `prompt_presets: ["spike"]` |
+| End-to-end delivery ("ship it", "open PR and merge when green") | `prompt_presets: ["ship"]` |
 | Voice profile (e.g. voice-example-profile) | Stack `writing`; voice-*=profile |
 | Knowledge/approval with another person | `workflow` (`skills/process/workflow/references/pl-human-source-elicitation.md`) |
 | Observation settles high impact uncertainty | `workflow` (`skills/process/workflow/references/pl-empirical-prototype.md`) |
 | Objective with done-criteria / "loop until done" | Stack `workflow` |
 | Protected PR/security + Go source operand | Keep `pr-workflow`/`security` primary; stack `programming` |
-| `--deeper` or "go deeper" / push ambition (Altitude, Depth, Range) | Load `skills/meta/toolkit/references/prompt-engineering.md` (Ambition axes) and run the 4-question Depth pass before execution |
+| Explicit `--deeper` or substantive design/architecture/analysis/benchmark/strategy (Medium/Complex only) | Load `skills/meta/toolkit/references/prompt-engineering.md` (Ambition axes), pass `auto_prompt_presets: ["deeper"]` (or `prompt_presets` when explicit), run the 4-question Depth pass inline, and proceed directly (pause only on `/prompt` or `--shape`). Skip auto `--deeper` on Trivial/Simple mechanical chores. |
 
 Review overlap: real-diff row wins; fallback only without diff. Unresolved decisions, triage, or interviews: `references/interview-and-triage.md`. Check `pairs_with` before stacking; skills with built-in verification gates may suffice.
 

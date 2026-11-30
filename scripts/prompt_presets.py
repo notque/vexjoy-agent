@@ -72,6 +72,17 @@ PRESETS: dict[str, dict[str, Any]] = {
     },
 }
 
+PRESET_SIGNAL_MAP: dict[str, str] = {
+    "strict_scope": "strict-scope",
+    "spike_requested": "spike",
+    "review_only": "review-only",
+    "ship_requested": "ship",
+    "local_only": "local-only",
+    "deeper_worthy": "deeper",
+}
+
+CHORE_GATED_COMPLEXITIES: frozenset[str] = frozenset({"trivial", "simple"})
+
 _PRESET_NAMES_ALT = "|".join(re.escape(name) for name in PRESETS)
 # Match standalone --<preset> flags bounded by string edges or whitespace.
 # Does not match inside words/paths (foo--ship, path/--ship/x) or longer flags (--shipping, --ship=1).
@@ -158,6 +169,87 @@ def resolve_presets(names: list[str] | None = None, text: str = "") -> list[dict
         }
         for name in ordered
     ]
+
+
+def filter_auto_presets(
+    auto_presets: list[str] | tuple[str, ...] | None,
+    complexity: str | None = None,
+    *,
+    explicit_presets: list[str] | tuple[str, ...] | None = None,
+) -> list[str]:
+    """Merge explicit presets with complexity-gated auto-inferred presets.
+
+    Auto-inferred ``deeper`` is dropped on Trivial and Simple tasks so
+    mechanical chores stay lightweight. Explicit presets (including
+    explicit ``--deeper``) always pass through untouched and appear first.
+    """
+    ordered: list[str] = []
+    seen: set[str] = set()
+
+    if explicit_presets is not None:
+        if isinstance(explicit_presets, (str, bytes)) or not isinstance(explicit_presets, (list, tuple)):
+            raise ValueError("explicit_presets must be a list of strings")
+        for raw in explicit_presets:
+            name = _normalize_preset_name(raw)
+            if name not in seen:
+                seen.add(name)
+                ordered.append(name)
+
+    norm_complexity = str(complexity).strip().lower() if complexity is not None else ""
+    gate_deeper = norm_complexity in CHORE_GATED_COMPLEXITIES
+
+    if auto_presets is not None:
+        if isinstance(auto_presets, (str, bytes)) or not isinstance(auto_presets, (list, tuple)):
+            raise ValueError("auto_presets must be a list of strings")
+        for raw in auto_presets:
+            name = _normalize_preset_name(raw)
+            if name == "deeper" and gate_deeper:
+                continue
+            if name not in seen:
+                seen.add(name)
+                ordered.append(name)
+
+    return ordered
+
+
+def presets_from_signals(
+    signals: dict[str, Any] | None,
+    *,
+    complexity: str | None = None,
+    request_text: str = "",
+    explicit_presets: list[str] | tuple[str, ...] | None = None,
+    threshold: float = 0.6,
+) -> list[str]:
+    """Derive canonical preset names from explicit flags plus Jev/session signals.
+
+    Explicit presets (from *explicit_presets* and standalone flags in
+    *request_text*) are never gated. Auto-inferred presets come from
+    ``PRESET_SIGNAL_MAP`` entries that are ``True`` or numeric ``>= threshold``
+    and pass through ``filter_auto_presets`` for the Trivial/Simple chore gate.
+    """
+    explicit: list[str] = []
+    if explicit_presets is not None:
+        if isinstance(explicit_presets, (str, bytes)) or not isinstance(explicit_presets, (list, tuple)):
+            raise ValueError("explicit_presets must be a list of strings")
+        explicit.extend(explicit_presets)
+    if request_text:
+        extracted, _cleaned = extract_presets(request_text)
+        explicit.extend(extracted)
+
+    auto: list[str] = []
+    if isinstance(signals, dict):
+        for signal_key, preset_name in PRESET_SIGNAL_MAP.items():
+            value = signals.get(signal_key)
+            if isinstance(value, bool):
+                fired = value
+            elif isinstance(value, (int, float)):
+                fired = float(value) >= threshold
+            else:
+                fired = False
+            if fired:
+                auto.append(preset_name)
+
+    return filter_auto_presets(auto, complexity, explicit_presets=explicit)
 
 
 def format_preset_constraints(presets: list[dict[str, str]]) -> str:
