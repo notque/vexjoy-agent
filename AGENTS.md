@@ -159,6 +159,12 @@ Full rules and scope: `skills/shared-patterns/google-devdocs-style.md`.
 
 ---
 
+## Product and game-design standard
+
+Apply **Make the Movie, Not the Documentary** to every game, simulation, 3D scene, and interactive UI. Push simulation and domain authenticity as high as possible, keep realism emotionally alive instead of sterile, and build the subtle human micro-details in the 2 seconds before, during, and after key moments. Full standards, checklist, and pre-completion review questions: `skills/shared-patterns/make-the-movie.md`.
+
+---
+
 ## Use Jev as a map
 
 You drive the work and make the calls you are sure of; say why in the report.
