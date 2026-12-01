@@ -57,6 +57,13 @@ Source: `hooks/jev-route-injector-userprompt.py` (UserPromptSubmit; fires only o
 Meaning: `scripts/jev-route.py` already ran for this turn's request and its output is the `JEV_RESULT` JSON embedded in the tag. It holds the safety force route (`pr-workflow`, `pr-pipeline`, `security`) when `pre-route.py` matches one, the Jev attachment evidence (stack signals and domain scores), and the project facts. It does not pick the skill, pipeline, or workers: the session model picks them with `/do`'s rule text. This exists because prose alone ("call jev-route.py first") failed once — the model skipped the script call on a meta-question. The hook makes the guard and the Jev call happen outside the model's control, before the model's first token for the turn.
 Action: `skills/meta/d/SKILL.md` Phase 1 reads this `JEV_RESULT` directly and does NOT re-run `scripts/jev-route.py`. Then pick the route, run `jev-route.py --finalize`, and complete Phase 2 (`PROPOSED_INTENT` and `jev-intent-align.py`) before any banner or dispatch. When this tag is absent (non-`/d` prompt, an invocation shape the hook's regex didn't recognize, or a hook timeout/failure — the hook fails open in every error case), Phase 1 runs the script itself exactly as before this hook existed; absence is not an error condition, it is the documented fallback path.
 
+### `[jev-model-routing] task_type=... open_endedness=... policy=...`
+
+Source: `hooks/jev-model-route-userprompt.py` (UserPromptSubmit).
+Modes: Controlled by `VEXJOY_MODEL_ROUTING_MODE`: `observe` (default shadow mode; records telemetry to `learning.db` without emitting a tag), `inject` (records telemetry and emits this tag), or `off` (disables the hook). Set `JEV_MODEL_ROUTE_USERPROMPT_BYPASS=1` to bypass the hook unconditionally.
+Meaning: Carries Jev's model-routing classification for the turn: `task_type`, `open_endedness` (level and score), mid-thread `task_shift` (level and label on follow-up turns), recommended `policy`, `model`, and `effort`, and `suggest_reroute`.
+Action: Treat the recommendation as advisory context when selecting model or effort. When `suggest_reroute` is set on a mid-thread task shift, re-evaluate whether the active route or worker still fits the new request. The hook fails open on transport, timeout, or parse errors; absence of the tag is normal.
+
 ## Session-State Tags (injected at session start, shape behavior for the session)
 
 These fire once at SessionStart. They condition the entire session.

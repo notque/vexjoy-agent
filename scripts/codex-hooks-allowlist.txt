@@ -12,8 +12,8 @@
 # entry is explicit; generator legacy parsing exists only for upgrade errors.
 #
 # Accounting against .claude/settings.json:
-#   51 Python hook registrations = 43 mirrored here + 8 unsupported.
-#   44 entries = 24 native + 20 adapted: pretool-unified-gate.py has one Claude
+#   52 Python hook registrations = 44 mirrored here + 8 unsupported.
+#   45 entries = 24 native + 21 adapted: pretool-unified-gate.py has one Claude
 #   registration (Bash|Write|Edit|MultiEdit|Read) and two entries here, Bash and apply_patch.
 
 # Native SessionStart (7)
@@ -33,8 +33,9 @@ UserPromptSubmit:review-false-positive-capture.py class=native mode=native failu
 UserPromptSubmit:prompt-capture.py class=native mode=native failure=open
 UserPromptSubmit:routing-outcome-finalizer.py class=native mode=native failure=open
 
-# Adapted UserPromptSubmit: top-level prompt/userMessage normalization (1)
+# Adapted UserPromptSubmit: top-level prompt/userMessage normalization (2)
 UserPromptSubmit:jev-route-injector-userprompt.py class=adapted mode=prompt failure=open
+UserPromptSubmit:jev-model-route-userprompt.py class=adapted mode=prompt failure=open
 
 # Native PreToolUse Bash enforcement (8)
 PreToolUse:pretool-branch-safety.py matcher=Bash class=native mode=native failure=closed

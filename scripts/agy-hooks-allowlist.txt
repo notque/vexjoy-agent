@@ -23,12 +23,13 @@ SessionStart:session-adr-health-check.py failure=open
 SessionStart:session-manifest-cache.py failure=open
 SessionStart:session-task-registry.py failure=open
 
-# PreInvocation (5) — flat handler list (maps to Claude UserPromptSubmit; first hook drains PostToolUse advisories)
+# PreInvocation (6) — flat handler list (maps to Claude UserPromptSubmit; first hook drains PostToolUse advisories)
 PreInvocation:review-false-positive-capture.py failure=open
 PreInvocation:prompt-capture.py failure=open
 PreInvocation:routing-outcome-finalizer.py failure=open
 PreInvocation:jev-route-injector-userprompt.py failure=open
 PreInvocation:gemini-turn-gate-userprompt.py failure=open
+PreInvocation:jev-model-route-userprompt.py failure=open
 
 # PreToolUse run_command -> Bash enforcement (8)
 PreToolUse:pretool-routing-gate.py matcher=run_command failure=closed

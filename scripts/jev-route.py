@@ -44,6 +44,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import re
 import subprocess
@@ -421,6 +422,64 @@ def _build_attach_payload(request_text: str, project: dict | None = None) -> dic
     return {"state": _state(request_text, project), "model": JEV_MODEL, "questions": questions}
 
 
+def _import_jev_model_routing():
+    """Lazy-import jev_model_routing from scripts/ or hooks/lib/."""
+    hooks_lib = str(REPO_ROOT / "hooks" / "lib")
+    if hooks_lib not in sys.path:
+        sys.path.append(hooks_lib)
+    import jev_model_routing
+
+    return jev_model_routing
+
+
+def _build_combined_payload(
+    request_text: str,
+    project: dict | None,
+    *,
+    jmr,
+    previous_request: str | None = None,
+    previous_routing: dict | None = None,
+) -> dict:
+    """Combine attachment Nouls and model-routing questions into one Jev call."""
+    payload = _build_attach_payload(request_text, project)
+    has_previous = bool(previous_request and previous_request.strip())
+    questions = dict(payload["questions"])
+    questions.update(jmr.build_questions(has_previous=has_previous))
+    state: dict = {"request": request_text, "current_message": request_text}
+    if has_previous and previous_request is not None:
+        state["previous_message"] = previous_request
+    if isinstance(previous_routing, dict) and previous_routing:
+        state["previous_routing"] = previous_routing
+    if project:
+        state["project"] = project
+    return {"state": state, "model": JEV_MODEL, "questions": questions}
+
+
+def _call_recommend_model_routing(
+    jmr,
+    parsed: dict,
+    *,
+    provider: str,
+    previous_routing: dict | None,
+) -> dict:
+    """Invoke jmr.recommend_model_routing with supported keyword arguments."""
+    fn = jmr.recommend_model_routing
+    params = inspect.signature(fn).parameters
+    accepts_kwargs = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+    kwargs: dict = {}
+    if accepts_kwargs or "provider" in params:
+        kwargs["provider"] = provider
+    if accepts_kwargs or "previous_routing" in params:
+        kwargs["previous_routing"] = previous_routing
+    assessment = {"status": "ok", **parsed}
+    rec = fn(assessment, **kwargs)
+    return {
+        "status": "ok",
+        **parsed,
+        "recommendation": rec,
+    }
+
+
 def _call_jev(payload: dict, timeout: float) -> tuple[dict, float]:
     """Evaluate one Jev payload through the selected transport.
 
@@ -486,7 +545,16 @@ def _forced(pre_route: dict) -> dict | None:
     }
 
 
-def prepare(request_text: str, timeout: float, project: dict | None = None) -> dict:
+def prepare(
+    request_text: str,
+    timeout: float,
+    project: dict | None = None,
+    *,
+    include_model_routing: bool = False,
+    previous_request: str | None = None,
+    previous_routing: dict | None = None,
+    provider: str = "anthropic",
+) -> dict:
     """Guard and gather attachment evidence for one request string. Never raises."""
     pre_route = _run_pre_route(request_text)
     forced = _forced(pre_route)
@@ -506,17 +574,44 @@ def prepare(request_text: str, timeout: float, project: dict | None = None) -> d
         "latency_ms": None,
         "usage": None,
     }
+    if include_model_routing:
+        result["model_routing"] = None
     available, reason = jev_transport.available()
     if not available:
         result["error"] = f"Jev unavailable: {reason}"
         return result
     result["available"] = True
     try:
+        jmr = _import_jev_model_routing() if include_model_routing else None
+        payload = (
+            _build_combined_payload(
+                request_text,
+                project,
+                jmr=jmr,
+                previous_request=previous_request,
+                previous_routing=previous_routing,
+            )
+            if jmr is not None
+            else _build_attach_payload(request_text, project)
+        )
         result["jev_called"] = True
-        data, latency = _call_jev(_build_attach_payload(request_text, project), timeout)
+        data, latency = _call_jev(payload, timeout)
         result.update(_parse_attach(data))
         result["latency_ms"] = latency
         result["usage"] = _extract_usage(data)
+        if jmr is not None:
+            try:
+                has_previous = bool(previous_request and previous_request.strip())
+                mr_parsed = jmr.parse_answers(data["answers"], has_previous=has_previous)
+                result["model_routing"] = _call_recommend_model_routing(
+                    jmr,
+                    mr_parsed,
+                    provider=provider,
+                    previous_routing=previous_routing,
+                )
+            except Exception as mr_exc:
+                result["model_routing"] = None
+                result["model_routing_error"] = f"{type(mr_exc).__name__}: {str(mr_exc)[:200]}"
     except Exception as exc:
         result["error"] = f"attachment evidence failed: {type(exc).__name__}: {str(exc)[:200]}"
         telemetry = getattr(exc, "telemetry", None)
@@ -693,7 +788,7 @@ def finalize(
         threshold=STACK_SIGNAL_THRESHOLD,
     )
     confidence = _norm(decision.get("confidence"))
-    return {
+    out = {
         "source": "pre-route-force" if forced_applied else "session",
         "agent": agent,
         "skill": skill,
@@ -712,6 +807,9 @@ def finalize(
         "domain_scores": route["domain_scores"],
         "problems": problems,
     }
+    if isinstance(prepared.get("model_routing"), dict):
+        out["model_routing"] = prepared["model_routing"]
+    return out
 
 
 def _error_route(exc: Exception, reason_prefix: str) -> dict:
@@ -774,6 +872,21 @@ def main() -> int:
         default=None,
         help='Project facts as JSON, e.g. {"languages":["python"]}. Overrides --cwd detection (eval use).',
     )
+    parser.add_argument(
+        "--with-model-routing",
+        action="store_true",
+        help="Include Jev model-routing signals (task_type, open_endedness, task_shift) in the batched call.",
+    )
+    parser.add_argument(
+        "--previous-request-file",
+        default=None,
+        help="Path to a file containing the previous user request for mid-thread task_shift detection.",
+    )
+    parser.add_argument(
+        "--provider",
+        default="anthropic",
+        help="Model provider for model-routing recommendations (default: anthropic).",
+    )
     args = parser.parse_args()
 
     try:
@@ -796,7 +909,17 @@ def main() -> int:
                 project = parsed if isinstance(parsed, dict) and parsed else None
             elif args.cwd:
                 project = detect_project_context(args.cwd)
-            result = prepare(request_text, args.timeout, project)
+            previous_request = (
+                Path(args.previous_request_file).read_text(encoding="utf-8") if args.previous_request_file else None
+            )
+            result = prepare(
+                request_text,
+                args.timeout,
+                project,
+                include_model_routing=args.with_model_routing,
+                previous_request=previous_request,
+                provider=args.provider,
+            )
     except SystemExit:
         raise
     except Exception as exc:
