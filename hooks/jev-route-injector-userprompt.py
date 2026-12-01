@@ -44,6 +44,7 @@ if sys.version_info < (3, 10):  # vexjoy-pyguard advisory
     )
     sys.exit(0)
 
+import hashlib
 import json
 import os
 import re
@@ -68,6 +69,52 @@ DETECT_PATTERN = re.compile(r"^\s*/d\b\s*", re.IGNORECASE)
 # startup, JSON work, and process teardown under the host's 26s hook timeout.
 JEV_ROUTE_ATTEMPT_TIMEOUT_SECONDS = 4
 JEV_ROUTE_TIMEOUT_SECONDS = 24
+
+_MODEL_ROUTING_STATE_DIR_ENV = "VEXJOY_MODEL_ROUTING_STATE_DIR"
+_DEFAULT_MODEL_ROUTING_STATE_DIR = "/tmp/vexjoy-model-routing-state"
+
+
+def _safe_session_id(session_id: str | None) -> str:
+    sid = session_id.strip() if isinstance(session_id, str) and session_id.strip() else "nosession"
+    return "".join(c if c.isalnum() or c in "-_" else "_" for c in sid)[:64] or "nosession"
+
+
+def _detect_provider() -> str:
+    """Infer target provider lane from hook runtime environment."""
+    if (
+        os.environ.get("VEXJOY_HOOK_RUNTIME", "").strip().lower() == "antigravity"
+        or os.environ.get("ANTIGRAVITY_AGENT") == "1"
+        or bool(os.environ.get("ANTIGRAVITY_SESSION_ID"))
+        or bool(os.environ.get("AGY_SESSION_ID"))
+    ):
+        return "antigravity"
+    if os.environ.get("CODEX_SESSION_ID") or os.environ.get("CODEX_THREAD_ID"):
+        return "openai"
+    return "anthropic"
+
+
+def _read_previous_human_message(session_id: str, current_prompt: str = "") -> str | None:
+    """Read prior turn's ``last_human_message`` read-only from model-routing turn state."""
+    if not session_id or not session_id.strip():
+        return None
+    override = os.environ.get(_MODEL_ROUTING_STATE_DIR_ENV, "").strip()
+    state_dir = Path(override) if override else Path(_DEFAULT_MODEL_ROUTING_STATE_DIR)
+    state_path = state_dir / f"turn-state-{_safe_session_id(session_id)}.json"
+    try:
+        if not state_path.is_file():
+            return None
+        data = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    if current_prompt:
+        cur_hash = hashlib.sha256(current_prompt.encode("utf-8", errors="replace")).hexdigest()[:16]
+        if data.get("last_request_hash") == cur_hash:
+            prev = data.get("previous_human_message")
+            return prev.strip() if isinstance(prev, str) and prev.strip() else None
+    last_msg = data.get("last_human_message")
+    return last_msg.strip() if isinstance(last_msg, str) and last_msg.strip() else None
 
 
 def extract_prompt(event: dict) -> str:
@@ -103,7 +150,13 @@ def extract_request_text(prompt: str) -> str | None:
     return prompt[m.end() :].strip()
 
 
-def run_jev_route(request_text: str, session_id: str = "", cwd: str = "") -> dict | None:
+def run_jev_route(
+    request_text: str,
+    session_id: str = "",
+    cwd: str = "",
+    *,
+    raw_prompt: str = "",
+) -> dict | None:
     """Run jev-route.py directly (list-argv subprocess -- no shell, so no
     quoting risk from ``request_text``, which travels in a temp file).
 
@@ -118,24 +171,37 @@ def run_jev_route(request_text: str, session_id: str = "", cwd: str = "") -> dic
     script = Path(__file__).resolve().parent.parent / "scripts" / "jev-route.py"
     if not script.is_file():
         return None
+    previous_request = _read_previous_human_message(session_id, current_prompt=raw_prompt)
     # The prompt goes in a private temp file, not argv: argv is readable by every
     # local user in `ps`, and a prompt can hold a pasted secret or start with "-".
     tmp_path: str | None = None
+    prev_tmp_path: str | None = None
     try:
         with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="utf-8") as tmp:
             tmp.write(request_text)
             tmp_path = tmp.name
+        if previous_request:
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="utf-8") as prev_tmp:
+                prev_tmp.write(previous_request)
+                prev_tmp_path = prev_tmp.name
+        argv = [
+            sys.executable,
+            str(script),
+            "--request-file",
+            tmp_path,
+            "--json-compact",
+            "--with-model-routing",
+            "--provider",
+            _detect_provider(),
+            "--timeout",
+            str(JEV_ROUTE_ATTEMPT_TIMEOUT_SECONDS),
+        ]
+        if prev_tmp_path:
+            argv.extend(["--previous-request-file", prev_tmp_path])
+        if cwd:
+            argv.extend(["--cwd", cwd])
         proc = subprocess.run(
-            [
-                sys.executable,
-                str(script),
-                "--request-file",
-                tmp_path,
-                "--json-compact",
-                "--timeout",
-                str(JEV_ROUTE_ATTEMPT_TIMEOUT_SECONDS),
-                *(["--cwd", cwd] if cwd else []),
-            ],
+            argv,
             capture_output=True,
             text=True,
             timeout=JEV_ROUTE_TIMEOUT_SECONDS,
@@ -145,11 +211,12 @@ def run_jev_route(request_text: str, session_id: str = "", cwd: str = "") -> dic
     except (OSError, subprocess.TimeoutExpired):
         return None
     finally:
-        if tmp_path:
-            try:
-                Path(tmp_path).unlink(missing_ok=True)
-            except OSError:
-                pass
+        for path_str in (tmp_path, prev_tmp_path):
+            if path_str:
+                try:
+                    Path(path_str).unlink(missing_ok=True)
+                except OSError:
+                    pass
     if proc.returncode != 0:
         return None
     try:
@@ -212,6 +279,7 @@ def main() -> None:
         request_text,
         session_id if isinstance(session_id, str) else "",
         cwd if isinstance(cwd, str) else "",
+        raw_prompt=prompt,
     )
     if jev_result is None:
         # Fail open: Phase 1's own prose-driven script call is the fallback,

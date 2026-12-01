@@ -247,11 +247,9 @@ def cmd_list(args: argparse.Namespace) -> int:
         try:
             data = json.loads(mf.read_text(encoding="utf-8"))
             file_count = len(data.get("files", []))
-            ts_display = data.get("timestamp", "unknown")
         except (json.JSONDecodeError, OSError) as e:
             print(f"Warning: cannot read manifest {mf.name}: {e}", file=sys.stderr)
             file_count = 0
-            ts_display = "error"
 
         try:
             size_bytes = mf.stat().st_size

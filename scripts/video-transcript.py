@@ -29,8 +29,15 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlparse
 
 # --- URL detection ---
+
+
+def _validate_http_url(url: str) -> bool:
+    """Return True iff *url* uses http/https with a non-empty host."""
+    parsed = urlparse(url.strip())
+    return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc)
 
 
 _YOUTUBE_PATTERNS = [
@@ -334,6 +341,9 @@ def _clean_subtitle_text(text: str) -> str:
 
 def _fetch_ytdlp_transcript(url: str, lang: str) -> TranscriptResult | None:
     """Fetch transcript using yt-dlp subtitle extraction."""
+    if not _validate_http_url(url):
+        print(f"ERROR: Invalid URL scheme (only http/https allowed): {url}", file=sys.stderr)
+        return None
     _check_ytdlp()
 
     with tempfile.TemporaryDirectory(prefix="transcript_") as tmpdir:
@@ -349,6 +359,7 @@ def _fetch_ytdlp_transcript(url: str, lang: str) -> TranscriptResult | None:
             "-o",
             f"{tmpdir}/%(id)s.%(ext)s",
             "--no-warnings",
+            "--",
             url,
         ]
 
@@ -401,9 +412,11 @@ def _fetch_ytdlp_transcript(url: str, lang: str) -> TranscriptResult | None:
 
 def _get_video_title(url: str) -> str:
     """Get video title via yt-dlp --print title. Best effort, returns empty on failure."""
+    if not _validate_http_url(url):
+        return ""
     try:
         result = subprocess.run(
-            ["yt-dlp", "--print", "title", "--no-warnings", "--no-download", url],
+            ["yt-dlp", "--print", "title", "--no-warnings", "--no-download", "--", url],
             capture_output=True,
             text=True,
             timeout=15,
@@ -460,6 +473,9 @@ def extract_audio(url: str, output: Path) -> int:
     Returns:
         Exit code (0=success, 1=failure).
     """
+    if not _validate_http_url(url):
+        print(f"ERROR: Invalid URL scheme (only http/https allowed): {url}", file=sys.stderr)
+        return 1
     _check_ytdlp()
     _check_ffmpeg()
 
@@ -475,6 +491,7 @@ def extract_audio(url: str, output: Path) -> int:
         "-o",
         str(output),
         "--no-warnings",
+        "--",
         url,
     ]
 

@@ -159,7 +159,7 @@ def test_ci_local_prefers_python3_and_all_includes_hook_health() -> None:
 def test_workflow_strict_gates_mypy_and_windows_expansion() -> None:
     """Workflow enforces strict gates, mypy on shared libs, and expanded Windows tests."""
     lint_cmds = _lint_steps()
-    assert "mypy hooks/lib scripts/vexinstall" in lint_cmds
+    assert "mypy hooks/lib scripts/vexinstall scripts/lib" in lint_cmds
     assert "python scripts/validate-negative-controls.py --strict" in lint_cmds
     assert "python scripts/validate-merged-index.py --strict" in lint_cmds
     assert "python scripts/docs-catalog.py --check" in lint_cmds

@@ -80,7 +80,7 @@ CLAIM = re.compile(
 # "Codex runs 62 of the 76 hook registrations; 14 are unsupported." Checked only on
 # lines that mention Codex, against scripts/codex-hooks-allowlist.txt.
 CODEX_LINE = re.compile(r"\bCodex\b", re.IGNORECASE)
-CODEX_SUPPORT = re.compile(r"\b(\d{1,4}) of (?:the )?(\d{1,4}) hook registrations\b", re.IGNORECASE)
+CODEX_SUPPORT = re.compile(r"\b(\d{1,4}) of (?:the )?(\d{1,4}) (?:Python )?hook registrations\b", re.IGNORECASE)
 CODEX_UNSUPPORTED = re.compile(r"\b(\d{1,4}) (?:are |is )?unsupported\b", re.IGNORECASE)
 
 # A registered toolkit hook: the hooks/<file>.py operand of a settings.json command.

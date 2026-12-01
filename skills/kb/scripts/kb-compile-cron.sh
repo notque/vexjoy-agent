@@ -17,6 +17,7 @@ if [ -d "$HOME/.nvm/versions/node" ]; then
 fi
 
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../../.." && pwd)"
@@ -65,7 +66,7 @@ if [[ -n "$SPECIFIC_TOPIC" ]]; then
 fi
 
 # Create log directory
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" && chmod 700 "$LOG_DIR"
 
 # Prevent concurrent runs
 exec 9>"$LOCKFILE"
@@ -125,7 +126,8 @@ cd "$REPO_DIR"
 set +e
 claude -p "$PROMPT" \
     --output-format text \
-    --dangerously-skip-permissions \
+    --permission-mode auto \
+    --allowedTools "Read,Edit,Write,Glob,Grep,Bash(python3:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(mkdir:*),Bash(mv:*)" \
     --max-budget-usd "$MAX_BUDGET" \
     --no-session-persistence \
     --model opus \

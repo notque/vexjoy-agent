@@ -80,6 +80,20 @@ class TestHeaders:
         assert "QUJD" * 6 not in out
         assert types == ["authorization"]
 
+    @pytest.mark.parametrize(
+        ("header", "secret"),
+        [
+            ("Authorization: Token " + "t" * 20, "t" * 20),
+            ("Authorization: ApiKey " + "k" * 20, "k" * 20),
+            ('Authorization: Digest username="alice", response="' + "d" * 32 + '"', "d" * 32),
+        ],
+    )
+    def test_authorization_schemes(self, header: str, secret: str) -> None:
+        out, types = jev_redact.redact_text(header)
+        assert secret not in out
+        assert types == ["authorization"]
+        assert "<redacted:authorization:" in out
+
     def test_cookie_and_set_cookie(self) -> None:
         text = "Cookie: session=abcdefghijklmnop; other=1\nSet-Cookie: sid=zyxwvutsrqponm; Path=/"
         out, types = jev_redact.redact_text(text)
@@ -260,6 +274,68 @@ class TestRedactPayload:
         dumped = repr(out)
         for fake in (FAKE_GHP, FAKE_AWS, FAKE_OPENAI):
             assert fake not in dumped
+
+    def test_redacts_nested_sensitive_key_dict_values(self) -> None:
+        payload = {
+            "state": {
+                "api_key": "my_raw_secret_val",
+                "nested": {
+                    "password": "supersecret123",  # security-review: ignore - synthetic redaction fixture
+                    "auth_token": "already_raw_tok_9999",  # security-review: ignore - synthetic redaction fixture
+                    "short_token": "short",
+                    "already_done": "<redacted:kv:1234>",
+                    "vendor_api_key": FAKE_GHP,
+                },
+            },
+            "questions": {},
+        }
+        out, n = jev_redact.redact_payload(payload)
+        assert n == 4
+        assert out["state"]["api_key"] == "<redacted:kv:_val>"
+        assert out["state"]["nested"]["password"] == "<redacted:kv:t123>"
+        assert out["state"]["nested"]["auth_token"] == "<redacted:kv:9999>"
+        assert out["state"]["nested"]["short_token"] == "short"
+        assert out["state"]["nested"]["already_done"] == "<redacted:kv:1234>"
+        assert out["state"]["nested"]["vendor_api_key"] == "<redacted:github:xxxx>"
+        # Idempotent on second pass
+        out2, n2 = jev_redact.redact_payload(out)
+        assert n2 == 0
+        assert out2 == out
+
+    def test_non_secret_metric_and_config_keys_untouched(self) -> None:
+        payload = {
+            "state": {
+                "input_tokens": "12345678",
+                "output_tokens": 99999999,
+                "max_tokens": "10000000",
+                "total_tokens": "87654321",
+                "cache_read_tokens": "11112222",
+                "auth_mode": "oauth2_pkce",
+                "auth_type": "service_account",
+                "token_type": "bearer_jwt",
+                "route_key": "some_long_route_key",
+                "turn_key": "turn_00000001",
+                "key_name": "primary_index_key",
+                "key": "non_secret_identifier",
+            },
+            "questions": {},
+        }
+        out, n = jev_redact.redact_payload(payload)
+        assert n == 0
+        assert out == payload
+
+    def test_redos_regression_long_dotted_secret_string_is_fast(self) -> None:
+        import time
+
+        # ~12 KB dotted string containing "secret" without a matching separator.
+        # Unbounded [A-Za-z0-9_.-]* backtracks quadratically (>5s); bounded {0,64} is linear.
+        adversarial = "a." * 3000 + "secret" + ".a" * 3000
+        start = time.monotonic()
+        out, types = jev_redact.redact_text(adversarial)
+        elapsed = time.monotonic() - start
+        assert elapsed < 0.5, f"redact_text took {elapsed:.3f}s on 12KB dotted string"
+        assert out == adversarial
+        assert types == []
 
 
 class TestToolInput:

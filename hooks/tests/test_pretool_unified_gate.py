@@ -128,7 +128,7 @@ class TestCheckGitignoreBypass:
 
     def test_git_add_force_on_ignored_path_blocked(self):
         """git add -f on a gitignored path should be blocked."""
-        result = subprocess_result = MagicMock()
+        result = MagicMock()
         result.stdout = "secret.env\n"
         result.returncode = 0
         payload = _make_bash_event("git add -f secret.env")
@@ -939,8 +939,6 @@ class TestGuardPatternsMalformedEntry:
         """If every entry is malformed, return empty list, not crash."""
         guard_file = tmp_path / ".guard-patterns"
         guard_file.write_text("bad1\nbad2\n")
-
-        original_compile = re.compile
 
         def always_fail(pattern, *args, **kwargs):
             raise re.error("all bad")

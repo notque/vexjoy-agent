@@ -29,7 +29,7 @@ jobs:
       - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
       - run: ruff check . --config pyproject.toml
       - run: ruff format --check . --config pyproject.toml
-      - run: mypy hooks/lib scripts/vexinstall
+      - run: mypy hooks/lib scripts/vexinstall scripts/lib
       - run: python scripts/validate-references.py --check-do-framing
       # Scoped flag: --all carries known pre-existing failures, so it cannot gate CI.
       - run: python scripts/validate-references.py --check-placeholders
@@ -185,6 +185,7 @@ jobs:
           hooks/tests/test_pretool_review_before_push_gate.py
           hooks/tests/test_pretool_plan_gate.py
           hooks/tests/test_pretool_branch_safety.py
+          hooks/tests/test_pretool_worktree_edit_guard.py
           hooks/tests/test_manifest_cache.py
           hooks/tests/test_agy_hook_adapter.py
           hooks/tests/test_codex_hook_adapter.py
@@ -196,12 +197,16 @@ jobs:
           hooks/tests/test_fts5_search.py
           hooks/tests/test_stdin_bounded_reads.py
           hooks/tests/test_routing_locking.py
+          hooks/tests/test_git_cmd_and_guards.py
+          hooks/tests/test_quality_gate.py
           scripts/tests/test_d_gate.py
+          scripts/tests/test_jev_vercel.py
           scripts/tests/test_learning_db_cli.py
           scripts/tests/test_vexinstall_windows_install.py
           scripts/tests/test_vexinstall_settings.py
           scripts/tests/test_vexinstall_tools.py
           scripts/tests/test_vexinstall_lock.py
+          scripts/tests/test_vexinstall_node_modules.py
           scripts/tests/test_vexinstall_script_pin.py
           scripts/tests/test_vexinstall_rollback.py
           scripts/tests/test_routing_manifest_pipelines.py
@@ -298,5 +303,5 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-      - run: node --test plugins/jev-auto-compact/tests/*.test.mjs
+          node-version: "22"
+      - run: node --test plugins/jev-auto-compact/tests/*.test.mjs scripts/jev_gateway/tests/*.test.mjs

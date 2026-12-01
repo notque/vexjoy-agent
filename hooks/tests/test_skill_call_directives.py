@@ -20,7 +20,6 @@ def test_static_hook_directives_name_only_indexed_skills(public_index_dir: Path)
         "assessment",
         "process",
         "pr-workflow",
-        "security",
         "toolkit",
         "writing",
     }

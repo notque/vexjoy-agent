@@ -105,20 +105,36 @@ def _is_exempt(key: str, force_route_flags: Iterable[str]) -> bool:
     return any(_norm_skill(flag) == pick_skill for flag in flags)
 
 
+def _as_int(val: object) -> int:
+    if not val:
+        return 0
+    if isinstance(val, (int, float, str)):
+        return int(val)
+    return 0
+
+
+def _as_float(val: object) -> float:
+    if not val:
+        return 0.0
+    if isinstance(val, (int, float, str)):
+        return float(val)
+    return 0.0
+
+
 def _health_score(entry: Mapping[str, object]) -> float:
     """Rank candidates: success rate weighted by confidence. Higher = healthier."""
-    n = int(entry.get("n", 0) or 0)
-    success = int(entry.get("success", 0) or 0)
-    confidence = float(entry.get("confidence", 0.0) or 0.0)
+    n = _as_int(entry.get("n", 0))
+    success = _as_int(entry.get("success", 0))
+    confidence = _as_float(entry.get("confidence", 0.0))
     rate = (success / n) if n > 0 else 0.0
     return rate * confidence
 
 
 def _is_floor(entry: Mapping[str, object]) -> bool:
     """True iff the entry meets ALL floor-demote conditions."""
-    n = int(entry.get("n", 0) or 0)
-    failure = int(entry.get("failure", 0) or 0)
-    confidence = float(entry.get("confidence", 0.0) or 0.0)
+    n = _as_int(entry.get("n", 0))
+    failure = _as_int(entry.get("failure", 0))
+    confidence = _as_float(entry.get("confidence", 0.0))
     return confidence < FLOOR_CONFIDENCE and failure >= FLOOR_FAILURES and n >= MIN_OBSERVATIONS
 
 
@@ -142,7 +158,7 @@ def _healthiest_alternate(
         if alt_key is None or alt_key not in weights:
             continue
         entry = weights[alt_key]
-        if require_evidence and int(entry.get("n", 0) or 0) < MIN_OBSERVATIONS:
+        if require_evidence and _as_int(entry.get("n", 0)) < MIN_OBSERVATIONS:
             continue
         score = _health_score(entry)
         if score > best_score:
@@ -198,7 +214,7 @@ def health_adjust(
             "action": "keep",
             "reason": "fresh pick: no health evidence; semantic pick stands",
         }
-    n = int(entry.get("n", 0) or 0)
+    n = _as_int(entry.get("n", 0))
     if n < MIN_OBSERVATIONS:
         return {
             "final_pick": pick_key,
@@ -210,8 +226,8 @@ def health_adjust(
     if _is_floor(entry):
         target = _healthiest_alternate(alternates, weights, must_beat=_health_score(entry))
         if target is not None:
-            conf = float(entry.get("confidence", 0.0) or 0.0)
-            fail = int(entry.get("failure", 0) or 0)
+            conf = _as_float(entry.get("confidence", 0.0))
+            fail = _as_int(entry.get("failure", 0))
             return {
                 "final_pick": target,
                 "action": "demote",

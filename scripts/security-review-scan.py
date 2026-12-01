@@ -242,8 +242,13 @@ _SECRET_KEY = (
 )
 
 
-def _build_rules() -> list[dict]:
+def _build_rules(ext: str | None = None) -> list[dict]:
     """Build the ordered list of detection rules.
+
+    When *ext* is provided (e.g. ``".py"``, ``".md"``), only rules that can apply
+    to files with that extension are compiled (doc extensions compile only
+    anchored secret rules; source extensions skip rules restricted to other
+    languages). Omitting *ext* compiles the full rule set.
 
     Each rule dict contains:
       - name: rule identifier
@@ -267,34 +272,9 @@ def _build_rules() -> list[dict]:
                    On a line longer than _WINDOW_CHARS, `line` is the window the
                    match was found in.
     """
+    ext_norm = ext.lower() if ext is not None else None
+    is_doc = ext_norm in _DOC_EXTS if ext_norm is not None else False
     rules: list[dict] = []
-
-    def add(
-        name,
-        severity,
-        pattern,
-        *,
-        flags=0,
-        skip_test=False,
-        secret_type=None,
-        show_last4=True,
-        scope="code",
-        path_filter=None,
-        filter_fn=None,
-    ):
-        rules.append(
-            {
-                "name": name,
-                "severity": severity,
-                "pattern": re.compile(pattern, flags) if isinstance(pattern, str) else pattern,
-                "skip_test": skip_test,
-                "secret_type": secret_type,
-                "show_last4": show_last4,
-                "scope": scope,
-                "path_filter": path_filter,
-                "filter_fn": filter_fn,
-            }
-        )
 
     # path_filter helpers
     def js_only(p):
@@ -312,6 +292,49 @@ def _build_rules() -> list[dict]:
 
     def html_only(p):
         return _ext(p) in (".html", ".htm")
+
+    path_filter_exts = {
+        js_only: _JS_EXTS,
+        py_only: _PY_EXTS,
+        html_only: (".html", ".htm"),
+        gha_workflow: (".yml", ".yaml"),
+    }
+
+    def add(
+        name,
+        severity,
+        pattern,
+        *,
+        flags=0,
+        skip_test=False,
+        secret_type=None,
+        show_last4=True,
+        scope="code",
+        path_filter=None,
+        filter_fn=None,
+    ):
+        if ext_norm is not None:
+            if scope == "text" and is_doc:
+                return
+            if scope == "code":
+                if ext_norm not in SUPPORTED_EXTENSIONS or is_doc:
+                    return
+                allowed_exts = path_filter_exts.get(path_filter)
+                if allowed_exts is not None and ext_norm not in allowed_exts:
+                    return
+        rules.append(
+            {
+                "name": name,
+                "severity": severity,
+                "pattern": re.compile(pattern, flags) if isinstance(pattern, str) else pattern,
+                "skip_test": skip_test,
+                "secret_type": secret_type,
+                "show_last4": show_last4,
+                "scope": scope,
+                "path_filter": path_filter,
+                "filter_fn": filter_fn,
+            }
+        )
 
     # ==================================================================
     # CRITICAL — hardcoded secrets (ours) + RCE map to CRITICAL via ADR
@@ -388,6 +411,10 @@ def _build_rules() -> list[dict]:
         path_filter=_config_syntax,
         filter_fn=_filter_secret_value,
     )
+
+    # Every rule below is scope="code" (skipped for doc and non-supported extensions).
+    if ext_norm is not None and (is_doc or ext_norm not in SUPPORTED_EXTENSIONS):
+        return rules
 
     # Hardcoded public IP (ours). skip_test + private-range filter.
     add(
@@ -1398,12 +1425,29 @@ def _scan_paths(
 # Staged entries the next commit adds or changes: added, copied, modified,
 # renamed, type-changed. Deleted paths hold nothing to scan.
 _STAGED_FILTER = "ACMRT"
+_GIT_ENV_STRIP = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")
+
+
+def _clean_git_env() -> dict[str, str]:
+    """Copy os.environ without git repo override vars so cwd selects the repo."""
+    env = os.environ.copy()
+    for key in _GIT_ENV_STRIP:
+        env.pop(key, None)
+    return env
 
 
 def _git(cwd: str, *args: str, stdin: bytes | None = None) -> bytes:
     """Run git in cwd and return its stdout; raise _ScanError when it fails."""
     try:
-        proc = subprocess.run(["git", *args], cwd=cwd, input=stdin, capture_output=True, timeout=60, check=False)
+        proc = subprocess.run(
+            ["git", *args],
+            cwd=cwd,
+            env=_clean_git_env(),
+            input=stdin,
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise _ScanError(f"git {args[0]} could not run: {exc}") from exc
     if proc.returncode != 0:
@@ -1456,6 +1500,7 @@ class _BlobReader:
             self._proc = subprocess.Popen(
                 ["git", "cat-file", "--batch"],
                 cwd=top,
+                env=_clean_git_env(),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,

@@ -34,7 +34,7 @@ const PEM_BLOCK = new RegExp(
 // a value already marked `<redacted:` is never redacted twice.
 const RULES = [
   ['pem', PEM_BLOCK, (m) => mark('pem', m)],
-  ['url_credentials', /\b([a-z][a-z0-9+.-]*:\/\/)(?!<redacted:)([^\s/:@<]+):([^\s/@<]+)@/gi,
+  ['url_credentials', /\b([a-z][a-z0-9+.-]{0,31}:\/\/)(?!<redacted:)([^\s/:@<]+):([^\s/@<]+)@/gi,
     (m, scheme, user, pass) => `${scheme}${mark('url_credentials', `${user}:${pass}`)}@`],
   // JWT before bearer: `Bearer eyJ...` is reported as a jwt, the more specific type.
   ['jwt', /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b/g,
@@ -66,12 +66,12 @@ const RULES = [
   // A key inside an existing mark (`<redacted:kv_secret:…`) is never a key,
   // and a value never spans into a mark's `<`/`>`.
   ['kv_secret',
-    /(?<!redacted:)\b([A-Za-z0-9_.-]*(?:secret|token|passw|api[_-]?key|private|credential|auth)[A-Za-z0-9_.-]*)("?\s*[:=]\s*["']?)(?!<redacted:)([^\s"',;<>]{8,})/gi,
+    /(?<!redacted:)\b([A-Za-z0-9_.-]{0,64}(?:secret|token|passw|api[_-]?key|private|credential|auth)[A-Za-z0-9_.-]{0,64})("?\s*[:=]\s*["']?)(?!<redacted:)([^\s"',;<>]{8,})/gi,
     (m, key, sep, val) => `${key}${sep}${mark('kv_secret', val)}`],
   // A bare long token next to a key name with no `=`/`:` between them
   // (`token <32+ chars>`). Twin of the `entropy` rule in scripts/jev_redact.py.
   ['entropy',
-    /(?<!redacted:)\b([A-Za-z0-9_.-]*(?:secret|token|passw|api[_-]?key|private|credential|auth)[A-Za-z0-9_.-]*\W{1,6})((?:[A-Za-z0-9+/=_-]{32,}|[0-9a-f]{32,}))/gi,
+    /(?<!redacted:)\b([A-Za-z0-9_.-]{0,64}(?:secret|token|passw|api[_-]?key|private|credential|auth)[A-Za-z0-9_.-]{0,64}\W{1,6})((?:[A-Za-z0-9+/=_-]{32,}|[0-9a-f]{32,}))/gi,
     (m, head, val) => `${head}${mark('entropy', val)}`],
 ];
 

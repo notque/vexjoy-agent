@@ -1193,14 +1193,7 @@ def _run_pipeline_body(args: argparse.Namespace, work_dir: Path, name: str) -> i
         phases.append({"phase": "G", "name": "auto-curate", "rc": 0, "note": "variants > 1 not yet wired in dry-run"})
 
     # Phase H: assembly (with timing support from --timing-json)
-    timing_dict: dict[str, list[int]] | None = None
-    state_name_list: list[str] | None = None
     timing_json_arg = getattr(args, "timing_json", None)
-    if timing_json_arg:
-        tjp = Path(timing_json_arg)
-        if tjp.exists():
-            timing_dict = json.loads(tjp.read_text(encoding="utf-8"))
-            state_name_list = list(timing_dict.keys()) if timing_dict else None
 
     assemble_argv = [
         "assemble",

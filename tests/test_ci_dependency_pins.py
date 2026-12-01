@@ -123,3 +123,66 @@ def test_known_unpinned_is_not_stale() -> None:
                 all_bare.add(_normalize(tok))
     stale = KNOWN_UNPINNED - all_bare
     assert not stale, f"KNOWN_UNPINNED has entries no longer used bare in CI: {stale}"
+
+
+def _load_pyproject_dev_deps() -> list[str]:
+    """Read ``[project.optional-dependencies].dev`` from ``pyproject.toml`` (Python 3.10+ safe)."""
+    text = (_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    try:
+        import tomllib
+    except ModuleNotFoundError:
+        # Python 3.10 fallback: parse the `dev = [...]` array under `[project.optional-dependencies]`.
+        section = re.search(r"(?ms)^\[project\.optional-dependencies\]\s*(.+?)(?:^\[|\Z)", text)
+        assert section, "missing [project.optional-dependencies] in pyproject.toml"
+        dev_match = re.search(r"(?ms)^dev\s*=\s*\[(.*?)\]", section.group(1))
+        assert dev_match, "missing dev list under [project.optional-dependencies]"
+        return re.findall(r'"([^"]+)"', dev_match.group(1))
+    data = tomllib.loads(text)
+    return list(data["project"]["optional-dependencies"]["dev"])
+
+
+def _collect_test_workflow_pins() -> dict[str, str]:
+    """Return ``{normalized_name: version}`` for every ``pkg==ver`` pin in ``test.yml``."""
+    pins: dict[str, str] = {}
+    for wf_name, _label, _line, tokens, _has_lockfile in _collect_installs():
+        if wf_name != "test.yml":
+            continue
+        for tok in tokens:
+            if "==" not in tok:
+                continue
+            name, version = tok.split("==", 1)
+            norm = _normalize(name)
+            if norm in pins:
+                assert pins[norm] == version, f"conflicting pins for {norm} in test.yml: {pins[norm]} vs {version}"
+            pins[norm] = version
+    return pins
+
+
+def test_pyproject_dev_pins_match_ci_workflow() -> None:
+    """pyproject.toml [project.optional-dependencies].dev pins match .github/workflows/test.yml."""
+    ci_pins = _collect_test_workflow_pins()
+    dev_specs = _load_pyproject_dev_deps()
+    dev_pins: dict[str, str] = {}
+    unpinned: list[str] = []
+    for spec in dev_specs:
+        if "==" not in spec:
+            unpinned.append(spec)
+            continue
+        name, version = spec.split("==", 1)
+        dev_pins[_normalize(name)] = version
+
+    assert not unpinned, f"pyproject.toml dev deps must use exact == pins matching CI: {unpinned}"
+
+    expected_packages = ("ruff", "mypy", "pytest", "pytest-xdist", "numpy")
+    mismatches: list[str] = []
+    for pkg in expected_packages:
+        norm = _normalize(pkg)
+        if norm not in ci_pins:
+            mismatches.append(f"{pkg}: missing from .github/workflows/test.yml")
+        elif norm not in dev_pins:
+            mismatches.append(f"{pkg}: missing from pyproject.toml dev extra (CI has =={ci_pins[norm]})")
+        elif dev_pins[norm] != ci_pins[norm]:
+            mismatches.append(f"{pkg}: pyproject.toml has =={dev_pins[norm]} but test.yml has =={ci_pins[norm]}")
+    assert not mismatches, "pyproject.toml dev pins diverged from .github/workflows/test.yml:\n  " + "\n  ".join(
+        mismatches
+    )
