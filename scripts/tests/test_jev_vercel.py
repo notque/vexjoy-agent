@@ -65,6 +65,29 @@ def test_gateway_subprocess_receives_allowlisted_environment(monkeypatch: pytest
     assert "NODE_OPTIONS" not in seen["env"]
 
 
+def test_gateway_subprocess_preserves_windows_dns_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    bridge = tmp_path / "gateway.mjs"
+    bridge.write_text("// bridge")
+    seen: dict[str, object] = {}
+
+    def run(*args, **kwargs):
+        seen["env"] = kwargs["env"]
+        return subprocess.CompletedProcess([], 0, '{"answers":{}}', "")
+
+    monkeypatch.setattr(jev_vercel, "_BRIDGE", bridge)
+    monkeypatch.setattr(jev_vercel.subprocess, "run", run)
+    monkeypatch.setenv("SYSTEMROOT", r"C:\Windows")
+    monkeypatch.setenv("WINDIR", r"C:\Windows")
+    monkeypatch.setenv("UNRELATED_SECRET_TOKEN", "must-not-reach-node")
+
+    jev_vercel.evaluate({}, {}, timeout=1)
+
+    assert isinstance(seen["env"], dict)
+    assert seen["env"]["SYSTEMROOT"] == r"C:\Windows"
+    assert seen["env"]["WINDIR"] == r"C:\Windows"
+    assert "UNRELATED_SECRET_TOKEN" not in seen["env"]
+
+
 def test_gateway_retries_503(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     bridge = tmp_path / "gateway.mjs"
     bridge.write_text("// bridge")
