@@ -75,6 +75,7 @@ def _semantic_contracts() -> dict[tuple[str, str], str]:
     add("UserPromptSubmit", "state:learning-topic:voice-sample", "prompt-capture.py")
     add("UserPromptSubmit", "state:routing-requeue", "routing-outcome-finalizer.py")
     add("UserPromptSubmit", "noaction:no-d-invocation", "jev-route-injector-userprompt.py")
+    add("UserPromptSubmit", "noaction:observe-mode", "jev-model-route-userprompt.py")
     add(
         "PreToolUse",
         "allow",
@@ -154,13 +155,22 @@ def _sandbox(tmp_path: Path, session_id: str) -> tuple[Path, dict[str, str], Pat
         "TMPDIR": str(temp),
         "CLAUDE_LEARNING_DIR": str(state / "learning"),
         "CLAUDE_ROUTING_STATE_DIR": str(state / "routing"),
+        "VEXJOY_MODEL_ROUTING_STATE_DIR": str(state / "model-routing"),
+        "JEV_STATE_DIR": str(state / "jev"),
         "PYTHONDONTWRITEBYTECODE": "1",
         "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}",
         "SHELL": "/bin/bash",
         "CLAUDE_KAIROS_ENABLED": "false",
         "PROTECTED_ORGS": "",
     }
-    for key in ("CLAUDE_HOOKS_DEBUG", "CLAUDE_HOOK_DEBUG", "GH_TOKEN", "GITHUB_TOKEN"):
+    for key in (
+        "CLAUDE_HOOKS_DEBUG",
+        "CLAUDE_HOOK_DEBUG",
+        "GH_TOKEN",
+        "GITHUB_TOKEN",
+        "AI_GATEWAY_API_KEY",
+        "TYPESAFE_API_KEY",
+    ):
         env.pop(key, None)
     env["CLAUDE_SESSION_ID"] = session_id
     return cwd, env, transcript
@@ -528,11 +538,11 @@ def _cleanup_global_state(session_id: str) -> None:
 
 
 def test_runtime_inventory_contains_all_supported_registrations() -> None:
-    # 44 entries for 43 Claude registrations: the unified gate runs on Bash and apply_patch.
-    assert len(REGISTRATIONS) == 44, "runtime matrix must execute every supported registration"
-    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 44
+    # 45 entries for 44 Claude registrations: the unified gate runs on Bash and apply_patch.
+    assert len(REGISTRATIONS) == 45, "runtime matrix must execute every supported registration"
+    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 45
     registrations = {(item["event"], item["filename"]) for item in REGISTRATIONS}
-    assert len(registrations) == 43
+    assert len(registrations) == 44
     assert set(SEMANTIC_CONTRACTS) == registrations, "every registration needs one explicit semantic contract"
 
 
