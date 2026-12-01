@@ -95,6 +95,10 @@ engine builds), **Unity** (`unity` CLI, batch builds, tests, licensing), **GM**
 (large multi-system implementations). Cross-cutting concerns (audio, QA,
 deploy) load as needed. Classify the request and follow the matching section.
 
+## Core philosophy: Make the Movie, Not the Documentary
+
+Before designing, building, or reviewing any game, simulation, or interactive experience, load `skills/shared-patterns/make-the-movie.md`. Treat simulation realism as the floor, scope before/during/after human micro-details as core work, and verify every build against its pre-completion questions.
+
 ## Mode Selection
 
 | Mode | Signals |
@@ -134,6 +138,7 @@ repository evidence; never guess when the repo can answer.
 | Co-op, competition, social | `references/social-and-competitive.md` |
 | Rewards, currencies, passes | `references/progression-and-economy.md` |
 | Pitch, mood, prototype | `references/emotion-and-presentation.md` |
+| Micro-details, presentation bar, documentary vs. movie craft | `../../shared-patterns/make-the-movie.md` |
 | Scope, sequence, estimates | `references/planning-and-production.md` |
 | Full health report | All modules + `references/full-diagnostic.md` |
 
