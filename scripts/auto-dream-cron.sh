@@ -21,6 +21,7 @@ if [ -d "$HOME/.nvm/versions/node" ]; then
 fi
 
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -44,7 +45,7 @@ for arg in "$@"; do
 done
 
 # Create log and private state directories
-mkdir -p "$LOG_DIR"
+mkdir -p "$LOG_DIR" && chmod 700 "$LOG_DIR"
 mkdir -p "$LOCK_DIR" && chmod 700 "$LOCK_DIR"
 
 # Prevent concurrent runs
@@ -78,7 +79,7 @@ DREAM_DATE="$(date +%Y-%m-%d)"
 export DREAM_DATE
 
 # Ensure state directory exists
-mkdir -p "$DREAM_STATE_DIR"
+mkdir -p "$DREAM_STATE_DIR" && chmod 700 "$DREAM_STATE_DIR"
 
 # Build the prompt from template using envsubst
 PROMPT_TEMPLATE="$REPO_DIR/skills/meta/auto-dream/dream-prompt.md"
@@ -101,7 +102,8 @@ cd "$REPO_DIR"
 set +e
 claude -p "$PROMPT" \
     --output-format text \
-    --dangerously-skip-permissions \
+    --permission-mode auto \
+    --allowedTools "Read,Edit,Write,Glob,Grep,Bash(python3:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git -C:*),Bash(mkdir:*),Bash(mv:*)" \
     --max-budget-usd "$MAX_BUDGET" \
     --no-session-persistence \
     --model opus \

@@ -58,7 +58,6 @@ def _make_sheet_with_n_unique_distinct(n_unique: int) -> Image.Image:
     """
     sheet = Image.new("RGBA", (GRID * CELL, GRID * CELL), (0, 0, 0, 0))
     arr = np.array(sheet)
-    rng = np.random.default_rng(42)
     templates: list[np.ndarray] = []
     for k in range(n_unique):
         template = np.zeros((CELL, CELL, 4), dtype=np.uint8)

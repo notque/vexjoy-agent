@@ -21,9 +21,32 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 GITHUB_API_BASE = "https://api.github.com"
+
+
+class _GitHubOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects that leave https://api.github.com/ so auth tokens never leak."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        parsed = urllib.parse.urlparse(target)
+        if parsed.scheme.lower() != "https" or parsed.netloc.lower() != "api.github.com":
+            raise urllib.error.URLError(f"Refused cross-host redirect to {target}")
+        return super().redirect_request(req, fp, code, msg, headers, target)
+
+
+_API_OPENER = urllib.request.build_opener(_GitHubOnlyRedirectHandler)
+
+
+def _is_valid_github_api_url(url: str) -> bool:
+    """True iff *url* targets https://api.github.com/."""
+    if not url.startswith(f"{GITHUB_API_BASE}/"):
+        return False
+    parsed = urllib.parse.urlparse(url)
+    return parsed.scheme.lower() == "https" and parsed.netloc.lower() == "api.github.com"
 
 
 def make_request(url: str, token: str | None = None) -> tuple[dict | list | None, dict]:
@@ -31,6 +54,10 @@ def make_request(url: str, token: str | None = None) -> tuple[dict | list | None
 
     Returns (None, headers) on error. Handles rate limiting.
     """
+    if not _is_valid_github_api_url(url):
+        print(f"ERROR: Refusing non-GitHub API URL: {url}", file=sys.stderr)
+        return None, {}
+
     headers = {
         "Accept": "application/vnd.github.v3+json",
         "User-Agent": "github-profile-rules-fetcher/1.0",
@@ -41,7 +68,7 @@ def make_request(url: str, token: str | None = None) -> tuple[dict | list | None
     req = urllib.request.Request(url, headers=headers)
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as response:
+        with _API_OPENER.open(req, timeout=30) as response:
             resp_headers = dict(response.headers)
             remaining = resp_headers.get("X-RateLimit-Remaining", "unknown")
 
@@ -68,7 +95,7 @@ def make_request(url: str, token: str | None = None) -> tuple[dict | list | None
                 reset_time = resp_headers.get("X-RateLimit-Reset", "0")
                 reset_dt = time.strftime("%H:%M:%S", time.localtime(int(reset_time)))
                 print(
-                    f"ERROR: Rate limit exceeded. Resets at {reset_dt}. Use --token for higher limits (5000 req/hr).",
+                    f"ERROR: Rate limit exceeded. Resets at {reset_dt}. Set GITHUB_TOKEN for higher limits (5000 req/hr).",
                     file=sys.stderr,
                 )
             return None, resp_headers
@@ -102,12 +129,13 @@ def check_rate_limit(token: str | None = None) -> dict:
 def cmd_repos(args: argparse.Namespace) -> int:
     """Fetch public repos for a user, sorted by stars."""
     username = args.username
+    q_user = urllib.parse.quote(username, safe="")
     token = args.token
     max_repos = args.max_repos
     output_dir = args.output_dir
 
     # Verify user exists
-    user_data, _ = make_request(f"{GITHUB_API_BASE}/users/{username}", token)
+    user_data, _ = make_request(f"{GITHUB_API_BASE}/users/{q_user}", token)
     if user_data is None:
         print(f"ERROR: User '{username}' not found.", file=sys.stderr)
         return 1
@@ -123,7 +151,7 @@ def cmd_repos(args: argparse.Namespace) -> int:
     per_page = min(max_repos, 100)
 
     while len(repos) < max_repos:
-        url = f"{GITHUB_API_BASE}/users/{username}/repos?sort=stars&direction=desc&per_page={per_page}&page={page}"
+        url = f"{GITHUB_API_BASE}/users/{q_user}/repos?sort=stars&direction=desc&per_page={per_page}&page={page}"
         data, _ = make_request(url, token)
         if not data:
             break
@@ -198,22 +226,25 @@ def cmd_sample_files(args: argparse.Namespace) -> int:
     """Fetch sample file contents from a repo via API."""
     username = args.username
     repo = args.repo
+    q_user = urllib.parse.quote(username, safe="")
+    q_repo = urllib.parse.quote(repo, safe="")
     token = args.token
     max_files = args.max_files
     output_dir = args.output_dir
 
     # Get file tree
     # First get default branch
-    repo_data, _ = make_request(f"{GITHUB_API_BASE}/repos/{username}/{repo}", token)
+    repo_data, _ = make_request(f"{GITHUB_API_BASE}/repos/{q_user}/{q_repo}", token)
     if repo_data is None:
         print(f"ERROR: Repo '{username}/{repo}' not found.", file=sys.stderr)
         return 1
 
     default_branch = repo_data.get("default_branch", "main")
+    q_branch = urllib.parse.quote(default_branch, safe="")
 
     # Get recursive tree
     tree_data, _ = make_request(
-        f"{GITHUB_API_BASE}/repos/{username}/{repo}/git/trees/{default_branch}?recursive=1",
+        f"{GITHUB_API_BASE}/repos/{q_user}/{q_repo}/git/trees/{q_branch}?recursive=1",
         token,
     )
     if tree_data is None:
@@ -302,9 +333,10 @@ def cmd_sample_files(args: argparse.Namespace) -> int:
 
     for file_info in sampled:
         path = file_info["path"]
+        q_path = urllib.parse.quote(path, safe="/")
         # Fetch file content via API
         content_data, _ = make_request(
-            f"{GITHUB_API_BASE}/repos/{username}/{repo}/contents/{path}",
+            f"{GITHUB_API_BASE}/repos/{q_user}/{q_repo}/contents/{q_path}",
             token,
         )
         if content_data is None:
@@ -365,9 +397,15 @@ def cmd_pr_reviews(args: argparse.Namespace) -> int:
 
     # Strategy: Search for PRs where user has commented/reviewed
     # Use the search API to find review comments by user
-    search_url = (
-        f"{GITHUB_API_BASE}/search/issues?q=reviewed-by:{username}+is:pr+is:public&sort=updated&order=desc&per_page=30"
+    query = urllib.parse.urlencode(
+        {
+            "q": f"reviewed-by:{username} is:pr is:public",
+            "sort": "updated",
+            "order": "desc",
+            "per_page": "30",
+        }
     )
+    search_url = f"{GITHUB_API_BASE}/search/issues?{query}"
 
     search_data, _ = make_request(search_url, token)
     if search_data is None:
@@ -482,6 +520,14 @@ def main() -> int:
     if args.command is None:
         parser.print_help()
         return 1
+
+    if args.token is not None:
+        print(
+            "WARNING: --token is deprecated (CLI args are visible in process lists); set GITHUB_TOKEN env var instead.",
+            file=sys.stderr,
+        )
+    else:
+        args.token = os.environ.get("GITHUB_TOKEN")
 
     commands = {
         "repos": cmd_repos,

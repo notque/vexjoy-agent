@@ -332,3 +332,140 @@ def test_missing_scripts_lib_is_recorded_and_exits_zero(tmp_path):
     entries = [json.loads(line) for line in errors.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert [(e["hook"], e["type"]) for e in entries] == [("session-task-registry", "ModuleNotFoundError")]
     assert not _registry_at(home).exists()
+
+
+# ---------------------------------------------------------------------------
+# Issue #5: _prune() cap bug and stranded Antigravity / errored tasks
+# ---------------------------------------------------------------------------
+
+
+def test_prune_drops_all_completed_when_incomplete_equals_max_tasks():
+    """Regression test: completed[-0:] previously kept every completed task."""
+    now = datetime.now(timezone.utc).isoformat()
+    incomplete = [_task(f"inc-{i:04d}", "dispatched", now) for i in range(mod.MAX_TASKS)]
+    completed = [_task(f"done-{i:04d}", "completed", now) for i in range(25)]
+    registry = {"version": 1, "tasks": completed + incomplete}
+
+    mod._prune(registry)
+
+    assert len(registry["tasks"]) == mod.MAX_TASKS
+    assert all(t["status"] != "completed" for t in registry["tasks"])
+    assert [t["id"] for t in registry["tasks"]] == [t["id"] for t in incomplete]
+
+
+def test_prune_caps_incomplete_when_incomplete_exceeds_max_tasks():
+    """When incomplete exceeds MAX_TASKS, drop all completed and oldest incomplete."""
+    now = datetime.now(timezone.utc).isoformat()
+    incomplete = [_task(f"inc-{i:04d}", "dispatched", now) for i in range(mod.MAX_TASKS + 30)]
+    completed = [_task(f"done-{i:04d}", "completed", now) for i in range(15)]
+    registry = {"version": 1, "tasks": completed + incomplete}
+
+    mod._prune(registry)
+
+    assert len(registry["tasks"]) == mod.MAX_TASKS
+    assert all(t["status"] != "completed" for t in registry["tasks"])
+    assert [t["id"] for t in registry["tasks"]] == [f"inc-{i:04d}" for i in range(30, mod.MAX_TASKS + 30)]
+
+
+def test_prune_drops_oldest_completed_first_when_under_incomplete_cap():
+    """When incomplete < MAX_TASKS, keep all incomplete and the newest completed."""
+    now = datetime.now(timezone.utc).isoformat()
+    incomplete = [_task(f"inc-{i:04d}", "dispatched", now) for i in range(100)]
+    completed = [_task(f"done-{i:04d}", "completed", now) for i in range(mod.MAX_TASKS)]
+    registry = {"version": 1, "tasks": completed + incomplete}
+
+    mod._prune(registry)
+
+    assert len(registry["tasks"]) == mod.MAX_TASKS
+    kept_completed = [t["id"] for t in registry["tasks"] if t["status"] == "completed"]
+    assert len(kept_completed) == mod.MAX_TASKS - 100
+    assert kept_completed == [f"done-{i:04d}" for i in range(100, mod.MAX_TASKS)]
+
+
+def test_antigravity_post_tool_use_does_not_strand_tasks(tmp_registry, monkeypatch, capsys):
+    """Antigravity has no SubagentStop event; PostToolUse marks tasks completed immediately."""
+    monkeypatch.setenv("VEXJOY_HOOK_RUNTIME", "antigravity")
+    event = {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Agent",
+        "tool_input": {
+            "prompt": "[do-route] agent=general-purpose skill=testing complexity=medium\nRun tests",
+            "description": "Test Runner",
+        },
+        "tool_result": {"output": "Created the following subagent", "is_error": False},
+        "session_id": "agy-sess-1",
+    }
+    mod.handle_post_tool_use(event)
+
+    reg = mod._load_registry()
+    assert len(reg["tasks"]) == 1
+    task = reg["tasks"][0]
+    assert task["status"] == "completed"
+    assert task["completed_at"] is not None
+
+    # SessionStart must not report it as a stranded incomplete task.
+    mod.handle_session_start()
+    assert capsys.readouterr().out == ""
+
+
+def test_antigravity_post_tool_use_error_marks_failed(tmp_registry, monkeypatch):
+    """Errored Antigravity invoke_subagent records status='failed' with completed_at."""
+    monkeypatch.setenv("VEXJOY_HOOK_RUNTIME", "antigravity")
+    event = {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Agent",
+        "tool_input": {
+            "prompt": "[do-route] agent=general-purpose skill=testing complexity=medium\nRun tests",
+            "description": "Test Runner",
+        },
+        "tool_result": {"output": "failed to spawn", "is_error": True},
+        "session_id": "agy-sess-err",
+    }
+    mod.handle_post_tool_use(event)
+
+    reg = mod._load_registry()
+    assert len(reg["tasks"]) == 1
+    assert reg["tasks"][0]["status"] == "failed"
+    assert reg["tasks"][0]["completed_at"] is not None
+
+
+def test_errored_post_tool_use_on_claude_marks_failed_immediately(tmp_registry, monkeypatch):
+    """Errored Agent PostToolUse on Claude Code marks status='failed' instead of stranding."""
+    monkeypatch.delenv("VEXJOY_HOOK_RUNTIME", raising=False)
+    event = {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Agent",
+        "tool_input": {
+            "prompt": "[do-route] agent=general-purpose skill=workflow complexity=medium\nBuild feature",
+            "description": "Feature Builder",
+        },
+        "tool_result": {"output": "permission denied", "is_error": True},
+        "session_id": "claude-err",
+    }
+    mod.handle_post_tool_use(event)
+
+    reg = mod._load_registry()
+    assert len(reg["tasks"]) == 1
+    assert reg["tasks"][0]["status"] == "failed"
+    assert reg["tasks"][0]["completed_at"] is not None
+
+
+def test_non_errored_post_tool_use_on_claude_stays_dispatched(tmp_registry, monkeypatch):
+    """Non-errored Agent PostToolUse on Claude Code stays 'dispatched' until SubagentStop."""
+    monkeypatch.delenv("VEXJOY_HOOK_RUNTIME", raising=False)
+    event = {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Agent",
+        "tool_input": {
+            "prompt": "[do-route] agent=general-purpose skill=workflow complexity=medium\nBuild feature",
+            "description": "Feature Builder",
+        },
+        "tool_result": {"output": "launched", "is_error": False},
+        "session_id": "claude-ok",
+    }
+    mod.handle_post_tool_use(event)
+
+    reg = mod._load_registry()
+    assert len(reg["tasks"]) == 1
+    assert reg["tasks"][0]["status"] == "dispatched"
+    assert reg["tasks"][0]["completed_at"] is None

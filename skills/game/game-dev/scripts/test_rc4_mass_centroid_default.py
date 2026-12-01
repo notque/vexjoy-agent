@@ -60,9 +60,6 @@ def test_sprite_pipeline_argparse_default_anchor_mode() -> None:
 def test_sprite_process_normalize_argparse_default_anchor_mode() -> None:
     """`sprite_process.py normalize --anchor-mode` argparse default is `mass-centroid`."""
     parser = sprite_process.build_parser()
-    # Find the normalize subparser.
-    subparsers = [a for a in parser._actions if isinstance(a, type(parser._subparsers))]
-    # Easier: parse and inspect.
     args = parser.parse_args(
         [
             "normalize",

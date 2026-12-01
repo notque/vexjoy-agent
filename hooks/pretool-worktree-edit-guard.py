@@ -131,6 +131,12 @@ except Exception:  # pragma: no cover - lib import must never hard-fail the hook
             )
         )
 
+    def hook_error(hook_name: str, exc: BaseException) -> None:
+        try:
+            print(f"[{hook_name}] HOOK-ERROR: {type(exc).__name__}: {exc}", file=sys.stderr)
+        except Exception:
+            pass
+
 
 _BYPASS_ENV = "WORKTREE_EDIT_GUARD_BYPASS"
 _WORKTREE_MARKER = "/.claude/worktrees/"
@@ -194,12 +200,14 @@ def _split_worktree(cwd: str) -> tuple[str, str] | None:
 
     Returns None if cwd is not inside a worktree.
     """
-    idx = cwd.find(_WORKTREE_MARKER)
+    cwd_norm = cwd.replace("\\", "/")
+    idx = cwd_norm.find(_WORKTREE_MARKER)
     if idx == -1:
         return None
-    main_repo_root = cwd[:idx]
-    if not main_repo_root:
+    main_repo_root_norm = cwd_norm[:idx]
+    if not main_repo_root_norm:
         return None
+    main_repo_root = os.path.normpath(main_repo_root_norm)
 
     # Preferred: ask git for the worktree's true toplevel. This handles nested
     # worktree-id layouts (e.g. ".../worktrees/<group>/<id>/") that the
@@ -211,18 +219,19 @@ def _split_worktree(cwd: str) -> tuple[str, str] | None:
         # of this main repo. Otherwise git resolved to something unexpected
         # (e.g. cwd is inside the marker dir but not an actual worktree) and we
         # fall back to the string-split below.
-        if _is_inside(git_root, f"{main_repo_root}{_WORKTREE_MARKER}".rstrip("/")):
-            return main_repo_root, git_root
+        marker_root = os.path.normpath(f"{main_repo_root_norm}{_WORKTREE_MARKER}".rstrip("/"))
+        if _is_inside(git_root, marker_root):
+            return main_repo_root, os.path.normpath(git_root)
 
     # Fallback: single-segment string-split. This assumes the worktree id is a
     # single path segment directly after the marker. For a nested layout this
     # computes worktree_root too shallow; we keep it only as a degraded path
     # when git is unavailable, and ultimately fail OPEN if even this fails.
-    after = cwd[idx + len(_WORKTREE_MARKER) :]
+    after = cwd_norm[idx + len(_WORKTREE_MARKER) :]
     worktree_id = after.split("/", 1)[0]
     if not worktree_id:
         return None
-    worktree_root = f"{main_repo_root}{_WORKTREE_MARKER}{worktree_id}"
+    worktree_root = os.path.normpath(f"{main_repo_root_norm}{_WORKTREE_MARKER}{worktree_id}")
     return main_repo_root, worktree_root
 
 
@@ -298,16 +307,19 @@ def _deny(target_real: str, main_repo_root: str, worktree_root: str, tool_name: 
     print(reason, file=sys.stderr)
 
     # Best-effort governance record; never let it prevent the block.
-    from hook_utils import record_governance
+    try:
+        from hook_utils import record_governance
 
-    record_governance(
-        "policy_violation",
-        hook_name="pretool-worktree-edit-guard",
-        tool_name=tool_name,
-        hook_phase="pre",
-        severity="high",
-        blocked=True,
-    )
+        record_governance(
+            "policy_violation",
+            hook_name="pretool-worktree-edit-guard",
+            tool_name=tool_name,
+            hook_phase="pre",
+            severity="high",
+            blocked=True,
+        )
+    except Exception:
+        pass
 
     deny_tool_use("PreToolUse", reason)
     sys.exit(0)

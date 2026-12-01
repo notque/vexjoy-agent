@@ -23,6 +23,7 @@ import argparse
 import copy
 import hashlib
 import json
+import math
 import os
 import random
 import sqlite3
@@ -703,6 +704,7 @@ def call_jev(
     headers.update(extra_headers or {})
     request = urllib.request.Request(TYPESAFE_URL, data=body, method="POST", headers=headers)
     start = time.monotonic()
+    deadline = start + timeout
     attempt = 0
     owner_result: tuple[dict, float] | None = None
     try:
@@ -713,13 +715,14 @@ def call_jev(
                 jev_limits.request_tokens(payload.get("state"), questions)["total"], has_images=bool(image_parts)
             )
             while True:
+                remaining = max(0.001, deadline - time.monotonic())
                 try:
-                    with _open_url(request, timeout=timeout) as response:
+                    with _open_url(request, timeout=remaining) as response:
                         raw = response.read()
                     break
                 except urllib.error.HTTPError as exc:
                     delay = _retry_delay(exc, attempt)
-                    if delay is None:
+                    if delay is None or time.monotonic() + delay >= deadline:
                         raise
                     # Close retried response stream before sleeping so sockets do not leak.
                     try:
@@ -876,8 +879,10 @@ def validate_jev_response(data: dict) -> tuple[bool, list[str]]:
                 val = answer["noul"]
                 if isinstance(val, bool) or not isinstance(val, (int, float)):
                     errors.append(f"{key}: noul is not numeric ({type(val).__name__})")
-                elif not (0.0 <= float(val) <= 1.0):
-                    errors.append(f"{key}: noul {val} outside [0, 1]")
+                else:
+                    fv = float(val)
+                    if not math.isfinite(fv) or not (0.0 <= fv <= 1.0):
+                        errors.append(f"{key}: noul {val} outside [0, 1]")
 
             # Choice
             if "choice" in answer:
@@ -892,6 +897,8 @@ def validate_jev_response(data: dict) -> tuple[bool, list[str]]:
                 val = answer["score"]
                 if isinstance(val, bool) or not isinstance(val, (int, float)):
                     errors.append(f"{key}: score is not numeric ({type(val).__name__})")
+                elif not math.isfinite(float(val)):
+                    errors.append(f"{key}: score {val} is not finite")
 
             # Box
             if "box" in answer:
@@ -911,14 +918,14 @@ def validate_jev_response(data: dict) -> tuple[bool, list[str]]:
                 else:
                     total = 0.0
                     for pk, pv in probs.items():
-                        if not isinstance(pv, (int, float)):
+                        if isinstance(pv, bool) or not isinstance(pv, (int, float)):
                             errors.append(f"{key}: probabilities[{pk}] is not numeric")
                         else:
                             fv = float(pv)
-                            if not (0.0 <= fv <= 1.0):
+                            if not math.isfinite(fv) or not (0.0 <= fv <= 1.0):
                                 errors.append(f"{key}: probabilities[{pk}] = {fv} outside [0, 1]")
                             total += fv
-                    if probs and abs(total - 1.0) > 0.05:
+                    if probs and (not math.isfinite(total) or abs(total - 1.0) > 0.05):
                         errors.append(f"{key}: probabilities sum to {total:.4f}, expected ~1.0")
 
             # Confidence (optional)
@@ -926,8 +933,10 @@ def validate_jev_response(data: dict) -> tuple[bool, list[str]]:
             if conf is not None:
                 if isinstance(conf, bool) or not isinstance(conf, (int, float)):
                     errors.append(f"{key}: confidence is not numeric")
-                elif not (0.0 <= float(conf) <= 1.0):
-                    errors.append(f"{key}: confidence {conf} outside [0, 1]")
+                else:
+                    fc = float(conf)
+                    if not math.isfinite(fc) or not (0.0 <= fc <= 1.0):
+                        errors.append(f"{key}: confidence {conf} outside [0, 1]")
 
     except Exception as exc:
         return False, [f"validation error: {type(exc).__name__}: {exc}"]
@@ -980,14 +989,15 @@ def extract_usage(data: dict) -> dict | None:
 
 
 def _score_mean(answer: dict) -> float | None:
-    """Return ``answer["score"]`` as a float, or None when it is not int/float.
+    """Return ``answer["score"]`` as a finite float, or None when it is not a finite int/float.
 
     ``bool`` is excluded: ``True`` is an ``int`` subclass but never a Jev mean.
     """
     value = answer.get("score")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value)
+    mean = float(value)
+    return mean if math.isfinite(mean) else None
 
 
 def score_level(answer: dict, n_levels: int) -> int | None:

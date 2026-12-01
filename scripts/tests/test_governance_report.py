@@ -122,7 +122,7 @@ def test_record_governance_event_graceful_on_bad_db(monkeypatch: pytest.MonkeyPa
     @contextmanager
     def _exploding_connection():
         raise sqlite3.OperationalError("simulated DB failure")
-        yield  # noqa: unreachable — required for @contextmanager
+        yield  # unreachable — required for @contextmanager
 
     # Ensure init_db has already run so its own get_connection call is real.
     ldb.init_db()

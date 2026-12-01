@@ -453,3 +453,54 @@ def test_cli_exits_one_on_seeded_dormant_hook_under_ci(tmp_path: Path) -> None:
     )
     assert result.returncode == 1, result.stdout + result.stderr
     assert "orphan.py" in result.stderr
+
+
+def test_reasonix_mirror_check_flags_missing_and_unregistered_entries(tmp_path: Path, monkeypatch) -> None:
+    """check_mirror validates reasonix-hooks-allowlist.txt alongside codex and agy mirrors."""
+    hooks_dir = tmp_path / "hooks"
+    hooks_dir.mkdir()
+    (hooks_dir / "registered.py").write_text("# ok\n", encoding="utf-8")
+    (hooks_dir / "unregistered.py").write_text("# present but unregistered\n", encoding="utf-8")
+
+    empty_mirror = tmp_path / "empty-allowlist.txt"
+    empty_mirror.write_text("", encoding="utf-8")
+    reasonix_mirror = tmp_path / "reasonix-hooks-allowlist.txt"
+    reasonix_mirror.write_text(
+        "# Reasonix allowlist\nUserPromptSubmit:registered.py\nStop:unregistered.py\nStop:missing-file.py\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(health, "HOOKS_DIR", hooks_dir)
+    monkeypatch.setattr(health, "CODEX_MIRROR", empty_mirror)
+    monkeypatch.setattr(health, "AGY_MIRROR", empty_mirror)
+    monkeypatch.setattr(health, "REASONIX_MIRROR", reasonix_mirror)
+
+    cmd = 'sh "$HOME/.claude/hooks/lib/pyrun.sh" "$HOME/.claude/hooks/registered.py"'
+    settings = {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": cmd}]}]}}
+
+    failures = health.check_mirror(settings)
+
+    assert len(failures) == 2
+    assert any("reasonix-hooks-allowlist.txt" in msg and "unregistered.py" in msg for msg in failures)
+    assert any("reasonix-hooks-allowlist.txt" in msg and "missing-file.py" in msg for msg in failures)
+
+
+def test_reasonix_mirror_check_passes_for_valid_entries(tmp_path: Path, monkeypatch) -> None:
+    hooks_dir = tmp_path / "hooks"
+    hooks_dir.mkdir()
+    (hooks_dir / "registered.py").write_text("# ok\n", encoding="utf-8")
+
+    empty_mirror = tmp_path / "empty-allowlist.txt"
+    empty_mirror.write_text("", encoding="utf-8")
+    reasonix_mirror = tmp_path / "reasonix-hooks-allowlist.txt"
+    reasonix_mirror.write_text("UserPromptSubmit:registered.py\n", encoding="utf-8")
+
+    monkeypatch.setattr(health, "HOOKS_DIR", hooks_dir)
+    monkeypatch.setattr(health, "CODEX_MIRROR", empty_mirror)
+    monkeypatch.setattr(health, "AGY_MIRROR", empty_mirror)
+    monkeypatch.setattr(health, "REASONIX_MIRROR", reasonix_mirror)
+
+    cmd = 'sh "$HOME/.claude/hooks/lib/pyrun.sh" "$HOME/.claude/hooks/registered.py"'
+    settings = {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": cmd}]}]}}
+
+    assert health.check_mirror(settings) == []

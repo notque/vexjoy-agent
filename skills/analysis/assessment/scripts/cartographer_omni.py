@@ -1656,7 +1656,7 @@ class OmniCartographer:
             has_stop = p.lifecycle_methods.get("Stop", 0) > 0
             has_close = p.lifecycle_methods.get("Close", 0) > 0
 
-            if has_start or has_stop:
+            if has_start or has_stop or has_close:
                 rules.append(
                     {
                         "category": "architecture",

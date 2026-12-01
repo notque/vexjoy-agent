@@ -184,7 +184,6 @@ def load_bvh(path: str | Path, scale: float = 1.0) -> Motion:
     channel_counts: list[int] = []
 
     active = -1
-    channels: int | None = None
     order: str | None = None
     framerate: float | None = None
     positions: np.ndarray | None = None

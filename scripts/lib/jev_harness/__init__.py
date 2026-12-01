@@ -54,7 +54,8 @@ def _default_jev_caller(state: dict, questions: dict) -> dict:
         "questions": questions,
     }
     data, _latency = jev_router_common.validated_call_jev(payload, credential, timeout=30.0)
-    return data.get("answers", {})
+    answers = data.get("answers", {})
+    return answers if isinstance(answers, dict) else {}
 
 
 def _try_record_harness_run(**kwargs: Any) -> None:
@@ -964,7 +965,7 @@ def judge_variance(
             for qname, answer in answers.items():
                 probs = answer.get("probabilities")
                 if isinstance(probs, dict) and probs:
-                    top_choice = max(probs, key=lambda k: probs[k])  # type: ignore[arg-type]
+                    top_choice = max(probs, key=lambda k: probs[k])
                     top_val = probs[top_choice]
                     if top_val > best_val:
                         best_val = top_val

@@ -312,7 +312,6 @@ def main() -> int:
             fails += 1
 
         name = r["script"].name
-        desc = r["description"][:50] if r["description"] else ""
         line = f"  [{r['event']}] {name:<45} {status}"
         if r["exit_code"] not in VALID_EXIT_CODES and r["exit_code"] != -1:
             line += f" (exit {r['exit_code']})"

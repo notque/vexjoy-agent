@@ -41,7 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 
 from hook_utils import empty_output, get_session_id, hook_error
-from learning_db_v2 import record_learning
+from secret_redact import redact_text
 from stdin_timeout import read_stdin
 
 EVENT_NAME = "UserPromptSubmit"
@@ -80,28 +80,17 @@ _REVIEWER_PATTERN = re.compile(
 # Best-effort extraction of file paths from prompt text.
 _FILE_PATTERN = re.compile(r"(?:^|\s)([\w./-]+\.(?:py|ts|tsx|js|jsx|go|rs|md|yaml|yml|json|sh|sql))\b")
 
-# Secret-shaped substrings redacted before any prompt text is persisted or logged.
-# Prompt text disputing a finding can quote the finding itself, secrets included.
-_SECRET_PATTERNS = [
-    re.compile(r"\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}", re.IGNORECASE),
-    re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]{10,}"),  # JWT
-    re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"),  # API keys (sk- prefix)
-    re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}"),  # GitHub tokens
-    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),  # AWS access key ID
-    re.compile(
-        r"\b(?:api[_-]?key|token|secret|password|passwd)\s*[:=]\s*\S{6,}",
-        re.IGNORECASE,
-    ),
-    # PEM header, split so secret scanners don't flag this detection pattern.
-    re.compile(r"-----BEGIN [A-Z ]*" + "PRIVATE " + "KEY-----"),
-]
-
 
 def redact_secrets(text: str) -> str:
-    """Replace secret-shaped substrings with <redacted> before storage/logging."""
-    for pattern in _SECRET_PATTERNS:
-        text = pattern.sub("<redacted>", text)
-    return text
+    """Replace secret-shaped substrings with redacted placeholders before storage/logging."""
+    return redact_text(text)
+
+
+def record_learning(*args, **kwargs):
+    """Lazy-import wrapper so non-dispute prompts never load learning_db_v2."""
+    from learning_db_v2 import record_learning as _record_learning
+
+    return _record_learning(*args, **kwargs)
 
 
 def generate_key(text: str) -> str:

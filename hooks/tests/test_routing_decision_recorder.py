@@ -3268,7 +3268,6 @@ class TestEvidenceRouteDecisionRecording:
         # Patch record_evidence_route_decision to raise
         import learning_db_v2 as ldb
 
-        original = ldb.record_evidence_route_decision
         calls = []
 
         def failing_record(**kwargs):
