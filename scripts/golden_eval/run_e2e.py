@@ -41,10 +41,15 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+SCRIPTS_DIR = REPO / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 FIXTURE = HERE / "fixture"
 TASKS = HERE / "tasks.json"
 ROUTERS = ("d", "do")
 SESSION_TIMEOUT_S = 1800
+_SAFE_TOKENS_PER_SECOND = 62_500.0
+_MIN_RESCORE_PAUSE_S = 0.05
 # Tools a session may use. No push, no gh, no web: the fixture has no remote
 # and the tasks need none.
 ALLOWED_TOOLS = (
@@ -239,6 +244,62 @@ def grade(task: dict, reply: str, diffstat: str, model: str, cwd: Path) -> dict:
         return {"criteria": [], "passed": 0, "total": len(task.get("rubric") or []), "error": proc.stdout[-300:]}
 
 
+def _evaluate_jev_completion(
+    task_request: str,
+    reply: str,
+    acceptance: list[dict],
+    diffstat: str,
+    *,
+    router: str | None = None,
+    case_id: str | None = None,
+    model: str | None = None,
+) -> dict:
+    """Fail-open Jev task_completion classification with objective acceptance evidence."""
+    try:
+        import jev_eval_classifiers
+
+        acc_passed = sum(1 for c in acceptance if isinstance(c, dict) and c.get("ok") is True)
+        acc_total = len(acceptance)
+        evidence: dict[str, object] = {
+            "acceptance_passed": acc_passed,
+            "acceptance_total": acc_total,
+        }
+        if diffstat:
+            evidence["diffstat"] = diffstat
+        return jev_eval_classifiers.evaluate_turn(
+            user_request=task_request,
+            assistant_response=reply,
+            execution_evidence=evidence,
+            include_completion=True,
+            include_sentiment=False,
+            eval_source="golden-e2e",
+            case_id=case_id,
+            router=router,
+            agent_model=model,
+        )
+    except Exception as exc:
+        return {
+            "available": False,
+            "status": "error",
+            "source": "unavailable",
+            "model": None,
+            "questions_version": "eval-outcomes-v1",
+            "task_completion": {
+                "label": "unknown",
+                "raw_choice": None,
+                "settled": False,
+                "uncertain": True,
+                "objective_veto": False,
+                "reason": "jev_unavailable_or_unknown",
+            },
+            "user_sentiment": None,
+            "latency_ms": None,
+            "usage": None,
+            "transport_retry": None,
+            "reason": f"{type(exc).__name__}: {str(exc)[:200]}",
+        }
+
+
 def run_one(task: dict, router: str, run: int, out_dir: Path, model: str, grader: str) -> dict:
     base = Path(tempfile.mkdtemp(prefix=f"golden-e2e-{task['id']}-{router}-{run}-"))
     try:
@@ -255,6 +316,7 @@ def run_one(task: dict, router: str, run: int, out_dir: Path, model: str, grader
         diffstat = subprocess.run(
             ["git", "diff", "--stat", "HEAD"], cwd=work, capture_output=True, text=True, check=False
         ).stdout
+        acceptance = check_acceptance(task, work, reply)
         row = {
             "id": task["id"],
             "router": router,
@@ -272,8 +334,18 @@ def run_one(task: dict, router: str, run: int, out_dir: Path, model: str, grader
                 if u["name"] in ("Agent", "Task")
             ],
             "expected_skills": task.get("skill") or [],
-            "acceptance": check_acceptance(task, work, reply),
+            "acceptance": acceptance,
             "grade": grade(task, reply, diffstat, grader, base),
+            "diffstat": diffstat[:1500],
+            "jev_completion": _evaluate_jev_completion(
+                task["request"],
+                reply,
+                acceptance,
+                diffstat,
+                router=router,
+                case_id=task["id"],
+                model=model,
+            ),
             "reply": reply[:8000],
         }
         called = {str(c["skill"] or "").split(":")[-1] for c in row["skill_calls"]}
@@ -288,6 +360,32 @@ def run_one(task: dict, router: str, run: int, out_dir: Path, model: str, grader
         return row
     finally:
         shutil.rmtree(base, ignore_errors=True)
+
+
+def _summarize_jev_completion(rs: list[dict]) -> dict:
+    counts = {"complete": 0, "partial": 0, "failed": 0, "unknown": 0}
+    uncertain = 0
+    objective_vetoes = 0
+    for r in rs:
+        jc = r.get("jev_completion")
+        tc = jc.get("task_completion") if isinstance(jc, dict) else None
+        if isinstance(tc, dict):
+            label = str(tc.get("label") or "unknown")
+            counts[label if label in counts else "unknown"] += 1
+            if tc.get("uncertain"):
+                uncertain += 1
+            if tc.get("objective_veto"):
+                objective_vetoes += 1
+        else:
+            counts["unknown"] += 1
+    judged = counts["complete"] + counts["partial"] + counts["failed"]
+    return {
+        "counts": counts,
+        "judged": judged,
+        "complete_rate": round(counts["complete"] / judged, 4) if judged else None,
+        "uncertain": uncertain,
+        "objective_vetoes": objective_vetoes,
+    }
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -310,8 +408,83 @@ def summarize(rows: list[dict]) -> dict:
             "agent_calls": sum(len(r["agent_calls"]) for r in rs),
             "cost_usd": round(sum(r.get("cost_usd") or 0 for r in rs), 2),
             "median_seconds": sorted(r["seconds"] for r in rs)[len(rs) // 2],
+            "jev_completion": _summarize_jev_completion(rs),
         }
     return out
+
+
+def _all_tasks_by_id() -> dict[str, dict]:
+    return {t["id"]: t for t in json.loads(TASKS.read_text(encoding="utf-8"))["tasks"]}
+
+
+def rescore_rows(
+    rows: list[dict],
+    *,
+    tasks_by_id: dict[str, dict] | None = None,
+    estimate_only: bool = False,
+    pause_seconds: float | None = None,
+) -> dict:
+    """Offline Jev rescore (or token budget estimate) for existing ``rows.json`` entries."""
+    import jev_eval_classifiers
+    import jev_limits
+
+    task_map = tasks_by_id if tasks_by_id is not None else _all_tasks_by_id()
+    payloads: list[dict] = []
+    for row in rows:
+        task = task_map.get(str(row.get("id") or ""))
+        req = str(row.get("request") or (task.get("request") if task else "") or f"Complete task {row.get('id')}")
+        acc = row.get("acceptance") if isinstance(row.get("acceptance"), list) else []
+        ev: dict[str, object] = {
+            "acceptance_passed": sum(1 for c in acc if isinstance(c, dict) and c.get("ok") is True),
+            "acceptance_total": len(acc),
+        }
+        if isinstance(row.get("diffstat"), str) and row["diffstat"].strip():
+            ev["diffstat"] = row["diffstat"]
+        payloads.append(
+            jev_eval_classifiers.build_payload(
+                user_request=req,
+                assistant_response=str(row.get("reply") or ""),
+                execution_evidence=ev,
+                include_completion=True,
+                include_sentiment=False,
+            )
+        )
+
+    sizes = [jev_limits.request_tokens(p["state"], p["questions"])["total"] for p in payloads]
+    total_tokens = sum(sizes)
+    avg_tokens = (total_tokens + len(sizes) - 1) // len(sizes) if sizes else 0
+    rec_pause = max(_MIN_RESCORE_PAUSE_S, round(avg_tokens / _SAFE_TOKENS_PER_SECOND, 4)) if sizes else 0.0
+    budget = {
+        "rows": len(rows),
+        "total_tokens": total_tokens,
+        "avg_tokens_per_call": avg_tokens,
+        "max_request_tokens": max(sizes) if sizes else 0,
+        "recommended_pause_seconds": rec_pause,
+    }
+    if estimate_only:
+        return {"budget": budget}
+
+    effective_pause = max(0.0, float(pause_seconds)) if pause_seconds is not None else rec_pause
+    rescored: list[dict] = []
+    for idx, row in enumerate(rows):
+        if idx > 0 and effective_pause > 0:
+            time.sleep(effective_pause)
+        task = task_map.get(str(row.get("id") or ""))
+        req = str(row.get("request") or (task.get("request") if task else "") or f"Complete task {row.get('id')}")
+        acc = row.get("acceptance") if isinstance(row.get("acceptance"), list) else []
+        diffstat = str(row.get("diffstat") or "")
+        updated = dict(row)
+        updated["jev_completion"] = _evaluate_jev_completion(
+            req,
+            str(row.get("reply") or ""),
+            acc,
+            diffstat,
+            router=row.get("router"),
+            case_id=row.get("id"),
+            model=row.get("model"),
+        )
+        rescored.append(updated)
+    return {"rows": rescored, "summary": summarize(rescored), "budget": budget}
 
 
 def estimate(runs: int) -> dict:
@@ -340,7 +513,32 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--launch", action="store_true", help="required: start real sessions")
     ap.add_argument("--allow-install-mismatch", action="store_true")
     ap.add_argument("--estimate", action="store_true", help="print the cost estimate and exit")
+    ap.add_argument("--rescore", type=Path, default=None, help="offline Jev rescore of an existing rows.json")
+    ap.add_argument("--out", type=Path, default=None, help="output file path for --rescore")
     args = ap.parse_args(argv)
+    if args.rescore is not None:
+        rows = json.loads(args.rescore.read_text(encoding="utf-8"))
+        if not isinstance(rows, list):
+            ap.error("--rescore input must be a JSON list of rows")
+        if args.estimate:
+            est = rescore_rows(rows, estimate_only=True)
+            print(json.dumps(est["budget"], indent=1))
+            return 0
+        rescored = rescore_rows(rows, estimate_only=False)
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(json.dumps(rescored["rows"], indent=1), encoding="utf-8")
+        print(
+            json.dumps(
+                {
+                    "summary": rescored["summary"],
+                    "budget": rescored["budget"],
+                    "rows_count": len(rescored["rows"]),
+                },
+                indent=1,
+            )
+        )
+        return 0
     if args.estimate:
         print(json.dumps(estimate(args.runs), indent=1))
         return 0

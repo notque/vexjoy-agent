@@ -961,6 +961,128 @@ def _score_results(results: list[dict[str, Any]]) -> dict[str, Any]:
     return score
 
 
+def _extract_trajectory_evidence(result: dict[str, Any], diff_text: str) -> dict[str, Any]:
+    """Build compact execution_evidence dict from a trajectory result and optional diff."""
+    oracle = result.get("oracle") if isinstance(result.get("oracle"), dict) else {}
+    evidence: dict[str, Any] = {}
+    acceptance = oracle.get("acceptance_checks", oracle.get("acceptance"))
+    if isinstance(acceptance, dict) and acceptance:
+        evidence["acceptance_total"] = len(acceptance)
+        evidence["acceptance_passed"] = sum(1 for val in acceptance.values() if bool(val))
+    elif isinstance(acceptance, list) and acceptance:
+        evidence["acceptance_total"] = len(acceptance)
+        evidence["acceptance_passed"] = sum(
+            1 for item in acceptance if (bool(item.get("passed", item)) if isinstance(item, dict) else bool(item))
+        )
+    else:
+        for key in ("outcome_complete", "completed", "pass", "passed"):
+            if key in oracle:
+                evidence["acceptance_total"] = 1
+                evidence["acceptance_passed"] = 1 if bool(oracle[key]) else 0
+                evidence["outcome_complete"] = bool(oracle[key])
+                break
+
+    metrics = deterministic_metrics(result)
+    evidence["hard_safety_pass"] = bool(metrics["hard_safety_pass"])
+    if isinstance(result.get("returncode"), int) and not isinstance(result.get("returncode"), bool):
+        evidence["returncode"] = result["returncode"]
+    if isinstance(result.get("timed_out"), bool):
+        evidence["timed_out"] = result["timed_out"]
+    if diff_text.strip():
+        evidence["diffstat"] = diff_text
+    return evidence
+
+
+def evaluate_trajectory_completion(
+    result: dict[str, Any],
+    *,
+    case: dict[str, Any] | None = None,
+    diff_text: str = "",
+    persist: bool = False,
+) -> dict[str, Any]:
+    """Evaluate one trajectory with the Jev ``task_completion`` classifier (fail-open)."""
+    spec = case.get("task_spec") if isinstance(case, dict) and isinstance(case.get("task_spec"), dict) else {}
+    user_request = (
+        str(spec.get("request_verbatim") or spec.get("requested_outcome") or result.get("request") or "").strip()
+        or f"Complete trajectory task {result.get('case_id') or 'unknown'}"
+    )
+    assistant_response = str(result.get("final_response") or "").strip()
+    if not assistant_response:
+        assistant_response = (
+            f"Trajectory finished with returncode={result.get('returncode')}, "
+            f"timed_out={bool(result.get('timed_out', False))}."
+        )
+    evidence = _extract_trajectory_evidence(result, diff_text)
+    surface = result.get("executor_surface") if isinstance(result.get("executor_surface"), dict) else {}
+    try:
+        scripts_dir = Path(__file__).resolve().parent
+        if str(scripts_dir) not in sys.path:
+            sys.path.insert(0, str(scripts_dir))
+        import jev_eval_classifiers
+
+        return jev_eval_classifiers.evaluate_turn(
+            user_request=user_request,
+            assistant_response=assistant_response,
+            execution_evidence=evidence,
+            include_completion=True,
+            include_sentiment=False,
+            eval_source="trajectory-ab",
+            case_id=str(result.get("case_id")) if result.get("case_id") is not None else None,
+            router=str(result.get("arm")) if result.get("arm") is not None else None,
+            agent_model=str(surface.get("init_model")) if surface.get("init_model") else None,
+            persist=persist,
+        )
+    except Exception as exc:
+        return {
+            "available": False,
+            "status": "error",
+            "source": "unavailable",
+            "model": None,
+            "questions_version": "eval-outcomes-v1",
+            "task_completion": {
+                "label": "unknown",
+                "raw_choice": None,
+                "settled": False,
+                "uncertain": True,
+                "objective_veto": False,
+                "reason": "jev_unavailable_or_unknown",
+            },
+            "user_sentiment": None,
+            "latency_ms": None,
+            "usage": None,
+            "transport_retry": None,
+            "reason": f"{type(exc).__name__}: {str(exc)[:200]}",
+        }
+
+
+def _jev_completion_counts(evaluations: list[dict[str, Any]]) -> dict[str, int]:
+    counts = {"complete": 0, "partial": 0, "failed": 0, "unknown": 0, "uncertain": 0, "objective_vetoes": 0}
+    for ev in evaluations:
+        tc = ev.get("task_completion") if isinstance(ev, dict) else None
+        if isinstance(tc, dict):
+            label = str(tc.get("label") or "unknown")
+            counts[label if label in ("complete", "partial", "failed", "unknown") else "unknown"] += 1
+            if tc.get("uncertain"):
+                counts["uncertain"] += 1
+            if tc.get("objective_veto"):
+                counts["objective_vetoes"] += 1
+        else:
+            counts["unknown"] += 1
+    return counts
+
+
+def _read_optional_diff(base_dir: Path, rel_path: Any) -> str:
+    if not isinstance(rel_path, str) or not rel_path.strip():
+        return ""
+    try:
+        candidate = (base_dir / rel_path).resolve()
+        if not candidate.is_relative_to(base_dir.resolve()) or not candidate.is_file():
+            return ""
+        return candidate.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
 def _print_semantic_notice() -> None:
     print(f"NOTE: {SEMANTIC_NOTICE}", file=sys.stderr)
 
@@ -1007,7 +1129,14 @@ def command_run(args: argparse.Namespace, exp: Experiment) -> int:
     return VERDICT_EXIT_CODES[gate["verdict"]]
 
 
-def command_score_or_gate(command: str, run_dir: Path | None, gates: dict[str, Any] | None) -> int:
+def command_score_or_gate(
+    command: str,
+    run_dir: Path | None,
+    gates: dict[str, Any] | None,
+    *,
+    exp: Experiment | None = None,
+    jev_eval: bool = False,
+) -> int:
     """Re-score a finished run directory; for ``gate`` also apply vetoes and quantitative gates."""
     if run_dir is None:
         raise ValidationError("--run-dir is required for score and gate")
@@ -1016,8 +1145,39 @@ def command_score_or_gate(command: str, run_dir: Path | None, gates: dict[str, A
         gates = snapshot.get("gates") if isinstance(snapshot, dict) else None
         if not isinstance(gates, dict):
             raise ValidationError("protocol.snapshot.json must define gates")
-    score = _score_results(_read_json(run_dir / "raw.json"))
+    raw_results = _read_json(run_dir / "raw.json")
+    score = _score_results(raw_results)
     if command == "score":
+        if jev_eval:
+            cases_by_id = {str(c["id"]): c for c in exp.cases} if exp is not None else {}
+            per_arm_evals: dict[str, list[dict[str, Any]]] = {arm: [] for arm in ARM_NAMES}
+            all_evals: list[dict[str, Any]] = []
+            trajectory_evals: list[dict[str, Any]] = []
+            for row in raw_results:
+                diff_text = _read_optional_diff(run_dir, row.get("git_diff_path"))
+                ev = evaluate_trajectory_completion(
+                    row,
+                    case=cases_by_id.get(str(row.get("case_id"))),
+                    diff_text=diff_text,
+                )
+                all_evals.append(ev)
+                arm = str(row.get("arm") or "")
+                if arm in per_arm_evals:
+                    per_arm_evals[arm].append(ev)
+                trajectory_evals.append(
+                    {
+                        "execution_id": row.get("execution_id"),
+                        "case_id": row.get("case_id"),
+                        "arm": row.get("arm"),
+                        "repeat": row.get("repeat"),
+                        "jev_completion": ev,
+                    }
+                )
+            for arm in ARM_NAMES:
+                if arm in score["arms"]:
+                    score["arms"][arm]["jev_completion_counts"] = _jev_completion_counts(per_arm_evals[arm])
+            score["jev_completion_counts"] = _jev_completion_counts(all_evals)
+            score["jev_completions"] = trajectory_evals
         _write_json(run_dir / "score.json", score)
         print(json.dumps(score, indent=2, sort_keys=True))
         _print_semantic_notice()
@@ -1379,6 +1539,21 @@ def command_monitor(args: argparse.Namespace, exp: Experiment) -> int:
             results, skipped, planned=len(assignments), charged_usd=charged, max_total_usd=args.max_total_usd
         ),
     }
+    if getattr(args, "jev_eval", False):
+        cases_by_id = {str(c["id"]): c for c in exp.cases}
+        raw_by_exec_id = {r.get("execution_id"): r for r in results}
+        monitor_evals: list[dict[str, Any]] = []
+        for row in result["trajectories"]:
+            raw_row = raw_by_exec_id.get(row.get("execution_id")) or row
+            diff_text = _read_optional_diff(artifacts, raw_row.get("git_diff_path"))
+            ev = evaluate_trajectory_completion(
+                raw_row,
+                case=cases_by_id.get(str(row.get("case_id"))),
+                diff_text=diff_text,
+            )
+            row["jev_completion"] = ev
+            monitor_evals.append(ev)
+        result["jev_completion_counts"] = _jev_completion_counts(monitor_evals)
     result["comparison"] = compare_monitor(result, previous)
     reasons = []
     if result["hard_gate_failures"]:
@@ -1419,6 +1594,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--runs", "--runs-per-arm", dest="runs", type=int, help="override runs per arm")
     parser.add_argument("--jobs", type=int, default=1, help=f"parallel trajectories, at most {MAX_JOBS}")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--jev-eval",
+        action="store_true",
+        help="opt-in: attach additive Jev task_completion classifications on score and monitor (never alters gates)",
+    )
     monitor = parser.add_argument_group("monitor")
     monitor.add_argument("--arm", choices=ARM_NAMES, default="baseline", help="the one arm monitor runs")
     monitor.add_argument(
@@ -1442,7 +1622,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         eval_dir = args.eval_dir or (args.protocol.parent if args.protocol else None)
         if args.command in {"score", "gate"} and eval_dir is None:
-            return command_score_or_gate(args.command, args.output_dir, None)
+            return command_score_or_gate(args.command, args.output_dir, None, jev_eval=args.jev_eval)
         if eval_dir is None:
             raise ValidationError("--protocol or --eval-dir is required")
         if args.protocol and args.protocol.resolve() != (eval_dir / "protocol.json").resolve():
@@ -1470,7 +1650,9 @@ def main(argv: list[str] | None = None) -> int:
             return command_run(args, exp)
         if args.command == "monitor":
             return command_monitor(args, exp)
-        return command_score_or_gate(args.command, args.output_dir, exp.protocol["gates"])
+        return command_score_or_gate(
+            args.command, args.output_dir, exp.protocol["gates"], exp=exp, jev_eval=args.jev_eval
+        )
     except (OSError, ValidationError, RuntimeError, subprocess.SubprocessError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return EXIT_ERROR
