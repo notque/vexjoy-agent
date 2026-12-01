@@ -200,7 +200,6 @@ def categorize_test_failures(output: str) -> List[Dict[str, Any]]:
         test_match = re.search(test_fail_pattern, line)
         if test_match:
             current_test = test_match.group(1)
-            duration = test_match.group(2)
             continue
 
         # Check for package failure

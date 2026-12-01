@@ -22,6 +22,7 @@ import urllib.request
 from collections import defaultdict
 from pathlib import Path
 from typing import Dict, List, NamedTuple, Optional, Tuple
+from urllib.parse import urlparse
 
 
 class Link(NamedTuple):
@@ -222,6 +223,9 @@ def resolve_image_path(target: str, site_root: Path) -> Optional[Path]:
 
 def validate_external_link(url: str, timeout: int = 10) -> Tuple[bool, str]:
     """Validate external URL via HTTP HEAD request."""
+    if urlparse(url).scheme.lower() not in ("http", "https"):
+        return True, "skipped-non-http"
+
     # Check for known false positives
     for domain, _reason in FALSE_POSITIVE_DOMAINS.items():
         if domain in url:

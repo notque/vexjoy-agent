@@ -444,10 +444,17 @@ class TestRunLoop:
 
     def test_test_set_touched_once(self, fixture_program_path: Path, tmp_path: Path) -> None:
         """Verify the test set predictions are computed exactly once."""
-        call_count = {"test": 0}
+        test_sentinel = 0.99
+        call_count = {"test": 0, "test_error_analysis": 0, "dev": 0}
         original_caller = _fake_jev_caller
 
         def counting_caller(state: dict, questions: dict) -> dict:
+            if state.get("signal_b") == test_sentinel:
+                call_count["test"] += 1
+            elif "2024-09-15" in str(state.get("row_summary", "")):
+                call_count["test_error_analysis"] += 1
+            elif "signal_b" in state:
+                call_count["dev"] += 1
             return original_caller(state, questions)
 
         rows = []
@@ -459,7 +466,9 @@ class TestRunLoop:
             rows.append({"date": "2024-03-15", "signal_a": sig_a, "signal_b": 0.5, "y": 1 if sig_a > 0.5 else 0})
         for i in range(10):
             sig_a = (i % 10) / 10.0
-            rows.append({"date": "2024-09-15", "signal_a": sig_a, "signal_b": 0.5, "y": 1 if sig_a > 0.5 else 0})
+            rows.append(
+                {"date": "2024-09-15", "signal_a": sig_a, "signal_b": test_sentinel, "y": 1 if sig_a > 0.5 else 0}
+            )
 
         labels_path = tmp_path / "labels.jsonl"
         labels_path.write_text("\n".join(json.dumps(r) for r in rows))
@@ -472,14 +481,17 @@ class TestRunLoop:
             dev_cutoff="2024-06-30",
             graders=["accuracy"],
             run_dir=str(tmp_path / "run"),
-            max_rounds=1,
+            max_rounds=2,
             jev_caller=counting_caller,
         )
 
         report = run_loop(config)
-        # Test metrics should exist (computed once)
+        # Test metrics should exist and each of the 10 test rows must be evaluated exactly once.
         assert "test_metrics" in report
         assert report["test_metrics"].get("accuracy") is not None
+        assert call_count["test"] == 10
+        assert call_count["test_error_analysis"] == 0
+        assert call_count["dev"] > 10
 
     def test_loop_rejects_regression(self, fixture_program_path: Path, tmp_path: Path) -> None:
         """A caller that inverts signals should not be kept."""

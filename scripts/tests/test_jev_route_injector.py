@@ -159,6 +159,88 @@ class TestRunJevRoute:
         call_args = mock_run.call_args[0][0]
         assert "jev-route.py" in call_args[1]
         assert "--request-file" in call_args
+        assert "--with-model-routing" in call_args
+        assert "--previous-request-file" not in call_args
+
+    def test_passes_previous_request_file_from_model_routing_state_and_cleans_up(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        state_dir = tmp_path / "mr-state"
+        state_dir.mkdir(parents=True)
+        (state_dir / "turn-state-sess-prev.json").write_text(
+            json.dumps(
+                {
+                    "turn_index": 1,
+                    "last_human_message": "Where is verify_token defined?",
+                    "last_request_hash": "0000000000000000",
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(state_dir))
+
+        seen: dict = {}
+
+        def fake_run(argv, **_kwargs):
+            seen["argv"] = argv
+            prev_path = Path(argv[argv.index("--previous-request-file") + 1])
+            seen["prev_path"] = prev_path
+            seen["prev_text"] = prev_path.read_text(encoding="utf-8")
+            seen["prev_mode"] = prev_path.stat().st_mode & 0o777
+            return MagicMock(returncode=0, stdout=json.dumps({"matched": True, "model_routing": {"status": "ok"}}))
+
+        with patch("subprocess.run", side_effect=fake_run):
+            res = hook.run_jev_route(
+                "fix verify_token bug", session_id="sess-prev", raw_prompt="/d fix verify_token bug"
+            )
+
+        assert res == {"matched": True, "model_routing": {"status": "ok"}}
+        assert "--with-model-routing" in seen["argv"]
+        assert "--previous-request-file" in seen["argv"]
+        assert seen["prev_text"] == "Where is verify_token defined?"
+        assert seen["prev_mode"] == 0o600
+        assert not seen["prev_path"].exists()
+
+    def test_previous_request_file_handles_parallel_hook_ordering_and_timeout_cleanup(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        import hashlib
+
+        state_dir = tmp_path / "mr-state"
+        state_dir.mkdir(parents=True)
+        raw_prompt = "/d refactor login flow"
+        cur_hash = hashlib.sha256(raw_prompt.encode("utf-8")).hexdigest()[:16]
+        # Simulate jev-model-route-userprompt having already advanced state for this exact prompt.
+        (state_dir / "turn-state-sess-race.json").write_text(
+            json.dumps(
+                {
+                    "turn_index": 2,
+                    "last_human_message": raw_prompt,
+                    "previous_human_message": "Inspect auth.py",
+                    "last_request_hash": cur_hash,
+                }
+            ),
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(state_dir))
+
+        seen: dict = {}
+
+        def fake_timeout(argv, **_kwargs):
+            prev_path = Path(argv[argv.index("--previous-request-file") + 1])
+            seen["prev_path"] = prev_path
+            seen["prev_text"] = prev_path.read_text(encoding="utf-8")
+            raise subprocess.TimeoutExpired(cmd=argv, timeout=20)
+
+        with patch("subprocess.run", side_effect=fake_timeout):
+            assert hook.run_jev_route("refactor login flow", session_id="sess-race", raw_prompt=raw_prompt) is None
+
+        assert seen["prev_text"] == "Inspect auth.py"
+        assert not seen["prev_path"].exists()
 
     def test_prompt_travels_in_a_private_temp_file_not_argv(self) -> None:
         secret_prompt = "--help deploy with token ghp_" + "x" * 36

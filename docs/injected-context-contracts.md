@@ -64,6 +64,42 @@ Modes: Controlled by `VEXJOY_MODEL_ROUTING_MODE`: `observe` (default shadow mode
 Meaning: Carries Jev's model-routing classification for the turn: `task_type`, `open_endedness` (level and score), mid-thread `task_shift` (level and label on follow-up turns), recommended `policy`, `model`, and `effort`, and `suggest_reroute`.
 Action: Treat the recommendation as advisory context when selecting model or effort. When `suggest_reroute` is set on a mid-thread task shift, re-evaluate whether the active route or worker still fits the new request. The hook fails open on transport, timeout, or parse errors; absence of the tag is normal.
 
+### `[post-compact] Active plan reminder:` / `[post-compact] Active ADR session: {adr_path}`
+
+Source: `hooks/postcompact-handler.py` (PostCompact).
+Meaning: Context compaction just ran; re-injects the first 20 lines of `task_plan.md` and/or the active ADR path from `.adr-session.json` in the current working directory.
+Action: Resume the active plan and keep the listed ADR binding across compaction. Read the full `task_plan.md` or ADR when you need details beyond the 20-line preview. Bypass with `POSTCOMPACT_HANDLER_BYPASS=1`.
+
+### `[rename-sweep] Stale references to "{stem}" found after git mv:`
+
+Source: `hooks/posttool-rename-sweep.py` (PostToolUse, matcher `Bash`).
+Meaning: A `git mv` succeeded, and grep found `.py`, `.json`, `.md`, `.yaml`, or `.yml` references to the old filename stem outside the renamed file (up to 20 shown plus an overflow count).
+Action: Inspect the listed lines and update broken imports, links, or paths before committing. Advisory only (exits 0). Bypass with `POSTTOOL_RENAME_SWEEP_BYPASS=1`.
+
+### `[skill-frontmatter] Validation failed for {filename}:`
+
+Source: `hooks/posttool-skill-frontmatter-check.py` (PostToolUse, matcher `Write|Edit`).
+Meaning: An edit to a `skills/**/SKILL.md` file failed `scripts/validate-skill-frontmatter.py`; the hook prints the validator's errors inline.
+Action: Fix the reported frontmatter errors in `SKILL.md` before continuing. Advisory only (exits 0). Bypass with `POSTTOOL_SKILL_FRONTMATTER_CHECK_BYPASS=1`.
+
+### `[joy-check] Framing violation(s) in {filename}:`
+
+Source: `hooks/posttooluse-joy-check-warn.py` (PostToolUse, matcher `Write|Edit`).
+Meaning: An edited `.md` file contains prohibition-led framing patterns (matching `scripts/validate_positive_instruction_docs.py`) that fail the positive-instruction CI gate.
+Action: Rewrite the flagged lines in positive framing and run `python3 scripts/validate_positive_instruction_docs.py` before pushing. Advisory only (exits 0). Bypass with `POSTTOOLUSE_JOY_CHECK_WARN_BYPASS=1`.
+
+### `[bash-injection-scan] {N} potential injection pattern(s) in Bash-written file(s):`
+
+Source: `hooks/posttool-bash-injection-scan.py` (PostToolUse, matcher `Bash`).
+Meaning: A Bash command wrote (`>`, `>>`, `tee`, or `cp`) to an agent-context path (`agents/`, `skills/**/SKILL.md`, `hooks/`, `commands/`, `adr/`, `CLAUDE.md`, `task_plan.md`, `HANDOFF.json`, or `.continue-here.md`), and the scanner matched prompt-injection or invisible-Unicode patterns.
+Action: Inspect the flagged file and remove hostile instructions or invisible Unicode before the file enters agent context. Advisory only (exits 0). Bypass with `POSTTOOL_BASH_INJECTION_SCAN_BYPASS=1`.
+
+### `[security-review] {message}`
+
+Source: `hooks/security-review-hook.py` (PreToolUse on `git commit`, PostToolUse on `Edit|Write|MultiEdit`, Stop).
+Meaning: Covers three outputs backed by `scripts/security-review-scan.py`: PreToolUse `WARNING:` when the staged commit scan was unavailable or incomplete (fail-open), PostToolUse advisory findings on a just-edited source file, and Stop `Session security review` asyncRewake carrying the working-tree diff for an in-session security pass.
+Action: On PreToolUse `WARNING:`, run `python3 scripts/security-review-scan.py --staged` to check what was skipped. On PostToolUse findings, fix or document issues before committing (the commit gate blocks HIGH and CRITICAL findings). On Stop `Session security review`, invoke the `security` skill over the attached diff and report `BLOCK`, `FIX`, or `APPROVE`. Bypass with `VEXJOY_SECURITY_REVIEW_SKIP=1` (commit gate only) or `VEXJOY_SECURITY_REVIEW_DISABLE=1` (all events).
+
 ## Session-State Tags (injected at session start, shape behavior for the session)
 
 These fire once at SessionStart. They condition the entire session.
@@ -105,6 +141,24 @@ Source: `hooks/session-manifest-cache.py`.
 Meaning: The /do routing-manifest cache at the given path is verified against current INDEX inputs (`fresh`) or was just rebuilt (`refreshed`).
 Action: None required now. When /do Phase 2 Step 0 runs, its cache-first block reads this file instead of running `routing-manifest.py`; the bash sha256 check re-proves freshness at read time.
 
+### `[task-registry] {N} incomplete task(s) from previous sessions in the last 7 days:`
+
+Source: `hooks/session-task-registry.py` (SessionStart; records `[do-route]` dispatches on PostToolUse:Agent and marks completion on SubagentStop in `~/.claude/state/task-registry.json`).
+Meaning: Lists up to 10 `dispatched` or `failed` subagent tasks from the last 7 days, newest first, with ID, summary, age, and status.
+Action: Use as session orientation. If the user's request continues a listed task, resume or re-dispatch it, or run `/retro` to review stalled work; otherwise handle the current request. Bypass with `SESSION_TASK_REGISTRY_BYPASS=1`.
+
+### `[sync] {target}: +{added} ~{changed} -{removed}, …` / `[sync] warning: …`
+
+Source: `hooks/sync-to-user-claude.py` (SessionStart; runs `vexinstall sync --target all` when cwd is the toolkit repo).
+Meaning: Summarizes what the installer synced into runtime homes, or warns about a legacy pre-engine `post-merge` hook or a failed sync.
+Action: No action needed on a normal summary line. When `[sync] warning:` appears, note it for the user or run `./install.sh` to resolve legacy hook or sync issues. Skips worktrees and `/tmp` checkouts; disable with `VEXJOY_SYNC_DISABLED=1` or `SYNC_TO_USER_CLAUDE_BYPASS=1`.
+
+### `agent-summary blocker: {message}` (`systemMessage`)
+
+Source: `hooks/session-no-agent-summary-check.py` (SessionStart).
+Meaning: Emitted as a JSON `systemMessage` when the `no-agent-summary` Bun preload is not loaded for this Claude Code process (missing `BUN_OPTIONS`) or when static checks report that the current Claude Code build no longer matches the preload's anchors.
+Action: Inform the user if relevant: start Claude Code from a new shell with `BUN_OPTIONS` set, or update `hooks/no-agent-summary/no-agent-summary.js` when static anchors fail. Silent when healthy. Bypass with `SESSION_NO_AGENT_SUMMARY_CHECK_BYPASS=1`.
+
 ## Subagent-Start Tags (injected into a subagent before its first prompt)
 
 ### `[warmstart] Parent session context for {agent_type}:` (plus `[warmstart] …` lines)
@@ -112,6 +166,12 @@ Action: None required now. When /do Phase 2 Step 0 runs, its cache-first block r
 Source: `hooks/subagent-start-warmstart.py` (SubagentStart; builder in `hooks/lib/warmstart_lib.py`). An earlier PreToolUse:Agent hook (since deleted) emitted the same block into the parent, not the subagent.
 Meaning: What the parent session already has: files the main thread read this session (Read tool and read-only Bash commands, from the `session-reads.txt` file under `.claude/`; reads made inside a subagent are never listed), task plan goal and status, ADR session pointer, decisions, and discovery briefs. Only current-session entries within 24 hours are included; credential-shaped paths are never listed. Capped at 4000 chars.
 Action: Skip re-reading files the block lists unless the task needs their content. Treat listed decisions and the ADR pointer as settled parent state. `Files seen (0): none` means no parent read state exists; discover from scratch.
+
+### `[subagent-defaults] Subagents cannot call main-thread UI tools …`
+
+Source: `hooks/subagent-start-warmstart.py` (SubagentStart; appended immediately after the `[warmstart]` block).
+Meaning: Reminds every subagent of its runtime limits: main-thread UI tools (`update_plan`, `wrap_up`) are unavailable, shell `sleep` is disallowed (use lock wrappers or background tasks), and default worker effort is `medium`.
+Action: Follow those constraints for the entire subagent run. Bypass with `SUBAGENT_START_WARMSTART_BYPASS=1`.
 
 ## Prompt-Signal Tags (emitted mid-conversation, require routing action)
 

@@ -181,7 +181,6 @@ def _extract_local_quats(
           (the skeleton rest pose used as the reference for delta computation).
     """
     frames_arr = list(frame_range)
-    n_frames = len(frames_arr)
     bone_names: list[str] = motion.hierarchy.bone_names
     parent_indices: list[int] = motion.hierarchy.parent_indices
 
@@ -620,7 +619,6 @@ def bake(
     walk_range = range(_WALK_START, _WALK_END)
     print(f"\nExtracting walk cycle: frames {_WALK_START}-{_WALK_END - 1} ({len(walk_range)} frames)")
     walk_quats_full, walk_bvh_bind = _extract_local_quats(motion, walk_range)
-    walk_root_full = _extract_root_translations(motion, walk_range)
 
     # Apply bind pose retargeting: convert BVH-space rotations to GLB-space
     walk_quats_full = _retarget_quats(walk_quats_full, walk_bvh_bind, glb_bind_quats)
@@ -628,7 +626,6 @@ def bake(
     # Subsample to _WALK_KEYFRAMES
     walk_sample_idx = _subsample_frames(len(walk_range), _WALK_KEYFRAMES)
     walk_quats = _subsample_quats(walk_quats_full, walk_sample_idx)
-    walk_root = walk_root_full[walk_sample_idx]
 
     # Timestamps: 0 to duration of the original segment, spaced evenly
     walk_duration = (len(walk_range) - 1) / motion.framerate
@@ -718,7 +715,6 @@ def bake(
     # --- Validation ---
     print("\nValidation:")
     for anim in [idle_anim, walk_anim]:
-        total_keyframes = sum(glb.accessors[anim.samplers[ch.sampler].input].count for ch in anim.channels)
         keyframes_per_channel = (
             glb.accessors[anim.samplers[anim.channels[0].sampler].input].count if anim.channels else 0
         )

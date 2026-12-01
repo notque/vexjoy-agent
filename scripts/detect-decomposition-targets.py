@@ -187,13 +187,11 @@ def _detect_code_blocks(section: Section) -> ExtractableBlock | None:
     block_count = 0
     code_lines = 0
     in_block = False
-    block_start_relative = 0
 
-    for i, line in enumerate(section.lines):
+    for line in section.lines:
         if _CODE_FENCE_RE.match(line):
             if not in_block:
                 in_block = True
-                block_start_relative = i
                 block_count += 1
             else:
                 in_block = False

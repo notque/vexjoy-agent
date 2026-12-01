@@ -211,3 +211,38 @@ class TestEndToEnd:
         result = _run_hook(json.dumps({"cwd": str(repo_cwd)}), learning_dir, repo_cwd)
         assert result.returncode == 0
         assert _voice_rows(learning_dir) == []
+
+
+def test_learning_db_v2_is_lazily_imported(tmp_path: Path):
+    """Importing prompt-capture and filtering short prompts must not import learning_db_v2."""
+    probe = (
+        "import importlib.util, json, sys\n"
+        f"s = importlib.util.spec_from_file_location('pc_lazy', {str(HOOK_PATH)!r})\n"
+        "m = importlib.util.module_from_spec(s)\n"
+        "s.loader.exec_module(m)\n"
+        "assert 'learning_db_v2' not in sys.modules, 'imported eagerly at module load'\n"
+        f"m.read_stdin = lambda *_a, **_kw: json.dumps({{'prompt': 'short prompt', 'cwd': {str(tmp_path)!r}}})\n"
+        "try:\n"
+        "    m.main()\n"
+        "except SystemExit:\n"
+        "    pass\n"
+        "assert 'learning_db_v2' not in sys.modules, 'imported despite filter rejection'\n"
+    )
+    proc = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=15, check=False)
+    assert proc.returncode == 0, proc.stderr + proc.stdout
+
+
+def test_record_learning_remains_monkeypatchable(monkeypatch, repo_cwd: Path):
+    calls: list[dict] = []
+    monkeypatch.setattr(mod, "record_learning", lambda **kw: calls.append(kw))
+    monkeypatch.setattr(
+        mod,
+        "read_stdin",
+        lambda *_a, **_kw: json.dumps({"prompt": HUMAN_LONG, "cwd": str(repo_cwd), "session_id": "s-patch"}),
+    )
+    mod._SEEN_THIS_PROCESS.clear()
+    with pytest.raises(SystemExit) as exc:
+        mod.main()
+    assert exc.value.code == 0
+    assert len(calls) == 1
+    assert calls[0]["topic"] == "voice-sample"
