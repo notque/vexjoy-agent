@@ -7,7 +7,7 @@
 AI coding CLIs fail in three predictable ways when left on autopilot: they ignore passive skill catalogs, cut verification corners when they feel confident, and quietly rewrite what you asked for. VexJoy Agent fixes all three with a front-door router (`/do`), an optional intent-verification gate (`/d`), reusable domain skills, and hard safety hooks.
 
 <!-- Counts here must match the Four Layers table. Both count active components. Verify both: python3 scripts/validate-doc-counts.py -->
-43 skills, 26 pipelines, 47 hooks, 164 scripts. Works across Claude Code (`/do`), Antigravity CLI (`/do`), Codex (`$do`), Factory (`/do`), Reasonix (`/do`), and Hermes. Essays behind the toolkit live at [vexjoy.com](https://vexjoy.com).
+43 skills, 26 pipelines, 48 hooks, 167 scripts. Works across Claude Code (`/do`), Antigravity CLI (`/do`), Codex (`$do`), Factory (`/do`), Reasonix (`/do`), and Hermes. Essays behind the toolkit live at [vexjoy.com](https://vexjoy.com).
 
 ---
 
@@ -215,9 +215,9 @@ VexJoy separates **hard hooks** (code that blocks an action with a non-zero exit
 
 | Tier | CLI | Entry point | Support level |
 |---|---|---|---|
-| **Tier 1** | **Claude Code** | `/do`, `/d` | Full parity: all skills, pipelines, 51 Python hook registrations, Jev plugins |
+| **Tier 1** | **Claude Code** | `/do`, `/d` | Full parity: all skills, pipelines, 52 Python hook registrations, Jev plugins |
 | **Tier 1** | **Antigravity CLI** | `/do`, `/d` | Full skills + adapted hooks via `hooks/agy-hook-adapter.py` + `pretool-routing-gate` |
-| **Tier 1** | **Codex CLI** | `$do` | Full skills + 43 of 51 hook registrations via native events and `hooks/codex-hook-adapter.py` |
+| **Tier 1** | **Codex CLI** | `$do` | Full skills + 44 of 52 hook registrations via native events and `hooks/codex-hook-adapter.py` |
 | **Tier 2** | **Factory** | `/do` | Skills, droids, and rewritten hooks in `~/.factory/settings.json` |
 | **Tier 2** | **Reasonix** | `/do` | Skills, scripts, and UserPromptSubmit/Stop hooks from `scripts/reasonix-hooks-allowlist.txt` |
 | **Tier 2** | **Hermes** | skills | Skills synced into `~/.hermes/` (no hook surface) |
@@ -226,7 +226,7 @@ VexJoy separates **hard hooks** (code that blocks an action with a non-zero exit
 <details>
 <summary><b>Runtime-specific notes (Codex, Antigravity, Factory, Reasonix)</b></summary>
 
-- **Codex CLI (`~/.codex/`):** Codex v0.144.1+ runs **43 of the 51 hook registrations; 8 are unsupported** (one registration is one hook file on one event, listed in `scripts/codex-hooks-allowlist.txt`). `hooks/codex-hook-adapter.py` converts `apply_patch` into Write/Edit payloads for guards; it cannot intercept `unified_exec`, unmatched MCP tools, or WebSearch, and PreCompact/Stop carry less telemetry than Claude Code. After installing or updating hooks, run `/hooks` inside Codex to review and trust updated command hashes.
+- **Codex CLI (`~/.codex/`):** Codex v0.144.1+ runs **44 of the 52 hook registrations; 8 are unsupported** (one registration is one hook file on one event, listed in `scripts/codex-hooks-allowlist.txt`). `hooks/codex-hook-adapter.py` converts `apply_patch` into Write/Edit payloads for guards; it cannot intercept `unified_exec`, unmatched MCP tools, or WebSearch, and PreCompact/Stop carry less telemetry than Claude Code. After installing or updating hooks, run `/hooks` inside Codex to review and trust updated command hashes.
 - **Antigravity CLI (`~/.gemini/`):** Mirrors skills, hooks, and scripts into `~/.gemini/` and writes `~/.gemini/config/hooks.json` from `scripts/agy-hooks-allowlist.txt`. `hooks/agy-hook-adapter.py` maps Antigravity tool names (`run_command`, `write_file`, `edit_file`, `read_file`) to the Claude names guards expect.
 - **Factory CLI (`~/.factory/`):** Mirrors skills, droids, and hooks with paths rewritten to `~/.factory/`; replaces only the `hooks` key in `~/.factory/settings.json`.
 - **Reasonix (`~/.reasonix/`):** Mirrors skills, scripts, and the non-tool hooks in `scripts/reasonix-hooks-allowlist.txt`. MCP, model, and permissions in `~/.reasonix/config.json` stay user-owned.
@@ -263,8 +263,8 @@ A game built by Claude Code using these skills and pipelines:
 |---|---|---|
 | Agents | 0 | Retired (plans/009): their domain knowledge moved into skill references. Private overlay agents still install from overlays. |
 | Skills | 43 | Domain knowledge and methodology for recurring work: idiom tables, failure mode catalogs, error-to-fix mappings. |
-| Hooks | 47 | Lifecycle checks, context injection, and telemetry. |
-| Scripts | 164 | Repeatable validation, orchestration, and plumbing. |
+| Hooks | 48 | Lifecycle checks, context injection, and telemetry. |
+| Scripts | 167 | Repeatable validation, orchestration, and plumbing. |
 
 Counts reflect active components on disk: agents with a frontmatter `name`, skills not retired with `promoted_to`, hook files registered in `.claude/settings.json`, and Python scripts in `scripts/`.
 

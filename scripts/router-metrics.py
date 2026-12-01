@@ -135,7 +135,107 @@ def _rate(num: int, den: int) -> float | None:
     return round(num / den, 3) if den else None
 
 
-def summarize(decisions: list[dict], calls: dict[str, list[tuple[float, str]]]) -> dict:
+def load_jev_model_routing(learning_db: Path, sessions: set[str], since: float | None = None) -> dict[str, list[dict]]:
+    """session -> [row dict] from jev_model_routing_signals. {} when DB or table is absent."""
+    grouped: dict[str, list[dict]] = {}
+    if not sessions or not learning_db.is_file():
+        return grouped
+    try:
+        conn = sqlite3.connect(f"file:{learning_db}?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+        try:
+            for row in conn.execute(
+                "SELECT id, ts, session_id, turn_index, task_type, open_endedness_score, "
+                "task_shift_score, task_shift_level, recommended_policy, suggest_reroute, status "
+                "FROM jev_model_routing_signals WHERE session_id IS NOT NULL"
+            ):
+                session = str(row["session_id"] or "")
+                if session not in sessions:
+                    continue
+                epoch = _epoch(row["ts"])
+                if since is not None and (epoch is None or epoch < since):
+                    continue
+                grouped.setdefault(session, []).append(dict(row))
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return {}
+    return grouped
+
+
+def load_jev_eval_outcomes(learning_db: Path, sessions: set[str], since: float | None = None) -> dict[str, list[dict]]:
+    """session_or_router -> [row dict] from jev_eval_outcomes. {} when DB or table is absent."""
+    grouped: dict[str, list[dict]] = {}
+    if not learning_db.is_file():
+        return grouped
+    try:
+        conn = sqlite3.connect(f"file:{learning_db}?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+        try:
+            for row in conn.execute(
+                "SELECT id, ts, session_id, eval_source, case_id, router, task_completion, "
+                "objective_veto, user_sentiment, status FROM jev_eval_outcomes"
+            ):
+                epoch = _epoch(row["ts"])
+                if since is not None and (epoch is None or epoch < since):
+                    continue
+                session = str(row["session_id"] or "")
+                router = str(row["router"] or "")
+                if session and session in sessions:
+                    grouped.setdefault(session, []).append(dict(row))
+                elif router:
+                    grouped.setdefault(router, []).append(dict(row))
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return {}
+    return grouped
+
+
+def _shift_detected(row: dict) -> bool:
+    score = row.get("task_shift_score")
+    if score is not None:
+        try:
+            return float(score) >= 1.5
+        except (TypeError, ValueError):
+            return False
+    level = row.get("task_shift_level")
+    if level is not None:
+        try:
+            return int(level) >= 2
+        except (TypeError, ValueError):
+            return False
+    return False
+
+
+def _summarize_model_routing(rows: list[dict]) -> dict:
+    oe_scores = [float(r["open_endedness_score"]) for r in rows if r.get("open_endedness_score") is not None]
+    return {
+        "turns": len(rows),
+        "task_types": dict(Counter(r["task_type"] for r in rows if r.get("task_type"))),
+        "avg_open_endedness": round(sum(oe_scores) / len(oe_scores), 3) if oe_scores else None,
+        "shift_detected": sum(1 for r in rows if _shift_detected(r)),
+        "reroute_suggested": sum(1 for r in rows if r.get("suggest_reroute")),
+        "recommended_policies": dict(Counter(r["recommended_policy"] for r in rows if r.get("recommended_policy"))),
+    }
+
+
+def _summarize_eval_outcomes(rows: list[dict]) -> dict:
+    return {
+        "n": len(rows),
+        "task_completion": dict(Counter(r["task_completion"] for r in rows if r.get("task_completion"))),
+        "objective_vetoes": sum(1 for r in rows if r.get("objective_veto")),
+        "user_sentiment": dict(Counter(r["user_sentiment"] for r in rows if r.get("user_sentiment"))),
+    }
+
+
+def summarize(
+    decisions: list[dict],
+    calls: dict[str, list[tuple[float, str]]],
+    *,
+    model_routing: dict[str, list[dict]] | None = None,
+    eval_outcomes: dict[str, list[dict]] | None = None,
+) -> dict:
     out: dict[str, dict] = {}
     for router in sorted({d["router"] for d in decisions}):
         rows = [d for d in decisions if d["router"] == router]
@@ -150,7 +250,7 @@ def summarize(decisions: list[dict], calls: dict[str, list[tuple[float, str]]]) 
             hit = sum(skill_loaded(d, calls) for d in subset)
             skill_load[kind] = {"n": len(subset), "loaded": hit, "rate": _rate(hit, len(subset))}
         skill_load["dispatch"]["note"] = "lower bound: worker Skill calls mostly do not land under the parent session"
-        out[router] = {
+        router_entry: dict = {
             "decisions": len(rows),
             "first_ts": datetime.fromtimestamp(min(d["ts"] for d in rows), timezone.utc).isoformat(),
             "last_ts": datetime.fromtimestamp(max(d["ts"] for d in rows), timezone.utc).isoformat(),
@@ -162,6 +262,35 @@ def summarize(decisions: list[dict], calls: dict[str, list[tuple[float, str]]]) 
             "skill_load": skill_load,
             "verify": _verify_followthrough(rows),
         }
+        router_sessions = {d["session"] for d in rows if d["session"]}
+        if model_routing:
+            mr_rows: list[dict] = []
+            for sess in sorted(router_sessions):
+                mr_rows.extend(model_routing.get(sess, []))
+            if mr_rows:
+                router_entry["jev_model_routing"] = _summarize_model_routing(mr_rows)
+        if eval_outcomes:
+            ev_rows: list[dict] = []
+            seen: set[object] = set()
+            for key, items in eval_outcomes.items():
+                for item in items:
+                    item_router = item.get("router") or None
+                    item_session = item.get("session_id") or (key if key in router_sessions else None)
+                    matched = (
+                        item_router == router
+                        or (item_router is None and key == router)
+                        or (item_router is None and item_session in router_sessions)
+                    )
+                    if not matched:
+                        continue
+                    dedup_key = ("id", item["id"]) if item.get("id") is not None else ("obj", id(item))
+                    if dedup_key in seen:
+                        continue
+                    seen.add(dedup_key)
+                    ev_rows.append(item)
+            if ev_rows:
+                router_entry["jev_eval"] = _summarize_eval_outcomes(ev_rows)
+        out[router] = router_entry
     return out
 
 
@@ -182,6 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--since", help="ISO date or datetime (UTC); only decisions at or after it")
     ap.add_argument("--events", type=Path, help="route-events.jsonl (default: <learning dir>/route-events.jsonl)")
     ap.add_argument("--usage-db", type=Path, help="usage.db (default: <learning dir>/usage.db)")
+    ap.add_argument("--learning-db", type=Path, help="learning.db (default: <learning dir>/learning.db)")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
     since = _epoch(args.since) if args.since else None
@@ -190,8 +320,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     base = learning_dir()
     decisions = load_decisions(args.events or base / "route-events.jsonl", since)
-    calls = load_skill_calls(args.usage_db or base / "usage.db", {d["session"] for d in decisions})
-    report = summarize(decisions, calls)
+    sessions = {d["session"] for d in decisions}
+    calls = load_skill_calls(args.usage_db or base / "usage.db", sessions)
+    learning_db = args.learning_db or base / "learning.db"
+    model_routing = load_jev_model_routing(learning_db, sessions, since)
+    eval_outcomes = load_jev_eval_outcomes(learning_db, sessions, since)
+    report = summarize(decisions, calls, model_routing=model_routing, eval_outcomes=eval_outcomes)
     if args.json:
         print(json.dumps(report, indent=2))
         return 0
@@ -207,6 +341,18 @@ def main(argv: list[str] | None = None) -> int:
         for kind in ("main", "dispatch"):
             s = m["skill_load"][kind]
             print(f"  skill loaded ({kind}): {s['loaded']}/{s['n']} ({s['rate']})")
+        if "jev_model_routing" in m:
+            mr = m["jev_model_routing"]
+            print(
+                f"  jev model routing: {mr['turns']} turns | avg open-ended {mr['avg_open_endedness']} "
+                f"| shifts {mr['shift_detected']} | reroutes {mr['reroute_suggested']} | types {mr['task_types']}"
+            )
+        if "jev_eval" in m:
+            ev = m["jev_eval"]
+            print(
+                f"  jev eval: {ev['n']} outcomes | completion {ev['task_completion']} "
+                f"| vetoes {ev['objective_vetoes']} | sentiment {ev['user_sentiment']}"
+            )
     print("Dispatch skill-load is a lower bound; compare main-loop skill-load across routers.")
     return 0
 
