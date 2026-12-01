@@ -30,6 +30,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
 
 # ── Env loading ──────────────────────────────────────────────────────────────
 
@@ -91,16 +92,34 @@ def fal_request(method: str, url: str, body: dict | None = None) -> tuple[dict, 
         raise RuntimeError(f"fal.ai {e.code}: {body_text}") from e
 
 
+MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024  # 50 MiB hard cap
+_DOWNLOAD_CHUNK_BYTES = 64 * 1024
+
+
 def download_file(url: str, output_path: Path) -> None:
-    """Download a file from URL to output_path."""
+    """Download a file from an HTTPS URL to output_path with a hard size cap."""
+    parsed = urlparse(url)
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        raise RuntimeError(f"Refusing non-HTTPS download URL: {url}")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     req = urllib.request.Request(url)
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        output_path.write_bytes(resp.read())
-    size = output_path.stat().st_size
-    if size == 0:
-        raise RuntimeError(f"Downloaded file is empty: {output_path}")
-    print(f"Downloaded {size / 1024:.1f}KB -> {output_path}")
+    total = 0
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp, output_path.open("wb") as fh:
+            while True:
+                chunk = resp.read(_DOWNLOAD_CHUNK_BYTES)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_DOWNLOAD_BYTES:
+                    raise RuntimeError(f"Download exceeded {MAX_DOWNLOAD_BYTES} byte limit: {url}")
+                fh.write(chunk)
+        if total == 0:
+            raise RuntimeError(f"Downloaded file is empty: {output_path}")
+    except Exception:
+        output_path.unlink(missing_ok=True)
+        raise
+    print(f"Downloaded {total / 1024:.1f}KB -> {output_path}")
 
 
 # ── Chroma-key removal ───────────────────────────────────────────────────────

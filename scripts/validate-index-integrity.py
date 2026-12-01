@@ -396,7 +396,6 @@ def main() -> int:
 
     local_path = skills_index_path.parent / "INDEX.local.json"
     if local_path.exists():
-        local_count = len(_load_json_optional(local_path).get("skills", {}))
         tracked_count = len(load_json(skills_index_path).get("skills", {}))
         overlay_only = len(skills_index.get("skills", {})) - tracked_count
         if overlay_only > 0:

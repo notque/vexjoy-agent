@@ -51,9 +51,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 
 from hook_utils import empty_output, get_session_id, hook_error
-from learning_db_v2 import record_learning
 from secret_redact import redact_text
 from stdin_timeout import read_stdin
+
+
+def record_learning(*args, **kwargs):
+    """Lazily import learning_db_v2.record_learning only after prompt filters pass."""
+    from learning_db_v2 import record_learning as _record_learning
+
+    return _record_learning(*args, **kwargs)
+
 
 EVENT_NAME = "UserPromptSubmit"
 

@@ -175,3 +175,86 @@ def test_non_commit_command_on_main_is_allowed(tmp_path: Path) -> None:
     result = _run("git status --short", cwd=tmp_path, event_cwd=repo)
 
     assert result.stdout == ""
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "git -C{repo} commit -m wip",
+        'git -C"{repo}" commit -m wip',
+        "git -C'{repo}' commit -m wip",
+        "cd {repo} && git commit; echo done",
+        "cd {repo} && git commit&&echo done",
+        "cd {repo} && git commit|cat",
+        "cd {repo} && (git commit)",
+    ],
+    ids=[
+        "fused-C-bare",
+        "fused-C-dquote",
+        "fused-C-squote",
+        "commit-semicolon",
+        "commit-and-no-space",
+        "commit-pipe",
+        "commit-subshell",
+    ],
+)
+def test_fused_dash_c_and_tight_delimiters_are_denied(tmp_path: Path, template: str) -> None:
+    repo = _repo(tmp_path, "main")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+
+    result = _run(template.format(repo=repo), cwd=elsewhere, event_cwd=elsewhere)
+
+    assert result.returncode == 0, result.stderr
+    assert (_decision(result) or {}).get("permissionDecision") == "deny"
+
+
+def test_chained_multi_commit_blocks_when_second_repo_is_protected(tmp_path: Path) -> None:
+    feat = tmp_path / "feat"
+    feat.mkdir()
+    subprocess.run(["git", "init", "-q", str(feat)], check=True, capture_output=True, env=_git_env(), timeout=30)
+    subprocess.run(
+        ["git", "symbolic-ref", "HEAD", "refs/heads/feature/ok"],
+        cwd=feat,
+        check=True,
+        capture_output=True,
+        env=_git_env(),
+        timeout=30,
+    )
+    main_repo = _repo(tmp_path, "main")
+
+    # First commit targets feature branch, second targets protected main -> must deny.
+    cmd = f"git -C {feat} commit -m ok && git -C {main_repo} commit -m bad"
+    result = _run(cmd, cwd=tmp_path, event_cwd=tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert (_decision(result) or {}).get("permissionDecision") == "deny"
+
+    # Subshell cd into feature repo must not mask outer commit on main.
+    cmd_sub = f"(cd {feat} && git commit -m ok) && git commit -m bad"
+    result2 = _run(cmd_sub, cwd=main_repo, event_cwd=main_repo)
+    assert result2.returncode == 0, result2.stderr
+    assert (_decision(result2) or {}).get("permissionDecision") == "deny"
+
+
+def test_git_dir_env_cannot_spoof_feature_branch(tmp_path: Path) -> None:
+    main_repo = _repo(tmp_path, "main")
+    feat = tmp_path / "feat"
+    feat.mkdir()
+    subprocess.run(["git", "init", "-q", str(feat)], check=True, capture_output=True, env=_git_env(), timeout=30)
+    subprocess.run(
+        ["git", "symbolic-ref", "HEAD", "refs/heads/feature/spoof"],
+        cwd=feat,
+        check=True,
+        capture_output=True,
+        env=_git_env(),
+        timeout=30,
+    )
+
+    result = _run(
+        "git commit -m wip",
+        cwd=tmp_path,
+        event_cwd=main_repo,
+        env_extra={"GIT_DIR": str(feat / ".git"), "GIT_WORK_TREE": str(feat)},
+    )
+    assert result.returncode == 0, result.stderr
+    assert (_decision(result) or {}).get("permissionDecision") == "deny"

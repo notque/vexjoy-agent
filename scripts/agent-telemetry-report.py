@@ -442,36 +442,37 @@ def _ingest_codex(con: sqlite3.Connection, codex_dir: Path, cutoff_epoch: float)
         if not _file_unchanged(con, key, st.st_mtime, st.st_size):
             try:
                 src = sqlite3.connect(f"file:{state_db}?mode=ro", uri=True)
-                src.row_factory = sqlite3.Row
-                rows = []
-                for r in src.execute(
-                    "SELECT id, created_at, updated_at, source, model_provider, tokens_used FROM threads WHERE updated_at >= ?",
-                    (int(cutoff_epoch),),
-                ).fetchall():
-                    tok = int(r["tokens_used"] or 0)
-                    src_str = str(r["source"] or "")
-                    is_sub = 1 if "subagent" in src_str else 0
-                    model = f"{r['model_provider'] or 'openai'}:codex"
-                    cost = _estimate_cost("gpt", int(tok * 0.85), int(tok * 0.15), 0, 0, 0)
-                    rows.append(
-                        (
-                            f"codex-thread:{r['id']}",
-                            "codex",
-                            str(r["id"]),
-                            None,
-                            is_sub,
-                            float(r["updated_at"] or r["created_at"] or 0),
-                            model,
-                            "",
-                            tok,
-                            0,
-                            0,
-                            0,
-                            0,
-                            cost,
+                try:
+                    src.row_factory = sqlite3.Row
+                    rows = []
+                    for r in src.execute(
+                        "SELECT id, created_at, updated_at, source, model_provider, tokens_used FROM threads",
+                    ).fetchall():
+                        tok = int(r["tokens_used"] or 0)
+                        src_str = str(r["source"] or "")
+                        is_sub = 1 if "subagent" in src_str else 0
+                        model = f"{r['model_provider'] or 'openai'}:codex"
+                        cost = _estimate_cost("gpt", int(tok * 0.85), int(tok * 0.15), 0, 0, 0)
+                        rows.append(
+                            (
+                                f"codex-thread:{r['id']}",
+                                "codex",
+                                str(r["id"]),
+                                None,
+                                is_sub,
+                                float(r["updated_at"] or r["created_at"] or 0),
+                                model,
+                                "",
+                                tok,
+                                0,
+                                0,
+                                0,
+                                0,
+                                cost,
+                            )
                         )
-                    )
-                src.close()
+                finally:
+                    src.close()
                 if rows:
                     con.executemany(
                         """INSERT OR REPLACE INTO turns(
@@ -513,6 +514,8 @@ def _ingest_antigravity(con: sqlite3.Connection, ag_brain: Path, cutoff_epoch: f
                     try:
                         obj = json.loads(raw)
                     except ValueError:
+                        continue
+                    if not isinstance(obj, dict):
                         continue
                     model = str(obj.get("model") or "")
                     if not model:
@@ -565,19 +568,21 @@ def _read_hook_health(learning_dir: Path, cutoff_iso: str, cutoff_local_iso: str
     if ldb.is_file():
         try:
             src = sqlite3.connect(f"file:{ldb}?mode=ro", uri=True)
-            for hook, payload_s, cnt in src.execute(
-                "SELECT event_type, payload, COUNT(*) FROM governance_events WHERE blocked=1 AND julianday(created_at) >= julianday(?) GROUP BY event_type, payload",
-                (gov_cutoff,),
-            ).fetchall():
-                key = str(hook)
-                try:
-                    pl = json.loads(payload_s) if payload_s else {}
-                    if isinstance(pl, dict) and pl.get("hook"):
-                        key = str(pl["hook"]) + (f":{pl['sub_rule']}" if pl.get("sub_rule") else "")
-                except ValueError:
-                    pass
-                out["governance_blocks"][key] = out["governance_blocks"].get(key, 0) + int(cnt)
-            src.close()
+            try:
+                for hook, payload_s, cnt in src.execute(
+                    "SELECT event_type, payload, COUNT(*) FROM governance_events WHERE blocked=1 AND julianday(created_at) >= julianday(?) GROUP BY event_type, payload",
+                    (gov_cutoff,),
+                ).fetchall():
+                    key = str(hook)
+                    try:
+                        pl = json.loads(payload_s) if payload_s else {}
+                        if isinstance(pl, dict) and pl.get("hook"):
+                            key = str(pl["hook"]) + (f":{pl['sub_rule']}" if pl.get("sub_rule") else "")
+                    except ValueError:
+                        pass
+                    out["governance_blocks"][key] = out["governance_blocks"].get(key, 0) + int(cnt)
+            finally:
+                src.close()
         except sqlite3.Error:
             pass
 
@@ -590,6 +595,8 @@ def _read_hook_health(learning_dir: Path, cutoff_iso: str, cutoff_local_iso: str
                     try:
                         obj = json.loads(raw)
                     except ValueError:
+                        continue
+                    if not isinstance(obj, dict):
                         continue
                     if str(obj.get("ts") or "") >= cutoff_iso:
                         crashes[f"{obj.get('hook', '?')}:{obj.get('type', '?')}"] += 1

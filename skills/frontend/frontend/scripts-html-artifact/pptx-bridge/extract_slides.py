@@ -144,7 +144,6 @@ def _raw_inner(node: dict) -> str:
 
 def detect_layout(section: dict) -> str:
     classes = _classes(section)
-    aria = (section.get("attrs", {}) or {}).get("aria-label", "").lower()
 
     if "slide-title" in classes and "active" in classes:
         return "title"

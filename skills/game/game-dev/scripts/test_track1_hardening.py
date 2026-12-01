@@ -416,8 +416,8 @@ def test_fal_queue_image_run_passes_timeout_to_urlopen(tmp_path: Path) -> None:
             self.headers = {"Content-Type": "application/json"}
             self._buf = io.BytesIO(payload)
 
-        def read(self) -> bytes:
-            return self._buf.read()
+        def read(self, size: int = -1) -> bytes:
+            return self._buf.read(size)
 
         def __enter__(self):
             return self

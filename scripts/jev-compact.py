@@ -262,7 +262,6 @@ def _is_obvious_drop(call: dict) -> bool | None:
     accuracy by removing noise from the judgment set.
     """
     tool = call["tool"]
-    result = call["result"]
     result_len = call["result_chars"]
     inp = call["input"]
     is_err = call.get("is_error", False)

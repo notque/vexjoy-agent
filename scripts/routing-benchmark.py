@@ -438,9 +438,8 @@ def run_benchmark(
             for err in errors:
                 print(f"    -> {err}")
 
-    coverage_errors: list[str] = []
     if show_coverage:
-        coverage_errors = print_coverage_report(all_cases, skills, load_coverage_exclusions())
+        print_coverage_report(all_cases, skills, load_coverage_exclusions())
 
     # Coverage errors are advisory (PHILOSOPHY.md: checks start advisory) — they
     # print but do not fail the run. Only invalid routing targets block.

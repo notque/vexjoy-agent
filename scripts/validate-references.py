@@ -926,7 +926,6 @@ def main() -> None:
         if result.declared or not check_structure:
             results.append(result)
 
-    all_results_for_orphans = results if args.all else []
     orphans: list[Path] = []
     placeholders: list[tuple[str, int, str]] = []
     if args.all and check_structure:

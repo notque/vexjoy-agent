@@ -191,6 +191,60 @@ def test_bypass_env_ALLOWS():
     assert denied is False
 
 
+def test_split_worktree_handles_windows_backslash_paths():
+    with patch.object(mod, "_git_worktree_root", return_value=None):
+        split = mod._split_worktree(r"C:\repo\.claude\worktrees\wt1")
+        assert split == (os.path.normpath("C:/repo"), os.path.normpath("C:/repo/.claude/worktrees/wt1"))
+
+        split_sub = mod._split_worktree(r"C:\repo\.claude\worktrees\wt1\src\nested")
+        assert split_sub == (os.path.normpath("C:/repo"), os.path.normpath("C:/repo/.claude/worktrees/wt1"))
+
+        assert mod._split_worktree(r"C:\repo\src") is None
+
+
+def test_missing_hook_utils_fallback_defines_hook_error_and_still_denies(tmp_path: Path):
+    """When lib/hook_utils.py is absent, fallback defines hook_error and _deny still denies."""
+    isolated = tmp_path / "isolated"
+    isolated.mkdir()
+    hook_copy = isolated / "pretool-worktree-edit-guard.py"
+    shutil.copy(HOOK_PATH, hook_copy)
+
+    # Run in a fresh subprocess with no hooks/lib alongside it so hook_utils cannot import.
+    payload = _event("Edit", cwd=WORKTREE, file_path=f"{MAIN_REPO}/src/foo.ts")
+    env = {k: v for k, v in os.environ.items() if k != mod._BYPASS_ENV}
+    env["HOME"] = str(tmp_path)
+    proc = subprocess.run(
+        [sys.executable, str(hook_copy)],
+        input=payload,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    decision = json.loads(proc.stdout)["hookSpecificOutput"]
+    assert decision["permissionDecision"] == "deny"
+
+    # Also verify hook_error fallback exists and writes to stderr without NameError.
+    check_code = (
+        f"import importlib.util; "
+        f"s = importlib.util.spec_from_file_location('wt_fb', {str(hook_copy)!r}); "
+        f"m = importlib.util.module_from_spec(s); s.loader.exec_module(m); "
+        f"m.hook_error('wt-test', RuntimeError('boom'))"
+    )
+    proc2 = subprocess.run(
+        [sys.executable, "-c", check_code],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=15,
+        check=False,
+    )
+    assert proc2.returncode == 0, proc2.stderr
+    assert "HOOK-ERROR" in proc2.stderr and "boom" in proc2.stderr
+
+
 # ---------------------------------------------------------------------------
 # Regression: symlinked roots (HIGH-1 C1/C2) and nested worktree-id (MEDIUM-1)
 #

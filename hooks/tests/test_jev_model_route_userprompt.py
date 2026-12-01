@@ -45,7 +45,9 @@ def _isolated_env(tmp_path: Path, **extra: str) -> dict[str, str]:
             "TYPESAFE_API_KEY",
             "JEV_TRANSPORT",
             "JEV_MODEL_ROUTE_USERPROMPT_BYPASS",
+            "JEV_ROUTE_INJECTOR_USERPROMPT_BYPASS",
             "VEXJOY_MODEL_ROUTING_MODE",
+            "VEXJOY_MODEL_ROUTING_SYNC",
         }
     }
     env["HOME"] = str(tmp_path / "home")
@@ -216,21 +218,28 @@ class TestObserveAndInjectModes:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         monkeypatch.setenv("VEXJOY_MODEL_ROUTING_MODE", "observe")
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_SYNC", "1")
         monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
         monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
         monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
 
         with (
             patch.object(hook, "read_stdin", return_value=json.dumps({"prompt": "Find auth.py", "session_id": "obs1"})),
-            patch("jev_model_routing.classify_turn", return_value=_ok_classification()),
+            patch("jev_model_routing.classify_turn", return_value=_ok_classification()) as mock_classify,
             pytest.raises(SystemExit) as exc,
         ):
             hook.main()
         assert exc.value.code == 0
+        mock_classify.assert_called_once()
         stdout = capsys.readouterr().out
         assert contract_violations("UserPromptSubmit", stdout) == []
         parsed = json.loads(stdout)
         assert "additionalContext" not in parsed["hookSpecificOutput"]
+        telem = tmp_path / "learning" / "model-routing-signals.jsonl"
+        assert telem.is_file()
+        rows = [json.loads(line) for line in telem.read_text(encoding="utf-8").splitlines() if line.strip()]
+        assert len(rows) == 1
+        assert rows[0]["status"] == "ok"
 
     def test_inject_mode_emits_compact_context_and_threads_previous_turn(
         self,
@@ -335,3 +344,359 @@ class TestObserveAndInjectModes:
         out = capsys.readouterr().out
         assert contract_violations("UserPromptSubmit", out) == []
         assert "additionalContext" not in json.loads(out)["hookSpecificOutput"]
+
+
+class TestWakeupDedupAsyncAndSlashDDedup:
+    """Tests for duplicate-prompt dedup, wakeup filtering, async observe, sync override, and /d dedup."""
+
+    def test_duplicate_prompt_dedup_preserves_state_and_skips_jev(self, tmp_path: Path) -> None:
+        env = _isolated_env(tmp_path, VEXJOY_MODEL_ROUTING_MODE="observe")
+        proc1 = _run_hook({"prompt": "Inspect auth.py", "session_id": "sess-dup"}, env)
+        assert proc1.returncode == 0
+        proc2 = _run_hook({"prompt": "Refactor auth.py", "session_id": "sess-dup"}, env)
+        assert proc2.returncode == 0
+        # Re-delivering the exact same prompt (Antigravity wakeup) must be a no-op.
+        proc3 = _run_hook({"prompt": "Refactor auth.py", "session_id": "sess-dup"}, env)
+        assert proc3.returncode == 0
+        assert contract_violations("UserPromptSubmit", proc3.stdout) == []
+
+        state_file = tmp_path / "state" / "turn-state-sess-dup.json"
+        state = json.loads(state_file.read_text(encoding="utf-8"))
+        assert state["turn_index"] == 2
+        assert state["last_human_message"] == "Refactor auth.py"
+        assert state["previous_human_message"] == "Inspect auth.py"
+        assert state["last_request_hash"] == hook._request_hash("Refactor auth.py")
+
+        telem = tmp_path / "learning" / "model-routing-signals.jsonl"
+        rows = [json.loads(line) for line in telem.read_text(encoding="utf-8").splitlines() if line.strip()]
+        assert len(rows) == 2
+
+    def test_duplicate_prompt_dedup_in_inject_mode_skips_classify(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_MODE", "inject")
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
+        monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
+        monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
+
+        with (
+            patch.object(
+                hook, "read_stdin", return_value=json.dumps({"prompt": "Find login.py", "session_id": "dup-i"})
+            ),
+            patch("jev_model_routing.classify_turn", return_value=_ok_classification()) as mock_classify,
+            pytest.raises(SystemExit),
+        ):
+            hook.main()
+        assert mock_classify.call_count == 1
+        capsys.readouterr()
+
+        # Second identical delivery does not invoke classify_turn again and emits empty output.
+        with (
+            patch.object(
+                hook, "read_stdin", return_value=json.dumps({"prompt": "Find login.py", "session_id": "dup-i"})
+            ),
+            patch("jev_model_routing.classify_turn", return_value=_ok_classification()) as mock_classify2,
+            pytest.raises(SystemExit) as exc2,
+        ):
+            hook.main()
+        assert exc2.value.code == 0
+        mock_classify2.assert_not_called()
+        out2 = capsys.readouterr().out
+        assert contract_violations("UserPromptSubmit", out2) == []
+        assert "additionalContext" not in json.loads(out2)["hookSpecificOutput"]
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"prompt": "[Message] timestamp=2026-12-01T08:42:46Z sender=abc content=done", "session_id": "wk1"},
+            {"prompt": "[Task completed] background worker exited 0", "session_id": "wk1"},
+            {"prompt": "<SYSTEM_MESSAGE>\nHook output\n</SYSTEM_MESSAGE>", "session_id": "wk1"},
+            {"prompt": "Real prompt text", "is_wakeup": True, "session_id": "wk1"},
+            {"prompt": "Real prompt text", "invocationReason": "background_task", "session_id": "wk1"},
+        ],
+    )
+    def test_non_human_wakeup_is_skipped_without_touching_state(
+        self,
+        tmp_path: Path,
+        payload: dict[str, Any],
+    ) -> None:
+        env = _isolated_env(tmp_path, VEXJOY_MODEL_ROUTING_MODE="observe")
+        proc = _run_hook(payload, env)
+        assert proc.returncode == 0
+        assert contract_violations("UserPromptSubmit", proc.stdout) == []
+        assert not (tmp_path / "state" / "turn-state-wk1.json").exists()
+        assert not (tmp_path / "learning" / "model-routing-signals.jsonl").exists()
+
+    def test_async_observe_spawns_bg_worker_and_returns_immediately(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_MODE", "observe")
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
+        monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
+        monkeypatch.delenv("VEXJOY_MODEL_ROUTING_SYNC", raising=False)
+        monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
+
+        captured_popen: dict[str, Any] = {}
+
+        def fake_popen(argv: list[str], **kwargs: Any) -> Any:
+            captured_popen["argv"] = argv
+            captured_popen["kwargs"] = kwargs
+            payload_path = Path(argv[argv.index("--bg-classify") + 1])
+            captured_popen["payload_path"] = payload_path
+            captured_popen["payload_mode"] = stat.S_IMODE(payload_path.stat().st_mode)
+            captured_popen["payload"] = json.loads(payload_path.read_text(encoding="utf-8"))
+            return object()
+
+        with (
+            patch.object(
+                hook, "read_stdin", return_value=json.dumps({"prompt": "Inspect cache.py", "session_id": "bg1"})
+            ),
+            patch.object(hook, "_is_jev_available", return_value=True),
+            patch.object(hook.subprocess, "Popen", side_effect=fake_popen),
+            patch("jev_model_routing.classify_turn") as mock_classify,
+            pytest.raises(SystemExit) as exc,
+        ):
+            hook.main()
+
+        assert exc.value.code == 0
+        mock_classify.assert_not_called()
+        out = capsys.readouterr().out
+        assert contract_violations("UserPromptSubmit", out) == []
+        assert "additionalContext" not in json.loads(out)["hookSpecificOutput"]
+
+        # State was updated synchronously before spawning the background worker.
+        state = json.loads((tmp_path / "state" / "turn-state-bg1.json").read_text(encoding="utf-8"))
+        assert state["turn_index"] == 1
+        assert state["last_human_message"] == "Inspect cache.py"
+        assert state["last_request_hash"] == hook._request_hash("Inspect cache.py")
+        assert state["last_routing"] is None
+
+        # Verify detached Popen invocation and private 0600 payload file.
+        assert "--bg-classify" in captured_popen["argv"]
+        assert captured_popen["kwargs"]["start_new_session"] is True
+        assert captured_popen["kwargs"]["stdin"] is subprocess.DEVNULL
+        assert captured_popen["kwargs"]["stdout"] is subprocess.DEVNULL
+        assert captured_popen["kwargs"]["stderr"] is subprocess.DEVNULL
+        assert captured_popen["payload_mode"] == 0o600
+        assert captured_popen["payload"]["prompt"] == "Inspect cache.py"
+        assert captured_popen["payload"]["turn_index"] == 1
+        assert captured_popen["payload"]["session_id"] == "bg1"
+
+        # Now execute the background worker and verify cleanup, telemetry, and last_routing update.
+        with patch("jev_model_routing.classify_turn", return_value=_ok_classification()) as mock_bg_classify:
+            hook._run_bg_classify(str(captured_popen["payload_path"]))
+
+        mock_bg_classify.assert_called_once()
+        assert not captured_popen["payload_path"].exists()
+        updated_state = json.loads((tmp_path / "state" / "turn-state-bg1.json").read_text(encoding="utf-8"))
+        assert updated_state["last_routing"] == {
+            "task_type": "lookup",
+            "open_endedness_label": "closed_specified",
+            "recommended_policy": "low-risk",
+        }
+        rows = [
+            json.loads(line)
+            for line in (tmp_path / "learning" / "model-routing-signals.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        assert len(rows) == 1
+        assert rows[0]["turn_index"] == 1
+        assert rows[0]["status"] == "ok"
+
+    def test_bg_classify_does_not_clobber_newer_turn_routing(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
+        monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
+        monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
+
+        # Advance state to turn 2 before turn 1's background worker finishes.
+        hook._claim_turn_state("race1", "Turn 1", hook._request_hash("Turn 1"))
+        hook._claim_turn_state("race1", "Turn 2", hook._request_hash("Turn 2"))
+        hook.update_last_routing(
+            "race1",
+            turn_index=2,
+            routing_summary={
+                "task_type": "design",
+                "open_endedness_label": "highly_open_ended",
+                "recommended_policy": "standard",
+            },
+        )
+
+        payload_file = tmp_path / "state" / "bg-stale.json"
+        payload_file.write_text(
+            json.dumps(
+                {
+                    "prompt": "Turn 1",
+                    "previous_message": None,
+                    "previous_routing": None,
+                    "cwd": None,
+                    "provider": "anthropic",
+                    "session_id": "race1",
+                    "turn_index": 1,
+                    "mode": "observe",
+                }
+            ),
+            encoding="utf-8",
+        )
+        with patch("jev_model_routing.classify_turn", return_value=_ok_classification()):
+            hook._run_bg_classify(str(payload_file))
+
+        assert not payload_file.exists()
+        state = json.loads((tmp_path / "state" / "turn-state-race1.json").read_text(encoding="utf-8"))
+        assert state["turn_index"] == 2
+        assert state["last_routing"]["task_type"] == "design"
+
+    def test_bg_classify_cli_subprocess_deletes_temp_file(self, tmp_path: Path) -> None:
+        env = _isolated_env(tmp_path, VEXJOY_MODEL_ROUTING_MODE="observe")
+        state_dir = tmp_path / "state"
+        state_dir.mkdir(parents=True, exist_ok=True)
+        payload_file = state_dir / "bg-cli.json"
+        payload_file.write_text(
+            json.dumps(
+                {
+                    "prompt": "Check logging.py",
+                    "previous_message": None,
+                    "previous_routing": None,
+                    "cwd": str(tmp_path),
+                    "provider": "anthropic",
+                    "session_id": "bg-cli",
+                    "turn_index": 1,
+                    "mode": "observe",
+                }
+            ),
+            encoding="utf-8",
+        )
+        proc = subprocess.run(
+            [sys.executable, str(HOOK_PATH), "--bg-classify", str(payload_file)],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+            env=env,
+        )
+        assert proc.returncode == 0
+        assert proc.stdout == ""
+        assert not payload_file.exists()
+        telem = tmp_path / "learning" / "model-routing-signals.jsonl"
+        assert telem.is_file()
+
+    def test_observe_does_not_spawn_bg_worker_when_jev_unavailable(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_MODE", "observe")
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
+        monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
+        monkeypatch.delenv("VEXJOY_MODEL_ROUTING_SYNC", raising=False)
+        monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
+
+        with (
+            patch.object(
+                hook, "read_stdin", return_value=json.dumps({"prompt": "Inspect app.py", "session_id": "no-bg"})
+            ),
+            patch.object(hook, "_is_jev_available", return_value=False),
+            patch.object(hook.subprocess, "Popen") as mock_popen,
+            patch("jev_model_routing.classify_turn", return_value={"status": "unavailable", "available": False}),
+            pytest.raises(SystemExit) as exc,
+        ):
+            hook.main()
+        assert exc.value.code == 0
+        mock_popen.assert_not_called()
+
+    def test_slash_d_dedup_updates_state_without_calling_jev_in_observe_mode(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_MODE", "observe")
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
+        monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
+        monkeypatch.delenv("JEV_ROUTE_INJECTOR_USERPROMPT_BYPASS", raising=False)
+        monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
+        monkeypatch.delenv("VEXJOY_MODEL_ROUTING_SYNC", raising=False)
+
+        # Seed turn 1
+        hook._claim_turn_state("d-sess", "Investigate auth.py", hook._request_hash("Investigate auth.py"))
+
+        with (
+            patch.object(
+                hook, "read_stdin", return_value=json.dumps({"prompt": "/d fix login race", "session_id": "d-sess"})
+            ),
+            patch.object(hook, "_is_jev_available", return_value=True),
+            patch.object(hook.subprocess, "Popen") as mock_popen,
+            patch("jev_model_routing.classify_turn") as mock_classify,
+            pytest.raises(SystemExit) as exc,
+        ):
+            hook.main()
+
+        assert exc.value.code == 0
+        mock_popen.assert_not_called()
+        mock_classify.assert_not_called()
+        out = capsys.readouterr().out
+        assert contract_violations("UserPromptSubmit", out) == []
+        assert "additionalContext" not in json.loads(out)["hookSpecificOutput"]
+
+        state = json.loads((tmp_path / "state" / "turn-state-d-sess.json").read_text(encoding="utf-8"))
+        assert state["turn_index"] == 2
+        assert state["last_human_message"] == "/d fix login race"
+        assert state["previous_human_message"] == "Investigate auth.py"
+        assert state["last_request_hash"] == hook._request_hash("/d fix login race")
+
+    def test_slash_d_not_deduped_when_injector_bypassed(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_MODE", "observe")
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_SYNC", "1")
+        monkeypatch.setenv("JEV_ROUTE_INJECTOR_USERPROMPT_BYPASS", "1")
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
+        monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
+        monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
+
+        with (
+            patch.object(
+                hook, "read_stdin", return_value=json.dumps({"prompt": "/d fix login race", "session_id": "d-byp"})
+            ),
+            patch("jev_model_routing.classify_turn", return_value=_ok_classification()) as mock_classify,
+            pytest.raises(SystemExit) as exc,
+        ):
+            hook.main()
+        assert exc.value.code == 0
+        mock_classify.assert_called_once()
+
+    def test_slash_d_not_deduped_in_inject_mode(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_MODE", "inject")
+        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
+        monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
+        monkeypatch.delenv("JEV_ROUTE_INJECTOR_USERPROMPT_BYPASS", raising=False)
+        monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
+
+        with (
+            patch.object(
+                hook, "read_stdin", return_value=json.dumps({"prompt": "/d find auth.py", "session_id": "d-inj"})
+            ),
+            patch("jev_model_routing.classify_turn", return_value=_ok_classification()) as mock_classify,
+            pytest.raises(SystemExit) as exc,
+        ):
+            hook.main()
+        assert exc.value.code == 0
+        mock_classify.assert_called_once()
+        out = capsys.readouterr().out
+        assert "[jev-model-routing]" in json.loads(out)["hookSpecificOutput"]["additionalContext"]

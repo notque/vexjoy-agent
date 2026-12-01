@@ -127,14 +127,14 @@ and follow the matching section.
 Phases: **INTENT -> DRAFT -> TEST -> REGISTER**
 
 1. **Capture intent.** What should the skill do? When should it trigger? What output? Are outputs objectively verifiable (code, data) or subjective (writing, design)?
-2. **Duplicate check.** Run `grep -i "<domain>" skills/*/SKILL.md` to check existing coverage. If an umbrella skill covers the domain, add a reference file instead.
+2. **Duplicate check.** Run `grep -i "<domain>" skills/*/*/SKILL.md` to check existing coverage. If an umbrella skill covers the domain, add a reference file instead.
 3. **Write SKILL.md.** Follow `references/skill-creator/skill-template.md` for frontmatter structure. Apply Dense-Complete Writing standard. Frontmatter must include: name, description, routing (triggers, not_for, category, pairs_with), allowed-tools.
 4. **Test.** Try 3 should-trigger, 2 should-not-trigger, and 2 near-miss prompts with the skill loaded. Revise the SKILL.md until routing and output are right.
 5. **Register.** Run `python3 scripts/generate-skill-index.py` to update routing.
 
 Load `references/skill-creator.md` for the full workflow. Deep references in `references/skill-creator/` cover progressive disclosure, artifact schemas, complexity tiers, error catalog, enrichment workflow, and more.
 
-Scripts: `scripts/skill-creator/`
+Scripts: `skills/meta/toolkit/scripts/skill-creator/`
 
 ---
 
@@ -210,7 +210,7 @@ DAG-based multi-skill orchestration with dependency resolution.
 
 Load `references/skill-composer.md` for the full methodology. See `references/skill-composer/examples.md` for worked examples.
 
-Scripts: `scripts/skill-composer/`
+Scripts: `skills/meta/toolkit/scripts/skill-composer/`
 
 ---
 
@@ -287,9 +287,9 @@ Load when the task needs detailed schemas, templates, or methodology.
 
 | Mode | Scripts | Agents |
 |------|---------|--------|
-| Skill Creator | `scripts/skill-creator/` | `agents/skill-creator/` |
-| Skill Composer | `scripts/skill-composer/` | -- |
+| Skill Creator | `skills/meta/toolkit/scripts/skill-creator/` | `skills/meta/toolkit/agents/skill-creator/` |
+| Skill Composer | `skills/meta/toolkit/scripts/skill-composer/` | -- |
 | Weak-Model Uplift | `scripts/weak_model_run.py` (repo root) | -- |
-| Routing Tables | `scripts/routing-table-updater/` | -- |
-| Agent Comparison | `scripts/agent-comparison/` | -- |
+| Routing Tables | `skills/meta/toolkit/scripts/routing-table-updater/` | -- |
+| Agent Comparison | `skills/meta/toolkit/scripts/agent-comparison/` | -- |
 | Prompt Engineering | `scripts/prompt_presets.py` (repo root) | -- |

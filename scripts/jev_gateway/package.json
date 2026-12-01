@@ -2,6 +2,9 @@
   "name": "vexjoy-jev-gateway",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
     "@ai-sdk/gateway": "4.0.87",
     "ai": "7.0.107"

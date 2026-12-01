@@ -171,14 +171,17 @@ def _next_task_id(tasks: list) -> str:
 
 
 def _prune(registry: dict) -> None:
-    """Cap at MAX_TASKS. Remove oldest completed first."""
+    """Cap at MAX_TASKS. Remove oldest completed first, then oldest incomplete."""
     tasks = registry["tasks"]
     if len(tasks) <= MAX_TASKS:
         return
     completed = [t for t in tasks if t.get("status") == "completed"]
     incomplete = [t for t in tasks if t.get("status") != "completed"]
+    if len(incomplete) > MAX_TASKS:
+        incomplete = incomplete[-MAX_TASKS:]
     keep_completed = max(0, MAX_TASKS - len(incomplete))
-    registry["tasks"] = incomplete + completed[-keep_completed:]
+    kept_completed = completed[-keep_completed:] if keep_completed > 0 else []
+    registry["tasks"] = incomplete + kept_completed
 
 
 def _time_ago(iso_str: str) -> str:
@@ -255,6 +258,28 @@ def handle_post_tool_use(event: dict) -> None:
     summary = (description or prompt)[:120].replace("\n", " ").strip()
     session_id = event.get("session_id") or ""
 
+    now = datetime.now(tz=timezone.utc).isoformat()
+    is_antigravity = os.environ.get("VEXJOY_HOOK_RUNTIME", "").strip().lower() == "antigravity"
+    has_error = False
+    try:
+        from hook_utils import get_tool_result, is_tool_error
+
+        has_error = is_tool_error(get_tool_result(event))
+    except Exception:
+        pass
+
+    if has_error:
+        status = "failed"
+        completed_at: str | None = now
+    elif is_antigravity:
+        # Antigravity has no SubagentStop event; leaving dispatches in "dispatched"
+        # strands them forever in SessionStart injection.
+        status = "completed"
+        completed_at = now
+    else:
+        status = "dispatched"
+        completed_at = None
+
     with _registry_lock():
         registry = _load_registry()
         task = {
@@ -263,9 +288,9 @@ def handle_post_tool_use(event: dict) -> None:
             "skill": skill,
             "complexity": complexity,
             "summary": summary,
-            "dispatched_at": datetime.now(tz=timezone.utc).isoformat(),
-            "completed_at": None,
-            "status": "dispatched",
+            "dispatched_at": now,
+            "completed_at": completed_at,
+            "status": status,
             "session_id": session_id,
         }
         registry["tasks"].append(task)

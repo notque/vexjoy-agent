@@ -325,12 +325,13 @@ def execute_target(
                 trashed = trash.move(dest, home, "whole-dir symlink replaced by real dir")
                 mkdirs(dest, guard)
             except OSError as exc:
+                err = exc
                 if trashed is not None and not os.path.lexists(dest):
                     try:
                         trash.put_back(trashed, dest)
                     except OSError as put_exc:
-                        exc = put_exc
-                failed.append(_failure(a, exc))
+                        err = put_exc
+                failed.append(_failure(a, err))
                 failed_containers.append(a.dest)
     for a in tp.actions:
         if a.dest in skip or any(is_inside(a.dest, c) for c in failed_containers):

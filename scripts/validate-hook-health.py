@@ -15,7 +15,8 @@ Checks (ADR hook-health-gate):
       always on under --ci).
   (d) Schema: settings.json parses; event names ∈ known set; matcher is a string;
       each command matches the canonical launcher form (see CANONICAL_CMD).
-  (e) Mirror sanity: every file named in codex-hooks-allowlist.txt exists
+  (e) Mirror sanity: every file named in codex-hooks-allowlist.txt,
+      agy-hooks-allowlist.txt, or reasonix-hooks-allowlist.txt exists
       AND is registered in .claude/settings.json (no phantom mirror entries).
       Mirrors are intentional subsets — full coverage is NOT required.
 
@@ -49,6 +50,7 @@ HOOKS_DIR = REPO_ROOT / "hooks"
 ALLOWLIST_PATH = REPO_ROOT / "scripts" / "hook-health-allowlist.txt"
 CODEX_MIRROR = REPO_ROOT / "scripts" / "codex-hooks-allowlist.txt"
 AGY_MIRROR = REPO_ROOT / "scripts" / "agy-hooks-allowlist.txt"
+REASONIX_MIRROR = REPO_ROOT / "scripts" / "reasonix-hooks-allowlist.txt"
 # Runtime-specific hooks that run only under Antigravity CLI (excluded from Claude settings.json).
 AGY_ONLY_HOOKS = frozenset({"gemini-turn-gate-userprompt.py", "pretool-routing-gate.py"})
 
@@ -628,7 +630,7 @@ def check_schema(settings: dict) -> list[str]:
 def check_mirror(settings: dict) -> list[str]:
     registered = registered_basenames(settings)
     msgs = []
-    for path in (CODEX_MIRROR, AGY_MIRROR):
+    for path in (CODEX_MIRROR, AGY_MIRROR, REASONIX_MIRROR):
         for event, fname in parse_mirror(path):
             if not (HOOKS_DIR / fname).exists():
                 msgs.append(f"MIRROR: {path.name} names hooks/{fname} but no repo file exists (phantom).")
@@ -1063,13 +1065,14 @@ def run_all(
 
 def configure_repo_root(root: Path) -> None:
     """Re-point module-level paths at *root* (used by --repo-root and tests)."""
-    global REPO_ROOT, SETTINGS_PATH, HOOKS_DIR, ALLOWLIST_PATH, CODEX_MIRROR, AGY_MIRROR
+    global REPO_ROOT, SETTINGS_PATH, HOOKS_DIR, ALLOWLIST_PATH, CODEX_MIRROR, AGY_MIRROR, REASONIX_MIRROR
     REPO_ROOT = root.resolve()
     SETTINGS_PATH = REPO_ROOT / ".claude" / "settings.json"
     HOOKS_DIR = REPO_ROOT / "hooks"
     ALLOWLIST_PATH = REPO_ROOT / "scripts" / "hook-health-allowlist.txt"
     CODEX_MIRROR = REPO_ROOT / "scripts" / "codex-hooks-allowlist.txt"
     AGY_MIRROR = REPO_ROOT / "scripts" / "agy-hooks-allowlist.txt"
+    REASONIX_MIRROR = REPO_ROOT / "scripts" / "reasonix-hooks-allowlist.txt"
 
 
 def main() -> int:

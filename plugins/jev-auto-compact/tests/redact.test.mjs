@@ -219,3 +219,13 @@ test('walkRedact uses null-prototype object and safely handles __proto__ keys', 
   assert.ok(!r.text.includes(val.slice(0, -4)), `value leaked: ${r.text}`);
   assert.ok(r.text.includes('__proto__'));
 });
+
+test('ReDoS regression: 12KB dotted string containing secret runs in under 500ms', () => {
+  const adversarial = 'a.'.repeat(3000) + 'secret' + '.a'.repeat(3000);
+  const start = performance.now();
+  const r = redactText(adversarial);
+  const elapsedMs = performance.now() - start;
+  assert.ok(elapsedMs < 500, `redactText took ${elapsedMs.toFixed(1)}ms on 12KB dotted string`);
+  assert.equal(r.count, 0);
+  assert.equal(r.text, adversarial);
+});

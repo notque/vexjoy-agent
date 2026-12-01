@@ -32,6 +32,45 @@ LAST4_MIN_LEN = 12
 # Key names that mark the following value as sensitive (KEY=VALUE / "key": "value").
 _SENSITIVE_KEY = r"(?:secret|token|passw|api[_-]?key|private|credential|auth)"
 _VALUE_CHARS = r"[A-Za-z0-9._~+/=\-]"
+# Bounded to prevent quadratic backtracking on long dotted or dashed tokens.
+_KEY_CHARS = r"[A-Za-z0-9_.-]{0,64}"
+
+_SENSITIVE_DICT_KEY_RE = re.compile(
+    r"^" + _KEY_CHARS + _SENSITIVE_KEY + _KEY_CHARS + r"$",
+    re.IGNORECASE,
+)
+
+# Metric/config keys whose names contain a sensitive stem (token/auth/key) but
+# never carry credential values.
+_NON_SECRET_KEYS = frozenset(
+    {
+        "max_tokens",
+        "input_tokens",
+        "output_tokens",
+        "token_count",
+        "tokens_used",
+        "cache_read_tokens",
+        "cache_5m_tokens",
+        "cache_1h_tokens",
+        "token_remaining",
+        "total_tokens",
+        "tokens_per_request",
+        "tokens_per_run",
+        "avg_tokens_per_call",
+        "max_request_tokens",
+        "auth_mode",
+        "auth_type",
+        "token_type",
+        "has_token",
+        "is_authenticated",
+        "key_name",
+        "route_key",
+        "turn_key",
+        "key",
+        "author",
+        "authors",
+    }
+)
 
 # (type, compiled regex, group index holding the secret value)
 # Order matters: whole-block and header patterns first, then vendor formats,
@@ -48,7 +87,18 @@ _PATTERNS: list[tuple[str, re.Pattern[str], int]] = [
     ("bearer", re.compile(r"(?i)\bBearer\s+(" + _VALUE_CHARS + r"{8,})"), 1),
     (
         "authorization",
-        re.compile(r"(?i)\bAuthorization\s*[:=]\s*[\"']?(?:Basic\s+)?(" + _VALUE_CHARS + r"{8,})"),
+        re.compile(
+            r"(?i)\bAuthorization\s*[:=]\s*[\"']?Digest\s+("
+            r"[A-Za-z0-9_.-]+=(?:\"[^\"\r\n]*\"|" + _VALUE_CHARS + r"+)"
+            r"(?:,\s*[A-Za-z0-9_.-]+=(?:\"[^\"\r\n]*\"|" + _VALUE_CHARS + r"+))*)"
+        ),
+        1,
+    ),
+    (
+        "authorization",
+        re.compile(
+            r"(?i)\bAuthorization\s*[:=]\s*[\"']?(?:(?:Basic|Token|ApiKey|Digest)\s+)?(" + _VALUE_CHARS + r"{8,})"
+        ),
         1,
     ),
     (
@@ -69,15 +119,17 @@ _PATTERNS: list[tuple[str, re.Pattern[str], int]] = [
     ("openai", re.compile(r"\b(sk-[A-Za-z0-9_-]{20,})\b"), 1),
     (
         "url-cred",
-        re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]+:([^\s/@]+)@"),
+        re.compile(r"\b[A-Za-z][A-Za-z0-9+.-]{0,31}://[^\s/:@]+:([^\s/@]+)@"),
         1,
     ),
     (
         "kv",
         re.compile(
-            r"(?i)[\"']?\b(?:[A-Za-z0-9_.-]*"
+            r"(?i)[\"']?\b(?:"
+            + _KEY_CHARS
             + _SENSITIVE_KEY
-            + r"[A-Za-z0-9_.-]*)[\"']?\s*[:=]\s*[\"']?("
+            + _KEY_CHARS
+            + r")[\"']?\s*[:=]\s*[\"']?("
             + _VALUE_CHARS
             + r"{8,})"
         ),
@@ -86,9 +138,7 @@ _PATTERNS: list[tuple[str, re.Pattern[str], int]] = [
     (
         "entropy",
         re.compile(
-            r"(?i)\b[A-Za-z0-9_.-]*"
-            + _SENSITIVE_KEY
-            + r"[A-Za-z0-9_.-]*\W{1,6}((?:[A-Za-z0-9+/=_-]{32,}|[0-9a-f]{32,}))"
+            r"(?i)\b" + _KEY_CHARS + _SENSITIVE_KEY + _KEY_CHARS + r"\W{1,6}((?:[A-Za-z0-9+/=_-]{32,}|[0-9a-f]{32,}))"
         ),
         1,
     ),
@@ -134,6 +184,14 @@ def redact_text(text: str) -> tuple[str, list[str]]:
     return text, found
 
 
+def _is_sensitive_dict_key(key: str) -> bool:
+    """Return True when ``key`` names a secret field and is not a metric/config key."""
+    norm = key.strip().lower()
+    if not norm or norm in _NON_SECRET_KEYS:
+        return False
+    return bool(_SENSITIVE_DICT_KEY_RE.fullmatch(norm))
+
+
 def _walk(node: Any, counter: list[int]) -> Any:
     if isinstance(node, str):
         out, types = redact_text(node)
@@ -146,7 +204,22 @@ def _walk(node: Any, counter: list[int]) -> Any:
             new_key = _walk(key, counter) if isinstance(key, str) else key
             while new_key in walked:  # two keys redacted to one placeholder must not merge
                 new_key = f"{new_key}#"
-            walked[new_key] = _walk(value, counter)
+            if (
+                isinstance(key, str)
+                and isinstance(value, str)
+                and _is_sensitive_dict_key(key)
+                and len(value.strip()) >= 8
+                and not value.lstrip().startswith("<redacted:")
+            ):
+                redacted_val, types = redact_text(value)
+                if types and redacted_val.lstrip().startswith("<redacted:"):
+                    counter[0] += len(types)
+                    walked[new_key] = redacted_val
+                else:
+                    counter[0] += 1
+                    walked[new_key] = _placeholder("kv", value)
+            else:
+                walked[new_key] = _walk(value, counter)
         return walked
     if isinstance(node, (list, tuple)):
         walked_seq = [_walk(v, counter) for v in node]

@@ -547,6 +547,7 @@ class TestCLI:
         ):
             rc = adc.main()
 
+        assert rc == 1
         mock_diff.assert_called_once_with("main")
         data = json.loads(buf.getvalue())
         # At least the first point should be covered

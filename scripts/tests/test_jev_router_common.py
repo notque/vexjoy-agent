@@ -344,7 +344,6 @@ class TestCircuitBreaker:
 
     def test_ttl_expiry_reprobes(self) -> None:
         """After the breaker TTL expires, the next call makes a network request."""
-        call_results = []
         call_count = {"n": 0}
 
         def fake_urlopen(request, timeout=None):
@@ -748,7 +747,7 @@ class TestRetry:
             return item
 
         monkeypatch.setattr(common, "_open_url", fake)
-        common.call_jev(self._payload("retry-after"), "k", 5)
+        common.call_jev(self._payload("retry-after"), "k", 20)
         # Filter out daemon-thread sleeps (cleanup thread sleeps 10s)
         retry_sleeps = [s for s in sleeps if s < 10]
         assert retry_sleeps == [3.0, common._RETRY_MAX_SLEEP_S]
@@ -1050,3 +1049,96 @@ class TestCallJevReleasesAndValidates:
         assert common._check_breaker() == 402
         assert list(tmp_path.glob("*.tmp")) == []
         common._clear_breaker()
+
+
+class TestValidationHardening:
+    @pytest.mark.parametrize(
+        "answers",
+        [
+            {"q": {"score": float("nan")}},
+            {"q": {"score": float("inf")}},
+            {"q": {"score": float("-inf")}},
+            {"q": {"noul": float("inf")}},
+            {"q": {"noul": float("-inf")}},
+            {"q": {"noul": 0.5, "confidence": float("nan")}},
+            {"q": {"noul": 0.5, "confidence": float("inf")}},
+            {"q": {"choice": "a", "probabilities": {"a": True, "b": False}}},
+            {"q": {"choice": "a", "probabilities": {"a": float("nan"), "b": 1.0}}},
+            {"q": {"choice": "a", "probabilities": {"a": float("inf"), "b": 0.0}}},
+        ],
+    )
+    def test_rejects_non_finite_and_bool_probabilities(self, answers: dict) -> None:
+        is_valid, errors = common.validate_jev_response({"answers": answers})
+        assert is_valid is False
+        assert errors
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+    def test_score_helpers_return_none_on_non_finite(self, bad: float) -> None:
+        assert common._score_mean({"score": bad}) is None
+        assert common.score_level({"score": bad}, 5) is None
+        assert common.score_normalized({"score": bad}, 5) is None
+
+
+class TestRetryDeadline:
+    def _payload(self, tag: str) -> dict:
+        return {"model": "m", "state": {"t": tag}, "questions": {"q": {"type": "noul", "instructions": "x"}}}
+
+    def test_enforces_overall_deadline_across_retries(self, monkeypatch) -> None:
+        """Each attempt gets remaining deadline; a retry whose sleep would pass deadline raises immediately."""
+        monkeypatch.setenv("JEV_CACHE_TTL_S", "0")
+        monkeypatch.setenv("JEV_RETRY_MAX", "3")
+        monkeypatch.setattr(common, "_jitter", lambda: 1.0)
+
+        now = {"t": 100.0}
+        sleeps: list[float] = []
+        timeouts: list[float] = []
+        logged: list[dict] = []
+
+        def fake_sleep(seconds: float) -> None:
+            sleeps.append(seconds)
+            now["t"] += seconds
+
+        def fake_open(_req, timeout=None):
+            timeouts.append(timeout)
+            now["t"] += 0.3  # simulate 300ms network round-trip before 429
+            raise _http_error(429)
+
+        monkeypatch.setattr(common.time, "monotonic", lambda: now["t"])
+        monkeypatch.setattr(common.time, "sleep", fake_sleep)
+        monkeypatch.setattr(common, "_open_url", fake_open)
+        monkeypatch.setattr(common, "_count_call", lambda **kw: logged.append(kw))
+
+        # Overall timeout = 1.5s (deadline = 101.5):
+        # Attempt 0: starts at 100.0 (remaining=1.5), ends at 100.3, delay=0.5 -> 100.8 < 101.5 -> sleeps 0.5 -> t=100.8
+        # Attempt 1: starts at 100.8 (remaining=0.7), ends at 101.1, delay=1.0 -> 102.1 >= 101.5 -> raises immediately!
+        with pytest.raises(RuntimeError, match="HTTP 429"):
+            common.call_jev(self._payload("deadline-enforced"), "k", timeout=1.5)
+
+        assert len(timeouts) == 2
+        assert timeouts[0] == pytest.approx(1.5)
+        assert timeouts[1] == pytest.approx(0.7)
+        assert sleeps == [0.5]
+        assert [row["error"] for row in logged] == ["HTTP 429 (retrying)", "HTTP 429"]
+
+    def test_retry_after_past_deadline_raises_without_sleeping(self, monkeypatch) -> None:
+        monkeypatch.setenv("JEV_CACHE_TTL_S", "0")
+        monkeypatch.setenv("JEV_RETRY_MAX", "2")
+        monkeypatch.setattr(common, "_jitter", lambda: 1.0)
+
+        now = {"t": 50.0}
+        sleeps: list[float] = []
+        calls = {"n": 0}
+
+        def fake_open(_req, timeout=None):
+            calls["n"] += 1
+            raise _http_error(429, headers={"Retry-After": "6"})
+
+        monkeypatch.setattr(common.time, "monotonic", lambda: now["t"])
+        monkeypatch.setattr(common.time, "sleep", sleeps.append)
+        monkeypatch.setattr(common, "_open_url", fake_open)
+
+        with pytest.raises(RuntimeError, match="HTTP 429"):
+            common.call_jev(self._payload("retry-after-deadline"), "k", timeout=5.0)
+
+        assert calls["n"] == 1
+        assert sleeps == []

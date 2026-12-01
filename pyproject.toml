@@ -26,12 +26,12 @@ quality = [
     "ruff==0.15.12",
 ]
 dev = [
-    # The version CI lints and formats with (.github/workflows/test.yml).
+    # Versions match CI (.github/workflows/test.yml).
     "ruff==0.15.12",
-    "mypy>=1.13.0",
-    "pytest>=8.0.0",
-    "pytest-xdist>=3.5",
-    "numpy",
+    "mypy==2.0.0",
+    "pytest==9.0.3",
+    "pytest-xdist==3.8.0",
+    "numpy==2.2.6",
 ]
 # Local-only mutation testing (scripts/cosmic-ray-jev-*.toml). Not a CI
 # dependency: see skills/process/testing/SKILL.md, "Mutation testing".
@@ -115,8 +115,6 @@ ignore = [
     "ARG001",
     # Collapsible if statements (readability preference)
     "SIM102",
-    # Unused variables (acceptable in hooks/scripts/skills)
-    "F841",
     # Ambiguous variable names (e, l, etc. are fine in context)
     "E741",
     # Ternary instead of if/else (readability preference)

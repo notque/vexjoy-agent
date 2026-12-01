@@ -277,13 +277,25 @@ uninstall_git_hooks() {
     done
 }
 
-# pip_requirements PYTHON: install requirements.txt into PYTHON; --break-system-packages when pip knows
+# pip_requirements PYTHON: install requirements.lock into PYTHON (falling back to requirements.txt
+# on lock failure, e.g. a newer Python lacking wheels); uses --break-system-packages when pip knows
 # it, then --user as a fallback. Prints the manual command on failure.
 pip_requirements() {
-    local -a pip=("$1" -m pip) args=(install -r "${SCRIPT_DIR}/requirements.txt" --quiet)
+    local -a pip=("$1" -m pip) extra=()
     if "${pip[@]}" install --help 2>/dev/null | grep -q -- "--break-system-packages"; then
-        args+=(--break-system-packages)
+        extra+=(--break-system-packages)
     fi
+    local lock="${SCRIPT_DIR}/requirements.lock"
+    local req="${SCRIPT_DIR}/requirements.txt"
+    if [ -f "$lock" ]; then
+        local -a lock_args=(install -r "$lock" --quiet ${extra[@]+"${extra[@]}"})
+        if "${pip[@]}" "${lock_args[@]}" 2>/dev/null || "${pip[@]}" "${lock_args[@]}" --user 2>/dev/null; then
+            echo -e "${GREEN}  ✓ Python dependencies installed from requirements.lock for $1${NC}"
+            return 0
+        fi
+        echo -e "${YELLOW}  Note: requirements.lock install failed for $1; falling back to requirements.txt${NC}"
+    fi
+    local -a args=(install -r "$req" --quiet ${extra[@]+"${extra[@]}"})
     if "${pip[@]}" "${args[@]}" 2>/dev/null || "${pip[@]}" "${args[@]}" --user 2>/dev/null; then
         echo -e "${GREEN}  ✓ Python dependencies installed for $1${NC}"
     else
@@ -309,6 +321,13 @@ install_deps() {
     # Vercel Jev gateway: the repo plus every real (copied) scripts dir. A sync that replaces a
     # copy moves its node_modules into the new one (docs/installer-layout.md, npm dependencies).
     command -v npm &> /dev/null || { echo -e "${YELLOW}  ⚠ npm unavailable; /d falls back to /do${NC}"; return 0; }
+    if command -v node &> /dev/null; then
+        local node_major
+        node_major=$(node -p "process.versions.node.split('.')[0]" 2>/dev/null || true)
+        if [[ "$node_major" =~ ^[0-9]+$ ]] && [ "$node_major" -lt 22 ]; then
+            echo -e "${YELLOW}  ⚠ Node ${node_major} detected; @ai-sdk/gateway requires Node >= 22 (jev_gateway may fail)${NC}"
+        fi
+    fi
     local dir real seen=" "
     for dir in "${SCRIPT_DIR}/scripts" "${CLAUDE_DIR}/scripts" "${HOME}/.codex/scripts" "${HOME}/.factory/scripts" \
         "${HOME}/.hermes/scripts" "${HOME}/.reasonix/scripts" "${HOME}/.gemini/scripts"; do
