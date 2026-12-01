@@ -41,6 +41,7 @@ Concrete benefit vs concrete cost. Is the exchange favorable?
 | "It's just one more field" | Count cumulative surface area |
 | "Internal changes are invisible" | Check the failure path |
 | "The benefit is obvious" | State benefit explicitly from user's POV |
+| "It is accurate and works, so it is done" | Check [Make the Movie, Not the Documentary](../../../../shared-patterns/make-the-movie.md) to flag lifeless documentary output on interactive surfaces |
 
 ## Output Template
 

@@ -15,6 +15,10 @@ Read requests in context. `/do` finds the right capability, so users never need 
 
 Carry the goal, constraints, authorization, and prior decisions through to delivery. Ask only when the answer changes correctness, scope, or authority. A plan or intermediate artifact is not completion.
 
+## Make the movie, not the documentary
+
+For games, simulations, 3D scenes, and interactive UI, accuracy is the floor, not the finish line. Keep simulation and domain truth intact without arcade shortcuts, then layer the subtle human micro-details, secondary reactions, and broadcast-grade presentation that make key moments feel alive while routine flow stays fast. Full standards and review checklist: [Make the Movie, Not the Documentary](../skills/shared-patterns/make-the-movie.md).
+
 ## Pick the simplest reliable method
 
 | Work | Method |

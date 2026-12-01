@@ -138,6 +138,7 @@ noise.
 | Asymmetry: export without import, create without bulk create, CRUD minus one | Both sides |
 | Cheap next step: a capability the architecture nearly has (a plugin point one interface away) | The existing seam |
 | Manual work around the project that it could absorb | The doc, example, or issue showing the manual step |
+| Documentary-grade interactive craft (accurate mechanics or UI lacking human micro-details, secondary reactions, or presentation life; see `skills/shared-patterns/make-the-movie.md`) | The flat flow, screen, or sim event and the 3-5 missing before/during/after micro-details |
 
 Never suggest what a decision document already rejected; note the conflict
 instead. In direction findings, Impact means user value (who wants it, why

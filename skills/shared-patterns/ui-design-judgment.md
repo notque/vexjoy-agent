@@ -72,6 +72,7 @@ Good UI comes from three things, in order: the right content, a clear hierarchy,
 - Motion explains a change: where something came from, what changed, what is loading. Use brisk transitions (`140-240 ms`, `cubic-bezier(0.22, 1, 0.36, 1)`) on explicit properties (`transform`, `opacity`, `clip-path`). Never write `transition: all`, Tailwind `transition-all`, or `ease-in` on UI transitions. Respect `prefers-reduced-motion`.
 - Content must be visible with no JavaScript and no animation. Never ship CSS that starts sections at `opacity: 0` and waits for a scroll observer to reveal them: if the script fails, the observer doesn't fire, or the page is printed or screenshotted, the section is blank. Animate only with a class that JavaScript adds, and only inside `@media (prefers-reduced-motion: no-preference)`.
 - Gradients, glass, glow, grain, and 3D are seasoning. Use one, on purpose, where it supports the brand, and never where it lowers text contrast.
+- For interactive experiences, games, simulations, and key UI reveals, pair these structural defaults with [Make the Movie, Not the Documentary](./make-the-movie.md) so micro-details, transitions, and sensory craft turn working screens into living experiences.
 
 ## 8. Copy is design
 
