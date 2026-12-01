@@ -32,7 +32,7 @@ from hook_utils import append_hook_debug_log, ensure_owner_only_file
 
 _DEFAULT_DB_DIR = Path.home() / ".claude" / "learning"
 
-_CURRENT_SCHEMA_VERSION = 17
+_CURRENT_SCHEMA_VERSION = 18
 
 CATEGORY_DEFAULTS = {
     "error": 0.55,
@@ -365,6 +365,16 @@ def _run_migrations(conn: sqlite3.Connection) -> None:
             "VALUES (17, 'reconcile intent alignment columns and enable init_db fast path')"
         )
 
+    if current < 18:
+        # v17 -> v18: Jev model-routing signals and eval outcomes telemetry.
+        conn.executescript(_JEV_MODEL_ROUTING_SIGNALS_DDL)
+        conn.executescript(_JEV_EVAL_OUTCOMES_DDL)
+        conn.execute("PRAGMA user_version = 18")
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations (version, description) "
+            "VALUES (18, 'add jev_model_routing_signals and jev_eval_outcomes tables')"
+        )
+
     conn.commit()
 
 
@@ -643,6 +653,68 @@ CREATE INDEX IF NOT EXISTS idx_jev_intent_alignment_ts ON jev_intent_alignments(
 CREATE INDEX IF NOT EXISTS idx_jev_intent_alignment_model ON jev_intent_alignments(model, transport);
 """
 
+_JEV_MODEL_ROUTING_SIGNALS_DDL = """
+CREATE TABLE IF NOT EXISTS jev_model_routing_signals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    session_id TEXT,
+    turn_index INTEGER,
+    transport TEXT NOT NULL,
+    model TEXT,
+    questions_version TEXT,
+    task_type TEXT,
+    task_type_confidence REAL,
+    task_type_margin REAL,
+    open_endedness_score REAL,
+    open_endedness_level INTEGER,
+    open_endedness_label TEXT,
+    task_shift_score REAL,
+    task_shift_level INTEGER,
+    task_shift_label TEXT,
+    recommended_policy TEXT,
+    recommended_model TEXT,
+    recommended_effort TEXT,
+    suggest_reroute INTEGER,
+    status TEXT NOT NULL,
+    scores_json TEXT,
+    request_hash TEXT,
+    prev_request_hash TEXT,
+    latency_ms REAL
+);
+CREATE INDEX IF NOT EXISTS idx_jev_mr_ts ON jev_model_routing_signals(ts);
+CREATE INDEX IF NOT EXISTS idx_jev_mr_session ON jev_model_routing_signals(session_id, turn_index);
+"""
+
+_JEV_EVAL_OUTCOMES_DDL = """
+CREATE TABLE IF NOT EXISTS jev_eval_outcomes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    session_id TEXT,
+    eval_source TEXT NOT NULL,
+    case_id TEXT,
+    router TEXT,
+    agent_model TEXT,
+    transport TEXT NOT NULL,
+    model TEXT,
+    questions_version TEXT,
+    task_completion TEXT,
+    task_completion_confidence REAL,
+    task_completion_margin REAL,
+    objective_veto INTEGER,
+    user_sentiment TEXT,
+    user_sentiment_confidence REAL,
+    user_sentiment_margin REAL,
+    status TEXT NOT NULL,
+    scores_json TEXT,
+    request_hash TEXT,
+    followup_hash TEXT,
+    latency_ms REAL
+);
+CREATE INDEX IF NOT EXISTS idx_jev_eval_ts ON jev_eval_outcomes(ts);
+CREATE INDEX IF NOT EXISTS idx_jev_eval_session ON jev_eval_outcomes(session_id);
+CREATE INDEX IF NOT EXISTS idx_jev_eval_source ON jev_eval_outcomes(eval_source, router);
+"""
+
 _HARNESS_RUNS_DDL = """
 CREATE TABLE IF NOT EXISTS harness_runs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -866,6 +938,8 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
     + _COMPACTION_DDL
     + _JEV_CALLS_DDL
     + _JEV_INTENT_ALIGNMENTS_DDL
+    + _JEV_MODEL_ROUTING_SIGNALS_DDL
+    + _JEV_EVAL_OUTCOMES_DDL
     + _HARNESS_RUNS_DDL
 )
 
@@ -1325,6 +1399,258 @@ def jev_intent_alignment_stats(days: float = 30.0) -> list[dict]:
         item["material_difference_rate"] = item["material_differences"] / measured if measured > 0 else None
         results.append(item)
     return results
+
+
+def _is_shift_detected(score: object, level: object) -> bool:
+    s = _opt_float(score)
+    if s is not None:
+        return s >= 1.5
+    lvl = _opt_int(level)
+    return lvl is not None and lvl >= 2
+
+
+def record_jev_model_routing_signal(
+    *,
+    transport: str,
+    status: str,
+    session_id: str | None = None,
+    turn_index: int | None = None,
+    model: str | None = None,
+    questions_version: str | None = None,
+    task_type: str | None = None,
+    task_type_confidence: float | None = None,
+    task_type_margin: float | None = None,
+    open_endedness_score: float | None = None,
+    open_endedness_level: int | None = None,
+    open_endedness_label: str | None = None,
+    task_shift_score: float | None = None,
+    task_shift_level: int | None = None,
+    task_shift_label: str | None = None,
+    recommended_policy: str | None = None,
+    recommended_model: str | None = None,
+    recommended_effort: str | None = None,
+    suggest_reroute: bool | None = None,
+    scores: dict | None = None,
+    request_hash: str | None = None,
+    prev_request_hash: str | None = None,
+    latency_ms: float | None = None,
+    ts: str | None = None,
+) -> bool:
+    """Record one privacy-bounded Jev model-routing classification; never raises."""
+    try:
+        init_db()
+        scores_json = json.dumps(scores or {}, sort_keys=True, separators=(",", ":"))[:8000]
+        with get_connection() as conn:
+            conn.execute(
+                "INSERT INTO jev_model_routing_signals "
+                "(ts, session_id, turn_index, transport, model, questions_version, "
+                "task_type, task_type_confidence, task_type_margin, "
+                "open_endedness_score, open_endedness_level, open_endedness_label, "
+                "task_shift_score, task_shift_level, task_shift_label, "
+                "recommended_policy, recommended_model, recommended_effort, suggest_reroute, "
+                "status, scores_json, request_hash, prev_request_hash, latency_ms) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    ts or _now_iso(),
+                    _bounded_text(session_id, 160),
+                    _opt_int(turn_index),
+                    _bounded_text(transport, 80) or "unknown",
+                    _bounded_text(model, 160),
+                    _bounded_text(questions_version, 80),
+                    _bounded_text(task_type, 80),
+                    _opt_float(task_type_confidence),
+                    _opt_float(task_type_margin),
+                    _opt_float(open_endedness_score),
+                    _opt_int(open_endedness_level),
+                    _bounded_text(open_endedness_label, 80),
+                    _opt_float(task_shift_score),
+                    _opt_int(task_shift_level),
+                    _bounded_text(task_shift_label, 80),
+                    _bounded_text(recommended_policy, 80),
+                    _bounded_text(recommended_model, 160),
+                    _bounded_text(recommended_effort, 40),
+                    None if suggest_reroute is None else (1 if suggest_reroute else 0),
+                    _bounded_text(status, 40) or "unknown",
+                    scores_json,
+                    _bounded_text(request_hash, 64),
+                    _bounded_text(prev_request_hash, 64),
+                    _opt_float(latency_ms),
+                ),
+            )
+            conn.commit()
+        return True
+    except Exception:
+        return False
+
+
+def record_jev_eval_outcome(
+    *,
+    eval_source: str,
+    transport: str,
+    status: str,
+    session_id: str | None = None,
+    case_id: str | None = None,
+    router: str | None = None,
+    agent_model: str | None = None,
+    model: str | None = None,
+    questions_version: str | None = None,
+    task_completion: str | None = None,
+    task_completion_confidence: float | None = None,
+    task_completion_margin: float | None = None,
+    objective_veto: bool | None = None,
+    user_sentiment: str | None = None,
+    user_sentiment_confidence: float | None = None,
+    user_sentiment_margin: float | None = None,
+    scores: dict | None = None,
+    request_hash: str | None = None,
+    followup_hash: str | None = None,
+    latency_ms: float | None = None,
+    ts: str | None = None,
+) -> bool:
+    """Record one privacy-bounded Jev eval outcome; never raises."""
+    try:
+        init_db()
+        scores_json = json.dumps(scores or {}, sort_keys=True, separators=(",", ":"))[:8000]
+        with get_connection() as conn:
+            conn.execute(
+                "INSERT INTO jev_eval_outcomes "
+                "(ts, session_id, eval_source, case_id, router, agent_model, transport, model, "
+                "questions_version, task_completion, task_completion_confidence, task_completion_margin, "
+                "objective_veto, user_sentiment, user_sentiment_confidence, user_sentiment_margin, "
+                "status, scores_json, request_hash, followup_hash, latency_ms) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    ts or _now_iso(),
+                    _bounded_text(session_id, 160),
+                    _bounded_text(eval_source, 80) or "unknown",
+                    _bounded_text(case_id, 160),
+                    _bounded_text(router, 40),
+                    _bounded_text(agent_model, 160),
+                    _bounded_text(transport, 80) or "unknown",
+                    _bounded_text(model, 160),
+                    _bounded_text(questions_version, 80),
+                    _bounded_text(task_completion, 80),
+                    _opt_float(task_completion_confidence),
+                    _opt_float(task_completion_margin),
+                    None if objective_veto is None else (1 if objective_veto else 0),
+                    _bounded_text(user_sentiment, 80),
+                    _opt_float(user_sentiment_confidence),
+                    _opt_float(user_sentiment_margin),
+                    _bounded_text(status, 40) or "unknown",
+                    scores_json,
+                    _bounded_text(request_hash, 64),
+                    _bounded_text(followup_hash, 64),
+                    _opt_float(latency_ms),
+                ),
+            )
+            conn.commit()
+        return True
+    except Exception:
+        return False
+
+
+def jev_model_routing_stats(days: float = 30.0) -> dict:
+    """Aggregate Jev model-routing classification stats over the last ``days``."""
+    init_db()
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT status, task_type, open_endedness_score, task_shift_score, task_shift_level, "
+            "suggest_reroute, recommended_policy, latency_ms "
+            "FROM jev_model_routing_signals WHERE julianday(ts) >= julianday('now', ?)",
+            (f"-{int(days * 86400)} seconds",),
+        ).fetchall()
+    total = len(rows)
+    ok = 0
+    unavailable = 0
+    task_types: dict[str, int] = {}
+    recommended_policies: dict[str, int] = {}
+    open_scores: list[float] = []
+    latencies: list[float] = []
+    shift_detected_count = 0
+    reroute_suggested_count = 0
+    for row in rows:
+        status = row["status"]
+        if status == "ok":
+            ok += 1
+        elif status in ("unavailable", "error"):
+            unavailable += 1
+        tt = row["task_type"]
+        if tt:
+            task_types[tt] = task_types.get(tt, 0) + 1
+        pol = row["recommended_policy"]
+        if pol:
+            recommended_policies[pol] = recommended_policies.get(pol, 0) + 1
+        if row["open_endedness_score"] is not None:
+            open_scores.append(float(row["open_endedness_score"]))
+        if _is_shift_detected(row["task_shift_score"], row["task_shift_level"]):
+            shift_detected_count += 1
+        if row["suggest_reroute"] == 1:
+            reroute_suggested_count += 1
+        if row["latency_ms"] is not None:
+            latencies.append(float(row["latency_ms"]))
+    return {
+        "total": total,
+        "ok": ok,
+        "unavailable": unavailable,
+        "task_types": task_types,
+        "avg_open_endedness": round(sum(open_scores) / len(open_scores), 4) if open_scores else None,
+        "shift_detected_count": shift_detected_count,
+        "reroute_suggested_count": reroute_suggested_count,
+        "recommended_policies": recommended_policies,
+        "avg_latency_ms": round(sum(latencies) / len(latencies), 2) if latencies else None,
+    }
+
+
+def jev_eval_outcome_stats(days: float = 30.0) -> dict:
+    """Aggregate Jev eval outcome stats over the last ``days``."""
+    init_db()
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT status, router, task_completion, objective_veto, user_sentiment, latency_ms "
+            "FROM jev_eval_outcomes WHERE julianday(ts) >= julianday('now', ?)",
+            (f"-{int(days * 86400)} seconds",),
+        ).fetchall()
+    total = len(rows)
+    ok = 0
+    unavailable = 0
+    task_completion: dict[str, int] = {}
+    user_sentiment: dict[str, int] = {}
+    by_router: dict[str, dict[str, dict[str, int]]] = {}
+    objective_vetoes = 0
+    latencies: list[float] = []
+    for row in rows:
+        status = row["status"]
+        if status == "ok":
+            ok += 1
+        elif status in ("unavailable", "error"):
+            unavailable += 1
+        tc = row["task_completion"]
+        if tc:
+            task_completion[tc] = task_completion.get(tc, 0) + 1
+        if row["objective_veto"] == 1:
+            objective_vetoes += 1
+        us = row["user_sentiment"]
+        if us:
+            user_sentiment[us] = user_sentiment.get(us, 0) + 1
+        rtr = row["router"]
+        if rtr:
+            bucket = by_router.setdefault(rtr, {"task_completion": {}, "user_sentiment": {}})
+            if tc:
+                bucket["task_completion"][tc] = bucket["task_completion"].get(tc, 0) + 1
+            if us:
+                bucket["user_sentiment"][us] = bucket["user_sentiment"].get(us, 0) + 1
+        if row["latency_ms"] is not None:
+            latencies.append(float(row["latency_ms"]))
+    return {
+        "total": total,
+        "ok": ok,
+        "unavailable": unavailable,
+        "task_completion": task_completion,
+        "objective_vetoes": objective_vetoes,
+        "user_sentiment": user_sentiment,
+        "by_router": by_router,
+        "avg_latency_ms": round(sum(latencies) / len(latencies), 2) if latencies else None,
+    }
 
 
 def record_harness_run(
@@ -2698,7 +3024,8 @@ def prune_ancillary(
         governance_days: Delete governance_events older than this many days.
         sessions_days: Delete sessions and session_stats older than this many days.
         activations_days: Delete activations older than this many days.
-        jev_calls_days: Delete jev_calls and jev_intent_alignments older than this many days.
+        jev_calls_days: Delete jev_calls, jev_intent_alignments, jev_model_routing_signals,
+            and jev_eval_outcomes older than this many days.
         evidence_days: Delete evidence_events older than this many days.
         telemetry_days: Delete telemetry_runs and evidence_route_decisions older than this many days.
 
@@ -2716,6 +3043,8 @@ def prune_ancillary(
         ("activations", "timestamp", activations_days),
         ("jev_calls", "ts", jev_calls_days),
         ("jev_intent_alignments", "ts", jev_calls_days),
+        ("jev_model_routing_signals", "ts", jev_calls_days),
+        ("jev_eval_outcomes", "ts", jev_calls_days),
         ("evidence_events", "ts", evidence_days),
         ("evidence_route_decisions", "created_at", telemetry_days),
         ("telemetry_runs", "recorded_at", telemetry_days),
