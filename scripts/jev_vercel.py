@@ -44,6 +44,9 @@ _BRIDGE_ENV_KEYS = (
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
     "NODE_EXTRA_CA_CERTS",
+    # Windows Winsock DNS resolution (getaddrinfo) fails with EAI_FAIL without SYSTEMROOT.
+    "SYSTEMROOT",
+    "WINDIR",
 )
 
 
