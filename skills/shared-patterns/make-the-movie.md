@@ -8,6 +8,8 @@ Inspired by the 2K Games insight on unforgettable simulation games: a documentar
 
 Push simulation realism as high as possible. Keep realism alive so it heightens fun instead of turning sterile. Invest obsessively in the subtle human micro-details most builders skip.
 
+Micro-details deepen the core moment; they never add busyness around it. First boil the screen to its quintessence (see [UI design judgment](./ui-design-judgment.md), section 1), then make that essence feel alive.
+
 ## When to use
 
 Load this pattern before designing, building, or reviewing any:
@@ -50,6 +52,7 @@ Frame real depth with broadcast and cinema-grade craft: strong lighting contrast
 |---|---|---|
 | "Accurate = Finished" | Dry data dumps, T-posed mannequins, sterile gray voids, flat stat tables where a dramatic reveal belongs | Build authentic framing, living secondary animation, and dramatic reveals for key moments |
 | "Arcade Over Realism" | Neon glow, cartoon physics, fake outcomes that undermine sim credibility | Derive drama from hyper-real craft, real materials, and faithful physics |
+| "Busy Is Not Alive" | Extra HUD panels, stat readouts, badges, and effects on every element; motion and chrome that serve no moment | Boil each screen to its [quintessence](./ui-design-judgment.md), then put the craft into the core moment |
 | "Skip the Small Stuff" | Cutting micro-behaviors, secondary reactions, environmental life, or post-action human moments as optional polish | Scope before, during, and after human micro-details as core items in the plan, never deferrable nice-to-haves |
 
 ## Micro-detail checklist
