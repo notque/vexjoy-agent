@@ -25,7 +25,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | Skill | Description | Invoke |
 |-------|-------------|--------|
 | `assessment` | Assessment: read-only inspection, codebase overview, value analysis, health checks, ADR consultation, decision analysis, multi-perspective critique. | `/assessment` |
-| `data` | Data analysis, reference enrichment, and data engineering: pipelines and warehouses, server database design and tuning, SQLite with Peewee. | `/data` |
+| `data` | Data analysis, forecasting and ratings, reference enrichment, and data engineering: pipelines, warehouses, server databases, SQLite with Peewee. | `/data` |
 
 ---
 
