@@ -4,7 +4,7 @@ Use this reference when the work mentions game UI, AAA game polish, Steam game p
 
 ## Core Thesis
 
-Polished game UI does not come from more gradients, heavier chrome, or “premium” colors. It comes from a coherent interaction metaphor, disciplined hierarchy, and surfaces that feel authored as part of the game world. When a game UI feels wrong, first remove web-product idioms before adding decoration.
+Polished game UI does not come from more gradients, heavier chrome, or “premium” colors. It comes from a coherent interaction metaphor, disciplined hierarchy, and surfaces that feel authored as part of the game world. When a game UI feels wrong, first remove web-product idioms before adding decoration. Boil the screen to its quintessence, the one thing the player needs from it right now; busy for the sake of being busy reads as vibe design, not polish.
 
 For game surfaces, the goal is not “beautiful panel.” The goal is “a screen the game would have shipped.”
 
