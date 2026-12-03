@@ -1,6 +1,6 @@
 ---
 name: data
-description: "Data analysis, reference enrichment, and data engineering: pipelines and warehouses, server database design and tuning, SQLite with Peewee."
+description: "Data analysis, forecasting and ratings, reference enrichment, and data engineering: pipelines, warehouses, server databases, SQLite with Peewee."
 user-invocable: true
 argument-hint: "<dataset-or-component-name> [--decompose]"
 allowed-tools:
@@ -32,6 +32,18 @@ routing:
     - "statistical analysis"
     - "CSV analysis"
     - "explore dataset"
+    # forecasting and ratings
+    - "Elo"
+    - "Glicko"
+    - "rating system"
+    - "power rankings"
+    - "win probability"
+    - "log loss"
+    - "Brier score"
+    - "calibration"
+    - "backtest"
+    - "Monte Carlo simulation"
+    - "season simulation"
     # from data
     - "data pipeline"
     - "ETL"
@@ -84,13 +96,14 @@ routing:
 
 # Data Skill
 
-Three modes. Match the request to a section.
+Four modes. Match the request to a section.
 
 | Signal | Mode |
 |--------|------|
 | Analyze data, CSV, metrics, A/B test, trend, KPI, funnel, distribution | A. Data Analysis |
 | Enrich references, generate references, decompose skill, improve depth | B. Reference Enrichment |
 | Pipelines, warehouses, server database schema or tuning, SQLite/Peewee | C. Data Engineering |
+| Elo, Glicko, rating system, power rankings, win probability, log loss, Brier, calibration, backtest, season simulation | D. Forecasting and Ratings |
 
 ---
 
@@ -259,13 +272,54 @@ Embedded SQLite goes to `sqlite-peewee.md`, not `database.md`: the server-databa
 
 ---
 
+## D. Forecasting and Ratings
+
+Rate competitors, forecast win probabilities, and score the forecasts honestly. Sport-agnostic: "competitor" is a team or an individual; "event" is a game, match, or bout, with two or more entrants. Load `references/forecasting.md` first.
+
+### Phase 1: FRAME
+
+Name the decision (pick a rating system, publish power rankings, set title odds) and what the forecast replaces today. Write the minimum improvement over the baseline that would change the decision.
+
+### Phase 2: DEFINE
+
+Lock the target and the prediction time before touching results.
+
+- **Target**: binary (`p` = chance the first-listed side wins) or event (`p` per entrant, one winner). Say how ties count.
+- **Prediction time**: when each forecast would really be made, and the time grain (day, week, card). Inputs published after it are out.
+- **Holdout**: tuning seasons first, holdout last, split by time.
+
+### Phase 3: BUILD
+
+Build ratings walk-forward: forecast each time block, then update (`references/forecasting/ratings-and-probability.md`). Tune K, venue edge, and priors on tuning seasons only. Apply rigor Gate 5 (`references/rigor-gates.md`): every input to a prediction at time t comes from data before t, or the report names the exception.
+
+**Gate**: Forecast file has one row per forecast (or per entrant) with time, `p`, and outcome. Leakage checklist passed.
+
+### Phase 4: SCORE
+
+Run the scorer against the baselines:
+
+```bash
+python3 ~/.claude/skills/data/scripts/forecast-score.py forecasts.csv --time-col week --group-col season
+python3 ~/.claude/skills/data/scripts/forecast-score.py card.csv --event-col match_id --json
+```
+
+Compare log loss and Brier with the running base rate (binary) or uniform 1/k (event). For two models, report the paired per-event log loss difference with its interval (`references/forecasting/backtesting-and-scoring.md`). For season or card odds, simulate with a fixed seed (`references/forecasting/simulation.md`).
+
+**Gate**: Model beats the fair baseline on the holdout, or the report says it does not.
+
+### Phase 5: REPORT
+
+Lead with holdout log loss and Brier against baselines, then calibration bins with Wilson intervals (thin bins flagged), then per-group results. State limits: sample size, exceptions to Gate 5, in-sample replays labelled as replays, and simulation seed and run count.
+
+---
+
 ## Deep References
 
 All references are >100 lines of domain-specific content. Load as directed by sections above.
 
 | Signal | Reference | Lines |
 |--------|-----------|-------|
-| Phase 3-4: statistical gates, sample adequacy, fairness | `references/rigor-gates.md` | 378 |
+| Phase 3-4: statistical gates, sample adequacy, fairness, time-ordered leakage | `references/rigor-gates.md` | 420 |
 | Phase 5: report templates (A/B, trend, distribution, cohort) | `references/output-templates.md` | 489 |
 | Failure mode recognition (p-hacking, survivorship, Simpson's) | `references/preferred-patterns.md` | 240 |
 | Classifying reference depth Level 0-3 | `references/quality-rubric.md` | 173 |
@@ -275,3 +329,4 @@ All references are >100 lines of domain-specific content. Load as directed by se
 | Data pipelines, ETL/ELT, dbt, Airflow, grain, SCD, warehouse, streaming | `references/data.md` | 27 (+7 in `data/`) |
 | Postgres/MySQL schema design, foreign keys, indexes, EXPLAIN, zero-downtime migrations | `references/database.md` | 108 (+1 in `database/`) |
 | SQLite, Peewee ORM, prefetch, N+1, `atomic()`, playhouse migrate, WAL, FTS5 | `references/sqlite-peewee.md` | 94 (+3 in `sqlite-peewee/`) |
+| Mode D: Elo, Glicko-2, win probability, walk-forward backtest, log loss, Brier, calibration, Monte Carlo season or card simulation | `references/forecasting.md` | 23 (+3 in `forecasting/`) |
