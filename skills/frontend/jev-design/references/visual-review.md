@@ -22,6 +22,7 @@ After the screenshots exist, send them to Jev as images (one Noul per trait) rat
 - [ ] The screen has one `h1`, and it names the task or product.
 - [ ] Within 5 seconds of looking at the screenshot, you can name the primary action. It is the only `default`-variant button in its region.
 - [ ] Headings, labels, and numbers alone tell the story when the operator only scans.
+- [ ] The screen is at its quintessence: nothing is busy for the sake of being busy, and every element is one the user would miss.
 
 **Spacing and alignment**
 - [ ] Controls in the same row share one height (`layout_tokens.control`).

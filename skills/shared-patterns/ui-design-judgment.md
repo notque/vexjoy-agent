@@ -9,6 +9,8 @@ Good UI comes from three things, in order: the right content, a clear hierarchy,
 ## 1. Start from the job and the real content
 
 - Name the one job this screen does and the one action that matters most. If you can't, the screen does too much; split it or ask.
+- Boil the screen down to its quintessence: the purest, most concentrated essence of what the app does. UI that is busy for the sake of being busy is a tell of vibe design: panels, stat strips, sidebars, badges, and toolbars that no task needs. For each element, ask whether the user would miss it if it were gone; if not, cut it. Quintessence cuts what you added, never what the brief names.
+- Use the word in your own prompts and briefs when you generate or revise UI: "focus on the quintessence of what this app does." It steers a model away from busy output better than "minimal" or "clean", which tend to restyle the clutter instead of removing it.
 - Design with real or realistic content: real names, real lengths, real numbers, the longest label. Lorem ipsum and "Item 1" hide every layout problem.
 - Match the surface and opening format. Tools and content formats (dashboards, admin, editors, news, docs, directories, resumes) open directly into live content with zero marketing hero banner. Hero-led brand or launch pages abandon the generic 50/50 left-text / right-media split for full-width or depth compositions, pair the headline with at most 25 words of supporting copy and one primary CTA, and omit 3-column or 4-column KPI/spec footer strips.
 - Build what the brief asks for, all of it, and nothing it doesn't. Every field, column, section, and state the brief names must appear. Omit invented features, plans, roles, prices, legal details, or claims; if the design needs one, add a visibly marked placeholder (`[Needs real value]`).
@@ -86,6 +88,7 @@ These patterns mark a design as default output. Replace them with deliberate cho
 
 | Tell | Instead |
 |---|---|
+| Busy for the sake of being busy: panels, stat strips, sidebars, badges, and toolbars no task needs | The quintessence: keep what serves the one job, cut what the user would not miss |
 | Dark slate + neon purple-blue gradients, or warm beige/cream + rust/terracotta overcorrection | Subject-fit palette derived from real materials and audience |
 | 50/50 split hero, 3-4 column KPI strip, three feature cards in a row, repeat | Full-width or depth hero (<= 25 words, 1 CTA) on brand pages; direct live content on tools |
 | `.eyebrow`/`.kicker` labels, `01`/`02` prefixes, decorative non-interactive chips/badges/tags | Direct `<h1>`/`<h2>` headings, plain metadata, or real interactive filters |
@@ -124,14 +127,15 @@ Describe findings concretely: element, problem, effect, fix. "The two buttons in
 Answer each with yes, or fix it first:
 
 1. Does every item the brief names appear (fields, columns, sections, states), with nothing invented?
-2. Is there one clear primary action per view, named for its outcome, with non-button selection controls?
-3. Do the squint and grayscale tests show the right order of importance, using at most 3 body type sizes and zero `< 13px` text above the fold?
-4. At 375/390 px: no sideways scroll, navigation reachable, targets at least 44 px?
-5. Does dark mode work, with readable muted text?
-6. Is every section visible without scrolling animations or JavaScript, with explicit CSS transitions (zero `transition: all`)?
-7. Do empty, loading, error, and long-content states exist where data appears?
-8. Are all icons inline SVG, with no emoji, icon-font boxes, decorative chips, or eyebrow clutter?
-9. Did you check desktop (opening + scrolled below fold) and mobile renders yourself, not only the code?
+2. Is the screen at its quintessence, with every remaining element one the user would miss?
+3. Is there one clear primary action per view, named for its outcome, with non-button selection controls?
+4. Do the squint and grayscale tests show the right order of importance, using at most 3 body type sizes and zero `< 13px` text above the fold?
+5. At 375/390 px: no sideways scroll, navigation reachable, targets at least 44 px?
+6. Does dark mode work, with readable muted text?
+7. Is every section visible without scrolling animations or JavaScript, with explicit CSS transitions (zero `transition: all`)?
+8. Do empty, loading, error, and long-content states exist where data appears?
+9. Are all icons inline SVG, with no emoji, icon-font boxes, decorative chips, or eyebrow clutter?
+10. Did you check desktop (opening + scrolled below fold) and mobile renders yourself, not only the code?
 
 ## When you're a weaker model or unsure
 

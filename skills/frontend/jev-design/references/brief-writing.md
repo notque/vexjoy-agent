@@ -5,6 +5,7 @@ A good brief makes Jev's picks easy. Each requirement names one job the screen d
 ## Procedure
 
 1. **Classify the surface.** Is it a landing page (sells or explains) or an app screen (users work in it)? Put the answer in the first sentence of `brief`.
+   Then state the screen's quintessence, the purest essence of what it does, in one clause. Requirements in step 3 serve that essence; a job the user would not miss stays out.
 2. **Name the audience and the task.** Who uses it, how often, and on what device: "Support agents triage 200+ cases a day on desktop."
 3. **List the jobs.** Walk the screen top to bottom. Each thing a user reads, compares, enters, or triggers is a candidate requirement. Merge jobs that one component clearly does. Keep eight at most. Leave pure layout (header, grid, footer) out: you compose it in phase 3.
 4. **Write each role as a verb plus an object:** "Filter open cases by status", not "Filters".

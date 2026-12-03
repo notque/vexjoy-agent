@@ -374,8 +374,9 @@ class TestRealRepoRun:
         )
         assert result.returncode == 0, f"stdout: {result.stdout}\nstderr: {result.stderr}"
         data = json.loads(output.read_text(encoding="utf-8"))
-        # Floor tracks the post-consolidation catalog; raise it with new skills.
-        assert 35 <= len(data["skills"]) <= 80
+        # A floor only: the catalog grows freely, so no ceiling. A count far
+        # below the floor means the generator dropped skills.
+        assert len(data["skills"]) >= 35
 
 
 class TestHybridDirIndexing:
