@@ -1,6 +1,6 @@
 ---
 name: game-dev
-description: "Game development: design, asset pipelines, Phaser, Unity CLI and builds, vanilla JS frontend, GM mode, match booking."
+description: "Game development including Forma hard-surface modeling, asset pipelines, game design, Phaser, Unity CLI and builds, vanilla JS frontend, GM mode, and match booking."
 user-invocable: true
 allowed-tools:
   - Read
@@ -15,6 +15,7 @@ routing:
   not_for: "non-game frontend (use frontend), non-game backend (use workflow)"
   triggers:
     - game design
+    - modular hard-surface kit
     - game design audit
     - game improvement
     - core loop
@@ -22,6 +23,12 @@ routing:
     - game balance
     - game economy
     - make game
+    - forma
+    - parametric game prop
+    - solid modeling and CSG
+    - profile extrusion and pipe sweeps
+    - named rigid parts and assembly previews
+    - simplify generated prop mesh
     - game pipeline
     - game audio
     - deploy game
@@ -182,7 +189,9 @@ Route by asset type:
 
 | Asset | Reference |
 |-------|-----------|
-| 3D model, GLB, mesh | `references/game-asset-generator.md` + `references/meshyai.md` |
+| Author static hard-surface props or modular kits, apply CSG cuts, extrude or sweep profiles, assemble named parts, preview geometry, or simplify a newly generated mesh | `references/forma.md` |
+| Sculpt, rig, animate, bake, or export an existing character | `references/blender-character-rigging.md` + `references/blender-headless-pipeline.md` |
+| Find an existing 3D model or determine the asset workflow | `references/game-asset-generator.md` |
 | Sprite, pixel art, tile | Load Sprite mode below |
 | Image, texture, concept art | `references/fal-ai-image.md` |
 | Environment, gaussian splat | `references/worldlabs.md` |
@@ -314,7 +323,7 @@ Load when the task needs detailed patterns, catalogs, or specifications.
 | Signal | Reference |
 |--------|-----------|
 | Game asset generator | `references/game-asset-generator.md` |
-| Meshy AI 3D models | `references/meshyai.md` |
+| Forma for local procedural hard-surface props and modular geometry | `references/forma.md` |
 | Fal.ai image generation | `references/fal-ai-image.md` |
 | WorldLabs environments | `references/worldlabs.md` |
 | Asset sources catalog | `references/asset-sources.md` |

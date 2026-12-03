@@ -94,6 +94,10 @@ SPECIFICITY RULES:
 - Prefer semantic match and task verbs (review, debug, refactor, test) over bare keyword overlap.
 - Genuine git/PR operations (push, commit, open/merge PR) select `pr-workflow`; metaphors do not.
 - `skill` is one string, never an array.
+
+GAME GEOMETRY RULE: When the work creates or revises a rigid game asset from shapes, dimensions, cuts, profiles, or repeated parts, select `game-dev` and use its `references/forma.md` workflow. Infer this from the deliverable: “make the floor grille twice as wide and add two slots” qualifies without naming a tool. Treat the reference as instructions inside the skill; the manifest skill is `game-dev`.
+- For mixed work (“build a case and animate its lid”), use Forma for the new rigid parts and Blender or the engine for the hinge and animation. If a project skill or a FORCE or methodology route owns the job, keep it primary and carry `game-dev` in the stack for the geometry step.
+- Rigging or painting an existing mesh, character sculpting, a sprite, a web layout, a stock-asset search, or a GLB format conversion alone does not call for Forma. Honor an explicit tool constraint such as an editable Blender modifier stack.
 ```
 
 **COMBINATION DOCTRINE.** Four surfaces compose (`workers` for fan-out, `skill`, `pipeline`, Phase 3 `stack`); fill every slot earned (`references/routing-examples.md`). Floor = one real surface: Simple = `skill`; Medium = `skill` + `stack`; Complex = 2+ workers + 2+ skills + `pipeline` when staged. A pipeline structures phases while `skill` fills its slot; `anti-rationalization-core` always rides in `stack`; FORCE skill + FORCE pipeline compose. Contradictions keep one: `quick` drops pipeline; `right-size-review.py` (`tier_signal: true`) beats `comprehensive-review`; domain skill beats `workflow` fallback; two pipelines pick outer, nest inner via Step 1c.

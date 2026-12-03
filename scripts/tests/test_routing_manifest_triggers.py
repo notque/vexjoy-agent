@@ -79,6 +79,15 @@ class TestTriggerRendering:
         assert "NOT: NOT:" not in out
 
 
+@pytest.mark.usefixtures("use_public_index")
+def test_game_geometry_is_discoverable_in_full_and_cold_manifests() -> None:
+    entries = rm.load_entries()
+    for manifest in (rm.format_compact(entries), rm.format_compact_mode(entries), rm.format_tiered(entries, set())):
+        line = next(line for line in manifest.splitlines() if line.startswith("  game-dev "))
+        assert "Forma" in line
+        assert " FORCE" not in line
+
+
 class TestTriggerSelection:
     """Two phrases are dropped before the cap applies."""
 

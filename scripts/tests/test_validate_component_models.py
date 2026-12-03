@@ -313,7 +313,7 @@ def test_scripts_outside_the_workflow_dir_are_scanned_only_when_they_dispatch(tm
     _script(repo, "skills/demo/demo-skill/scripts/dispatch.mjs", 'await agent({ model: "sonnet" });\n')
     _script(repo, "agents/demo-agent/scripts/dispatch.js", "await agent ({ model: 'haiku' });\n")
     # No agent() call: an image or 3D model name is not a Claude dispatch.
-    _script(repo, "skills/demo/demo-skill/scripts/render.mjs", 'fetch(url, { model: "meshy-5" });\n')
+    _script(repo, "skills/demo/demo-skill/scripts/render.mjs", 'fetch(url, { model: "asset-render-v1" });\n')
     _script(repo, "skills/demo/demo-skill/node_modules/dep/index.js", 'agent({ model: "sonnet" });\n')
 
     hits = _script_hits(repo, monkeypatch)
