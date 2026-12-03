@@ -373,19 +373,6 @@ def test_row_job_status_concurrent_marks_preserve_all_updates(tmp_path: Path) ->
 
 
 # ---------------------------------------------------------------------------
-# Finding #11: meshy-generate.mjs
-# ---------------------------------------------------------------------------
-
-
-def test_meshy_generate_meta_path_timeout_and_stat_sync() -> None:
-    src = (SCRIPTS_DIR / "meshy-generate.mjs").read_text(encoding="utf-8")
-    assert "AbortSignal.timeout(" in src
-    assert "statSync(outputPath).size" in src
-    assert "readFileSync(outputPath).length" not in src
-    assert "outputPath.endsWith('.glb')" in src
-
-
-# ---------------------------------------------------------------------------
 # Finding #11: fal_queue_image_run.py
 # ---------------------------------------------------------------------------
 

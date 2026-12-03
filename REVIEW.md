@@ -1,6 +1,6 @@
 # Review rules
 
-Rules the AI reviewer checks on every pull request.
+Review guidance for pull requests.
 Source: "How the Claude Code team thinks about verification"
 (https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/).
 

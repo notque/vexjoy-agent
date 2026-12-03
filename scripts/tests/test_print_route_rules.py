@@ -28,6 +28,7 @@ REQUIRED_RULES = (
     "PIPELINE-SELECTION RULE",
     "FAN-OUT RULE",
     "SPECIFICITY RULES",
+    "GAME GEOMETRY RULE",
     "COMBINATION DOCTRINE",
     "Skill-greediness gate",
 )

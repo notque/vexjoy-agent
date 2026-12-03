@@ -272,7 +272,7 @@ Never merge INDEX.json as text -- regenerate from source.
 | Push/create PR (default) | `references/sync.md` | State detection, branch, stage, push, PR create |
 | Full end-to-end PR | `references/pipeline.md` | Classify, preflight, stage, review, push, create |
 | Fix PR comments | `references/fix.md` | Validate-before-fix workflow, comment classification |
-| PR/branch status | `references/status.md` | 8-phase status collection and report |
+| PR/branch status | `references/status.md` | 7-phase status collection and report |
 | Branch cleanup | `references/cleanup.md` | Worktree check, safe delete, batch cleanup |
 | Process feedback | `references/feedback.md` | Validate-then-act, trust hierarchy |
 | Mine PR reviews | `references/miner.md` | Extract raw review data, coordinated mining |

@@ -178,13 +178,16 @@ def test_usage_meter_dedups_message_id_and_tracks_effort() -> None:
 
 
 def test_agent_telemetry_report_multi_provider(tmp_path: Path) -> None:
+    from datetime import datetime, timedelta, timezone
+
     mod = _load_mod(SCRIPTS / "agent-telemetry-report.py", "agent_tel_test")
+    sample_time = datetime.now(timezone.utc) - timedelta(days=1)
     claude_dir = tmp_path / "claude" / "proj" / "sess1" / "subagents"
     claude_dir.mkdir(parents=True)
     (claude_dir / "agent-a.jsonl").write_text(
         json.dumps(
             {
-                "timestamp": "2026-11-26T12:00:00Z",
+                "timestamp": sample_time.isoformat(),
                 "effort": "xhigh",
                 "message": {
                     "id": "m1",
@@ -204,7 +207,7 @@ def test_agent_telemetry_report_multi_provider(tmp_path: Path) -> None:
         json.dumps(
             {
                 "step_index": 1,
-                "created_at": "2026-11-26T12:05:00Z",
+                "created_at": (sample_time + timedelta(minutes=5)).isoformat(),
                 "model": "gemini-4-argon",
                 "input_tokens": 500,
                 "output_tokens": 200,
