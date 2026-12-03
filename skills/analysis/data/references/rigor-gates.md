@@ -1,6 +1,6 @@
 # Statistical Rigor Gates
 
-Detailed documentation for the four statistical rigor gates applied during Phase 4 (ANALYZE). These are hard gates -- analysis that fails a gate must either remediate or explicitly document the violation as a limitation in the conclusion.
+Detailed documentation for the five statistical rigor gates applied during Phase 4 (ANALYZE) and Mode D (Forecasting). Gate 5 applies only to time-ordered predictions. These are hard gates -- analysis that fails a gate must either remediate or explicitly document the violation as a limitation in the conclusion.
 
 ---
 
@@ -339,6 +339,42 @@ At the end of Phase 4, map each finding to the decision:
 
 ---
 
+## Gate 5: Time-Ordered Prediction Leakage
+
+**Purpose**: Verify that every forecast was built only from information available before the event it predicts.
+
+**Why this gate exists**: A backtest that lets future data into past forecasts scores better than the model ever could live. The gap is often large: a league average or venue edge computed over the whole season quietly tells early-season forecasts how the season went.
+
+### Rule
+
+Every input to a prediction at time t comes from data before t. Rows that share a time value never see each other's outcomes. If the analysis breaks this rule on purpose (for example, a fixed constant taken from a later season because no earlier data exists), the report names the exception and its likely effect.
+
+### Checks
+
+| Check | Pass condition | Fix |
+|-------|----------------|-----|
+| Constants (league average, venue edge, spread `sigma`) | Computed from rows before t, or from prior seasons | Recompute walk-forward |
+| Priors and shrinkage strength | Estimated on seasons before the scored period | Move estimation to earlier seasons |
+| Tuned hyperparameters (K, scale, regression) | Chosen on tuning seasons; scored once on a later holdout | Split tuning and holdout by time |
+| Update order | Forecast written before the event's result updates the model | Forecast each time block, then update |
+| Same-time rows | No row in a time block uses another's outcome | Group by time value before updating |
+| Roster, lineup, or card inputs | Timestamped no later than the forecast time | Drop or re-time late inputs |
+| Baselines | In-sample base rate labelled as a ceiling; running base rate used as the fair baseline | Relabel; add `--time-col` to `forecast-score.py` |
+
+### Reporting Pattern
+
+```markdown
+## Leakage Check
+- Forecast time grain: [day / week / card]
+- Inputs and the latest data each used: [list]
+- Tuning seasons: [range]; holdout: [range]
+- Exceptions to the walk-forward rule: [none / list with expected effect]
+```
+
+Full checklist and scorer usage: `forecasting/backtesting-and-scoring.md`.
+
+---
+
 ## Applying Gates: Decision Tree
 
 ```
@@ -372,6 +408,12 @@ Gate 4: Is effect practically significant?
   |-- Below threshold --> "Statistically significant but not actionable"
   |-- Above threshold --> "Significant and actionable"
   |-- CI includes zero --> "Inconclusive"
+  |
+  v
+Gate 5: Time-ordered predictions? (forecasts, backtests, ratings)
+  |-- Inputs all from before t --> Continue
+  |-- Leak found --> Recompute walk-forward, or name the exception
+  |-- N/A --> Continue
   |
   v
 DONE: Gate results documented in analysis-results.md
