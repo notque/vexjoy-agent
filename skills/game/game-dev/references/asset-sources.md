@@ -1,6 +1,6 @@
 # Free 3D Asset Sources
 
-Fallback chain when no API key is available or generation fails. All sources output GLB (or provide GLB download) so the game's asset loader doesn't change.
+Use these sources for a ready-made asset. To author a rigid prop from dimensions, use [Forma](forma.md). Choose an available format your engine imports and record each asset’s license.
 
 **Order of preference**:
 1. Sketchfab — largest library, best quality, requires `SKETCHFAB_TOKEN` for download
@@ -215,20 +215,12 @@ scene.add(model);
 ## Fallback Chain Implementation
 
 ```javascript
-async function loadGameAsset(assetName, prompt) {
+async function loadGameAsset(assetName) {
   const outputPath = `public/assets/${assetName}.glb`;
 
-  // 1. Try Meshy generation (if key available and not already cached)
-  if (process.env.MESHY_API_KEY && !fs.existsSync(outputPath)) {
-    try {
-      await generateWithMeshy(prompt, outputPath);
-      return outputPath;
-    } catch (e) {
-      console.warn('Meshy failed:', e.message);
-    }
-  }
+  if (fs.existsSync(outputPath)) return outputPath;
 
-  // 2. Try Sketchfab search + download
+  // Try Sketchfab search + download
   if (process.env.SKETCHFAB_TOKEN) {
     try {
       const uid = await searchSketchfab(assetName);
@@ -239,7 +231,7 @@ async function loadGameAsset(assetName, prompt) {
     }
   }
 
-  // 3. Try Poly.pizza
+  // Try Poly.pizza
   if (process.env.POLY_PIZZA_API_KEY) {
     try {
       const id = await searchPolyPizza(assetName);
@@ -250,8 +242,8 @@ async function loadGameAsset(assetName, prompt) {
     }
   }
 
-  // 4. BoxGeometry placeholder — always succeeds
-  console.warn(`Using placeholder for ${assetName}. Run asset generation when API keys are configured.`);
+  // BoxGeometry placeholder — always succeeds
+  console.warn(`Using placeholder for ${assetName}. Replace it after a suitable asset is available.`);
   return null; // Caller creates placeholder geometry
 }
 ```
