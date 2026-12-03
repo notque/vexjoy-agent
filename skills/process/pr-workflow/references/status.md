@@ -68,7 +68,7 @@ else
 fi
 ```
 
-If no PR exists, report the branch state and suggest creating one. Skip Phases 5-7.
+If no PR exists, report the branch state and suggest creating one. Skip Phases 5-6.
 
 > **Constraint**: If `gh pr view` fails, distinguish "no pull requests found" from a network/auth error. For network/auth errors, report the error and suggest `gh auth status`. Never invent a status when a command fails -- false status is worse than no status.
 
@@ -77,35 +77,12 @@ If no PR exists, report the branch state and suggest creating one. Skip Phases 5
 Show individual check names with pass/fail status so the user can see exactly which checks need attention.
 
 ```bash
-gh pr checks --json name,state,conclusion 2>/dev/null | jq -r '.[] | "\(.conclusion // .state) \(.name)"'
+gh pr checks --json name,state 2>/dev/null | jq -r '.[] | "\(.state) \(.name)"'
 ```
 
 > **Constraint**: If this command fails, report that CI data is unavailable rather than guessing. Saying "CI passing" when the command returned an error destroys trust in the report.
 
-### Phase 6: Claude Review
-
-Check for Claude Code review comments on the PR -- these automated reviews often contain actionable feedback that human reviewers may not catch.
-
-```bash
-CLAUDE_COMMENTS=$(gh pr view --json comments --jq '[.comments[] | select(
-  (.author.login == "claude") or
-  ((.author.login == "github-actions[bot]") and (.body | test("PR Review:|Claude|claude-code-action"; "i")))
-)] | length')
-
-if [[ "$CLAUDE_COMMENTS" -gt 0 ]]; then
-    echo "Claude review completed ($CLAUDE_COMMENTS comments)"
-else
-    CLAUDE_WORKFLOW=$(gh run list --workflow=claude.yml --limit 1 --json conclusion,status --jq '.[0]' 2>/dev/null)
-    if [[ -n "$CLAUDE_WORKFLOW" ]]; then
-        STATUS=$(echo "$CLAUDE_WORKFLOW" | jq -r '.status // .conclusion')
-        echo "Claude review status: $STATUS"
-    else
-        echo "No Claude review configured"
-    fi
-fi
-```
-
-### Phase 7: Human Reviews
+### Phase 6: Reviews
 
 Show reviewer names with their review state so the user knows who has reviewed and what the outcome was.
 
@@ -120,7 +97,7 @@ Report conflicts, required approvals, and blocking checks to give a complete mer
 gh pr view --json mergeable --jq '.mergeable'
 ```
 
-### Phase 8: Status Report
+### Phase 7: Status Report
 
 Format all collected information into a structured report. Show every section that was gathered; if a section failed to load, say so explicitly rather than silently omitting it -- a partial report without explanation hides problems the user needs to know about.
 
@@ -140,9 +117,6 @@ PR #[N]: "[title]"
 
   CI Status:
     [pass/fail] [check-name] (per check)
-
-  Claude Review:
-    [status]
 
   Reviews:
     [reviewer]: [state] (per reviewer)

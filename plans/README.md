@@ -76,7 +76,6 @@ Vetted and real, ranked below the four plans. Plan one with
 | 11 hard gates lack a CLI-level negative control | tests | M | MED | DONE (allowlist emptied in PR #1171, `dde0a562`) |
 | Duplicate `finalize_`/`drain_pending_outcomes`; three timed-stdin readers; five `extract_frontmatter` variants | tech-debt | S-M | HIGH | `hooks/lib/routing_outcome_state.py:332,508`; `scripts/generate-index.py:44`, `generate-skill-index.py:50`, `generate-agent-index.py:35` |
 | `validate-threat-model.py` and `validate-decomposition.py` have no tests and no CI step (agent claim, not re-verified) | tests | S | MED | `scripts/validate-threat-model.py`, `scripts/validate-decomposition.py` |
-| AI review job holds `id-token: write`; the action may need it | security | S | MED | `.github/workflows/pr-ai-review.yml:35-40` |
 
 ## Direction options (owner decision)
 
