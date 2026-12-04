@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import functools
 import hashlib
 import json
 import math
@@ -32,12 +33,17 @@ import tempfile
 import threading
 import time
 import urllib.error
-import urllib.request
 import uuid
 from collections.abc import Mapping
-from email.message import Message
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+# urllib.request pulls in http.client, ssl and email (~15 ms) and building the
+# opener loads the CA store (~15 ms more), so both wait for the first request:
+# the prompt hook imports this module on every prompt and usually never calls out.
+if TYPE_CHECKING:
+    import urllib.request
+    from email.message import Message
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
@@ -415,19 +421,31 @@ TYPESAFE_URL = "https://api.typesafe.ai/v1/systemone"
 JEV_MODEL = "jev-1.14.0"  # pinned 2026-10-16 (owner); gateway pins typesafe-ai/jev-1.14.0
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Refuse every redirect: urllib would resend the Authorization header to the new host."""
+@functools.cache
+def _no_redirect_class() -> type[urllib.request.HTTPRedirectHandler]:
+    """Return the redirect handler class, built on first use so import stays cheap."""
+    import urllib.request
 
-    def redirect_request(self, *_args: object, **_kwargs: object) -> None:
-        return None
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        """Refuse every redirect: urllib would resend the Authorization header to the new host."""
+
+        def redirect_request(self, *_args: object, **_kwargs: object) -> None:
+            return None
+
+    return _NoRedirect
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect)
+@functools.cache
+def _opener() -> urllib.request.OpenerDirector:
+    """Return the shared no-redirect opener, built on the first request."""
+    import urllib.request
+
+    return urllib.request.build_opener(_no_redirect_class())
 
 
 def _open_url(request: urllib.request.Request, timeout: float):
     """Open one request on the pinned endpoint without following redirects."""
-    return _OPENER.open(request, timeout=timeout)
+    return _opener().open(request, timeout=timeout)
 
 
 def _read_json_object(path: Path) -> dict:
@@ -702,6 +720,8 @@ def call_jev(
     else:
         body = json.dumps(payload).encode("utf-8")
     headers.update(extra_headers or {})
+    import urllib.request
+
     request = urllib.request.Request(TYPESAFE_URL, data=body, method="POST", headers=headers)
     start = time.monotonic()
     deadline = start + timeout
