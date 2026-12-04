@@ -17,7 +17,6 @@ routing:
   force_route: true
   not_for: "code review (use review), testing (use testing), security (use security), lint or dead-code cleanup (use code-quality), branch cleanup (use pr-workflow), small one-off fixes (use quick)"
   triggers:
-    - "workflow"
     - "multi-phase task"
     - "feature design"
     - "feature plan"
@@ -37,7 +36,6 @@ routing:
     - "profile and optimize"
     - "hill climb on this metric"
     - "tidy up"
-    - "clean up"
     - "untangle"
     - "reorganize"
     - "structured pipeline"
