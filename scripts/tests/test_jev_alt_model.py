@@ -250,7 +250,7 @@ def test_answer_api_backend_success(monkeypatch: pytest.MonkeyPatch) -> None:
         seen["timeout"] = timeout
         return FakeResponse()
 
-    monkeypatch.setattr(jev_alt_model._NO_REDIRECT_OPENER, "open", fake_open)
+    monkeypatch.setattr(jev_alt_model._no_redirect_opener(), "open", fake_open)
     result = jev_alt_model.answer({"x": 1}, NOUL_Q, timeout=7)
     assert result["answers"] == {"ok": {"type": "noul", "noul": 0.6}}
     assert result["_meta"]["backend"] == "api"
@@ -284,7 +284,7 @@ def test_answer_api_backend_scales_max_tokens_with_question_count(monkeypatch: p
         seen_bodies.append(jsonlib.loads(request.data.decode()))
         return FakeResponse()
 
-    monkeypatch.setattr(jev_alt_model._NO_REDIRECT_OPENER, "open", fake_open)
+    monkeypatch.setattr(jev_alt_model._no_redirect_opener(), "open", fake_open)
 
     jev_alt_model.answer({}, NOUL_Q, timeout=5)  # 1 question
 
@@ -416,3 +416,23 @@ def test_answer_rejects_box_question_without_touching_backend(monkeypatch: pytes
     box_question = {"region": {"type": "box", "instructions": "Find the button."}}
     with pytest.raises(jev_alt_model.AltModelError, match="images-unsupported"):
         jev_alt_model.answer({}, box_question, timeout=5)
+
+
+def test_no_redirect_opener_is_lazy_cached_and_refuses_redirects() -> None:
+    import email.message
+    import io
+    import urllib.error
+    import urllib.request
+
+    handler_class = jev_alt_model._no_redirect_class()
+    assert handler_class().redirect_request(None, None, 302, "Found", {}, "https://other.example/") is None
+    opener = jev_alt_model._no_redirect_opener()
+    assert opener is jev_alt_model._no_redirect_opener()
+    assert any(isinstance(h, handler_class) for h in opener.handlers)
+
+    request = urllib.request.Request("https://api.anthropic.com/v1/messages", headers={"x-api-key": "test"})
+    headers = email.message.Message()
+    headers["Location"] = "https://other.example/steal"
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        opener.error("http", request, io.BytesIO(b""), 302, "Found", headers)
+    assert exc.value.code == 302

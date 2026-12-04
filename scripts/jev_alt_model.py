@@ -17,6 +17,7 @@ non-Jev answer, never as if Jev had answered.
 
 from __future__ import annotations
 
+import functools
 import ipaddress
 import json
 import os
@@ -25,10 +26,13 @@ import subprocess
 import sys
 import tempfile
 import urllib.error
-import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
+
+# urllib.request and its opener load lazily: see jev_router_common.
+if TYPE_CHECKING:
+    import urllib.request
 
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
@@ -59,14 +63,28 @@ _OUTPUT_TOKENS_PER_QUESTION = 512
 _MAX_OUTPUT_TOKENS = 16000
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Refuse every redirect: urllib would resend the ``x-api-key`` header to the new host."""
+@functools.cache
+def _no_redirect_class() -> type[urllib.request.HTTPRedirectHandler]:
+    """Return the redirect handler class, built on first use so import stays cheap."""
+    import urllib.request
 
-    def redirect_request(self, *_args: object, **_kwargs: object) -> None:
-        return None
+    class _NoRedirect(urllib.request.HTTPRedirectHandler):
+        """Refuse every redirect: urllib would resend the ``x-api-key`` header to the new host."""
+
+        def redirect_request(self, *_args: object, **_kwargs: object) -> None:
+            return None
+
+    return _NoRedirect
 
 
-_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirect)
+@functools.cache
+def _no_redirect_opener() -> urllib.request.OpenerDirector:
+    """Return the shared no-redirect opener, built on the first API call."""
+    import urllib.request
+
+    return urllib.request.build_opener(_no_redirect_class())
+
+
 _LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
 
 
@@ -234,6 +252,8 @@ def _answer_cli(prompt: str, timeout: float) -> tuple[dict[str, Any] | None, str
 def _answer_api(prompt: str, timeout: float, api_key: str, max_tokens: int) -> tuple[dict[str, Any] | None, str]:
     """Answer via the Anthropic Messages API."""
     body = {"model": ALT_MODEL, "max_tokens": max_tokens, "messages": [{"role": "user", "content": prompt}]}
+    import urllib.request
+
     request = urllib.request.Request(
         f"{ALT_MODEL_BASE_URL}/v1/messages",
         data=json.dumps(body).encode(),
@@ -241,7 +261,7 @@ def _answer_api(prompt: str, timeout: float, api_key: str, max_tokens: int) -> t
         method="POST",
     )
     try:
-        with _NO_REDIRECT_OPENER.open(request, timeout=timeout) as response:
+        with _no_redirect_opener().open(request, timeout=timeout) as response:
             data = json.loads(response.read().decode())
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         return None, f"alt-model-api-error: {type(exc).__name__}"
