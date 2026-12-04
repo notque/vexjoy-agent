@@ -18,6 +18,10 @@ routing:
     - modular hard-surface kit
     - game design audit
     - game improvement
+    - follow our game rules
+    - bring the game up to standard
+    - polish the game
+    - make it feel like a console game
     - core loop
     - game feel
     - game balance

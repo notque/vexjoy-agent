@@ -28,7 +28,7 @@ routing:
     - "execute plan"
     - "reconcile plans"
     - "plan backlog"
-  not_for: "a findings report with a verdict and no plans (use review), improving a skill or agent for weaker models (use toolkit), building the change now in this thread (use workflow), security scanning alone (use security), running a generic plan with one fresh subagent per task (use process)"
+  not_for: "a findings report with a verdict and no plans (use review), improving a skill or agent for weaker models (use toolkit), building the change now in this thread (use workflow, or the target's domain skill for 'improve X so it follows our rules'), security scanning alone (use security), running a generic plan with one fresh subagent per task (use process)"
   pairs_with:
     - review
     - process
