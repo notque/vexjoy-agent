@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Ask the Gemini CLI (`gemini -p`) for a read-only second opinion and print its answer.
 
-Uses the CLI's own sign-in first, so the Ultra plan's Gemini CLI quota pays. When
+Runs the CLI with API keys removed from its environment, so only the Google sign-in
+quota (the Ultra plan's Gemini CLI limit) pays. When
 the CLI needs an interactive login (exit 41) and --api-key-fallback is set, it
 re-runs once with an isolated config that uses GEMINI_API_KEY (API credits pay).
 Stdlib only; works on Linux, macOS, and Windows.
@@ -33,6 +34,14 @@ READ_ONLY_NOTE = (
 def build_cmd(exe: str, prompt: str, model: str | None) -> list[str]:
     cmd = [exe, "--skip-trust", "-p", READ_ONLY_NOTE + prompt, "-o", "json", "--approval-mode", "default"]
     return cmd + (["-m", model] if model else [])
+
+
+KEY_VARS = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
+
+
+def login_env(base: dict) -> dict:
+    """Environment without API keys, so the CLI can only use its Google sign-in quota."""
+    return {k: v for k, v in base.items() if k not in KEY_VARS}
 
 
 def api_key_env(base: dict, home: str) -> dict:
@@ -76,7 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     cmd = build_cmd(exe, prompt, args.model)
     auth = "cli-login"
     try:
-        res = run(cmd, args.cwd, dict(os.environ), args.timeout)
+        res = run(cmd, args.cwd, login_env(dict(os.environ)), args.timeout)
         if res.returncode == LOGIN_NEEDED:
             if not (args.api_key_fallback and (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))):
                 print("error: the Gemini CLI needs a one-time interactive login: run `gemini` in a terminal and "
