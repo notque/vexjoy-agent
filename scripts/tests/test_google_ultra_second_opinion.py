@@ -83,3 +83,11 @@ def test_cli_error_reports_tail_without_stack(monkeypatch, capsys):
 
 def test_plain_text_output_is_kept():
     assert so.parse("not json\n") == {"response": "not json", "models": []}
+
+
+def test_login_path_never_passes_an_api_key(monkeypatch, capsys):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-not-a-key")
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-not-a-key")
+    calls = fake_runs(monkeypatch, [(0, OK)])
+    assert so.main(["q"]) == 0
+    assert not set(so.KEY_VARS) & set(calls[0]["env"])
