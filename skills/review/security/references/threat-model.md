@@ -246,8 +246,8 @@ These are not error conditions. Re-run with `--verbose` for detail on missing pa
 
 ## References
 
-- [ADR-102: Security Threat Model Skill](../../adr/ADR-102-security-threat-model.md)
-- [pretool-prompt-injection-scanner.py](../../hooks/pretool-prompt-injection-scanner.py) -- session-time injection scanner (complements, does not replace this skill)
-- [learning_db_v2.py](../../hooks/lib/learning_db_v2.py) -- learning DB schema and connection interface
+- ADR-102: Security Threat Model Skill (local-only)
+- [pretool-prompt-injection-scanner.py](../../../../hooks/pretool-prompt-injection-scanner.py) -- session-time injection scanner (complements, does not replace this skill)
+- [learning_db_v2.py](../../../../hooks/lib/learning_db_v2.py) -- learning DB schema and connection interface
 - OWASP MCP Top 10 (living document)
 - Snyk ToxicSkills research: 36% of public skills contained injection patterns

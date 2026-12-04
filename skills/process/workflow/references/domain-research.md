@@ -645,7 +645,7 @@ STOP and ask the pipeline orchestrator (`pipeline-orchestrator.md`) (wait for ex
 
 ## References
 
-- [Task Type Guide](references/task-type-guide.md) - Detailed task type definitions with canonical chains and examples (loaded in Phase 2)
-- [Pipeline Scaffolder](../pipeline-scaffolder/SKILL.md) - Downstream skill that consumes the Component Manifest to build pipeline components
-- [Step Menu](../pipeline-scaffolder/references/step-menu.md) - Complete step inventory with output schemas and type compatibility (loaded in Phases 1 and 3)
-- [Auto-Pipeline](../auto-pipeline/SKILL.md) - Downstream auto-pipeline system that consumes classified task types
+- [Task Type Guide](domain-research/references/task-type-guide.md) - Detailed task type definitions with canonical chains and examples (loaded in Phase 2)
+- [Pipeline Scaffolder](pipeline-scaffolder.md) - Downstream skill that consumes the Component Manifest to build pipeline components
+- [Step Menu](pipeline-scaffolder/references/step-menu.md) - Complete step inventory with output schemas and type compatibility (loaded in Phases 1 and 3)
+- [Auto-Pipeline](auto-pipeline.md) - Downstream auto-pipeline system that consumes classified task types

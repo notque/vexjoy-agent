@@ -215,4 +215,4 @@ Save this document:
 
 ## References
 
-- [ADR-072: Pre-Planning Ambiguity Resolution](../../../adr/072-pre-planning-ambiguity-resolution.md)
+- ADR-072: Pre-Planning Ambiguity Resolution (local-only)

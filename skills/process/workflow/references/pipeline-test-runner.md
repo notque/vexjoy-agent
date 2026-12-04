@@ -421,6 +421,6 @@ STOP and ask the user (wait for explicit confirmation) when:
 
 ## References
 
-- **Artifact Utilities**: [../../scripts/artifact-utils.py](../../scripts/artifact-utils.py) -- manifest creation and validation
+- **Artifact Utilities**: [../../scripts/artifact-utils.py](../../../../scripts/artifact-utils.py) -- manifest creation and validation
 - **Pipeline Orchestrator**: [pipeline-orchestrator.md](pipeline-orchestrator.md) -- the parent orchestrator reference (this skill is Phase 5)
 - **Pipeline Retro**: pipeline-retro skill (Phase 6) -- consumes this skill's report

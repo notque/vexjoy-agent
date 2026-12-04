@@ -281,5 +281,5 @@ mkdir -p rules/{username}
 
 ## References
 
-- [Rule Categories](references/rule-categories.md) -- taxonomy of programming rule types
+- [Rule Categories](github-profile-rules/references/rule-categories.md) -- taxonomy of programming rule types
 - ADR: `adr/github-profile-rules.md` -- pipeline architecture decisions
