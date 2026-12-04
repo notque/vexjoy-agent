@@ -24,7 +24,7 @@ routing:
 
 Classify the request, pick skill + pipeline + stack, then run in-thread or dispatch `general-purpose` workers (or an `AGENTS:` overlay agent). `/d` is `/do`'s Jev-gated main-loop mode sharing the exact same manifest (`get-routing-manifest.sh`), rule text (`print-route-rules.py`), `build-dispatch.py`, and `d-preflight.py`.
 
-Run Trivial/Simple in-thread across Claude Code and Antigravity unless dispatch pays (fan-out, ~5+ files, worktree, read-only gather, or overlay agent). Medium/Complex dispatch workers (`general-purpose` on Claude Code; `self`/`research` on Antigravity); reading ≤5 files for Task Spec is routing work (more → Explore/research). Deliver tested, documented work in Dense-Complete + Google DevDocs style (`build-dispatch.py` injects both).
+Where work runs follows `AGENTS.md` `## Runtime dispatch` (Trivial/Simple in-thread unless dispatch pays; Medium/Complex dispatch workers). Reading ≤5 files for Task Spec is routing work (more → Explore/research). Deliver tested, documented work in Dense-Complete + Google DevDocs style (`build-dispatch.py` injects both).
 
 ## Instructions
 
@@ -119,7 +119,7 @@ if route.pipeline not in pipelines: route.pipeline = None
 route.skill ||= "workflow"
 ```
 
-No skill→`workflow`. `[cross-repo]`→`.claude/agents/`. Code→domain skill.
+`[cross-repo]`→`.claude/agents/`. Code→domain skill.
 
 **Step 1: Deterministic safety-net** (`pre-route.py`, AFTER semantic decision; Phase 3 reads its `stack`):
 
