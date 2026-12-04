@@ -111,12 +111,14 @@ copy, keyword stuffing, fabricated metrics.
 | BRAND | Brand review, voice check, messaging consistency | AUDIT -> EVALUATE -> RECOMMEND | `references/content-strategy.md` |
 | PERFORMANCE | Marketing report, campaign results, ROI | GATHER -> ANALYZE -> REPORT | `references/campaign-planning.md` |
 
+Once the sub-mode is chosen, load `references/marketing.md` (section `Mode: <SUB-MODE>`) for its full phase steps, required inputs, and output format.
+
 ### SEO Audit Quick Steps
 
 1. Gather: URL/domain, audit type, target keywords, competitors (identify 2-3 via web search if not provided).
 2. Keyword research: classify by intent (informational, navigational, commercial, transactional). Assess difficulty and opportunity.
 3. On-page audit: title tags, meta descriptions, H1/H2, keyword usage, internal linking, image alt text, URL structure.
-4. Technical: page speed, mobile, structured data, crawlability, HTTPS, Core Web Vitals.
+4. Technical: page speed, mobile, structured data, crawlability, HTTPS, Core Web Vitals. For measured Lighthouse scores, load `references/pagespeed-insights.md`.
 5. Content gaps: competitor topic coverage, freshness, thin content, funnel gaps.
 6. Output: executive summary, keyword table (15-25), issues table, content gap recommendations, technical checklist, competitor matrix, prioritized action plan.
 
@@ -204,6 +206,8 @@ Reddit moderation via PRAW. Three modes:
 3. **PRESENT** -- Group by confidence tier (high/medium/low). Show: title, author, report reason, classification, action, reasoning.
 4. **ACT** -- Execute confirmed actions: `python3 scripts/reddit-moderate/reddit-mod.py approve --id ID`, or `python3 scripts/reddit-moderate/reddit-mod.py remove --id ID --reason REASON` (add `--spam` for spam).
 
+For auto mode, dry-run, or a proactive scan, load `references/reddit-moderate.md` for confidence thresholds and per-mode steps.
+
 ---
 
 ## Deep References
@@ -229,6 +233,7 @@ Load when the task needs detailed patterns, specifications, or examples.
 | Content strategy, frameworks | `references/content-strategy.md` |
 | Email sequences, drip campaigns | `references/email-sequences.md` |
 | LLM marketing failure modes | `references/llm-marketing-failure-modes.md` |
+| Per-sub-mode phases, inputs, output formats | `references/marketing.md` |
 
 ### Publish
 
@@ -237,6 +242,7 @@ Load when the task needs detailed patterns, specifications, or examples.
 | Blog outline methodology | `references/outline.md` |
 | Pre-publish Hugo checklist | `references/pre-publish.md` |
 | Post-level SEO | `references/seo.md` |
+| Measured speed, Core Web Vitals, Lighthouse fixes | `references/pagespeed-insights.md` |
 | Batch editing methodology | `references/batch-edit.md` |
 | Link health scanning | `references/link-audit.md` |
 | Image audit, alt text | `references/image-audit.md` |
@@ -252,6 +258,7 @@ Load when the task needs detailed patterns, specifications, or examples.
 | AT Protocol troubleshooting | `references/at-protocol-preferred-patterns.md` |
 | Reddit classification categories | `references/classification-prompt.md` |
 | Reddit script commands | `references/script-commands.md` |
+| Reddit auto, dry-run, proactive scan modes | `references/reddit-moderate.md` |
 
 ## Scripts
 

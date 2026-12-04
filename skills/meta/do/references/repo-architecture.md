@@ -13,6 +13,8 @@ This repository contains skills, pipelines, hooks, and scripts for Claude Code. 
 
 > **Note**: Pipelines are skills with explicit numbered phases and gates. They live in `skills/process/workflow/references/` for organizational clarity but are synced to `~/.claude/skills/` at install time, so Claude Code discovers them as regular skills.
 
+For how router, worker, skill, and script hand off at run time on each harness, load `execution-architecture.md`.
+
 ## Key Frontmatter Fields
 
 ```yaml

@@ -170,7 +170,8 @@ When asked to improve a game's retention, churn, or engagement: load `references
 ## Pipeline Mode
 
 Full lifecycle orchestration: SCAFFOLD -> ASSETS -> DESIGN -> AUDIO -> QA ->
-DEPLOY. Each phase can be entered independently.
+DEPLOY. Each phase can be entered independently. Before running a phase, load
+`references/game-pipeline.md` for its full steps, gates, and engine handoffs.
 
 ### Entry Detection
 
@@ -289,6 +290,8 @@ or classic `Unity.exe -batchmode`. Load the reference that matches the task:
 Evidence-to-live implementation for large GM programs (multi-system, multi-wave,
 CPU-intensive). Load `references/gm-brilliant-implementation.md` for the full
 methodology.
+GM programs use the canonical registry, snapshot, and validator owned by
+`gm-brilliant-implementation`; do not redefine that evidence and closure contract.
 
 ### Applicability Gate
 
@@ -317,6 +320,7 @@ Load when the task needs detailed patterns, catalogs, or specifications.
 |--------|-----------|
 | 61 runnable capabilities | `references/capability-catalog.md` |
 | Capability coverage matrix | `references/capability-matrix.md` |
+| Maintenance or coverage audit only: upstream capability group to local reference | `references/capability-map.md` |
 | Full diagnostic report format | `references/full-diagnostic.md` |
 | Individual capability specs | `references/capabilities/*.md` (61 files) |
 | VFX containment rules | `references/vfx-containment.md` |
@@ -326,6 +330,7 @@ Load when the task needs detailed patterns, catalogs, or specifications.
 
 | Signal | Reference |
 |--------|-----------|
+| Full phase steps, entry detection, engine handoffs | `references/game-pipeline.md` |
 | Game asset generator | `references/game-asset-generator.md` |
 | Forma for local procedural hard-surface props and modular geometry | `references/forma.md` |
 | Fal.ai image generation | `references/fal-ai-image.md` |

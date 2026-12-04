@@ -42,9 +42,9 @@ deliverable alongside the code.
 
 ## Dependencies
 
-- `references/ledger.md` — ledger contract and resume protocol.
-- `references/profiling-tools.md` — per-domain profiling commands.
-- `references/domain-playbooks.md` — pre-filled SPEC blocks, rubric-metric contract, not-hill-climbable boundary.
+- `references/hc-ledger.md` — ledger contract and resume protocol.
+- `references/hc-profiling-tools.md` — per-domain profiling commands.
+- `references/hc-domain-playbooks.md` — pre-filled SPEC blocks, rubric-metric contract, not-hill-climbable boundary.
 - Optional harness: `mcp__chrome-devtools__performance_*` for browser metrics.
 - Pairs: `objective-loop`, `verification-before-completion`, `test-driven-development`.
 

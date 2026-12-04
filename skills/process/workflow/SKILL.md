@@ -17,7 +17,6 @@ routing:
   force_route: true
   not_for: "code review (use review), testing (use testing), security (use security), lint or dead-code cleanup (use code-quality), branch cleanup (use pr-workflow), small one-off fixes (use quick)"
   triggers:
-    - "workflow"
     - "multi-phase task"
     - "feature design"
     - "feature plan"
@@ -37,7 +36,6 @@ routing:
     - "profile and optimize"
     - "hill climb on this metric"
     - "tidy up"
-    - "clean up"
     - "untangle"
     - "reorganize"
     - "structured pipeline"
@@ -196,6 +194,10 @@ Metric-driven optimization loop. One number moves; everything else stays fixed.
 Each iteration: hypothesis -> one change -> correctness floor -> re-measure ->
 accept or revert.
 
+Before Phase 1, load `references/hill-climb.md` for full phase steps, the error
+table, and judgment-score metrics. Only when changing this mode itself (not
+running it), load the maintainer contract `references/hc-SPEC.md`.
+
 ### Phase 1: SPEC
 
 | Field | Required | Default |
@@ -285,7 +287,7 @@ under `${CLAUDE_SKILL_DIR}`.
 | Code Review | Comprehensive multi-wave | `references/comprehensive-review.md` |
 | Debugging | Evidence-based diagnosis | `references/systematic-debugging.md` |
 | Refactoring | Safe refactoring with test gates | `references/systematic-refactoring.md` |
-| Research | Formal research with source gates | `references/research-pipeline.md` |
+| Research | Formal research with source gates | `research` skill (`skills/research/research/SKILL.md`) |
 | Content | Article evaluation | `references/article-evaluation-pipeline.md` |
 | Content | De-AI content | `references/de-ai-pipeline.md` |
 | Content | Documentation | `references/doc-pipeline.md` |

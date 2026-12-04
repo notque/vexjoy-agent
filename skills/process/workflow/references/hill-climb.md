@@ -30,7 +30,7 @@ Rules:
 - MEASURE prints the number and nothing that requires interpretation. Wrap noisy tools in a script that emits one value.
 - A hill climb against a varying dataset measures nothing. Pin FIXTURE before Phase 2 — same input rows, same seed, same machine class, same warm/cold state.
 - FLOOR is executed, not asserted. Name the command.
-- A domain playbook fills this table fast: `references/domain-playbooks.md` carries pre-filled blocks for frame rate, API latency, CI time, test runtime, bundle size, memory, token cost, and game-design quality.
+- A domain playbook fills this table fast: `references/hc-domain-playbooks.md` carries pre-filled blocks for frame rate, API latency, CI time, test runtime, bundle size, memory, token cost, and game-design quality.
 - A judgment score can be the METRIC only under the frozen-rubric contract in that reference: rubric frozen at SPEC time, graded in a fresh context by an agent that did not author the change, wider accept threshold. Without a freezable rubric the request is not hill-climbable — that reference names where it goes instead.
 
 Gate: all required fields hold concrete values. Proceed to Phase 2.
@@ -108,7 +108,7 @@ Gate: iteration logged with accept/revert and evidence. Loop until a Phase 5 sto
 
 `.hillclimb/<slug>/ledger.md` is append-only and written every iteration.
 Entries are never edited retroactively. Template and field rules:
-`references/ledger.md`.
+`references/hc-ledger.md`.
 
 Per iteration record: hypothesis, change summary (files touched), metric median
 and spread, delta vs baseline, delta vs best, floor status, accepted or reverted,
@@ -146,13 +146,13 @@ cost is irreducible at this design." Do not silently keep grinding past K.
 
 | Signal | Load These Files | Why |
 |---|---|---|
-| Writing or resuming the ledger | `references/ledger.md` | Append-only template, slug rules, resume protocol |
-| Choosing a profiler, or reading its output | `references/profiling-tools.md` | Per-domain commands, output reading, common traps |
-| Phase 1 in a named domain — frame rate, API latency, CI time, test runtime, bundle size, memory, token cost, game-design quality | `references/domain-playbooks.md` | Pre-filled METRIC/MEASURE/FIXTURE/FLOOR blocks and typical hot spots |
-| The metric is a judgment score, or the request may not be measurable at all | `references/domain-playbooks.md` | Frozen-rubric contract and the not-hill-climbable boundary |
+| Writing or resuming the ledger | `references/hc-ledger.md` | Append-only template, slug rules, resume protocol |
+| Choosing a profiler, or reading its output | `references/hc-profiling-tools.md` | Per-domain commands, output reading, common traps |
+| Phase 1 in a named domain — frame rate, API latency, CI time, test runtime, bundle size, memory, token cost, game-design quality | `references/hc-domain-playbooks.md` | Pre-filled METRIC/MEASURE/FIXTURE/FLOOR blocks and typical hot spots |
+| The metric is a judgment score, or the request may not be measurable at all | `references/hc-domain-playbooks.md` | Frozen-rubric contract and the not-hill-climbable boundary |
 
 ## References
 
-- `${CLAUDE_SKILL_DIR}/references/ledger.md` — ledger template and resume protocol
-- `${CLAUDE_SKILL_DIR}/references/profiling-tools.md` — per-domain profiling commands and traps
-- `${CLAUDE_SKILL_DIR}/references/domain-playbooks.md` — pre-filled SPEC blocks per domain, rubric-metric contract, not-hill-climbable boundary
+- `${CLAUDE_SKILL_DIR}/references/hc-ledger.md` — ledger template and resume protocol
+- `${CLAUDE_SKILL_DIR}/references/hc-profiling-tools.md` — per-domain profiling commands and traps
+- `${CLAUDE_SKILL_DIR}/references/hc-domain-playbooks.md` — pre-filled SPEC blocks per domain, rubric-metric contract, not-hill-climbable boundary

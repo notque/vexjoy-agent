@@ -15,7 +15,7 @@ they are checkpoints, not fourteen mandatory agent calls or tracking tasks.
   `python3 ~/.claude/scripts/adr-query.py register adr/{name}.md`.
   For other changes, read an active `.adr-session.json` and its ADR when present;
   do not create an unrelated ADR.
-- **1 — Plan:** Keep `task_plan.md` brief (or write `implementation_plan.md` + `task.md` in `<appDataDir>/brain/<conversation-id>/` when running under Antigravity CLI `/plan` or `/goal` mode): original request, acceptance criteria,
+- **1 — Plan:** Keep `task_plan.md` brief, from the `planning-guide.md` template (or write `implementation_plan.md` + `task.md` in `<appDataDir>/brain/<conversation-id>/` when running under Antigravity CLI `/plan` or `/goal` mode): original request, acceptance criteria,
   approach, affected files, and material risks. Use it to resume longer work and
   check the result against the request. Do not create a separate task for every
   checkpoint.
