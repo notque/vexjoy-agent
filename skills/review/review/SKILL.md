@@ -1,6 +1,6 @@
 ---
 name: review
-description: "Code review: systematic single-file, parallel multi-reviewer, full-repo audit, PR diff review."
+description: "Code review with findings: single-file, multi-reviewer, persona critiques, full-repo audit, and PR diff review."
 user-invocable: true
 allowed-tools:
   - Read

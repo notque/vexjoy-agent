@@ -26,7 +26,7 @@ routing:
     - deepening opportunities
     - improve module interfaces
     - architecture deepening
-  not_for: "local cleanup/refactoring (workflow or planning), feature design (feature-lifecycle), architecture overview/explanation (codebase-overview), or vague complexity reduction; requires cross-module interface or caller-burden evidence"
+  not_for: "local cleanup/refactoring (use workflow), feature design (use workflow), architecture overview/explanation (use assessment), or vague complexity reduction; requires cross-module interface or caller-burden evidence"
   pairs_with:
     - review
     - assessment

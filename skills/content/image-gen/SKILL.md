@@ -1,6 +1,6 @@
 ---
 name: image-gen
-description: "AI image generation: Gemini and Nano Banana backends; single/series/batch workflows with prompt-to-disk."
+description: "Generate still images with AI (Gemini and Nano Banana backends): single, series, or batch, with prompts saved to disk."
 user-invocable: false
 routing:
   category: image-generation
@@ -26,7 +26,7 @@ routing:
     - make art
     - generate artwork
     - create artwork
-  not_for: "HTML visualization or charts (use frontend), or deterministic non-AI palette/matrix pixel art and game sprites (use game-dev)"
+  not_for: "HTML visualization or charts (use frontend), deterministic non-AI palette/matrix pixel art and game sprites (use game-dev), or video and music generation (use google-ultra)"
   pairs_with:
     - programming
     - game-dev

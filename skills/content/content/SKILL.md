@@ -12,7 +12,7 @@ allowed-tools:
   - WebFetch
 routing:
   force_route: false
-  not_for: "prose voice and style (use writing), code documentation (use docs-sync-checker)"
+  not_for: "prose voice and style (use writing), code documentation (use docs-sync-checker), generating video or music with Veo or Lyria (use google-ultra)"
   triggers:
     - "editorial calendar"
     - "content pipeline"

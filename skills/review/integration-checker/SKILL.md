@@ -22,6 +22,7 @@ routing:
     - review
   complexity: Medium
   category: process
+  not_for: "code review with findings (use review), test authoring (use testing)"
 ---
 
 # Integration checker
