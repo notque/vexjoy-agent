@@ -289,6 +289,8 @@ or classic `Unity.exe -batchmode`. Load the reference that matches the task:
 Evidence-to-live implementation for large GM programs (multi-system, multi-wave,
 CPU-intensive). Load `references/gm-brilliant-implementation.md` for the full
 methodology.
+GM programs use the canonical registry, snapshot, and validator owned by
+`gm-brilliant-implementation`; do not redefine that evidence and closure contract.
 
 ### Applicability Gate
 
