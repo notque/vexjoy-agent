@@ -21,6 +21,23 @@ if [ -n "$1" ] && [ ! -e "$1" ]; then
     exit 1
 fi
 
+# Fast path (hooks/gate/README.md): vexgate answers the common no-op call without python and
+# runs this script again with VEXJOY_GATE_INNER=1 for the rest. No binary, no change. Only
+# hooks with a vexgate rule go there (the list matches hooks/gate/rules.go; a Go test checks).
+if [ -z "$VEXJOY_GATE_INNER" ]; then
+    case ${1##*/} in
+        pretool-branch-safety.py | ci-merge-gate.py | pretool-review-before-push-gate.py | \
+            pretool-ruff-format-gate.py | pretool-private-name-leak-gate.py | security-review-hook.py | \
+            pretool-commit-verification-gate.py | adr-lifecycle-on-merge.py | posttool-rename-sweep.py | \
+            posttool-bash-injection-scan.py | posttool-session-reads.py)
+            for g in "$HOME/.claude/vexjoy/bin/vexgate" "$HOME/.claude/vexjoy/bin/vexgate.exe"; do
+                [ -f "$g" ] && [ -x "$g" ] && exec "$g" --pyrun "$0" "$@"
+            done
+            ;;
+    esac
+fi
+unset VEXJOY_GATE_INNER
+
 p="$HOME/.claude/vexjoy/bin/python3"
 if [ -L "$p" ]; then
     [ -x "$p" ] && exec "$p" "$@"

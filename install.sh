@@ -416,6 +416,47 @@ uninstall_no_agent_summary() {
     echo -e "${GREEN}  ✓ no-agent-summary: removed ${NAS_HOOK}${NC}"
 }
 
+# vexgate (hooks/gate/README.md): a compiled fast path that pyrun.sh runs in front of the python
+# hooks when ~/.claude/vexjoy/bin/vexgate exists. Built only when go is installed; with no binary
+# every hook runs python as before. VEXJOY_NO_VEXGATE=1 skips the build and removes the binary.
+VEXGATE_DIR="${HOME}/.claude/vexjoy/bin"
+
+go_cmd() {
+    command -v go 2>/dev/null && return 0
+    local g
+    for g in /usr/local/go/bin/go /opt/homebrew/bin/go "${HOME}/go/bin/go" "/c/Program Files/Go/bin/go.exe"; do
+        [ -x "$g" ] && { echo "$g"; return 0; }
+    done
+    return 1
+}
+
+remove_vexgate() {
+    rm -f "${VEXGATE_DIR}/vexgate" "${VEXGATE_DIR}/vexgate.exe"
+}
+
+build_vexgate() {
+    if [ "${VEXJOY_NO_VEXGATE:-0}" = "1" ]; then
+        remove_vexgate
+        echo -e "${YELLOW}  vexgate: VEXJOY_NO_VEXGATE=1; hooks run python directly${NC}"
+        return 0
+    fi
+    local go exe tmp
+    if ! go=$(go_cmd); then
+        echo -e "${YELLOW}  vexgate: go not found; hooks run python directly${NC}"
+        return 0
+    fi
+    exe=$("$go" env GOEXE 2>/dev/null) || exe=""
+    mkdir -p "$VEXGATE_DIR"
+    tmp="${VEXGATE_DIR}/.vexgate.$$${exe}"
+    if (cd "${SCRIPT_DIR}/hooks/gate" && "$go" build -trimpath -o "$tmp" .); then
+        mv -f "$tmp" "${VEXGATE_DIR}/vexgate${exe}"
+        echo -e "${GREEN}  ✓ vexgate: built ${VEXGATE_DIR}/vexgate${exe}${NC}"
+    else
+        rm -f "$tmp"
+        echo -e "${YELLOW}  ⚠ vexgate: build failed; any older binary stays, and hooks it no longer matches run python${NC}"
+    fi
+}
+
 # Git hooks first, so neither a missing python nor a failed engine run leaves the wrong post-merge:
 # apply replaces a pre-engine one, which links repo items into runtime roots on every pull, and
 # uninstall renames ours, since its sync would re-install everything on the next pull.
@@ -442,6 +483,7 @@ if [ "$ACTION" = "uninstall" ]; then
     if [ "$DRY_RUN" != true ]; then
         if [ "$TARGET" = all ] || [ "$TARGET" = claude ]; then
             uninstall_no_agent_summary
+            remove_vexgate
         fi
     fi
     if [ -n "$GIT_HOOK_PROBLEM" ]; then
@@ -505,6 +547,7 @@ fi
 install_deps
 if [ "$TARGET" = all ] || [ "$TARGET" = claude ]; then
     install_no_agent_summary
+    build_vexgate
 fi
 harden_permissions
 echo -e "${GREEN}✓ Installed. Check with: PYTHONPATH=${SCRIPT_DIR}/scripts python3 -m vexinstall doctor${NC}"
