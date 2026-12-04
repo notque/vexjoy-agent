@@ -8,9 +8,11 @@
 // with the hook's stdin. vexgate reads stdin once and looks up the hook's
 // rule. When the rule proves the hook is a no-op (exit 0, the same stdout,
 // no stderr, no side effect) it prints that stdout and exits 0. Otherwise it
-// runs `sh <pyrun.sh> <hook.py> [args...]` with VEXJOY_GATE_INNER=1, feeds
-// it the same stdin bytes, and passes stdout, stderr, and the exit code
-// through. Any doubt runs python. See README.md for the per-hook audit.
+// runs the python hook (runPython: the python pyrun.sh handed over on
+// lib/hookrun.py, else `sh <pyrun.sh> <hook.py> [args...]` with
+// VEXJOY_GATE_INNER=1), feeds it the same stdin bytes, and passes stdout,
+// stderr, and the exit code through. Any doubt runs python. See README.md for
+// the per-hook audit.
 //
 // Other modes:
 //
