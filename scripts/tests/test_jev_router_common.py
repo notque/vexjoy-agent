@@ -1142,3 +1142,38 @@ class TestRetryDeadline:
 
         assert calls["n"] == 1
         assert sleeps == []
+
+
+class TestLazyNetworkStack:
+    """The prompt hook imports these modules on every prompt; the HTTP stack loads on first request."""
+
+    def test_import_model_routing_skips_urllib_request(self) -> None:
+        import subprocess
+
+        code = (
+            f"import sys; sys.path.insert(0, {str(_SCRIPTS_DIR)!r}); import jev_model_routing; "
+            "print('urllib.request' in sys.modules)"
+        )
+        result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=True)
+        assert result.stdout.strip() == "False"
+
+    def test_no_redirect_handler_refuses(self) -> None:
+        handler = common._no_redirect_class()()
+        assert handler.redirect_request(None, None, 302, "Found", {}, "https://other.example/") is None
+
+    def test_opener_uses_no_redirect_handler_and_is_cached(self) -> None:
+        opener = common._opener()
+        assert opener is common._opener()
+        assert any(isinstance(h, common._no_redirect_class()) for h in opener.handlers)
+
+    def test_opener_turns_redirect_into_http_error(self) -> None:
+        import email.message
+        import io
+        import urllib.request
+
+        request = urllib.request.Request(common.TYPESAFE_URL, headers={"Authorization": "Bearer test"})
+        headers = email.message.Message()
+        headers["Location"] = "https://other.example/steal"
+        with pytest.raises(common.urllib.error.HTTPError) as exc:
+            common._opener().error("http", request, io.BytesIO(b""), 302, "Found", headers)
+        assert exc.value.code == 302
