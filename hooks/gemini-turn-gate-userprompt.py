@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# hook-version: 1.2.0
+# hook-version: 1.3.0
 """PreInvocation / UserPromptSubmit Hook: Gemini Turn Gate
 
 Detects incoming user prompts, evaluates task complexity, initializes
@@ -139,9 +139,8 @@ def _is_claude_code_session() -> bool:
 
     Claude Code's UserPromptSubmit event carries no model field and
     ANTHROPIC_MODEL is often unset, so the model check alone let this
-    Gemini-only mandate ("Only Trivial tasks may execute directly") reach
-    Claude sessions, contradicting the Anthropic-lane rule that Simple work
-    runs in the main thread (skills/meta/do/SKILL.md, owner 2026-11-01).
+    Gemini-only mandate reach Claude sessions, which take routing from
+    skills/meta/do/SKILL.md instead.
     """
     if (
         os.environ.get("HARNESS", "").lower() == "agy"
@@ -210,15 +209,11 @@ def main() -> None:
 
     if non_trivial:
         directive = (
-            "[VEXJOY ROUTING MANDATE] Non-trivial task detected. "
-            "In Turn 1, output the 4-Phase Classification and ROUTING banner as visible user-facing text "
-            "before calling execution tools. "
-            "Execution Mode: For Simple/Medium tasks, load the routed skill or dispatch a subagent via "
-            'invoke_subagent (Workspace="inherit"). '
-            "For Complex tasks, multi-phase jobs, or approved plans with 2+ subagents / 3+ subtasks, dispatch all planned "
-            'subagents via invoke_subagent (/teamwork with Workspace="branch" or "share") or '
-            "run_workflow; never collapse multiple planned subagents into a single monolithic subagent dispatch. "
-            "Only Trivial tasks (single user-named file typo/fix) may execute directly in the main thread. "
+            "[VEXJOY ROUTING MANDATE] Non-trivial task. In Turn 1, show the classification and ROUTING banner "
+            "before execution tools. Trivial and Simple: load the skill and run in the main thread. "
+            'Medium, or when dispatch pays (fan-out, ~5+ files, read-only gather): invoke_subagent (Workspace="inherit"). '
+            'Complex or worktree isolation: dispatch every planned subagent (Workspace="branch" or "share", '
+            "or run_workflow); never collapse multiple planned subagents into a single monolithic subagent dispatch. "
             "Do not defer routing to post-execution."
         )
         out = context_output(EVENT_NAME, directive)
