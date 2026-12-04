@@ -852,11 +852,7 @@ def build_json_results(
 _SKILL_REF_PATH = re.compile(r"`(references/[^`\s#*{}<>]+)(?:#[^`\s]*)?`")
 # Known missing targets, keyed "skills/<path>/SKILL.md::references/<path>". Each needs a decision
 # (restore or repoint); a stale entry is itself a failure.
-_KNOWN_MISSING_SKILL_PATHS: dict[str, str] = {
-    "skills/process/workflow/SKILL.md::references/research-pipeline.md": (
-        "deleted in the 125->59 consolidation; research-pipeline.js still names it as its prose floor"
-    ),
-}
+_KNOWN_MISSING_SKILL_PATHS: dict[str, str] = {}
 
 
 def _skill_dirs_by_name(skills_dir: Path) -> dict[str, Path]:

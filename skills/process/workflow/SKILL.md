@@ -283,7 +283,7 @@ under `${CLAUDE_SKILL_DIR}`.
 | Code Review | Comprehensive multi-wave | `references/comprehensive-review.md` |
 | Debugging | Evidence-based diagnosis | `references/systematic-debugging.md` |
 | Refactoring | Safe refactoring with test gates | `references/systematic-refactoring.md` |
-| Research | Formal research with source gates | `references/research-pipeline.md` |
+| Research | Formal research with source gates | `research` skill (`skills/research/research/SKILL.md`) |
 | Content | Article evaluation | `references/article-evaluation-pipeline.md` |
 | Content | De-AI content | `references/de-ai-pipeline.md` |
 | Content | Documentation | `references/doc-pipeline.md` |
