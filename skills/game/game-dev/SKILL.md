@@ -106,6 +106,10 @@ deploy) load as needed. Classify the request and follow the matching section.
 
 Before designing, building, or reviewing any game, simulation, or interactive experience, load `skills/shared-patterns/make-the-movie.md`. Treat simulation realism as the floor, scope before/during/after human micro-details as core work, and verify every build against its pre-completion questions.
 
+## Core rule: console game UI, never web UI
+
+Every game screen follows `skills/shared-patterns/console-game-ui.md`: it must pass "would this exact screen appear in a shipped Steam or Xbox game?" Load it before you build, change, or review any loading screen, title, onboarding, menu, HUD, reveal, results, or settings screen. Its 10 hard rules (no page scroll, no footers or web chrome, tactile buttons, UI SFX, live cinematic backgrounds, authored loading, controller-first input, screen transitions, no browser tells, couch-readable) bind every mode. Run `python3 scripts/game-ui-check.py <ui-dir>` and fix every error before you report.
+
 ## Mode Selection
 
 | Mode | Signals |
@@ -208,7 +212,7 @@ Web Audio API patterns, AudioManager, AudioBridge. Load `references/game-audio.m
 
 ### Phase 5: QA
 
-Automated testing, visual regression, Playwright, canvas seams. Load `references/game-qa.md`.
+Automated testing, visual regression, Playwright, canvas seams. Load `references/game-qa.md`. Every UI change also passes the console-game gate: `scripts/game-ui-check.py` with zero errors and the viewport, keyboard, gamepad, and sound checks in `skills/shared-patterns/console-game-ui.md`.
 
 ### Phase 6: DEPLOY
 
@@ -316,7 +320,7 @@ Load when the task needs detailed patterns, catalogs, or specifications.
 | Full diagnostic report format | `references/full-diagnostic.md` |
 | Individual capability specs | `references/capabilities/*.md` (61 files) |
 | VFX containment rules | `references/vfx-containment.md` |
-| Menus, HUD, shop, settings, or other screen UI (load first) | `skills/shared-patterns/ui-design-judgment.md` (game genre conventions win over web defaults), then `skills/frontend/frontend/references/distinctive-frontend-design-refs/game-ui-polish.md` |
+| Menus, HUD, shop, settings, or other screen UI (load first) | `skills/shared-patterns/console-game-ui.md` (binding), then `skills/shared-patterns/ui-design-judgment.md` (game genre conventions win over web defaults), then `skills/frontend/frontend/references/distinctive-frontend-design-refs/game-ui-polish.md` |
 
 ### Pipeline
 
