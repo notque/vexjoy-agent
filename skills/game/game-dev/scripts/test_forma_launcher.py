@@ -9,7 +9,7 @@ from pathlib import Path
 
 LAUNCHER = Path(__file__).with_name("forma.mjs")
 NODE = shutil.which("node")
-CACHE_NAME = "forma-d9683800e7ff"
+CACHE_NAME = "forma-91b530c3827d"
 
 
 @unittest.skipUnless(NODE, "requires Node.js")
