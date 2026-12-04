@@ -1,5 +1,7 @@
 # Game UI Polish Reference
 
+The binding rules live in `skills/shared-patterns/console-game-ui.md` (no page scroll, no footers or web chrome, tactile buttons, UI sound, live backgrounds, controller-first input). This reference adds restraint and hierarchy on top.
+
 Use this reference when the work mentions game UI, AAA game polish, Steam game polish, roguelike UI, Slay the Spire, deckbuilder UI, or when a user says an interface feels like a website instead of a game.
 
 ## Core Thesis
