@@ -23,6 +23,7 @@ routing:
     - workflow
   complexity: Simple
   category: process
+  not_for: "designing or building a feature now (use workflow)"
 ---
 
 # Plant Seed Skill

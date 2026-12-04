@@ -12,7 +12,7 @@ allowed-tools:
   - Agent
 routing:
   force_route: true
-  not_for: "Kubernetes or Helm (use kubernetes skill), Ansible (agents handle directly), code review (use review), security scanning (use security)"
+  not_for: "Kubernetes, Helm, or Ansible (use kubernetes), code review (use review), security scanning (use security)"
   triggers:
     - "deploy website"
     - "deploy site"

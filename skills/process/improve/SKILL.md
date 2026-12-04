@@ -1,6 +1,6 @@
 ---
 name: improve
-description: "Advisor mode: audit a codebase, rank what is worth doing, and write self-contained handoff plans that a fresh agent executes. Never edits source itself. Use for \"what should we improve\", \"find improvement opportunities\", \"what to build next\", \"write a plan another agent can run\", \"execute plan 003\", or \"reconcile the plans\"."
+description: "Advisor mode: audit a codebase, rank what is worth doing, and write self-contained handoff plans a fresh agent executes, then run or reconcile those plans; never edits source itself."
 user-invocable: true
 argument-hint: "[quick|deep] [security|perf|tests|bugs|debt|deps|dx|docs] | branch | next | plan <description> | review-plan <file> | execute <plan> [model] | reconcile [--issues]"
 command: /improve
@@ -28,7 +28,7 @@ routing:
     - "execute plan"
     - "reconcile plans"
     - "plan backlog"
-  not_for: "a findings report with a verdict and no plans (use review), improving a skill or agent for weaker models (use toolkit), building the change now in this thread (use workflow), security scanning alone (use security)"
+  not_for: "a findings report with a verdict and no plans (use review), improving a skill or agent for weaker models (use toolkit), building the change now in this thread (use workflow), security scanning alone (use security), running a generic plan with one fresh subagent per task (use process)"
   pairs_with:
     - review
     - process

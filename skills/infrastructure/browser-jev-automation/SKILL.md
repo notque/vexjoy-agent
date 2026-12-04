@@ -16,7 +16,7 @@ routing:
     - "fill form"
     - "click through"
     - "navigate site"
-  not_for: "Manual browser testing, Playwright E2E test suites, or screenshot comparison. Use e2e-testing or testing-preferred-patterns for those."
+  not_for: "Manual browser testing, Playwright E2E test suites, or screenshot comparison (use testing)."
 ---
 
 # Browser Jev Automation

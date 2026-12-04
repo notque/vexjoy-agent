@@ -1,6 +1,6 @@
 ---
 name: video-editing
-description: "Video editing pipeline: cut footage, assemble clips via FFmpeg and Remotion."
+description: "Edit existing footage with FFmpeg and Remotion: cut and assemble clips, make videos from images and audio, and pull transcripts or subtitles."
 user-invocable: false
 allowed-tools:
   - Read
@@ -13,6 +13,7 @@ allowed-tools:
   - Skill
 routing:
   category: video-creation
+  not_for: "generating new video, music, or speech from a prompt (use google-ultra), still images (use image-gen), trailers captured from one of our games (use game-trailer)"
   triggers:
     - edit video
     - cut footage

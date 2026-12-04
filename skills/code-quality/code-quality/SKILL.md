@@ -12,7 +12,7 @@ allowed-tools:
   - Task
   - Skill
 routing:
-  not_for: "code review with findings (use review), security scanning (use security)"
+  not_for: "code review with findings (use review), security scanning (use security), PR review comments or feedback (use pr-workflow)"
   triggers:
     - "code cleanup"
     - "clean up code"

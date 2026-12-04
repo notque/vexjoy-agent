@@ -1,6 +1,6 @@
 ---
 name: toolkit
-description: "Toolkit management: create and evaluate skills and agents, manage routing tables, generate Claude.md."
+description: "Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, apply Claude updates and retros, and generate CLAUDE.md."
 user-invocable: true
 allowed-tools:
   - Read
@@ -13,7 +13,7 @@ allowed-tools:
   - Task
   - Skill
 routing:
-  not_for: "application code (use workflow), code review (use review)"
+  not_for: "application code (use workflow), code review (use review), running a retro or session handoff (use process)"
   triggers:
     - "create skill"
     - "create agent"
