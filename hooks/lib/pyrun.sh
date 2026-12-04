@@ -21,12 +21,15 @@ if [ -n "$1" ] && [ ! -e "$1" ]; then
     exit 1
 fi
 
+# The installer pin, resolved before the gate so vexgate can run python itself (no second sh).
+# Builtins only, so the gate's skip path forks nothing extra. Empty when the pin is unusable.
+py=
 p="$HOME/.claude/vexjoy/bin/python3"
 if [ -L "$p" ]; then
-    [ -x "$p" ] && exec "$p" "$@"
+    [ -x "$p" ] && py=$p
 elif [ -f "$p" ] && [ -x "$p" ]; then
     # A regular file here is a script pin (hosts that refuse symlinks) that names its python on line 3.
-    # Exec that python directly, and only while it exists (as a dangling symlink fails -x), so the
+    # Use that python directly, and only while it exists (as a dangling symlink fails -x), so the
     # fallbacks below still run and the sync hook can repair the pin. A file naming no absolute
     # python is never run.
     t=
@@ -41,9 +44,50 @@ elif [ -f "$p" ] && [ -x "$p" ]; then
         esac
     done <"$p"
     case $t in
-        /* | [A-Za-z]:/*) [ -x "$t" ] && exec "$t" "$@" ;;
+        /* | [A-Za-z]:/*) [ -x "$t" ] && py=$t ;;
     esac
 fi
+
+# Fast path (hooks/gate/README.md): vexgate answers the common no-op call without python and
+# runs python itself for the rest: the pin above, handed over as VEXJOY_GATE_PY, or else this
+# script again with VEXJOY_GATE_INNER=1. No binary, no change. Only hooks with a vexgate rule go
+# there (the list matches hooks/gate/rules.go; a Go test checks).
+unset VEXJOY_GATE_PY
+if [ -z "$VEXJOY_GATE_INNER" ]; then
+    case ${1##*/} in
+        pretool-branch-safety.py | ci-merge-gate.py | pretool-review-before-push-gate.py | \
+            pretool-ruff-format-gate.py | pretool-private-name-leak-gate.py | security-review-hook.py | \
+            pretool-commit-verification-gate.py | adr-lifecycle-on-merge.py | posttool-rename-sweep.py | \
+            posttool-bash-injection-scan.py | posttool-session-reads.py)
+            for g in "$HOME/.claude/vexjoy/bin/vexgate" "$HOME/.claude/vexjoy/bin/vexgate.exe"; do
+                if [ -f "$g" ] && [ -x "$g" ]; then
+                    if [ -n "$py" ]; then
+                        VEXJOY_GATE_PY=$py
+                        export VEXJOY_GATE_PY
+                    fi
+                    exec "$g" --pyrun "$0" "$@"
+                fi
+            done
+            ;;
+    esac
+fi
+unset VEXJOY_GATE_INNER VEXJOY_GATE_PY
+
+# Launcher (hookrun.py, beside this script): a .py target runs from cached bytecode instead of
+# being recompiled on every call. VEXJOY_HOOKRUN=off, or no readable hookrun.py, runs it directly.
+if [ "$VEXJOY_HOOKRUN" != off ]; then
+    case $1 in
+        *.py)
+            case $0 in
+                */*) hr=${0%/*}/hookrun.py ;;
+                *) hr=hookrun.py ;;
+            esac
+            [ -f "$hr" ] && [ -r "$hr" ] && set -- "$hr" "$@"
+            ;;
+    esac
+fi
+
+[ -n "$py" ] && exec "$py" "$@"
 for name in python3.14 python3.13 python3.12 python3.11 python3.10 /opt/homebrew/bin/python3 /usr/local/bin/python3; do
     p=$(command -v "$name" 2>/dev/null) || continue
     case "$p" in

@@ -1,0 +1,98 @@
+{
+  "adr-lifecycle-on-merge.py": {
+    "adr-lifecycle-on-merge.py": "51a58b1816b53ff980127601a83cb336c8cc80431ce0b2e56a2dad593a891680",
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e"
+  },
+  "ci-merge-gate.py": {
+    "ci-merge-gate.py": "4a33054b9e913c779f6010174b11d7ac3504478909b22389898c59efdd03ecf7",
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e"
+  },
+  "posttool-bash-injection-scan.py": {
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/injection_patterns.py": "f35608405bc8f345fc4203c414e86112a2bce1e43fa038b809a21b1120be9204",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
+    "posttool-bash-injection-scan.py": "e4548a27067aba5509b5c489846fdbcae0ffcb20a3c233e38d487b810f2e6c05"
+  },
+  "posttool-rename-sweep.py": {
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
+    "posttool-rename-sweep.py": "53b13d25e8644e94ed00802e0cd485f854a48bbe743ec7e66443393bbb3d7315"
+  },
+  "posttool-session-reads.py": {
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
+    "posttool-session-reads.py": "2c98b5a71846cfb9b4b50889ec4669ef81721526b244d8f0a811cf4fa493e7a8"
+  },
+  "pretool-branch-safety.py": {
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
+    "pretool-branch-safety.py": "827c32c3a2fc45edf61e35ff83a7d8487a2294468fdf228e9650bc5e0276b0b4"
+  },
+  "pretool-commit-verification-gate.py": {
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
+    "pretool-commit-verification-gate.py": "2f7ee26d85f31f91384162d6378b19fafdf92d251da95e413c3b313d6bfa276c"
+  },
+  "pretool-private-name-leak-gate.py": {
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
+    "pretool-private-name-leak-gate.py": "88be31d1f046620aaaca47c4d8c56249299c6f822d88abc0b4329c6befdcc414"
+  },
+  "pretool-review-before-push-gate.py": {
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/review_record.py": "e42e7cdfac9462910e90ca63e0cd600f7328f6689461298d76e95bc03dcd2b30",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
+    "pretool-review-before-push-gate.py": "b184b4b51448179e98ff67212817572a2ec8998ea5cb2bf9947980eb204b7b94"
+  },
+  "pretool-ruff-format-gate.py": {
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
+    "pretool-ruff-format-gate.py": "f5169a0356ed12d3a8de4570f9bfb8a0f9b4094c850afb28c384f94c5088167c"
+  },
+  "security-review-hook.py": {
+    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
+    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
+    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
+    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
+    "security-review-hook.py": "1845389341bd7cf03736a0d5fa6ef7846439536df706de847309f99f985f49ab"
+  }
+}

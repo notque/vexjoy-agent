@@ -345,7 +345,8 @@ def _pyrun(home: Path, path_dirs: list[Path]) -> subprocess.CompletedProcess[str
     tools.mkdir(exist_ok=True)
     if not (tools / "sh").exists():
         os.symlink("/bin/sh", tools / "sh")
-    env = {"HOME": str(home), "PATH": os.pathsep.join([*map(str, path_dirs), str(tools)])}
+    # These tests check which python is picked, not the bytecode launcher (hooks/lib/hookrun.py).
+    env = {"HOME": str(home), "PATH": os.pathsep.join([*map(str, path_dirs), str(tools)]), "VEXJOY_HOOKRUN": "off"}
     cmd = interp.hook_command(PROBE_HOOK)
     return subprocess.run(["/bin/sh", "-c", cmd], capture_output=True, text=True, env=env, timeout=30)
 
