@@ -1,0 +1,46 @@
+# Google AI Ultra benefits map
+
+Which Ultra benefits an agent can use, and how. Prices and quotas are from
+Google's plan page as summarized in late 2026; check the owner's Google One
+benefits page for current terms.
+
+## Agent-usable
+
+| Benefit | How an agent reaches it | Typical use |
+|---|---|---|
+| Gemini and Antigravity quota (20x Pro on Ultra 20x) | `agy -p`, `gemini -p` | Second opinions, reviews, parallel lanes |
+| $100/month Cloud and Gemini API credits (20x tier; $40 on 5x) | `scripts/gemini.py` with a key from the credited project | Everything in the API rows below |
+| Video and audio understanding | `gemini.py ask --file` | Review gameplay captures, trailers, mocap, recordings |
+| Google Search grounding, URL context | `gemini.py ask --search`, `--urls` | Current facts with sources |
+| Long context and PDFs | `gemini.py ask --file` | Whole doc sets, long logs |
+| Veo video generation | `gemini.py video` | Trailer shots, reference motion, mannequin masters |
+| Lyria music | `gemini.py music` | Themes, loops, stingers |
+| Gemini speech (TTS) | `gemini.py speech` | NPC barks, narration, temp VO |
+| Image generation (Nano Banana / Gemini image) | `image-gen` skill, Gemini backend | Sprites, card art, concept art |
+| Batch API | `gemini.py batch` | Large independent prompt sets |
+| Colab: 2,000 GPU compute units a month, 90-day rollover | Colab notebooks or the Colab CLI, signed in as the plan owner | CUDA jobs, embeddings, transcription, training |
+| 30 TB Google One storage | Drive (owner tools or a Drive connector) | Archive large media and checkpoints |
+
+Colab and the Cloud credits belong to the plan manager only; family members
+share the AI quota and storage but not credits or Colab units.
+
+## Owner-run (no API: prepare inputs, don't automate)
+
+| Benefit | What an agent can hand over |
+|---|---|
+| Google Flow (25,000 credits a month on 20x) | Shot lists and Veo-ready prompts, reference frames |
+| Flow Music | Song briefs, lyrics, section structure |
+| Project Genie | World prompts for playable prototypes |
+| Photos Photo-to-video and Remix | Which photos and the prompt |
+| Gemini Notebook / NotebookLM | Source bundles (PDFs, links) and questions |
+| Gmail AI Inbox, Tasks in Gemini, Chrome auto browse | Instructions for the owner to paste |
+| Hypothesis Generation | A problem statement and prior-work list |
+| US-only Labs perks (Playground, Dreambeans, Earth, TV Create Hub, business calling) | Nothing outside the US |
+
+## Activation checklist for the owner
+
+1. AI Studio: redeem the monthly credits and turn on "Auto apply future
+   offers"; create the API key in that project; export it as `GEMINI_API_KEY`
+   on each machine that should spend credits.
+2. Sign `agy` and `gemini` in with the Ultra account on each machine.
+3. Colab: sign in as the plan manager to use the compute units.

@@ -2432,6 +2432,22 @@
       "category": "meta-tooling",
       "routing_tier": "candidate",
       "notes": "Advisor route: audit, rank, and write plans; improve should appear in the top candidates. A findings report with a verdict and no plans goes to review."
+    },
+    {
+      "request": "generate a 30 second battle theme loop with lyria using my google ultra credits",
+      "expected_agent": null,
+      "expected_skill": "google-ultra",
+      "category": "model-dispatch",
+      "routing_tier": "llm_only",
+      "notes": "Ultra benefits: Lyria music through the Gemini API credits lane"
+    },
+    {
+      "request": "get a gemini second opinion on this plan through antigravity",
+      "expected_agent": null,
+      "expected_skill": "google-ultra",
+      "category": "model-dispatch",
+      "routing_tier": "llm_only",
+      "notes": "Ultra subscription lane: agy -p read-only review"
     }
   ]
 }

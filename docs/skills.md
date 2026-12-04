@@ -16,7 +16,7 @@ Skills are invoked via `/do [request]` (routed automatically) or directly as `/s
 Regenerate: `python3 scripts/generate-skills-doc.py`.
 CI check: `python3 scripts/generate-skills-doc.py --check`.
 
-43 routed skills.
+44 routed skills.
 
 ---
 
@@ -120,6 +120,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | `d` | Router that runs the work in the main loop: picks skill, pipeline, and stack with /do's rules; Jev checks intent and attaches skills. | `/d` |
 | `do` | Classify user requests and route to the correct skill, pipeline, and stack. | `/do` |
 | `docs-sync-checker` | Detect documentation drift against filesystem state. |  |
+| `google-ultra` | Spend Google AI Ultra benefits from any agent: Antigravity and Gemini CLI lanes on the subscription quota, then Gemini API credits for video and au... |  |
 | `grill-jev` | Broad Jev interrogation: generate up to 50 context-specific questions about a plan, spec, design, code artifact, or any topic — using all primitive... | `/grill-jev` |
 | `toolkit` | Toolkit management: create and evaluate skills and agents, manage routing tables, generate Claude.md. | `/toolkit` |
 | `workflow-help` | Interactive guide to workflow system: agents, skills, routing, execution patterns. | `/workflow-help` |
