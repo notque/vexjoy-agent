@@ -314,7 +314,7 @@ Solution: Re-read the file before editing. If the baseline state has changed mat
 
 ## References
 
-- [agent-evaluation](../../skills/meta/agent-evaluation/SKILL.md) - Objective scoring skill used in Phase 1 (baseline) and Phase 5 (re-evaluate)
-- [system-upgrade](../system-upgrade/SKILL.md) - Top-down multi-component upgrade pipeline (complements this bottom-up single-agent pipeline)
-- [agent-template](../../skill-creator/references/agent-template.md) - Structural template used for gap analysis in Phase 2
-- [learning-db.py](../../scripts/learning-db.py) - Read-only CLI for routing telemetry (`route-health`, `route-stats`)
+- [agent-evaluation](../../../meta/toolkit/references/agent-evaluation.md) - Objective scoring skill used in Phase 1 (baseline) and Phase 5 (re-evaluate)
+- [system-upgrade](system-upgrade.md) - Top-down multi-component upgrade pipeline (complements this bottom-up single-agent pipeline)
+- [agent-template](../../../meta/toolkit/references/skill-creator/agent-template.md) - Structural template used for gap analysis in Phase 2
+- [learning-db.py](../../../../scripts/learning-db.py) - Read-only CLI for routing telemetry (`route-health`, `route-stats`)

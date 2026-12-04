@@ -78,6 +78,14 @@ jobs:
       - run: python scripts/docs-catalog.py --check
       - run: python scripts/prompt-eval.py
       - run: python scripts/validate-doc-links.py
+      # Markdown links in skills/, agents/, commands/, hooks/, plugins/ resolve (case-exact; no adr/ links).
+      - run: python scripts/validate-doc-links.py --scope toolkit
+      # Backtick references/... paths in every SKILL.md exist.
+      - run: python scripts/validate-references.py --check-skill-paths
+      # Report-only: skill reference files nothing names (always exits 0 without --strict).
+      - run: python scripts/validate-references.py --report-skill-orphans
+      # CLAUDE.md imports AGENTS.md, command frontmatter, plugin manifest parity.
+      - run: python scripts/validate-entrypoints.py
       - run: python scripts/validate-doc-counts.py
       - run: python scripts/validate-doc-commands.py
       # skills/, agents/ and commands/ script calls vs each script's argparse (static parse, nothing runs).
@@ -178,6 +186,9 @@ jobs:
           python scripts/generate-agent-index.py
       - run: python scripts/validate-references.py --check-size
       - run: python scripts/validate-doc-counts.py
+      - run: python scripts/validate-doc-links.py --scope toolkit
+      - run: python scripts/validate-references.py --check-skill-paths
+      - run: python scripts/validate-entrypoints.py
       - run: >
           python -m pytest --tb=short -q -n auto --dist loadfile
           hooks/tests/test_pretool_unified_gate.py
@@ -211,6 +222,7 @@ jobs:
           scripts/tests/test_vexinstall_rollback.py
           scripts/tests/test_routing_manifest_pipelines.py
           scripts/tests/test_routing_manifest_triggers.py
+          scripts/tests/test_validate_entrypoints.py
 
   hook-health:
     runs-on: ubuntu-latest

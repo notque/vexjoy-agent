@@ -164,3 +164,86 @@ def test_broken_link_into_prefix_matching_sibling_dir_does_not_crash(tmp_path: P
     result = _run(repo)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "missing.md" in result.stdout
+
+
+# ---------------------------------------------------------------------------
+# --scope toolkit: markdown links in skills/, agents/, commands/, hooks/, plugins/
+# ---------------------------------------------------------------------------
+
+
+def _run_toolkit(repo: Path) -> subprocess.CompletedProcess[str]:
+    script = repo / "scripts" / "validate-doc-links.py"
+    return subprocess.run(
+        [sys.executable, str(script), "--scope", "toolkit"],
+        capture_output=True,
+        text=True,
+        cwd=str(repo),
+    )
+
+
+def test_toolkit_relative_links_resolve(tmp_path: Path) -> None:
+    repo = _setup_repo(tmp_path, "# Guide\n", files=["skills/shared-patterns/gate.md", "scripts/tool.py"])
+    _write(
+        repo,
+        "skills/process/flow/references/a.md",
+        "See [gate](../../../shared-patterns/gate.md), [b](b.md#top), [tool](../../../../scripts/tool.py),"
+        " [dir](../references/), [web](https://example.com) and [here](#x).\n",
+    )
+    _write(repo, "skills/process/flow/references/b.md", "# B\n")
+    result = _run_toolkit(repo)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_toolkit_broken_relative_link_exits_one(tmp_path: Path) -> None:
+    repo = _setup_repo(tmp_path, "# Guide\n", files=["skills/shared-patterns/gate.md"])
+    _write(repo, "skills/process/flow/references/a.md", "Intro.\n\nSee [gate](../shared-patterns/gate.md).\n")
+    result = _run_toolkit(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "skills/process/flow/references/a.md:3: ../shared-patterns/gate.md" in result.stdout
+
+
+def test_toolkit_link_is_case_exact(tmp_path: Path) -> None:
+    repo = _setup_repo(tmp_path, "# Guide\n", files=["commands/Guide.md"])
+    _write(repo, "commands/run.md", "See [guide](guide.md).\n")
+    result = _run_toolkit(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "missing (commands/guide.md)" in result.stdout
+
+
+def test_toolkit_link_into_adr_fails_even_when_present(tmp_path: Path) -> None:
+    repo = _setup_repo(tmp_path, "# Guide\n", files=["adr/069-handoff.md"])
+    _write(repo, "skills/meta/x/SKILL.md", "Background: [ADR-069](../../../adr/069-handoff.md).\n")
+    result = _run_toolkit(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "gitignored adr/" in result.stdout
+
+
+def test_toolkit_link_escaping_repo_fails(tmp_path: Path) -> None:
+    repo = _setup_repo(tmp_path, "# Guide\n")
+    _write(repo, "hooks/README.md", "See [up](../../outside.md).\n")
+    result = _run_toolkit(repo)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "outside the repo" in result.stdout
+
+
+def test_toolkit_skips_code_fences_inline_code_and_vendored_mirror(tmp_path: Path) -> None:
+    repo = _setup_repo(tmp_path, "# Guide\n")
+    _write(
+        repo,
+        "agents/README.md",
+        "Example: `[x](missing.md)`\n\n```markdown\n[y](also-missing.md)\n```\n\n~~~\n[z](gone.md)\n~~~\n",
+    )
+    _write(
+        repo,
+        "skills/programming/programming/references/go/google-style-guide/guide/part-01.md",
+        "See [decisions](decisions).\n",
+    )
+    result = _run_toolkit(repo)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_toolkit_scope_ignores_docs_dir(tmp_path: Path) -> None:
+    """docs/ belongs to the default scope; the toolkit scope does not read it."""
+    repo = _setup_repo(tmp_path, "See [missing](nope.md).\n")
+    result = _run_toolkit(repo)
+    assert result.returncode == 0, result.stdout + result.stderr

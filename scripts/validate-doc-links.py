@@ -12,16 +12,26 @@ Skips:
 - Anchor-only links (#section)
 - File anchors are checked for file existence; the anchor itself is not verified.
 
+`--scope toolkit` checks markdown links in skills/, agents/, commands/, hooks/ and
+plugins/ instead. Each link resolves relative to its file against a case-exact set of
+repo paths (tracked plus untracked-not-ignored in a git checkout), so a wrong-case link
+fails on every OS. Links into adr/ fail: adr/ is gitignored and never in a clone.
+Links inside fenced code blocks and inline code spans are not links and are skipped.
+
 Usage:
     python3 scripts/validate-doc-links.py
     python3 scripts/validate-doc-links.py --json    # machine-readable output
+    python3 scripts/validate-doc-links.py --scope toolkit
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import posixpath
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -101,10 +111,138 @@ def check_link(source: Path, raw_target: str, from_repo_root: bool = False) -> t
     return False, str(resolved.relative_to(REPO_ROOT) if resolved.is_relative_to(REPO_ROOT) else resolved)
 
 
+# ---------------------------------------------------------------------------
+# --scope toolkit
+# ---------------------------------------------------------------------------
+
+TOOLKIT_DIRS = ("skills", "agents", "commands", "hooks", "plugins")
+# Vendored upstream mirror: its links keep the upstream site's extensionless paths.
+TOOLKIT_SKIP_PREFIXES = ("skills/programming/programming/references/go/google-style-guide/",)
+# Inline links and images: [text](target) / ![alt](target "title").
+TOOLKIT_LINK = re.compile(r"\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+INLINE_CODE = re.compile(r"(`+).*?\1")
+SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+
+
+def repo_paths(root: Path) -> set[str]:
+    """Every file and directory under root as a POSIX relative path.
+
+    In a git checkout: tracked plus untracked-not-ignored files, so a link to a
+    gitignored local file fails here as it would in CI. Otherwise: a full walk.
+    """
+    names: list[str] = []
+    try:
+        listed = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=60,
+            check=True,
+        ).stdout
+        names = [n for n in listed.split("\0") if n]
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        names = []
+    if not names:
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if d not in {".git", "node_modules"})
+            rel = Path(dirpath).relative_to(root).as_posix()
+            for f in filenames:
+                names.append(f if rel == "." else f"{rel}/{f}")
+    paths: set[str] = set()
+    for name in names:
+        if not (root / name).is_file():
+            continue  # tracked but deleted in the working tree
+        paths.add(name)
+        parent = posixpath.dirname(name)
+        while parent and parent not in paths:
+            paths.add(parent)
+            parent = posixpath.dirname(parent)
+    return paths
+
+
+def markdown_link_targets(text: str) -> list[tuple[int, str]]:
+    """(line, target) for each markdown link outside fenced blocks and inline code."""
+    found: list[tuple[int, str]] = []
+    fence: str | None = None
+    for lineno, line in enumerate(text.splitlines(), 1):
+        m = FENCE.match(line)
+        if m:
+            marker = m.group(1)
+            if fence is None:
+                fence = marker[0] * len(marker)
+            elif marker.startswith(fence):
+                fence = None
+            continue
+        if fence is not None:
+            continue
+        for link in TOOLKIT_LINK.finditer(INLINE_CODE.sub("", line)):
+            found.append((lineno, link.group(1)))
+    return found
+
+
+def check_toolkit_link(source: str, raw_target: str, paths: set[str]) -> str | None:
+    """Return a failure reason, or None when the link resolves (or is not a repo link)."""
+    if SCHEME.match(raw_target) or raw_target.startswith("#"):
+        return None
+    bare = strip_anchor(raw_target).split("?", 1)[0].strip()
+    if not bare or is_template(bare):
+        return None
+    if bare.startswith("/"):
+        resolved = posixpath.normpath(bare.lstrip("/"))
+    else:
+        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(source), bare))
+    if resolved == ".." or resolved.startswith("../"):
+        return f"resolves outside the repo ({resolved})"
+    if resolved == "adr" or resolved.startswith("adr/"):
+        return f"links into gitignored adr/ ({resolved}); cite the ADR by name"
+    if resolved not in paths:
+        return f"missing ({resolved})"
+    return None
+
+
+def check_toolkit(root: Path = REPO_ROOT) -> tuple[int, list[dict[str, str]]]:
+    """Return (links checked, broken links) for markdown under TOOLKIT_DIRS."""
+    paths = repo_paths(root)
+    checked = 0
+    broken: list[dict[str, str]] = []
+    sources = sorted(
+        p for p in paths if p.endswith(".md") and p.split("/", 1)[0] in TOOLKIT_DIRS and (root / p).is_file()
+    )
+    for source in sources:
+        if source.startswith(TOOLKIT_SKIP_PREFIXES):
+            continue
+        text = (root / source).read_text(encoding="utf-8", errors="replace")
+        for lineno, target in markdown_link_targets(text):
+            checked += 1
+            reason = check_toolkit_link(source, target, paths)
+            if reason:
+                broken.append({"source": f"{source}:{lineno}", "target": target, "resolved": reason})
+    return checked, broken
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="emit JSON output")
+    parser.add_argument(
+        "--scope",
+        choices=("docs", "toolkit"),
+        default="docs",
+        help="docs: docs/ and root guides; toolkit: markdown links in skills/, agents/, commands/, hooks/, plugins/",
+    )
     args = parser.parse_args()
+
+    if args.scope == "toolkit":
+        checked, broken_links = check_toolkit(REPO_ROOT)
+        if args.json:
+            print(json.dumps({"checked": checked, "broken": broken_links}, indent=2))
+        else:
+            print(f"Checked {checked} toolkit markdown links.")
+            for b in broken_links:
+                print(f"  {b['source']}: {b['target']} -> {b['resolved']}")
+            print(f"\nBroken: {len(broken_links)}" if broken_links else "All links resolve.")
+        return 1 if broken_links else 0
 
     broken: list[dict[str, str]] = []
     checked = 0

@@ -38,8 +38,8 @@ Before a run, read:
 3. Its project-local GM UI skill before UI, copy, or mobile decisions.
 4. The available account or target-local project-context skill for repository
    and release context.
-5. [workflow-dag.md](references/workflow-dag.md) and
-   [pipeline-spec.json](references/pipeline-spec.json).
+5. [workflow-dag.md](workflow-dag.md) and
+   [pipeline-spec.json](pipeline-spec.json).
 6. The phase-local reference named below only when that phase begins.
 
 If a local authority conflicts with this orchestration layer, stop and name the
@@ -96,7 +96,7 @@ Run or reuse current evidence for:
 
 Use `game-design` for the complete player-path method. For S03, S04, and S05,
 load Core Loop Extractor, Fogg Behavior Audit, and Attribution Audit packets.
-Use [cpu-systems-harmony.md](references/cpu-systems-harmony.md) for S09-S14.
+Use [cpu-systems-harmony.md](cpu-systems-harmony.md) for S09-S14.
 If S09 proves there is no CPU scope, S10-S14 may become `not_applicable` only
 through the exact predicate and audit contract in the pipeline spec.
 
@@ -189,7 +189,7 @@ release. Use only the target repository's supported deploy and rollback paths.
 
 Before S30, the named integration owner must acquire the target project's
 deploy coordinator/lock and emit the deploy-lease record defined in
-[stage-contracts.md](references/stage-contracts.md). The owner then rereads the
+[stage-contracts.md](stage-contracts.md). The owner then rereads the
 live SHA, collects all ready accepted commits, rebuilds one clean integration
 candidate when the base changed, and broadcasts the candidate SHA and lease.
 Only that owner may run staging or production while the lease is active.
@@ -202,7 +202,7 @@ Release the lease only after exact-live verification or completed rollback.
 Explicit owner authorization or a valid fast-development approval record can
 satisfy the approval question without another pause. It never disables branch,
 privacy, test, rollback, deploy, exact-SHA, service, health, asset, or route
-guards. See [quality-gates.md](references/quality-gates.md).
+guards. See [quality-gates.md](quality-gates.md).
 
 **Gate**: Production serves the exact intended SHA; services, health, assets,
 routes, and authorized contracts are verified, with rollback evidence present.
@@ -243,7 +243,7 @@ consumer manifest validate. The run is complete.
 ## Checkpoint and resume pattern
 
 After every stage, write the stage contract from
-[stage-contracts.md](references/stage-contracts.md): input/output hashes, owner,
+[stage-contracts.md](stage-contracts.md): input/output hashes, owner,
 status, attempt count, applicability audit, and rollback pointer. Resume only
 when the spec and inputs still match. Retry a failed stage at most three times;
 otherwise stop with preserved evidence and a concrete next action.
@@ -283,12 +283,12 @@ input, output, and spec hashes still match.
 
 ## References
 
-- [Pipeline specification](references/pipeline-spec.json)
-- [Workflow DAG](references/workflow-dag.md)
-- [Stage contracts](references/stage-contracts.md)
-- [CPU Systems Harmony](references/cpu-systems-harmony.md)
-- [Quality gates](references/quality-gates.md)
-- [Anti-rationalization core](../../shared-patterns/anti-rationalization-core.md)
+- [Pipeline specification](pipeline-spec.json)
+- [Workflow DAG](workflow-dag.md)
+- [Stage contracts](stage-contracts.md)
+- [CPU Systems Harmony](cpu-systems-harmony.md)
+- [Quality gates](quality-gates.md)
+- [Anti-rationalization core](../../../shared-patterns/anti-rationalization-core.md)
 - `skills/game/game-dev/SKILL.md`
 - `skills/process/workflow/references/fl-pipeline.md`
 - `skills/process/workflow/SKILL.md`

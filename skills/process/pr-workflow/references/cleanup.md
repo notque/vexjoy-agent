@@ -190,4 +190,4 @@ Solution:
 ## References
 
 This skill uses these shared patterns:
-- [Verification Checklist](../shared-patterns/verification-checklist.md) - Pre-completion checks
+- [Verification Checklist](../../../shared-patterns/verification-checklist.md) - Pre-completion checks
