@@ -1,6 +1,6 @@
 ---
 name: workflow-help
-description: "Interactive guide to workflow system: agents, skills, routing, execution patterns."
+description: "Interactive guide to this toolkit: agents, skills, routing, and execution patterns."
 effort: low
 user-invocable: true
 argument-hint: "[<topic>]"
@@ -17,6 +17,7 @@ routing:
     - "I am stuck"
     - "toolkit help"
   category: meta-tooling
+  not_for: "why a past request routed where it did (use research), creating or editing skills (use toolkit)"
   pairs_with:
     - workflow
     - do

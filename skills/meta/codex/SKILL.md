@@ -17,6 +17,7 @@ routing:
     - pr-workflow
   complexity: Medium
   category: meta
+  not_for: "a Codex second-opinion review of a diff or PR (use pr-workflow)"
 ---
 
 # Codex — the GPT-5.6 Execution Lane

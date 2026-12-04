@@ -1,6 +1,6 @@
 ---
 name: quick
-description: "Tracked lightweight execution with composable rigor flags: --trivial, --discuss, --research, --full. Covers zero-ceremony inline fixes (typo, spelling fix, small mistake in a single file, ≤3 edits) through contained multi-file changes."
+description: "Tracked lightweight execution for small contained changes, from inline typo, spelling, or one-line fixes to small multi-file edits, with rigor flags --trivial, --discuss, --research, and --full."
 user-invocable: true
 argument-hint: "[--trivial] [--discuss] [--research] [--full] <task>"
 allowed-tools:
@@ -40,7 +40,7 @@ routing:
     - small fix in
     - small fix
     - tiny fix
-  not_for: "'quick' as speed preference, general bug diagnosis requiring investigation"
+  not_for: "'quick' as speed preference, general bug diagnosis requiring investigation (use debugging), multi-phase features (use workflow)"
   complexity: Simple
   category: process
 ---

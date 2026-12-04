@@ -1,10 +1,11 @@
 ---
 name: jev-design
-description: Design React interfaces with the full shadcn/ui catalog. The agent writes a brief, Jev picks components and a style recipe from bounded catalogs, then the agent implements, renders, and reviews against concrete checks.
+description: "Design React interfaces from the full shadcn/ui catalog: the agent writes a brief, Jev picks components and a style recipe, then the agent implements, renders, and checks the result."
 user-invocable: true
 routing:
   triggers: ["jev design", "design with jev", "shadcn component plan", "choose shadcn components", "shadcn ui design", "component style recipe", "which shadcn component", "shadcn theme recipe", "pick shadcn components", "design a shadcn screen"]
   category: frontend
+  not_for: "general frontend or non-shadcn UI work (use frontend), writing Jev programs (use building-with-jev)"
   pairs_with: [frontend, building-with-jev]
 ---
 

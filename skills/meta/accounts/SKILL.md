@@ -1,6 +1,6 @@
 ---
 name: accounts
-description: "Manage multiple Claude Code accounts: add, list, check, launch, and install shell aliases for 10+ isolated CLAUDE_CONFIG_DIR profiles."
+description: "Manage multiple isolated Claude Code accounts (CLAUDE_CONFIG_DIR profiles): add, list, check, launch, and install shell aliases."
 version: 1.0.0
 user-invocable: true
 argument-hint: "[add <name>|list|check|launch <name>|link [<name>]|install-aliases|remove <name>]"
