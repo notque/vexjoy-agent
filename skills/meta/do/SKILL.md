@@ -24,7 +24,7 @@ routing:
 
 Classify the request, pick skill + pipeline + stack, then run in-thread or dispatch `general-purpose` workers (or an `AGENTS:` overlay agent). `/d` is `/do`'s Jev-gated main-loop mode sharing the exact same manifest (`get-routing-manifest.sh`), rule text (`print-route-rules.py`), `build-dispatch.py`, and `d-preflight.py`.
 
-Where work runs follows `AGENTS.md` `## Runtime dispatch` (Trivial/Simple in-thread unless dispatch pays; Medium/Complex dispatch workers). Reading ≤5 files for Task Spec is routing work (more → Explore/research). Deliver tested, documented work in Dense-Complete + Google DevDocs style (`build-dispatch.py` injects both).
+Run Trivial/Simple in-thread across Claude Code and Antigravity unless dispatch pays (fan-out, ~5+ files, worktree, read-only gather, or overlay agent). Medium/Complex dispatch workers (`general-purpose` on Claude Code; `self`/`research` on Antigravity); reading ≤5 files for Task Spec is routing work (more → Explore/research). Deliver tested, documented work in Dense-Complete + Google DevDocs style (`build-dispatch.py` injects both).
 
 ## Instructions
 

@@ -106,9 +106,11 @@ Full rules and scope: `skills/shared-patterns/google-devdocs-style.md`.
 Apply **Make the Movie, Not the Documentary** to every game, simulation, 3D
 scene, and interactive UI: maximum authenticity, kept emotionally alive, with
 human micro-details in the 2 seconds before, during, and after key moments
-(`skills/shared-patterns/make-the-movie.md`). Every game screen looks, feels,
-and sounds like a console game, not a website: no page scroll or web chrome,
-tactile buttons, UI sound, live backgrounds, controller-first. Read `skills/shared-patterns/console-game-ui.md` before you build or review any
+(`skills/shared-patterns/make-the-movie.md`). Every game screen (loading, title,
+onboarding, menus, HUD, reveals, results) looks, feels, and sounds like a
+console game, not a website: no page scroll, no footers or web chrome, tactile
+buttons with depth, UI sound, live cinematic backgrounds, controller-first
+navigation. Read `skills/shared-patterns/console-game-ui.md` before you build or review any
 game UI, and run `scripts/game-ui-check.py` before you report.
 
 ---
