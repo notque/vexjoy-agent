@@ -55,8 +55,7 @@ from warmstart_lib import gather_context_block
 EVENT_NAME = "SubagentStart"
 
 _SUBAGENT_HYGIENE = (
-    "[subagent-defaults] Subagents cannot call main-thread UI tools (update_plan, wrap_up) or shell sleep "
-    "(use lock wrappers or background tasks). Default worker effort is medium."
+    "[subagent-defaults] Use lock wrappers or background tasks instead of shell sleep. Default worker effort is medium."
 )
 
 
