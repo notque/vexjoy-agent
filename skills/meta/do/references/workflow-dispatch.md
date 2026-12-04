@@ -1,6 +1,6 @@
 # Workflow Dispatch (Phase 4 Steps 1b/1c)
 
-Native-Workflow executor selection and roster rules, moved verbatim from `SKILL.md` Phase 4. Load on: a pipeline `pick`, Complex/tier-4 with no pick, or an explicit "run through a workflow" request.
+Native-Workflow executor selection and roster rules, moved verbatim from `SKILL.md` Phase 4. Load on: a pipeline `pick`, Complex/tier-4 with no pick, or an explicit "run through a workflow" request. When no registry pipeline fits and you shape phases yourself, load `pipeline-guide.md` for the standard phase template, the pipeline inventory, and pipeline principles.
 
 **Step 1b (native Workflow dispatch): run the deterministic variant when the harness supports it, else the prose pipeline.** When the Phase 2 Step 0 self-route emitted a pipeline `pick` (#686), select the executor with this ADR decision table (`harness-conditional-workflow-dispatch`):
 
