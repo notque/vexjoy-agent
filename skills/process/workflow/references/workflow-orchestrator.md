@@ -227,13 +227,13 @@ T1 -> T2
 | 0-30% | PEAK | Full execution, all quality gates, comprehensive verification |
 | 30-50% | GOOD | Full execution, all quality gates. Target plan completion within this zone. |
 | 50-70% | DEGRADING | Prioritize remaining critical tasks. Skip optional verification. Warn user. |
-| 70%+ | POOR | Complete only in-progress task. Create handoff artifacts ([Session Handoff](../../adr/069-session-handoff-system.md)). Stop accepting new tasks. |
+| 70%+ | POOR | Complete only in-progress task. Create handoff artifacts (Session Handoff, ADR-069, local-only). Stop accepting new tasks. |
 
 Zone transitions trigger explicit log entries: "Entering DEGRADING zone at ~52% context usage. 3 tasks remaining. Prioritizing critical path." These zones are planning heuristics based on estimated usage, not precise measurements.
 
 #### Step 1: Run Plan Validation
 
-Invoke the [planning umbrella's check intent](../../planning/references/check.md) against the saved plan. The check intent evaluates the plan across its verification dimensions, including:
+Invoke the [planning umbrella's check intent](pl-check.md) against the saved plan. The check intent evaluates the plan across its verification dimensions, including:
 - Every task has a clear completion criterion
 - Task dependencies are explicit (no implicit ordering)
 - No task depends on an artifact that no prior task produces
@@ -420,11 +420,11 @@ After successful execution, prompt user about plan lifecycle:
 ## References
 
 This skill uses these shared patterns:
-- [Gate Enforcement](../shared-patterns/gate-enforcement.md) - Phase transition rules
-- [Verification Checklist](../shared-patterns/verification-checklist.md) - Pre-completion checks
+- [Gate Enforcement](../../../shared-patterns/gate-enforcement.md) - Phase transition rules
+- [Verification Checklist](../../../shared-patterns/verification-checklist.md) - Pre-completion checks
 
 Related skills and ADRs:
-- [Planning umbrella — check intent](../../planning/references/check.md) - Pre-execution plan validation (ADR-074)
-- [ADR-076: Autonomous Repair Mechanism](../../adr/076-autonomous-repair-mechanism.md) - Repair strategies and budget enforcement
-- [ADR-079: Workflow Orchestrator Enhancements](../../adr/079-workflow-orchestrator-enhancements.md) - Plan validation, context budget, deviation rules, regression gates
-- [ADR-069: Session Handoff System](../../adr/069-session-handoff-system.md) - Handoff artifacts for POOR context zone
+- [Planning umbrella — check intent](pl-check.md) - Pre-execution plan validation (ADR-074)
+- ADR-076: Autonomous Repair Mechanism (local-only) - Repair strategies and budget enforcement
+- ADR-079: Workflow Orchestrator Enhancements (local-only) - Plan validation, context budget, deviation rules, regression gates
+- ADR-069: Session Handoff System (local-only) - Handoff artifacts for POOR context zone

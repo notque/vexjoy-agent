@@ -159,4 +159,4 @@ Load these references when the task matches the signal:
 ## References
 
 This skill uses these shared patterns:
-- [Untrusted Content Handling](../shared-patterns/untrusted-content-handling.md) - Prompt injection defense for all Reddit content fed into LLM classification
+- [Untrusted Content Handling](../../../shared-patterns/untrusted-content-handling.md) - Prompt injection defense for all Reddit content fed into LLM classification

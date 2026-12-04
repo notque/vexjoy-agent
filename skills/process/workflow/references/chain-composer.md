@@ -367,8 +367,8 @@ Total steps across all chains: {total}
 
 ## References
 
-- **Canonical Chains**: [references/canonical-chains.md](references/canonical-chains.md) -- 8 task-type templates with variants
+- **Canonical Chains**: [references/canonical-chains.md](chain-composer/references/canonical-chains.md) -- 8 task-type templates with variants
 - **Artifact Utils Script**: `scripts/artifact-utils.py validate-chain` -- Deterministic chain validator
-- **Step Menu**: [../pipeline-scaffolder/references/step-menu.md](../pipeline-scaffolder/references/step-menu.md) -- Step families, type compatibility matrix, composition rules, operator profiles
-- **Pipeline Spec Format**: [../pipeline-scaffolder/references/pipeline-spec-format.md](../pipeline-scaffolder/references/pipeline-spec-format.md) -- Machine-readable contract format
+- **Step Menu**: [../pipeline-scaffolder/references/step-menu.md](pipeline-scaffolder/references/step-menu.md) -- Step families, type compatibility matrix, composition rules, operator profiles
+- **Pipeline Spec Format**: [../pipeline-scaffolder/references/pipeline-spec-format.md](pipeline-scaffolder/references/pipeline-spec-format.md) -- Machine-readable contract format
 - **Domain Research**: [./domain-research.md](./domain-research.md) -- Input skill that produces Component Manifest

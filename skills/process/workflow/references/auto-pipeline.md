@@ -248,6 +248,6 @@ This enables the 3+ run threshold for crystallization outside the toolkit repo.
 
 ## References
 
-- [Canonical Chains](../chain-composer/references/canonical-chains.md) - 8 canonical chain templates with variants
-- [Step Menu](../pipeline-scaffolder/references/step-menu.md) - 23 step families, 150+ steps, type compatibility matrix
-- [Pipeline Catalog](references/pipeline-catalog.md) - Auto-generated catalog of all existing pipelines (dedup reference)
+- [Canonical Chains](chain-composer/references/canonical-chains.md) - 8 canonical chain templates with variants
+- [Step Menu](pipeline-scaffolder/references/step-menu.md) - 23 step families, 150+ steps, type compatibility matrix
+- [Pipeline Catalog](auto-pipeline/references/pipeline-catalog.md) - Auto-generated catalog of all existing pipelines (dedup reference)

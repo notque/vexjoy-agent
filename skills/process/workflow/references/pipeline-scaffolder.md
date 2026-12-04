@@ -374,8 +374,8 @@ To invoke each generated skill:
 
 ## References
 
-- **Pipeline Spec Format**: [references/pipeline-spec-format.md](references/pipeline-spec-format.md)—the input contract
-- **Generated Skill Template**: [references/generated-skill-template.md](references/generated-skill-template.md)—template for each subdomain skill
-- **Architecture Rules**: [references/architecture-rules.md](references/architecture-rules.md)—rules to enforce on all components
-- **Step Menu**: [references/step-menu.md](references/step-menu.md)—valid steps and type compatibility
+- **Pipeline Spec Format**: [references/pipeline-spec-format.md](pipeline-scaffolder/references/pipeline-spec-format.md)—the input contract
+- **Generated Skill Template**: [references/generated-skill-template.md](pipeline-scaffolder/references/generated-skill-template.md)—template for each subdomain skill
+- **Architecture Rules**: [references/architecture-rules.md](pipeline-scaffolder/references/architecture-rules.md)—rules to enforce on all components
+- **Step Menu**: [references/step-menu.md](pipeline-scaffolder/references/step-menu.md)—valid steps and type compatibility
 - **Agent Template**: [../../../meta/toolkit/references/skill-creator/agent-template.md](../../../meta/toolkit/references/skill-creator/agent-template.md)—template for an owner-requested private overlay agent only

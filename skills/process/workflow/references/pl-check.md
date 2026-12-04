@@ -121,6 +121,6 @@ Common errors (no plan found, no goal found, file verification fails, CLAUDE.md 
 ## References
 
 - ADR-074: Plan Checker Pre-Execution Validation (historical reference -- file not present in current repo)
-- [Feature Lifecycle](../../feature-lifecycle/SKILL.md) -- plan phase produces plans this reference validates; implement phase executes plans after validation
+- Feature Lifecycle (retired skill) -- plan phase produces plans this reference validates; implement phase executes plans after validation
 - [Workflow Orchestrator](../../workflow/references/workflow-orchestrator.md) -- PLAN phase produces plans this reference can validate
-- [Verification Before Completion](../../verification-before-completion/SKILL.md) -- post-execution counterpart (validates results, not plans)
+- Verification Before Completion (retired skill) -- post-execution counterpart (validates results, not plans)

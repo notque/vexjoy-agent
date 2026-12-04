@@ -844,6 +844,143 @@ def build_json_results(
     }
 
 
+# ---------------------------------------------------------------------------
+# Skill reference paths (--check-skill-paths) and orphans (--report-skill-orphans)
+# ---------------------------------------------------------------------------
+
+# Backtick-quoted `references/...` path in a SKILL.md, anchor and trailing punctuation excluded.
+_SKILL_REF_PATH = re.compile(r"`(references/[^`\s#*{}<>]+)(?:#[^`\s]*)?`")
+# Known missing targets, keyed "skills/<path>/SKILL.md::references/<path>". Each needs a decision
+# (restore or repoint); a stale entry is itself a failure.
+_KNOWN_MISSING_SKILL_PATHS: dict[str, str] = {
+    "skills/process/workflow/SKILL.md::references/research-pipeline.md": (
+        "deleted in the 125->59 consolidation; research-pipeline.js still names it as its prose floor"
+    ),
+}
+
+
+def _skill_dirs_by_name(skills_dir: Path) -> dict[str, Path]:
+    """Skill leaf name -> skill dir, for every SKILL.md under skills_dir."""
+    return {s.parent.name: s.parent for s in sorted(skills_dir.rglob("SKILL.md"))}
+
+
+def check_skill_paths(
+    root: Path = REPO_ROOT,
+    known_missing: dict[str, str] | None = None,
+) -> list[str]:
+    """Return failures for backtick `references/...` paths in SKILL.md files that do not exist.
+
+    A path resolves inside the SKILL.md's own dir. When the line names another
+    skill in backticks (`game-dev`) the path may resolve in that skill's dir.
+    """
+    known_missing = _KNOWN_MISSING_SKILL_PATHS if known_missing is None else known_missing
+    skills_dir = root / "skills"
+    by_name = _skill_dirs_by_name(skills_dir)
+    failures: list[str] = []
+    seen_known: set[str] = set()
+    for skill_md in sorted(skills_dir.rglob("SKILL.md")):
+        rel_md = skill_md.relative_to(root).as_posix()
+        for lineno, line in enumerate(skill_md.read_text(encoding="utf-8").splitlines(), 1):
+            for match in _SKILL_REF_PATH.finditer(line):
+                target = match.group(1).rstrip(".,:;")
+                candidates = [skill_md.parent] + [
+                    by_name[name] for name in re.findall(r"`([a-z0-9][a-z0-9-]*)`", line) if name in by_name
+                ]
+                if any(_exists_case_exact(base, target) for base in candidates):
+                    continue
+                key = f"{rel_md}::{target}"
+                if key in known_missing:
+                    seen_known.add(key)
+                    continue
+                failures.append(f"{rel_md}:{lineno}: `{target}` does not exist in the skill dir")
+    for key in sorted(set(known_missing) - seen_known):
+        failures.append(f"{key}: stale known-missing entry (path now resolves or is gone); remove it")
+    return failures
+
+
+def _exists_case_exact(base: Path, rel: str) -> bool:
+    """True when base/rel exists with exactly this case on every OS."""
+    current = base
+    for part in rel.strip("/").split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            current = current.parent
+            continue
+        if not current.is_dir() or part not in {p.name for p in current.iterdir()}:
+            return False
+        current = current / part
+    return True
+
+
+def find_skill_reference_orphans(root: Path = REPO_ROOT) -> list[str]:
+    """Skill reference .md files that nothing in the repo names.
+
+    A reference counts as named when any other text file in its skill names its
+    file name, or any repo text file names its skill-relative path, or a file in
+    its skill names one of its parent directories under references/.
+    """
+    skills_dir = root / "skills"
+    text_suffixes = {".md", ".py", ".json", ".js", ".mjs", ".sh", ".txt", ".yaml", ".yml", ".toml"}
+    repo_texts: dict[Path, str] = {}
+    for base in ("skills", "agents", "commands", "hooks", "scripts", "docs", "plugins"):
+        d = root / base
+        if d.is_dir():
+            for p in d.rglob("*"):
+                if p.is_file() and p.suffix in text_suffixes and "node_modules" not in p.parts:
+                    repo_texts[p] = p.read_text(encoding="utf-8", errors="replace")
+    for name in ("README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md"):
+        p = root / name
+        if p.is_file():
+            repo_texts[p] = p.read_text(encoding="utf-8", errors="replace")
+
+    orphans: list[str] = []
+    for skill_md in sorted(skills_dir.rglob("SKILL.md")):
+        skill_dir = skill_md.parent
+        refs = skill_dir / "references"
+        if not refs.is_dir():
+            continue
+        skill_texts = {p: t for p, t in repo_texts.items() if p.is_relative_to(skill_dir)}
+        for ref in sorted(refs.rglob("*.md")):
+            rel_in_skill = ref.relative_to(skill_dir).as_posix()
+            parents: list[str] = []
+            parent = ref.parent
+            while parent != refs:
+                parents.append(parent.relative_to(skill_dir).as_posix() + "/")
+                parent = parent.parent
+            outside = {p: t for p, t in skill_texts.items() if p.parent != ref.parent}
+            named = any(ref.name in t for p, t in skill_texts.items() if p != ref)
+            named = named or any(rel_in_skill in t for p, t in repo_texts.items() if p != ref)
+            named = named or any(d in t for d in parents for t in outside.values())
+            if not named:
+                orphans.append(ref.relative_to(root).as_posix())
+    return orphans
+
+
+def run_check_skill_paths(json_output: bool) -> int:
+    """Run --check-skill-paths and return the exit code."""
+    failures = check_skill_paths(REPO_ROOT)
+    if json_output:
+        print(json.dumps({"failures": failures, "exit_code": 1 if failures else 0}, indent=2))
+    else:
+        for line in failures:
+            print(f"  SKILL-PATH: {line}")
+        print(f"\n{len(failures)} skill path issue(s)" if failures else "SKILL-PATH: all references/ paths resolve")
+    return 1 if failures else 0
+
+
+def run_report_skill_orphans(json_output: bool, strict: bool) -> int:
+    """Run --report-skill-orphans; exit 0 unless --strict and orphans exist."""
+    orphans = find_skill_reference_orphans(REPO_ROOT)
+    if json_output:
+        print(json.dumps({"orphans": orphans}, indent=2))
+    else:
+        for path in orphans:
+            print(f"  ORPHAN: {path}")
+        print(f"\n{len(orphans)} skill reference file(s) nothing names")
+    return 1 if strict and orphans else 0
+
+
 def main() -> None:
     """Entry point for reference validation CLI."""
     parser = argparse.ArgumentParser(description="Validate agent reference files")
@@ -866,6 +1003,17 @@ def main() -> None:
         action="store_true",
         help="Check Skill-tool call wording, pipeline handoffs, and that each called or dispatched name exists",
     )
+    parser.add_argument(
+        "--check-skill-paths",
+        action="store_true",
+        help="Check that backtick references/... paths in each SKILL.md exist (case-exact)",
+    )
+    parser.add_argument(
+        "--report-skill-orphans",
+        action="store_true",
+        help="List skill reference files nothing names (exit 0 unless --strict)",
+    )
+    parser.add_argument("--strict", action="store_true", help="With --report-skill-orphans: exit 1 on any orphan")
     parser.add_argument(
         "--allowlist",
         metavar="PATH",
@@ -898,6 +1046,12 @@ def main() -> None:
 
     if args.check_skill_calls:
         sys.exit(run_check_skill_calls(json_output=args.json_output))
+
+    if args.check_skill_paths:
+        sys.exit(run_check_skill_paths(json_output=args.json_output))
+
+    if args.report_skill_orphans:
+        sys.exit(run_report_skill_orphans(json_output=args.json_output, strict=args.strict))
 
     if not args.agent and not args.all:
         parser.error(

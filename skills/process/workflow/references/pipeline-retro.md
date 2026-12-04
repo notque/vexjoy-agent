@@ -411,5 +411,5 @@ Save the report to the pipeline run directory alongside the test runner output.
 ## References
 
 - **Pipeline Orchestrator**: [pipeline-orchestrator.md](pipeline-orchestrator.md) -- The orchestrator reference that runs this skill as Phase 6
-- **Three-Layer Pattern ADR**: [adr/self-improving-pipeline-generator.md](../../adr/self-improving-pipeline-generator.md) -- Design rationale for Layer 1/2/3 discipline
+- **Three-Layer Pattern ADR**: `adr/self-improving-pipeline-generator.md` (local-only) -- Design rationale for Layer 1/2/3 discipline
 - **Workflow Skill**: [skills/process/workflow/SKILL.md](../SKILL.md) -- Consolidated workflow skill (replaces chain-composer, pipeline-scaffolder, pipeline-test-runner, domain-research)
