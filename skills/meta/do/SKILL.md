@@ -94,6 +94,7 @@ SPECIFICITY RULES:
 - Prefer semantic match and task verbs (review, debug, refactor, test) over bare keyword overlap.
 - Genuine git/PR operations (push, commit, open/merge PR) select `pr-workflow`; metaphors do not.
 - `skill` is one string, never an array.
+- "Improve X" / "make X better" with a target means edit via X's domain skill (`references/standards-resolution.md`); `improve` only for audits, ranked plans, or handoff plans.
 
 GAME GEOMETRY RULE: When the work creates or revises a rigid game asset from shapes, dimensions, cuts, profiles, or repeated parts, select `game-dev` and use its `references/forma.md` workflow. Infer this from the deliverable: “make the floor grille twice as wide and add two slots” qualifies without naming a tool. Treat the reference as instructions inside the skill; the manifest skill is `game-dev`.
 - For mixed work (“build a case and animate its lid”), use Forma for the new rigid parts and Blender or the engine for the hinge and animation. If a project skill or a FORCE or methodology route owns the job, keep it primary and carry `game-dev` in the stack for the geometry step.
@@ -159,6 +160,7 @@ Trivial: `Classification: Trivial - [reason]`, `Handling directly`. Main-thread 
 | Full review or 5+ files, no diff | `review` (Security, BizLogic, Arch) |
 | Multi-file review, real diff | `right-size-review.py`; pass tier only if `tier_signal: true` (else all waves). Outranks `comprehensive-review`. |
 | Complex implementation | Offer `process` |
+| "our rules"/"our standards"/"up to standard"/"polish it"/"improve X" with no skill named | Load `references/standards-resolution.md`: classify the target, load its domain skill and standards, audit → fix → verify |
 | "local only"/"no push"/"stay local" | Inject `shared-patterns/local-only.md` + `prompt_presets: ["local-only"]` |
 | Explicit scope limit ("only touch X", "minimal diff", "no unrelated refactors") | `prompt_presets: ["strict-scope"]` |
 | Read-only audit/inspection ("review only", "read only", "inspect without editing") | `prompt_presets: ["review-only"]` |
