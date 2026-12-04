@@ -187,6 +187,7 @@ names exactly; `build-dispatch.py` rejects names absent from
 | Domain floor: your decision's `stack` | e.g. `programming` for Go, Kotlin, PHP, and Swift work; `kubernetes`; `frontend` |
 | `domain_scores` at 0.6 or higher | `programming`, `frontend`, `kubernetes`, `testing`, `building-with-jev`, `research` |
 | `tests_requested` / `comprehensive_review` / `objective_loop_worthy` | `testing` / `review` / `workflow` |
+| Request says "our rules", "our standards", "up to standard", "polish it", or "improve X" with no skill named | Load `skills/meta/do/references/standards-resolution.md`: classify the target, attach its domain skill and standards, run audit → fix → verify |
 | `local_only` | `local-only` shared pattern and `--local-only` preset |
 | `strict_scope` / `review_only` / `spike_requested` / `ship_requested` (at 0.6+) | `--strict-scope` / `--review-only` / `--spike` / `--ship` in `ROUTE.prompt_presets` |
 | Explicit `--deeper` or `deeper_worthy` at 0.6+ (Medium/Complex only) | `--deeper` in `ROUTE.prompt_presets`; load `skills/meta/toolkit/references/prompt-engineering.md` (Ambition axes), run the 4-question Depth pass inline, and proceed directly (pause only on `/prompt` or `--shape`). Auto `--deeper` skips Trivial/Simple chores; explicit `--deeper` always applies. |
