@@ -291,3 +291,101 @@ func TestPyrunRoutesExactlyTheGatedHooks(t *testing.T) {
 		t.Fatalf("pyrun.sh routes %v, rules hold %v", got, want)
 	}
 }
+
+// handOver builds a stand-in pyrun.sh, hookrun.py, hook, and python in a
+// temp dir. The python and pyrun.sh print which one ran, the gate variables
+// they saw, their arguments, and stdin.
+func handOver(t *testing.T) (dir, pyrun, hook, py string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("stand-ins are sh scripts")
+	}
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+	dir = t.TempDir()
+	pyrun = filepath.Join(dir, "lib", "pyrun.sh")
+	hook = filepath.Join(dir, "hook.py")
+	py = filepath.Join(dir, "bin", "python3")
+	show := `printf '%s inner=%s py=%s args=%s|' "$0" "$VEXJOY_GATE_INNER" "$VEXJOY_GATE_PY" "$*"; cat; printf 'err' >&2; exit 4` + "\n"
+	for path, body := range map[string]string{
+		pyrun:                                   show,
+		py:                                      "#!/bin/sh\n" + show,
+		hook:                                    "print('hook')\n",
+		filepath.Join(dir, "lib", "hookrun.py"): "# launcher\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir, pyrun, hook, py
+}
+
+func runHandOver(t *testing.T, pyrun, hook string) (int, string, string) {
+	t.Helper()
+	in := `{"tool_name":"Bash","tool_input":{"command":"x"}}`
+	var out, errb bytes.Buffer
+	code := run([]string{"--pyrun", pyrun, hook}, strings.NewReader(in), &out, &errb)
+	return code, strings.TrimSuffix(out.String(), in), errb.String()
+}
+
+// TestHandedOverPythonRunsTheLauncherDirectly: with VEXJOY_GATE_PY the gate
+// runs python on lib/hookrun.py itself, with no second sh, and neither gate
+// variable reaches python.
+func TestHandedOverPythonRunsTheLauncherDirectly(t *testing.T) {
+	dir, pyrun, hook, py := handOver(t)
+	t.Setenv("VEXJOY_GATE_PY", py)
+	t.Setenv("VEXJOY_GATE_INNER", "")
+	t.Setenv("VEXJOY_HOOKRUN", "")
+	code, out, errb := runHandOver(t, pyrun, hook)
+	want := py + " inner= py= args=" + filepath.Join(dir, "lib", "hookrun.py") + " " + hook + "|"
+	if code != 4 || out != want || errb != "err" {
+		t.Fatalf("code %d out %q err %q, want 4 %q", code, out, errb, want)
+	}
+}
+
+func TestHookrunOffRunsTheHookDirectly(t *testing.T) {
+	_, pyrun, hook, py := handOver(t)
+	t.Setenv("VEXJOY_GATE_PY", py)
+	t.Setenv("VEXJOY_HOOKRUN", "off")
+	if code, out, _ := runHandOver(t, pyrun, hook); code != 4 || out != py+" inner= py= args="+hook+"|" {
+		t.Fatalf("code %d out %q", code, out)
+	}
+}
+
+func TestMissingLauncherRunsTheHookDirectly(t *testing.T) {
+	dir, pyrun, hook, py := handOver(t)
+	if err := os.Remove(filepath.Join(dir, "lib", "hookrun.py")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VEXJOY_GATE_PY", py)
+	t.Setenv("VEXJOY_HOOKRUN", "")
+	if code, out, _ := runHandOver(t, pyrun, hook); code != 4 || out != py+" inner= py= args="+hook+"|" {
+		t.Fatalf("code %d out %q", code, out)
+	}
+}
+
+// TestUnusableHandedOverPythonFallsBackToPyrun: a missing or non-executable
+// python, or a hook path the gate cannot see, goes through sh pyrun.sh.
+func TestUnusableHandedOverPythonFallsBackToPyrun(t *testing.T) {
+	dir, pyrun, hook, py := handOver(t)
+	noexec := filepath.Join(dir, "bin", "noexec")
+	if err := os.WriteFile(noexec, []byte("#!/bin/sh\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ py, hook string }{
+		{filepath.Join(dir, "gone", "python3"), hook},
+		{noexec, hook},
+		{dir, hook},
+		{py, "/c/not/a/native/path/hook.py"},
+	} {
+		t.Setenv("VEXJOY_GATE_PY", c.py)
+		code, out, _ := runHandOver(t, pyrun, c.hook)
+		if want := pyrun + " inner=1 py= args=" + c.hook + "|"; code != 4 || out != want {
+			t.Fatalf("py %s hook %s: code %d out %q, want %q", c.py, c.hook, code, out, want)
+		}
+	}
+}

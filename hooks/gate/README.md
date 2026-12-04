@@ -8,7 +8,8 @@ removed or rewritten.
 
 ## How it runs
 
-1. `pyrun.sh` keeps its missing-hook rule (exit 1) first.
+1. `pyrun.sh` keeps its missing-hook rule (exit 1) first, then resolves the installer pin
+   (`~/.claude/vexjoy/bin/python3`, symlink or script pin) with shell builtins only.
 2. When the hook has a rule (a `case` list in `pyrun.sh`, kept equal to `rules.go` by
    `TestPyrunRoutesExactlyTheGatedHooks`) and `~/.claude/vexjoy/bin/vexgate` (or `vexgate.exe`)
    exists and is executable, `pyrun.sh` execs `vexgate --pyrun <pyrun.sh> <hook.py>`. No binary,
@@ -16,9 +17,13 @@ removed or rewritten.
 3. `vexgate` reads stdin once and looks up the hook's rule below.
 4. When the rule proves python is a no-op for this input, `vexgate` prints exactly what python
    prints on that path (nothing, or one fixed JSON line) and exits 0.
-5. Otherwise it runs `sh <pyrun.sh> <hook.py>` with `VEXJOY_GATE_INNER=1`, feeds it the same
-   stdin bytes, and passes stdout, stderr, and the exit code through. `pyrun.sh` sees the marker,
-   skips the gate, unsets the marker, and picks python exactly as before.
+5. Otherwise it runs python itself: `pyrun.sh` hands over the resolved pin as `VEXJOY_GATE_PY`,
+   and `vexgate` runs `<python> <lib/hookrun.py> <hook.py>` (see "Launcher"), feeds it the same
+   stdin bytes, and passes stdout, stderr, and the exit code through. It falls back to
+   `sh <pyrun.sh> <hook.py>` with `VEXJOY_GATE_INNER=1` when there is no pin, when the python, the
+   hook, or the launcher is not a file `vexgate` can see (a Git Bash `/c/...` path on Windows), or
+   when the start fails; `pyrun.sh` then sees the marker, skips the gate, and picks python exactly
+   as before. Neither variable reaches the hook.
 
 Settings stay unchanged. Claude Code still runs each hook as its own process and merges results.
 
@@ -110,6 +115,78 @@ To see a decision without running anything:
 ```sh
 echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | vexgate -explain ~/.claude/hooks/ci-merge-gate.py
 ```
+
+## Launcher
+
+Python never caches bytecode for the script it runs as `__main__`, so `python hook.py` recompiles
+the whole hook on every call (`pretool-unified-gate.py` is about 4,000 lines). `pyrun.sh` runs
+every `.py` target as `<python> hooks/lib/hookrun.py <hook.py> [args]` instead. `hookrun.py` loads
+the hook through `SourceFileLoader`, which reads and writes the normal `__pycache__`, and runs it
+with the state a direct run gets: `__name__ == "__main__"`, absolute `__file__`, `__loader__`,
+`__spec__ = None`, `sys.argv == [hook, args...]`, `sys.path[0]` = the hook's real directory, and
+`sys.modules["__main__"]`. `SystemExit` and exit codes pass through; an uncaught exception prints
+the same traceback as a direct run (launcher frames dropped) and exits 1. If the loader fails
+before the hook's code starts, the hook runs through `runpy.run_path`. An unwritable `__pycache__`
+only skips the cache write.
+
+Rollback: `VEXJOY_HOOKRUN=off` runs every hook directly, as before. A missing or unreadable
+`hookrun.py` does the same, so a partial deploy never blocks. `vexgate` honours both on its
+pass-through.
+
+Parity, `tools/parity.py --launcher`: every python hook registered in `.claude/settings.json` (52
+registrations, 48 hooks, 10 events), direct `<python> <hook>` against `sh pyrun.sh <hook>` with
+the same python, on the Bash corpus plus built-in payloads for SessionStart, UserPromptSubmit,
+PreToolUse Write/Edit/MultiEdit/NotebookEdit/Read/Agent, PostToolUse Write/Edit/Read/Agent/Skill,
+Stop, SubagentStart, SubagentStop, PreCompact, PostCompact, and SessionEnd: 1,497 cases, 0
+mismatches in exit code, stdout, stderr, or state. Each case gets a fresh HOME, work dir, and
+TMPDIR per side, and its own session id per side, because some hooks keep state under fixed
+`/tmp` paths keyed by session id (`/tmp/.claude-backups`, `/tmp/claude-*-<session>.state`,
+`/tmp/vexjoy-model-routing-state`); the tool removes those entries after the run.
+`VEXJOY_MODEL_ROUTING_STATE_DIR` and `CLAUDE_ROUTING_STATE_DIR` point into the case TMPDIR. The
+real `pretool-file-backup.py` runs too, and like any first Edit of a session it prunes
+`/tmp/.claude-backups` session dirs older than 7 days. Payloads carry no API keys, so the Jev
+hooks never reach the network. The only normalisations, applied to output and state on both sides:
+
+| Replaced | With | Why |
+|---|---|---|
+| The case's temp root | `<ROOT>` | Each side runs in its own directory |
+| The per-side session tag (`parity-<run><side>-`) | `parity-` | Each side has its own session id |
+| ISO 8601 timestamps | `<TS>` | Wall-clock time |
+| Epoch seconds and milliseconds (`1[6-9]` + 8 or 11 digits) | `<EPOCH>`, `<EPOCH_MS>` | Wall-clock time |
+| `duration`, `elapsed`, `latency` JSON numbers | `<N>` | Timing |
+| `tmp` + 8 characters | `<TMPNAME>` | `tempfile` names |
+| Lower-case hex runs of 16 to 64 characters | `<HEX>` | Random event ids and hashes over them |
+| SQLite files | their sorted SQL dump | Page bytes vary run to run |
+
+Bench, `tools/bench.py --launcher` under `nice -n 10`: old is `VEXJOY_HOOKRUN=off`, new is the
+launcher. Groups start every hook at once, as Claude Code does; milliseconds, median (p95).
+
+No `vexgate` binary on either side (today's live install), 25 runs:
+
+| Group | Command | Wall old | Wall new | CPU old | CPU new |
+|---|---|---|---|---|---|
+| PreToolUse Bash (8) | `ls -la` | 76.0 (103.7) | 63.2 (84.2) | 380.9 (426.1) | 331.1 (362.5) |
+| PreToolUse Bash (8) | `git commit` | 109.5 (133.8) | 104.0 (125.5) | 432.3 (476.0) | 389.6 (415.8) |
+| PostToolUse Bash (4) | `ls -la` | 46.5 (61.3) | 44.6 (61.7) | 158.5 (179.0) | 151.2 (174.2) |
+| PostToolUse Bash (4) | `git merge` | 45.6 (48.8) | 45.1 (51.6) | 162.4 (171.6) | 156.2 (168.3) |
+| PreToolUse Edit (9) | Edit | 60.3 (76.0) | 48.3 (68.3) | 357.9 (380.3) | 326.7 (350.9) |
+| UserPromptSubmit (6) | prompt | 151.3 (169.9) | 140.1 (155.3) | 354.2 (402.7) | 340.7 (365.9) |
+
+With `vexgate`: old is the commit `4dd6e55c` binary (second `sh` on pass-through) with
+`VEXJOY_HOOKRUN=off`, new is this binary with the launcher, 60 runs:
+
+| Group | Command | Wall old | Wall new | CPU old | CPU new |
+|---|---|---|---|---|---|
+| PreToolUse Bash (8) | `ls -la` | 69.7 (81.2) | 49.6 (61.5) | 89.4 (100.5) | 69.1 (76.9) |
+| PreToolUse Bash (8) | `git commit` | 114.7 (142.4) | 109.5 (130.7) | 340.9 (358.7) | 296.0 (312.5) |
+| PostToolUse Bash (4) | `ls -la` | 5.1 (8.2) | 4.5 (7.8) | 13.7 (15.1) | 13.6 (14.8) |
+| PostToolUse Bash (4) | `git merge` | 56.0 (72.2) | 55.8 (81.0) | 104.0 (115.4) | 99.8 (115.3) |
+| PreToolUse Edit (9) | Edit | 94.6 (135.4) | 78.2 (119.1) | 377.4 (396.0) | 346.6 (365.8) |
+| UserPromptSubmit (6) | prompt | 148.6 (196.4) | 144.0 (167.7) | 344.2 (374.2) | 335.6 (369.1) |
+
+The PostToolUse groups gain least: their hooks are small, so compile time is a small share. A p95
+that rises (PostToolUse `git merge`) moved by more than the gap between runs on this host and is
+noise; every median is lower.
 
 ## Parity and benchmark
 
