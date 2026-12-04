@@ -1,7 +1,8 @@
 // research-pipeline.js
 //
-// Native dynamic-Workflow variant of the formal research pipeline. The markdown
-// flow at ./research-pipeline.md remains the cross-harness floor; this script is
+// Native dynamic-Workflow variant of the formal research pipeline. The prose
+// flow in the research skill (skills/research/research/SKILL.md) remains the
+// cross-harness floor; this script is
 // the deterministic-runtime FAST-PATH for Claude Code (+Factory) when the native
 // Workflow tool is present. It mirrors the prose GATHER -> SYNTHESIZE -> VALIDATE
 // -> DELIVER agent flow, replacing the research/{topic}/*.md disk round-trips
@@ -37,7 +38,7 @@ import {
 export const meta = {
   name: "research-pipeline",
   description:
-    "Formal research pipeline as a deterministic native Workflow: a deterministic scope step then GATHER -> SYNTHESIZE -> VALIDATE -> DELIVER. GATHER is a mandatory parallel barrier of >=3 general-purpose workers that load the research-subagent-executor reference (distinct angles, no shared file), each attaching its full skill stack (one exact Skill-tool call per skill) plus the /do mandatory injections; a worker loading the research-coordinator reference then synthesizes the typed findings in-memory, runs a source-quality VALIDATE gate, and DELIVERs the report. Mirrors research-pipeline.md; that markdown flow stays the cross-harness floor.",
+    "Formal research pipeline as a deterministic native Workflow: a deterministic scope step then GATHER -> SYNTHESIZE -> VALIDATE -> DELIVER. GATHER is a mandatory parallel barrier of >=3 general-purpose workers that load the research-subagent-executor reference (distinct angles, no shared file), each attaching its full skill stack (one exact Skill-tool call per skill) plus the /do mandatory injections; a worker loading the research-coordinator reference then synthesizes the typed findings in-memory, runs a source-quality VALIDATE gate, and DELIVERs the report. Mirrors the research skill; that prose flow stays the cross-harness floor.",
   // --- Conformance contract (pure literal — no calls/variables; see
   //     scripts/validate-workflow-conformance.py + adr/native-fast-path-portable-floor.md
   //     Stage 3). STATIC validation pins the phases + the FIXED 3-agent GATHER

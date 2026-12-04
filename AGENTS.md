@@ -185,6 +185,3 @@ any check is failing, pending, or still running, wait.
   `python3 scripts/validate-references.py --check-do-framing`,
   `--check-placeholders`, `--check-size`, and `--check-skill-calls`. With no
   flag it prints usage and exits 2. See `skills/meta/toolkit/SKILL.md`.
-- **GM evidence and closure:** large GM programs use the canonical registry,
-  snapshot, and validator owned by `gm-brilliant-implementation`; this file
-  does not redefine that domain contract.

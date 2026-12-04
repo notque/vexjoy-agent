@@ -20,7 +20,7 @@ Match what the user means, not isolated words:
 
 ### PIPELINE-SELECTION Examples
 
-Pick a pipeline when intent matches a pipeline's description/triggers, the shape is multi-phase (3+ steps, gather-then-synthesize, mixed script+LLM, durable intermediate artifacts), or Phase 1 classified the request Complex:
+Pick a pipeline when intent matches a pipeline's description/triggers, the shape is multi-phase (3+ steps, gather-then-synthesize, mixed script+LLM, durable intermediate artifacts), or Phase 1 classified the request Complex. To find a pipeline by name or file, load `pipeline-guide.md` (it points to `pipeline-index.json`):
 
 | Request | Pipeline | Why |
 |---|---|---|

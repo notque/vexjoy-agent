@@ -49,7 +49,7 @@ From the goal and design document, extract a numbered list of requirements. Each
 
 Run goal-backward analysis across all 10 verification dimensions. For each, produce structured findings or mark as PASS.
 
-Full dimension specifications (severity, checks, tables, examples) for all 10 dimensions — Requirement Coverage, Task Completeness, Dependency Correctness, Key Links Planned, Scope Sanity, Verification Derivation, Context Compliance, Cross-Plan Data Contracts, CLAUDE.md Compliance, Achievability — live in `check-dimensions.md` (ported from the legacy `plan-checker/references/dimensions.md`).
+Full dimension specifications (severity, checks, tables, examples) for all 10 dimensions — Requirement Coverage, Task Completeness, Dependency Correctness, Key Links Planned, Scope Sanity, Verification Derivation, Context Compliance, Cross-Plan Data Contracts, CLAUDE.md Compliance, Achievability — live in `pl-check-dimensions.md` (ported from the legacy `plan-checker/references/dimensions.md`).
 
 **Dimension severity summary**:
 
@@ -74,7 +74,7 @@ Full dimension specifications (severity, checks, tables, examples) for all 10 di
 
 Compile findings and issue verdict.
 
-**Step 1: Compile findings** — Order by severity (blockers first), then by dimension number. Each finding uses the structured format (Plan, Dimension, Severity, Description, Fix hint) — see `check-verdict-format.md` (ported from legacy `plan-checker/references/verdict-format.md`).
+**Step 1: Compile findings** — Order by severity (blockers first), then by dimension number. Each finding uses the structured format (Plan, Dimension, Severity, Description, Fix hint) — see `pl-check-verdict-format.md` (ported from legacy `plan-checker/references/verdict-format.md`).
 
 **Step 2: Issue verdict**
 
@@ -84,7 +84,7 @@ Compile findings and issue verdict.
 | Warnings only, no blockers | **PASS with warnings** | Proceed, but address warnings if time allows |
 | Any blocker findings | **BLOCK** | Plan must be revised before execution |
 
-**Step 3: Format output** — Full verdict output template (headers, findings block, coverage matrix block) lives in `check-verdict-format.md`.
+**Step 3: Format output** — Full verdict output template (headers, findings block, coverage matrix block) lives in `pl-check-verdict-format.md`.
 
 If verdict is PASS or PASS with warnings, direct the user to proceed with `/feature-lifecycle` (implement phase) or workflow-orchestrator EXECUTE.
 
@@ -110,13 +110,13 @@ Bounded revision loop: fix blocker findings, re-check, max 3 iterations. After 3
 | Blockers remain, iterations < 3 | Next iteration |
 | Blockers remain, iterations = 3 | Document remaining as known risks, issue **PASS (with known risks)** |
 
-Revision loop output template (iteration tracking, max-iterations banner, known-risks section): `check-verdict-format.md`.
+Revision loop output template (iteration tracking, max-iterations banner, known-risks section): `pl-check-verdict-format.md`.
 
 ---
 
 ## Error Handling
 
-Common errors (no plan found, no goal found, file verification fails, CLAUDE.md not found, revision loop exhausted, plan is inline text) and solutions: `check-errors.md` (ported from legacy `plan-checker/references/errors.md`).
+Common errors (no plan found, no goal found, file verification fails, CLAUDE.md not found, revision loop exhausted, plan is inline text) and solutions: `pl-check-errors.md` (ported from legacy `plan-checker/references/errors.md`).
 
 ## References
 
