@@ -2,7 +2,7 @@
 name: google-ultra
 description: "Spend Google AI Ultra benefits from any agent: Antigravity and Gemini CLI lanes on the subscription quota, then Gemini API credits for video and audio understanding, grounded search, Veo video, Lyria music, Gemini speech, and batch."
 user-invocable: false
-compatibility: "CLI lanes need agy or gemini on PATH, signed in with the Ultra account. API commands need Python 3.10+ (stdlib) and GEMINI_API_KEY."
+compatibility: "Second opinions need the gemini CLI on PATH, signed in with the Ultra account. API commands need Python 3.10+ (stdlib) and GEMINI_API_KEY."
 routing:
   category: meta
   triggers:
@@ -14,7 +14,7 @@ routing:
     - ask gemini
     - gemini second opinion
     - through antigravity
-    - agy print
+    - gemini cli
     - veo
     - lyria
     - gemini tts
@@ -36,8 +36,10 @@ routing:
 Use the Google AI Ultra plan's machine-usable benefits from any runtime this
 toolkit installs to. Two lanes, in this order:
 
-1. **Subscription quota** through the Antigravity (`agy`) or Gemini CLI, signed
-   in with the Ultra account. Covered by the monthly plan.
+1. **Gemini CLI quota** through `scripts/second_opinion.py` (`gemini -p`), signed
+   in with the Ultra account. A separate limit the owner leaves mostly unused:
+   the default for every second opinion. Antigravity (`agy`) quota belongs to
+   the owner's own sessions; use it only when the user asks.
 2. **Gemini API credits** through `scripts/gemini.py` and `GEMINI_API_KEY`.
    Needed for media generation, file and video understanding, grounded search,
    and batch.
@@ -46,7 +48,8 @@ toolkit installs to. Two lanes, in this order:
 
 | Budget | Reached through | Costs real money? |
 |---|---|---|
-| Ultra subscription quota (rolling windows) | `agy -p`, `gemini -p` | No: the plan covers it; at the limit the CLI waits or errors |
+| Gemini CLI quota (Google sign-in) | `second_opinion.py`, `gemini -p` | No: the plan covers it; at the limit the CLI errors |
+| Antigravity quota | `agy -p`, only when the user asks | No; the owner uses it fully, so don't spend it unasked |
 | Monthly Cloud / Gemini API credits ($100 on Ultra 20x, valid 12 months) | `gemini.py` with a key from the credited project | No, until they run out |
 | Paid billing on the same project | `gemini.py` after credits run out | **Yes, silently** |
 
@@ -63,7 +66,7 @@ Use Gemini when the task needs it, not as a default:
 
 | Need | Lane |
 |---|---|
-| Independent review, plan, or second opinion | `agy -p` or `gemini -p`: `references/cli-lanes.md` |
+| Independent review, plan, or second opinion | `second_opinion.py "..." --cwd REPO`: `references/cli-lanes.md` |
 | Watch or listen: gameplay capture, trailer, mocap clip, recording | `gemini.py ask "..." --file clip.mp4` |
 | Fresh web facts with citations | `gemini.py ask "..." --search` |
 | Read pages named in the prompt | `gemini.py ask "..." --urls` |
@@ -112,7 +115,8 @@ Use Gemini when the task needs it, not as a default:
 | HTTP 404 model | `models --filter`, retry with a listed id |
 | "no answer: SAFETY" or no video samples | Rewrite the prompt without real people, brands, or violence |
 | Veo still rendering at timeout | `gemini.py video --resume <operation> --out shot.mp4` |
-| `agy` or `gemini` not found or signed out | Use the API lane, or skip and say so |
+| `second_opinion.py` exit 4 (login needed) | Tell the user to run `NO_BROWSER=true gemini` once and sign in with Google; use `--api-key-fallback` only if they say API credits may pay |
+| `gemini` not installed (exit 2) | `npm install -g @google/gemini-cli`, or skip the lane and say so |
 
 ## References
 
@@ -124,6 +128,6 @@ Use Gemini when the task needs it, not as a default:
 
 ## Tests
 
-`scripts/tests/test_google_ultra_gemini.py` in the toolkit repo: 23 offline tests
+`scripts/tests/test_google_ultra_gemini.py` in the toolkit repo: offline tests
 for request shapes, dry runs, the paid-call gate, secret refusal, redirect key
 stripping, overwrite guard, and audio decoding. They send nothing.

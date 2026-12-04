@@ -8,7 +8,8 @@ benefits page for current terms.
 
 | Benefit | How an agent reaches it | Typical use |
 |---|---|---|
-| Gemini and Antigravity quota (20x Pro on Ultra 20x) | `agy -p`, `gemini -p` | Second opinions, reviews, parallel lanes |
+| Gemini CLI quota (separate limit, mostly unused) | `scripts/second_opinion.py` (`gemini -p`) | Second opinions and reviews |
+| Antigravity quota (the owner's working budget) | `agy -p`, only when the user asks | Owner sessions |
 | $100/month Cloud and Gemini API credits (20x tier; $40 on 5x) | `scripts/gemini.py` with a key from the credited project | Everything in the API rows below |
 | Video and audio understanding | `gemini.py ask --file` | Review gameplay captures, trailers, mocap, recordings |
 | Google Search grounding, URL context | `gemini.py ask --search`, `--urls` | Current facts with sources |
@@ -42,5 +43,5 @@ share the AI quota and storage but not credits or Colab units.
 1. AI Studio: redeem the monthly credits and turn on "Auto apply future
    offers"; create the API key in that project; export it as `GEMINI_API_KEY`
    on each machine that should spend credits.
-2. Sign `agy` and `gemini` in with the Ultra account on each machine.
+2. Sign the Gemini CLI in once per machine: `NO_BROWSER=true gemini`, then Sign in with Google.
 3. Colab: sign in as the plan manager to use the compute units.
