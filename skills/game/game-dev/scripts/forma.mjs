@@ -4,16 +4,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameS
 import { delimiter, dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const revision = "d9683800e7fffa634376ed408e2159436e8dd10e";
-const wasmHash = "9b0c7ff5ee8456bf6875bdf765e859a2a1914b4be9617de9be5fda259eaef700";
-const entryHash = "259c6475338306dcfb9572f38863adf08567df19d37a7143d766c26bd32e13b3";
+const revision = "91b530c3827dd2c85edc5704e29312062acdf361";
+const wasmHash = "f95ace5dd0a468431485ab8a61cd46e5ac35e84cc1537cc8cae42f288921596d";
+const entryHash = "d24703af08450b3a65fb84b42429a95b41b0a18bb13578b3c61b38571e327018";
 const cache = resolve(".tools", `forma-${revision.slice(0, 12)}`);
 
 function compatible(root) {
   if (!root) return false;
   try {
     const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-    if (manifest.name !== "forma-3d" || manifest.version !== "0.4.3") return false;
+    if (manifest.name !== "forma-3d" || manifest.version !== "0.4.5") return false;
     const entry = createHash("sha256");
     for (const file of ["bin/forma.mjs", "bin/blend-bridge.mjs", "bin/forma-mcp.mjs", "lib/index.mjs", "lib/edge.mjs"]) {
       entry.update(readFileSync(join(root, file), "utf8").replaceAll("\r\n", "\n")).update("\0");

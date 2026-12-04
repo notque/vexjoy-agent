@@ -4,7 +4,7 @@ Use Forma first when authoring rigid hard-surface props from profiles, dimension
 
 ## Detect, install and verify
 
-From the **game project's root**, run the launcher from the same `game-dev` skill directory as this reference. It looks for the pinned project cache, a matching project npm package and a matching global npm installation on PATH. It verifies the JavaScript entry points and WASM. When missing, it fetches Git revision `d9683800e7fffa634376ed408e2159436e8dd10e` into `.tools/forma-d9683800e7ff` and runs its CLI. Subsequent builds reuse these files offline. The launcher does not change the project's npm dependencies or require global installation.
+From the **game project's root**, run the launcher from the same `game-dev` skill directory as this reference. It looks for the pinned project cache, a matching project npm package and a matching global npm installation on PATH. It verifies the JavaScript entry points and WASM. When missing, it fetches Git revision `91b530c3827dd2c85edc5704e29312062acdf361` into `.tools/forma-91b530c3827d` and runs its CLI. Subsequent builds reuse these files offline. The launcher does not change the project's npm dependencies or require global installation.
 
 **PowerShell, installed Codex skill**
 
@@ -55,4 +55,4 @@ Check the command's exit status and the JSON diagnostics for a watertight mesh, 
 
 Name each visible part and pass `--scene` when exporting a multipart GLB. Prefix temporary cutters with `_`. The pinned Node CLI renders its accompanying PNG from the last part. For a complete assembly preview, run `node "$formaRunner" mcp` as a stdio MCP server and call `export` with `scene: true` and a PNG output path. Use `eval` to change geometry, `inspect` to check it, and `tx` to undo or roll back an experiment. The CLI alone supports repeatable builds.
 
-Use the pinned [Forma authoring reference](https://github.com/wrong-nebula/forma/blob/d9683800e7fffa634376ed408e2159436e8dd10e/SKILL.md) for selectors, queries, transforms, and exports. Keep finished textured or skinned assets in their original authoring pipeline because importing them into Forma can discard their authored data.
+Use the pinned [Forma authoring reference](https://github.com/wrong-nebula/forma/blob/91b530c3827dd2c85edc5704e29312062acdf361/SKILL.md) for selectors, queries, transforms, and exports. Keep finished textured or skinned assets in their original authoring pipeline because importing them into Forma can discard their authored data.
