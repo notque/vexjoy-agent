@@ -40,7 +40,6 @@ routing:
     - "multi-language lint"
     - "code quality check"
     - "technical debt scan"
-    - "review comments"
     - "fix temporal references"
     - "comment quality"
     - "stale comments"
