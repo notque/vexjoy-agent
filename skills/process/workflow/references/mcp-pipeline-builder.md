@@ -348,9 +348,9 @@ The pipeline agent should additionally inform the user: "Test with `/mcp` or the
 
 ## References
 
-- [Analysis Checklist](references/analysis-checklist.md) - Phase 1 discovery checklist and output schema
-- [Design Rules](references/design-rules.md) - Phase 2 primitive selection, naming, and granularity rules
-- [TypeScript Scaffold Template](references/ts-scaffold-template.md) - TypeScript project scaffold patterns for Phase 3
-- [Python Scaffold Template](references/python-scaffold-template.md) - Python FastMCP scaffold patterns for Phase 3
-- [Evaluation Guide](references/evaluation-guide.md) - Phase 5 Q&A pair rules and evaluation harness design
-- [Register MCP Script](../../scripts/register_mcp.py) - Phase 6 append-only config registration script
+- [Analysis Checklist](mcp-pipeline-builder/references/analysis-checklist.md) - Phase 1 discovery checklist and output schema
+- [Design Rules](mcp-pipeline-builder/references/design-rules.md) - Phase 2 primitive selection, naming, and granularity rules
+- [TypeScript Scaffold Template](mcp-pipeline-builder/references/ts-scaffold-template.md) - TypeScript project scaffold patterns for Phase 3
+- [Python Scaffold Template](mcp-pipeline-builder/references/python-scaffold-template.md) - Python FastMCP scaffold patterns for Phase 3
+- [Evaluation Guide](mcp-pipeline-builder/references/evaluation-guide.md) - Phase 5 Q&A pair rules and evaluation harness design
+- [Register MCP Script](mcp-pipeline-builder/scripts/register_mcp.py) - Phase 6 append-only config registration script

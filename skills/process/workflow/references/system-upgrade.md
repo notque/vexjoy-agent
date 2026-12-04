@@ -295,7 +295,7 @@ Solution: Report the failed sync and repair the configured installer within scop
 ## References
 
 - [agent-upgrade](./agent-upgrade.md) - Bottom-up single-agent upgrade pipeline (complements this top-down system pipeline)
-- [agent-evaluation](../../meta/agent-evaluation/SKILL.md) - Objective scoring skill used in Phase 5 validation
-- [pr-workflow](../../process/pr-workflow/SKILL.md) - PR creation pipeline used in Phase 6 deploy
-- [upgrade-diff.py](../../../scripts/upgrade-diff.py) - Incremental diff script for scoping audits
-- [learning-db.py](../../../scripts/learning-db.py) - Read-only CLI for routing telemetry (`route-health`, `route-stats`)
+- [agent-evaluation](../../../meta/toolkit/references/agent-evaluation.md) - Objective scoring skill used in Phase 5 validation
+- [pr-workflow](../../pr-workflow/SKILL.md) - PR creation pipeline used in Phase 6 deploy
+- [upgrade-diff.py](../../../../scripts/upgrade-diff.py) - Incremental diff script for scoping audits
+- [learning-db.py](../../../../scripts/learning-db.py) - Read-only CLI for routing telemetry (`route-health`, `route-stats`)

@@ -233,3 +233,93 @@ def test_validate_reference_file_outside_repo_falls_back_cleanly(tmp_path: Path)
     assert len(issues) == 1
     assert issues[0].kind == "no-headings"
     assert issues[0].path == str(ext)
+
+
+# ---------------------------------------------------------------------------
+# --check-skill-paths and --report-skill-orphans
+# ---------------------------------------------------------------------------
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _seed_known_missing(repo: Path) -> None:
+    """Satisfy the production known-missing register so only the fixture's own paths decide."""
+    for key in vr._KNOWN_MISSING_SKILL_PATHS:
+        skill_md, target = key.split("::")
+        _write(repo / skill_md, f"Load `{target}`.\n")
+
+
+def test_check_skill_paths_exits_nonzero_on_missing_reference(tmp_path: Path) -> None:
+    repo = _make_synthetic_repo(tmp_path)
+    _seed_known_missing(repo)
+    _write(repo / "skills" / "demo" / "alpha" / "SKILL.md", "| Topic | `references/gone.md` |\n")
+
+    result = _run_in_repo(repo, "--check-skill-paths")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "skills/demo/alpha/SKILL.md:1: `references/gone.md`" in result.stdout
+
+
+def test_check_skill_paths_passes_when_references_resolve(tmp_path: Path) -> None:
+    repo = _make_synthetic_repo(tmp_path)
+    _seed_known_missing(repo)
+    _write(repo / "skills" / "demo" / "alpha" / "references" / "topic.md", "# Topic\n")
+    _write(
+        repo / "skills" / "demo" / "alpha" / "SKILL.md",
+        "Load `references/topic.md`, section `references/topic.md#usage`.\n",
+    )
+
+    result = _run_in_repo(repo, "--check-skill-paths")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_check_skill_paths_is_case_exact(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    _write(root / "skills" / "demo" / "alpha" / "references" / "Topic.md", "# Topic\n")
+    _write(root / "skills" / "demo" / "alpha" / "SKILL.md", "Load `references/topic.md`.\n")
+
+    failures = vr.check_skill_paths(root, known_missing={})
+
+    assert failures == ["skills/demo/alpha/SKILL.md:1: `references/topic.md` does not exist in the skill dir"]
+
+
+def test_check_skill_paths_resolves_in_a_skill_named_on_the_line(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    _write(root / "skills" / "game" / "game-dev" / "SKILL.md", "# game-dev\n")
+    _write(root / "skills" / "game" / "game-dev" / "references" / "forma.md", "# Forma\n")
+    _write(root / "skills" / "meta" / "do" / "SKILL.md", "Select `game-dev` and use its `references/forma.md`.\n")
+    _write(root / "skills" / "meta" / "other" / "SKILL.md", "Use `references/forma.md`.\n")
+
+    failures = vr.check_skill_paths(root, known_missing={})
+
+    assert failures == ["skills/meta/other/SKILL.md:1: `references/forma.md` does not exist in the skill dir"]
+
+
+def test_check_skill_paths_flags_stale_known_missing_entry(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    _write(root / "skills" / "demo" / "alpha" / "SKILL.md", "# Alpha\n")
+
+    failures = vr.check_skill_paths(root, known_missing={"skills/demo/alpha/SKILL.md::references/x.md": "why"})
+
+    assert len(failures) == 1 and "stale known-missing entry" in failures[0]
+
+
+def test_report_skill_orphans_lists_unnamed_reference_and_strict_fails(tmp_path: Path) -> None:
+    repo = _make_synthetic_repo(tmp_path)
+    alpha = repo / "skills" / "demo" / "alpha"
+    _write(alpha / "SKILL.md", "Load `references/used.md`.\n")
+    _write(alpha / "references" / "used.md", "# Used\n\nParts live under `references/guide/`.\n")
+    _write(alpha / "references" / "unused.md", "# Unused\n")
+    _write(alpha / "references" / "guide" / "part-01.md", "# Part\n")
+
+    report = _run_in_repo(repo, "--report-skill-orphans")
+    strict = _run_in_repo(repo, "--report-skill-orphans", "--strict")
+
+    assert report.returncode == 0, report.stdout + report.stderr
+    orphans = [line.split("ORPHAN: ", 1)[1] for line in report.stdout.splitlines() if "ORPHAN: " in line]
+    assert orphans == ["skills/demo/alpha/references/unused.md"]
+    assert strict.returncode == 1, strict.stdout + strict.stderr
