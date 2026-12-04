@@ -2448,6 +2448,30 @@
       "category": "model-dispatch",
       "routing_tier": "llm_only",
       "notes": "Ultra subscription lane: agy -p read-only review"
+    },
+    {
+      "request": "improve my browser game so it follows our rules",
+      "expected_agent": null,
+      "expected_skill": "game-dev",
+      "category": "standards-resolution",
+      "routing_tier": "llm_only",
+      "notes": "Standards resolution: improve X with a target means edit via the domain skill, not the improve advisor"
+    },
+    {
+      "request": "bring the dashboard app up to our ui standards",
+      "expected_agent": null,
+      "expected_skill": "frontend",
+      "category": "standards-resolution",
+      "routing_tier": "llm_only",
+      "notes": "Standards resolution: UI target loads frontend plus interaction-feel"
+    },
+    {
+      "request": "what should we improve in this repo, write plans",
+      "expected_agent": null,
+      "expected_skill": "improve",
+      "category": "standards-resolution",
+      "routing_tier": "llm_only",
+      "notes": "Advisor improve only when plans or audit without edits are asked for"
     }
   ]
 }
