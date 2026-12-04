@@ -47,6 +47,8 @@ Two modes. Pick one based on the request:
 
 ---
 
+For hangs, stuck loads, frozen queues, or flaky "all green" runs, check `skills/shared-patterns/system-correctness.md`: an unbounded wait breaks liveness, a wait cycle is a deadlock, and a pass over zero tests or items is vacuous.
+
 ## Mode 1: Socratic Debugging
 
 Guide the user to discover root causes through structured inquiry. Never give

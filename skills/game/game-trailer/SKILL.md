@@ -56,6 +56,8 @@ BIG TIME (Road to AEW), and the traps that cost time. Reference implementation: 
 `scripts/promo/` plus `scripts/audio/dsp.py`, at commit `2cba9ac` (2026-10-22). The finished trailer:
 cut 6, 61 s, 1080p60, captured at `20943e7`.
 
+Cut to `skills/shared-patterns/interaction-feel.md` #2 and #3: hold a beat on each big hit (hitstop) and mark the key moment with one distinct frame (impact frame).
+
 ## The bar
 
 What "good" meant to the owner, in the order the reviews raised it. Judge every cut against this table

@@ -226,7 +226,9 @@ to affected behavior and repository requirements.
    check imports, error handling, compatibility, unintended edits.
 2. **Run required checks.** Tests, build, lint, format per repository config.
    Start with relevant tests; run full affected suite when shared behavior
-   changed. Do not substitute syntax checks for behavior tests.
+   changed. Do not substitute syntax checks for behavior tests. Confirm the
+   count of tests run is above zero and covers the change: a pass over nothing
+   is vacuous, not verified (`skills/shared-patterns/system-correctness.md`).
 3. **Verify artifacts.** Check generated artifacts at expected paths. For
    integrations, verify four levels: **EXISTS** on disk, **SUBSTANTIVE**
    implementation, **WIRED** into callers, real **DATA FLOWS** through it. An

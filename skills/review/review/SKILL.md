@@ -132,6 +132,8 @@ Three modes. Pick one by request shape, default to systematic.
 | System review: security, concurrency, silent failures, errors, observability, API contracts, migrations, dependencies, docs | `references/reviewer-system.md` | System reviewer method; domain files in `references/reviewer-system/` |
 | Domain review: ADR compliance, business logic, SAP CC structural, pragmatic builder | `references/reviewer-domain.md` | Domain reviewer method; files in `references/reviewer-domain/` |
 | Perspective review: newcomer, skeptical senior, pedant, contrarian, user advocate, meta-process | `references/reviewer-perspectives.md` | Perspective reviewer method; files in `references/reviewer-perspectives/` |
+| Reviewing any UI, game screen, form, or user flow | `../../shared-patterns/interaction-feel.md` | Coyote time, hitstop, impact frame, perceived latency, optimistic UI, graceful degradation, progressive disclosure, information scent |
+| Reviewing concurrent, async, distributed, or stateful code, or any "all checks passed" claim | `../../shared-patterns/system-correctness.md` | Liveness, deadlock freedom, linearizability, vacuous truth |
 | Reviewing games, simulations, or interactive UX/visual craft | `../../shared-patterns/make-the-movie.md` | Authenticity floor, micro-detail checklist, and pre-completion review questions |
 
 ## Severity Classification
