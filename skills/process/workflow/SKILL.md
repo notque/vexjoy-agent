@@ -61,6 +61,8 @@ routing:
 Five modes for structured multi-phase work. Match the request, follow that
 mode's instructions.
 
+Verification phases and hill-climb harnesses count what they checked: a pass over zero tests, cases, or samples is vacuous (`skills/shared-patterns/system-correctness.md`). User-facing features apply `skills/shared-patterns/interaction-feel.md`.
+
 ## Mode Selection
 
 | Request pattern | Mode |

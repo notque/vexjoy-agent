@@ -107,6 +107,8 @@ Four modes. Match the request to a section.
 
 ---
 
+Pipelines and stores follow `skills/shared-patterns/system-correctness.md`: every job and retry ends, confirmed values (balances, ratings, inventory) agree across stores while counts may lag, and a result over zero rows is "no data", not "no findings".
+
 ## A. Data Analysis
 
 Every analysis starts with the decision it supports, works backward to evidence

@@ -53,6 +53,8 @@ email, competitive), **Publish** (outline, pre-publish, SEO, audits, WordPress),
 reading), **Social-Reddit** (moderation). Classify the request and follow the
 matching section.
 
+Pages and posts apply `skills/shared-patterns/interaction-feel.md` #4, #7, #8: fast-feeling loads, the key action first, and headings and links in the reader's words.
+
 ## Mode Selection
 
 | Mode | Signals |

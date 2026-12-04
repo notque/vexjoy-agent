@@ -4,6 +4,8 @@ The binding rules live in `skills/shared-patterns/console-game-ui.md` (no page s
 
 Use this reference when the work mentions game UI, AAA game polish, Steam game polish, roguelike UI, Slay the Spire, deckbuilder UI, or when a user says an interface feels like a website instead of a game.
 
+Feel comes from `skills/shared-patterns/interaction-feel.md`: coyote time on inputs, hitstop and impact frames on key moments, visible progress over spinners, per-panel failure fallbacks.
+
 ## Core Thesis
 
 Polished game UI does not come from more gradients, heavier chrome, or “premium” colors. It comes from a coherent interaction metaphor, disciplined hierarchy, and surfaces that feel authored as part of the game world. When a game UI feels wrong, first remove web-product idioms before adding decoration. Boil the screen to its quintessence, the one thing the player needs from it right now; busy for the sake of being busy reads as vibe design, not polish.

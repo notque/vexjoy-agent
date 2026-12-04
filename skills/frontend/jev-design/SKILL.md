@@ -22,6 +22,8 @@ Each part of the work goes to whoever does it best:
 
 Jev only picks from lists: a component from the catalog's candidates and a recipe from its styles. It does not write layout, copy, or code. The agent does all open-ended work. Everything below is a default. Override any step when you have a stated reason, and write the reason in your summary.
 
+Every interface built here applies `skills/shared-patterns/interaction-feel.md`: name the coyote-time windows, success feedback (hitstop, impact frame), loading progress, optimistic actions, per-panel failure fallbacks, what stays behind disclosure, and labels in the user's words.
+
 ## 1. Brief
 
 Turn the user's request into `brief.json`. Read [references/brief-writing.md](references/brief-writing.md) for the procedure and a worked example.

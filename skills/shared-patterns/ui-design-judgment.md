@@ -4,6 +4,8 @@ Read this before any UI work: new screens, restyles, critiques, HTML artifacts, 
 
 This guide is web-first. On native platforms (iOS, Android, desktop apps), the platform's own guidelines win where they differ: for example 44 pt targets on iOS, 48 dp on Android, and native navigation patterns.
 
+How it feels to use is the other half: apply `interaction-feel.md` in this folder to every interactive surface.
+
 Good UI comes from three things, in order: the right content, a clear hierarchy, and consistent spacing and type. Color, motion, and effects come last and matter least. Most weak designs fail at step one or two and try to fix it at step three.
 
 ## 1. Start from the job and the real content

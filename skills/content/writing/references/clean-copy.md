@@ -6,6 +6,8 @@ Cut redundant, defensive, or unnecessary user-facing interface copy before editi
 
 Most bad UI copy does not belong on the screen. Editing for tone makes the wrong string read better instead of removing it. Ask **should this exist** first, and **how should this be phrased** second.
 
+Copy that survives the ladder follows `skills/shared-patterns/interaction-feel.md` #7 and #8: show the two things most people need and reveal the rest on request, and label actions and links with the user's words for their goal ("Returns and refunds", not "Solutions"). Rollback notices for optimistic actions (#5) say plainly what didn't happen.
+
 ## The Ladder
 
 Walk every user-facing string down the ladder in order. Stop at the first rung that fires and remove the string.

@@ -18,6 +18,8 @@ it before you tune color, type, or effects. Then load
 `skills/frontend/frontend/references/distinctive-frontend-design-refs/game-ui-polish.md`
 for restraint, hierarchy, and text-budget rules.
 
+Feel rules (coyote time, hitstop, impact frame, perceived latency, optimistic UI, graceful degradation, progressive disclosure, information scent) live in `interaction-feel.md` in this folder; apply them on every screen alongside the hard rules below.
+
 ## Hard rules
 
 | # | Rule | Never ship |

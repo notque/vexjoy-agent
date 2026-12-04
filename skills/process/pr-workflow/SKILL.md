@@ -109,6 +109,8 @@ routing:
 Routes to the correct mode based on the PR task. Default: **Sync** when
 invoked with no arguments or ambiguous intent.
 
+Before calling a PR verified, confirm the checks ran on more than zero tests or files: a vacuous pass is not a pass (`skills/shared-patterns/system-correctness.md`).
+
 ## Mode Selection
 
 | Intent | Trigger phrases | Mode reference |

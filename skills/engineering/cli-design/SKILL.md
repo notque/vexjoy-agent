@@ -28,6 +28,8 @@ routing:
 
 Design a command-line tool's interface before implementation: human-first, script-friendly, Linux-only. Output is a compact spec the user or an agent can implement directly. Rubric source: clig.dev (rebuilt as `references/clig-checklist.md`).
 
+CLIs apply `skills/shared-patterns/interaction-feel.md` where it fits: forgiving input with suggestions (coyote time), visible progress for slow steps (perceived latency), a short default `--help` with detail on request (progressive disclosure), command and flag names in the user's words (information scent), and partial results when one source fails (graceful degradation).
+
 ## Deep References
 
 | When | Load | Content |

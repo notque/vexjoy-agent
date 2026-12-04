@@ -170,6 +170,8 @@ listed reference replaces a retired specialist agent: load it in the main
 thread. When dispatch pays (parallel fan-out, a long lane), send a
 `general-purpose` worker told to load this skill and that reference.
 
+For concurrent, async, distributed, or stateful code (queues, workers, locks, retries, caches, syncs, loaders), check `skills/shared-patterns/system-correctness.md`: liveness, deadlock freedom, linearizability, and no vacuous passes.
+
 ## Language Routing
 
 | Language or domain | Load first | Section |
