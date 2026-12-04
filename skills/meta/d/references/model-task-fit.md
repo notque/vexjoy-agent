@@ -1,6 +1,6 @@
 # Model task fit
 
-Decision record for the `model` field in `build-dispatch.py` and every Agent call. Skills `d` (Model choice) and `do` (Step 2) carry the short table and link here.
+Evidence and history behind the `model` field in `build-dispatch.py` and every Agent call. The current task table, tiers, overrides, and escalation order live in `skills/meta/do/references/model-selection.md`.
 
 ## Current policy (2026-11-09)
 
@@ -8,40 +8,7 @@ Sources: Anthropic, "Which Claude model should you build with?" (2026-11-09), th
 
 Owner (notque), verbatim, 2026-11-09: "Also I prefer opus 5.5 medium over high". Opus runs at medium on every row and tier, high-risk included.
 
-### Task rows
-
-| Task | Model / effort |
-|---|---|
-| Read-only gathering: locate, lookup, cite lines, excerpts, research fetch, log reading | haiku |
-| Code writing and edits, debugging, features, reviews that decide, decisions, no row fits | opus / medium, then high |
-| High-risk: auth, data, security, concurrency, irreversible | opus / medium, then high |
-| Major refactor or migration, architecture planning, lead of a many-worker fan-out, deep research synthesis, quantitative analysis, long unattended run, or Opus at high fell short | fable / medium, then high |
-
-Sonnet is no row's default.
-
-### Tiers (`model_policy` in `build-dispatch.py`)
-
-| Tier | Model / effort | Was (2026-11-01) |
-|---|---|---|
-| low-risk | haiku / low (read-only gathering only) | haiku / low |
-| standard | opus / medium | opus / high |
-| high-risk | opus / medium | opus / high |
-| max-power | fable / high, needs `manual_model_override=true` | opus / xhigh |
-
-- opus/high is no tier's default. It stays valid as an explicit pick (`model: "opus"`, `model_effort: "high"`, no `model_policy`) and as the escalation step after a failed opus/medium attempt. A named tier with `model_effort: "high"` needs `manual_model_override=true`.
-- `fable` is accepted wherever `opus` is. An explicit `model: "fable"` needs no override unless it differs from a named `model_policy` tier, the same rule as opus.
-- fable/max and opus/max need `manual_model_override=true`. So does an explicit opus/xhigh: test fable at high first.
-- Owner per-task override: when the owner names a model for the task ("use fable for everything"), every dispatch passes that model, and the builder accepts and records it.
-
-### Escalate on a miss
-
-Retry when an objective check fails (tests, `tsc`, `ruff`, acceptance command) or a Jev blocker Noul ("anything worse or blocking") is at least 0.6. In order:
-
-1. Give the agent a way to verify its work: a test, build, or script.
-2. Raise effort one level, up to high.
-3. Move to the next model up, at a lower effort than the smaller model used: haiku → opus/medium → opus/high → fable/medium → fable/high.
-
-Never raise opus past high before trying fable. Effort cannot add knowledge or skill a model lacks.
+The current policy that follows from these sources is in `skills/meta/do/references/model-selection.md` (Model choice).
 
 ### What Anthropic suggests
 
@@ -155,7 +122,7 @@ Tier mapping history in `build-dispatch.py`, as low-risk, standard, high-risk, m
 | 2026-11-09 (PR #1150) | haiku/low, opus/medium, opus/high, fable/high |
 | 2026-11-09 (owner order, same day) | haiku/low, opus/medium, opus/medium, fable/high |
 
-Escalation history: haiku, sonnet, opus (2026-10); haiku, opus (2026-11-01); the current order is under "Escalate on a miss" above.
+Escalation history: haiku, sonnet, opus (2026-10); haiku, opus (2026-11-01); the current order is in `skills/meta/do/references/model-selection.md`.
 
 ## Evidence limits
 
