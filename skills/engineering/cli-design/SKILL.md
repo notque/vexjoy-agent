@@ -18,6 +18,7 @@ routing:
     - "argument parsing design"
     - "exit codes"
   category: engineering
+  not_for: "web or app UI design (use frontend)"
   pairs_with:
     - testing
     - code-quality

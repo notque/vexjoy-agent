@@ -1,6 +1,6 @@
 ---
 name: process
-description: "Process: retrospectives, session handoff, pair programming, subagent-driven development, condition-based waiting."
+description: "Session process: retrospectives, handoff and pickup, pair programming, subagent-per-task plan execution, and retry or wait-until patterns."
 user-invocable: true
 argument-hint: "[retro|handoff|pair|subagent|wait]"
 allowed-tools:
@@ -13,7 +13,7 @@ allowed-tools:
   - Task
   - Agent
 routing:
-  not_for: "multi-phase feature work (use workflow), code review (use review)"
+  not_for: "multi-phase feature work (use workflow), code review (use review), running improve handoff plans (use improve), skill, hook, or routing maintenance (use toolkit)"
   triggers:
     - "route health"
     - "routing telemetry"

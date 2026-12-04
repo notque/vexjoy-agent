@@ -1,6 +1,6 @@
 ---
 name: game-trailer
-description: "Make a trailer, promo, teaser, sizzle reel, launch or gameplay video for one of our browser games (Road to AEW / ROAD TO THE BIG TIME, 5 Star Booker, or any game built the same way) from the real game: frame-exact 4K capture under a virtual clock, a beat-mapped edit with poster overlays printed in the game's own CSS, a score written in code, the game's own sounds and its crowd engine. Use it whenever someone asks for a trailer, a promo or social video of a game, a YouTube or X cut, a re-cut or recapture of an existing trailer, or just 'make a video that shows the game off'. Carries the pace rules the owner settled on and the capture, edit and audio traps that cost time."
+description: "Make a trailer, promo, teaser, sizzle reel, launch, or social gameplay video of one of our browser games from the real game: frame-exact 4K virtual-clock capture, beat-mapped edit with in-game CSS overlays, a code-written score, and the game's own sounds and crowd; also re-cuts and recaptures."
 user-invocable: true
 argument-hint: "<game, and what the trailer must show>"
 allowed-tools:
@@ -14,7 +14,7 @@ allowed-tools:
   - Skill
 routing:
   category: game
-  not_for: "cutting footage from a camera or screen recorder (use video-editing); making art or clips with an image or video model (use image-gen or image-to-video)"
+  not_for: "cutting footage from a camera or screen recorder (use video-editing); making art or clips with an image or video model (use image-gen or google-ultra)"
   triggers:
     - game trailer
     - trailer for my game

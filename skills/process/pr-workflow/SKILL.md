@@ -1,13 +1,6 @@
 ---
 name: pr-workflow
-description: |
-  Pull request lifecycle: commit, codex review, sync, review, fix, status,
-  cleanup, and PR mining. Use when user wants to commit changes, get a
-  second-opinion code review from Codex, push changes, create a PR, check PR
-  status, fix review comments, clean up branches after merge, or mine tribal
-  knowledge from PR reviews. Use for "commit my changes", "codex review",
-  "push my changes", "create a PR", "pr status", "fix PR comments",
-  "clean up branches", "mine PRs", or "address feedback".
+description: "Git and pull request lifecycle: commit, push, create and land PRs, branch naming and cleanup, CI status, fix review comments, Codex second-opinion review, changelog and release notes, and mining PR reviews for tribal knowledge."
 user-invocable: true
 allowed-tools:
   - Bash
@@ -21,7 +14,7 @@ allowed-tools:
   - AskUserQuestion
 routing:
   force_route: true
-  not_for: "general disagreement ('push back on a design'), committing to an idea ('commit to this approach'), pushing out the door, push notifications, social media reviews, metaphorical commit/merge ('commit to a decision', 'merge ideas in your head', 'merge the branches in your head', 'move forward and commit'), 'commit' meaning resolve/decide rather than git-commit — only for git push/commit/PR operations"
+  not_for: "general disagreement ('push back on a design'), committing to an idea ('commit to this approach'), pushing out the door, push notifications, social media reviews, metaphorical commit/merge ('commit to a decision', 'merge ideas in your head', 'merge the branches in your head', 'move forward and commit'), 'commit' meaning resolve/decide rather than git-commit — only for git push/commit/PR operations; reviewing code yourself without Codex (use review)"
   triggers:
     - "push changes"
     - "push my changes"

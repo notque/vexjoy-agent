@@ -1,6 +1,6 @@
 ---
 name: workflow
-description: "Structured work: multi-phase tasks, feature builds, planning, objective loops, hill climbing."
+description: "Structured multi-phase work: feature design to ship, specs and plans, objective loops and hill climbing, performance tuning, refactors, and pipeline creation."
 user-invocable: true
 context: fork
 allowed-tools:
@@ -15,7 +15,7 @@ allowed-tools:
   - Task
 routing:
   force_route: true
-  not_for: "code review (use review), testing (use testing), security (use security)"
+  not_for: "code review (use review), testing (use testing), security (use security), lint or dead-code cleanup (use code-quality), branch cleanup (use pr-workflow), small one-off fixes (use quick)"
   triggers:
     - "workflow"
     - "multi-phase task"

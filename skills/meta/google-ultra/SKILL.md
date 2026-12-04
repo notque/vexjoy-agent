@@ -1,6 +1,6 @@
 ---
 name: google-ultra
-description: "Spend Google AI Ultra benefits from any agent: Antigravity and Gemini CLI lanes on the subscription quota, then Gemini API credits for video and audio understanding, grounded search, Veo video, Lyria music, Gemini speech, and batch."
+description: "Spend Google AI Ultra benefits: Gemini CLI second opinions on the sign-in quota, then Gemini API credits for video and audio understanding, grounded search, Veo video, Lyria music, speech, and batch."
 user-invocable: false
 compatibility: "Second opinions need the gemini CLI on PATH, signed in with the Ultra account. API commands need Python 3.10+ (stdlib) and GEMINI_API_KEY."
 routing:
@@ -21,7 +21,7 @@ routing:
     - gemini speech
     - gemini video understanding
     - gemini batch
-  not_for: "Still images (use image-gen, which has a Gemini backend); editing existing video or audio (use video-editing); work the current model can do alone"
+  not_for: "Still images (use image-gen, which has a Gemini backend); editing existing video or audio (use video-editing); a Codex or GPT second-opinion review (use pr-workflow); work the current model can do alone"
   pairs_with:
     - image-gen
     - video-editing

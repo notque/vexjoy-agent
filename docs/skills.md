@@ -51,8 +51,8 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | Skill | Description | Invoke |
 |-------|-------------|--------|
 | `content` | Content operations: editorial calendar, marketing, publishing, social media management. | `/content` |
-| `image-gen` | AI image generation: Gemini and Nano Banana backends; single/series/batch workflows with prompt-to-disk. |  |
-| `video-editing` | Video editing pipeline: cut footage, assemble clips via FFmpeg and Remotion. |  |
+| `image-gen` | Generate still images with AI (Gemini and Nano Banana backends): single, series, or batch, with prompts saved to disk. |  |
+| `video-editing` | Edit existing footage with FFmpeg and Remotion: cut and assemble clips, make videos from images and audio, and pull transcripts or subtitles. |  |
 | `writing` | Writing: voice creation and validation, prose editing and condensing, interface copy cleanup, anti-AI cleanup, professional communication, translation. | `/writing` |
 
 ---
@@ -78,7 +78,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | Skill | Description | Invoke |
 |-------|-------------|--------|
 | `frontend` | Frontend: UI design, distinctive visual styles, HTML artifacts, Three.js 3D, TypeScript/React/Next.js apps, e-commerce, portfolios, React Native, web performance. | `/frontend` |
-| `jev-design` | Design React interfaces with the full shadcn/ui catalog. | `/jev-design` |
+| `jev-design` | Design React interfaces from the full shadcn/ui catalog: the agent writes a brief, Jev picks components and a style recipe, then the agent implements, renders, and checks the result. | `/jev-design` |
 
 ---
 
@@ -87,7 +87,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | Skill | Description | Invoke |
 |-------|-------------|--------|
 | `game-dev` | Game development including Forma hard-surface modeling, asset pipelines, game design, Phaser, Unity CLI and builds, vanilla JS frontend, GM mode, and match booking. | `/game-dev` |
-| `game-trailer` | Make a trailer, promo, teaser, sizzle reel, launch or gameplay video for one of our browser games (Road to AEW / ROAD TO THE BIG TIME, 5 Star Booke... | `/game-trailer` |
+| `game-trailer` | Make a trailer, promo, teaser, sizzle reel, launch, or social gameplay video of one of our browser games from the real game: frame-exact 4K virtual... | `/game-trailer` |
 
 ---
 
@@ -113,17 +113,17 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `accounts` | Manage multiple Claude Code accounts: add, list, check, launch, and install shell aliases for 10+ isolated CLAUDE_CONFIG_DIR profiles. | `/accounts` |
+| `accounts` | Manage multiple isolated Claude Code accounts (CLAUDE_CONFIG_DIR profiles): add, list, check, launch, and install shell aliases. | `/accounts` |
 | `auto-dream` | Background memory consolidation — overnight review, merge, and injection payload for memory files. | `/auto-dream` |
 | `building-with-jev` | Write, compose, integrate, and improve programs that call Jev, TypeSafe's System One judgment model. |  |
 | `codex` | Run benchmark-selected GPT-5.6 work through the Codex CLI. |  |
 | `d` | Router that runs the work in the main loop: picks skill, pipeline, and stack with /do's rules; Jev checks intent and attaches skills. | `/d` |
 | `do` | Classify user requests and route to the correct skill, pipeline, and stack. | `/do` |
 | `docs-sync-checker` | Detect documentation drift against filesystem state. |  |
-| `google-ultra` | Spend Google AI Ultra benefits from any agent: Antigravity and Gemini CLI lanes on the subscription quota, then Gemini API credits for video and au... |  |
-| `grill-jev` | Broad Jev interrogation: generate up to 50 context-specific questions about a plan, spec, design, code artifact, or any topic — using all primitive... | `/grill-jev` |
-| `toolkit` | Toolkit management: create and evaluate skills and agents, manage routing tables, generate Claude.md. | `/toolkit` |
-| `workflow-help` | Interactive guide to workflow system: agents, skills, routing, execution patterns. | `/workflow-help` |
+| `google-ultra` | Spend Google AI Ultra benefits: Gemini CLI second opinions on the sign-in quota, then Gemini API credits for video and audio understanding, grounded search, Veo video, Lyria music, speech, and batch. |  |
+| `grill-jev` | Interrogate a plan, spec, design, or code artifact with up to 50 context-specific Jev questions across all primitive shapes to surface hidden problems before they ship. | `/grill-jev` |
+| `toolkit` | Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, apply Claude updates and retros, and generate CLAUDE.md. | `/toolkit` |
+| `workflow-help` | Interactive guide to this toolkit: agents, skills, routing, and execution patterns. | `/workflow-help` |
 
 ---
 
@@ -132,13 +132,13 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | Skill | Description | Invoke |
 |-------|-------------|--------|
 | `debugging` | Debugging: guided diagnosis of application bugs, and post-mortem of failed agent sessions. |  |
-| `improve` | Advisor mode: audit a codebase, rank what is worth doing, and write self-contained handoff plans that a fresh agent executes. | `/improve` |
+| `improve` | Advisor mode: audit a codebase, rank what is worth doing, and write self-contained handoff plans a fresh agent executes, then run or reconcile those plans; never edits source itself. | `/improve` |
 | `plant-seed` | Capture forward-looking idea as a seed for future feature design. |  |
-| `pr-workflow` | Pull request lifecycle: commit, codex review, sync, review, fix, status, cleanup, and PR mining. | `/pr-workflow` |
-| `process` | Process: retrospectives, session handoff, pair programming, subagent-driven development, condition-based waiting. | `/process` |
-| `quick` | Tracked lightweight execution with composable rigor flags: --trivial, --discuss, --research, --full. | `/quick` |
+| `pr-workflow` | Git and pull request lifecycle: commit, push, create and land PRs, branch naming and cleanup, CI status, fix review comments, Codex second-opinion ... | `/pr-workflow` |
+| `process` | Session process: retrospectives, handoff and pickup, pair programming, subagent-per-task plan execution, and retry or wait-until patterns. | `/process` |
+| `quick` | Tracked lightweight execution for small contained changes, from inline typo, spelling, or one-line fixes to small multi-file edits, with rigor flags --trivial, --discuss, --research, and --full. | `/quick` |
 | `testing` | Testing: TDD, E2E, test automation strategy (Vitest, coverage, CI), preferred patterns, test-value audits, verification, agent testing. |  |
-| `workflow` | Structured work: multi-phase tasks, feature builds, planning, objective loops, hill climbing. | `/workflow` |
+| `workflow` | Structured multi-phase work: feature design to ship, specs and plans, objective loops and hill climbing, performance tuning, refactors, and pipeline creation. | `/workflow` |
 
 ---
 
@@ -164,5 +164,5 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | Skill | Description | Invoke |
 |-------|-------------|--------|
 | `integration-checker` | Verify cross-component wiring and data flow. |  |
-| `review` | Code review: systematic single-file, parallel multi-reviewer, full-repo audit, PR diff review. | `/review` |
+| `review` | Code review with findings: single-file, multi-reviewer, persona critiques, full-repo audit, and PR diff review. | `/review` |
 | `security` | Security: review git changes for vulnerabilities, threat-model a system's attack surface, audit supply-chain risks. | `/security` |

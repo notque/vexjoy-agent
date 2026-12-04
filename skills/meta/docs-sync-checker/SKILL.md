@@ -18,6 +18,7 @@ routing:
     - "documentation drift"
     - "README outdated"
   category: documentation
+  not_for: "writing or editing documentation prose (use writing)"
   pairs_with:
     - toolkit
     - assessment
