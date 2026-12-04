@@ -119,7 +119,7 @@ if route.pipeline not in pipelines: route.pipeline = None
 route.skill ||= "workflow"
 ```
 
-No skill→`workflow`. `[cross-repo]`→`.claude/agents/`. Code→domain skill.
+`[cross-repo]`→`.claude/agents/`. Code→domain skill.
 
 **Step 1: Deterministic safety-net** (`pre-route.py`, AFTER semantic decision; Phase 3 reads its `stack`):
 
