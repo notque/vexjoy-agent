@@ -36,6 +36,9 @@ in "Third run" at the end of this file.
 | [012](012-suggest-compact-matcher.md) | suggest-compact starts only for the Write and Edit calls it counts | P1 | S | none | DONE (merged in PR #1159, `2a64f0f6`) |
 | [013](013-drift-guard-checked-diff-cache.md) | stop-drift-guard runs its checks once per diff, not once per turn | P1 | S | none | DONE (merged in PR #1159, `2a64f0f6`) |
 | [014](014-safe-hook-benchmark.md) | The hook benchmark times what Claude Code runs, in an isolated HOME | P2 | M | none | DONE (merged in PR #1159, `2a64f0f6`) |
+| [015](015-hook-launcher-bytecode-cache.md) | Every Python hook loads from cached bytecode, and vexgate's Python fallback skips the second shell | P1 | M | none | DONE (`ab57d972`, `52b5d452`) |
+| [016](016-jev-router-lazy-network-imports.md) | The prompt hook stops loading the HTTP stack on every prompt | P1 | S | none | DONE (`25c711e4`; measured ~60 ms, not ~100) |
+| [017](017-agents-md-antigravity-split.md) | AGENTS.md carries no Antigravity-only rules; agy loads them from its own reference | P2 | S | none | DONE (`3b705f2f`; AGENTS.md 13,466 to 9,424 B) |
 
 Follow-up cleanup and latency/CI merges since PR #1159: PRs `#1161`–`#1165` (through `c960a200`) landed Windows security/pipeline/telemetry fixes, `vexinstall` Windows and CLI adapter fixes, hook-latency/context/routing follow-ups, slimmed context/routing docs, and telemetry/Windows CI cleanup. PRs `#1166`–`#1172` (through `49054e0b`) landed deep audit hardening and pinned CI dependencies (`#1166`), demolab and toolkit streamlining (`#1167`), `AGENTS.md` and `README.md` consolidation and improvements (`#1168`–`#1169`), the prompting effectiveness suite (`#1170`), Python hooks/scripts hardening, `feature-state.py` locking, UTC timestamp normalization, and negative-control coverage (`#1171`), and Human Pipeline v3 stylometry (`#1172`).
 
@@ -337,3 +340,41 @@ found no process left, no change to the working tree, `.git/hooks`, the real
 `~/.claude`, or the other runtime homes. Future runs: never run lifecycle
 hooks in a sandbox whose `.claude/scripts` links to the repo (plan 014 keeps
 them out).
+
+## Fourth run (2026-12-04, commit `4dd6e55c`): perf, owner-directed
+
+Owner, verbatim: "if we are looking to improve performance, and this is just
+one of several potential options, what is ideal? let's implement the big wins
+and ideal setup please. get it on a pr, github actions pass, merged, and
+installed". Base: branch `feat/go-hook-gate`, which adds `vexgate`, a Go fast
+path in front of 11 audited Bash hooks (0 parity mismatches over 89,312 real
+hook-input pairs).
+
+### Where the time goes (this host, 204 recent sessions)
+
+Tool-call mix: Bash 8,567, Read 746, Edit 375, Write 206; 1,490 prompts.
+Bash is about 80% of hook-bearing calls, so the Bash groups dominate.
+
+| Event group | Wall today | After vexgate | Cost driver |
+|---|---|---|---|
+| PreToolUse Bash (8) | ~70 ms | ~70 ms | `pretool-unified-gate.py`, recompiled from source every call (~17 ms) |
+| PostToolUse Bash (4) | ~47 ms | ~5 ms | done by vexgate |
+| UserPromptSubmit (6) | ~156 ms | same | `jev-model-route-userprompt.py` imports the HTTP stack (~100 ms) |
+| PreToolUse Edit (9) | ~66 ms | same | many hooks; lower frequency |
+| SessionStart (8) | ~51 ms | same | fine |
+
+### Selected
+
+Plans 015-017, by time saved times call frequency. 015 also helps every other
+event. 017 is the owner's call ("I do agree about shrinking AGENTS.md").
+
+### Considered and not selected
+
+| Option | Why not now |
+|---|---|
+| Keyword prefilters in `pretool-unified-gate.py` | Saves ~5-6 ms (third run measured 7.5 ms of regex compile on `ls`); a missed keyword is a gate bypass |
+| Go rules for `pretool-unified-gate.py` | Six checks, ~200 patterns, advisories on allow paths; needs its own audit |
+| Persistent warm Python hook server | ~2-5 ms for every hook, but it is a long-running daemon (`OWNER-APPROVED-PERSISTENCE`), needs Windows named-pipe support, and stale-code and cross-call-state risks; the owner asked to avoid heavy complexity |
+| Full Go rewrite of all checks | Thousands of lines of safety logic to keep in step |
+| Gate Write/Edit hooks in vexgate | Edit+Write are ~7% of calls; revisit after 015 |
+| `VACUUM INTO` backups and PSI build gating | Not in this repo (cron and cold-store jobs are live infra); PSI is Linux-only |
