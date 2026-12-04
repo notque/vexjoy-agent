@@ -69,6 +69,8 @@ When the request spans modes, compose the relevant sections.
 
 ---
 
+Deploys follow `skills/shared-patterns/system-correctness.md` (every wait and health check has a timeout; a check over zero targets proves nothing) and degrade gracefully per `skills/shared-patterns/interaction-feel.md` #6: one failing service drops its feature, not the site.
+
 ## A. Public Web Deploy
 
 Serve public sites through nginx/Caddy/Apache -- never a raw dev server. Local preview binds `127.0.0.1`; public sites require HTTPS + hardened nginx.

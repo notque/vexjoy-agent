@@ -49,6 +49,8 @@ routing:
 
 Make contained changes in one execution thread. Use `/do` for multiple components, architectural changes, or parallel work. Keep plans inline; do not create `task_plan.md`.
 
+Quick work still verifies: a test or check that ran on nothing is not a pass (`skills/shared-patterns/system-correctness.md`).
+
 ## Flags
 
 All flags default off. Combine discussion, research, and verification as needed.

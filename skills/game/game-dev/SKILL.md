@@ -110,6 +110,10 @@ Before designing, building, or reviewing any game, simulation, or interactive ex
 
 Every game screen follows `skills/shared-patterns/console-game-ui.md`: it must pass "would this exact screen appear in a shipped Steam or Xbox game?" Load it before you build, change, or review any loading screen, title, onboarding, menu, HUD, reveal, results, or settings screen. Its 10 hard rules (no page scroll, no footers or web chrome, tactile buttons, UI SFX, live cinematic backgrounds, authored loading, controller-first input, screen transitions, no browser tells, couch-readable) bind every mode. Run `python3 scripts/game-ui-check.py <ui-dir>` and fix every error before you report.
 
+## Core rule: interaction feel
+
+Every screen, control, and key moment applies `skills/shared-patterns/interaction-feel.md` (coyote time, hitstop, impact frame, perceived latency, optimistic UI, graceful degradation, progressive disclosure, information scent). Game feel and UI feel are the same craft: build them in, don't bolt them on.
+
 ## Mode Selection
 
 | Mode | Signals |

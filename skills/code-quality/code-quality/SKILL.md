@@ -66,6 +66,8 @@ Default: Python-specific requests run Python Quality Gate. General requests run 
 
 ---
 
+A quality gate or linter that scanned zero files passed vacuously: confirm the file count (`skills/shared-patterns/system-correctness.md`).
+
 ## Mode A: Cleanup
 
 Scan for 9 categories of technical debt: stale TODOs, unused imports, dead code, missing type hints, deprecated functions, naming inconsistencies, high complexity, duplicate code, missing docstrings. Follow `references/code-cleanup.md` for the full 3-phase workflow (SCOPE, SCAN, REPORT).
