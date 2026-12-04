@@ -99,6 +99,8 @@ pays, use a `general-purpose` worker that loads this skill and that reference.
 
 Before DESIGN, DISTINCTIVE, HTML-ARTIFACT, or a THREEJS UI overlay (HUD, menu, panel), read `skills/shared-patterns/ui-design-judgment.md`. Take starting values from `ui-design-recipes.md` and before/after fixes from `ui-design-examples.md` in the same folder. For interactive experiences, games, simulations, and moments where human micro-details and craft turn working UI into something unforgettable, also read `skills/shared-patterns/make-the-movie.md`. For any game screen (menu, HUD, loading, onboarding, reveal), `skills/shared-patterns/console-game-ui.md` binds: console style, never web style, checked with `scripts/game-ui-check.py`. Boil every screen to its quintessence (core doc section 1): busy for the sake of being busy is a tell of vibe design, and "quintessence" belongs in any prompt or brief you write to generate or revise UI. The mode references below add depth. Where they conflict with the core doc, the core doc wins. Every default can be overridden; state the reason.
 
+For every surface a person touches, apply `skills/shared-patterns/interaction-feel.md`: coyote time, hitstop, impact frame, perceived latency, optimistic UI, graceful degradation, progressive disclosure, information scent. Name in the report how each applicable rule is met.
+
 ## Mode Selection
 
 Classify the request into one mode before loading references.

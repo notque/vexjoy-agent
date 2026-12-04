@@ -104,6 +104,8 @@ In cluster work, always specify `-n <namespace>` in every kubectl command. Use r
 
 ---
 
+Workloads follow `skills/shared-patterns/system-correctness.md`: probes and rollouts have bounded waits (liveness), init containers and dependencies never wait on each other in a circle (deadlock freedom), and a check over zero pods proves nothing.
+
 ## Domain Selection
 
 | Signal | Domain |

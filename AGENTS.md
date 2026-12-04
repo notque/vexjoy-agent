@@ -55,7 +55,7 @@ mechanics: `skills/meta/do/SKILL.md`.
 
 ### Verification and dispatch gates
 
-- Run the tests and inspect exit codes; never assume code is correct.
+- Run the tests and inspect exit codes and test counts; never assume code is correct, and a pass with zero tests run proves nothing.
 - Give concrete execution proof, even for trivial changes.
 - Dispatch each planned subagent; never collapse a plan into one worker.
 

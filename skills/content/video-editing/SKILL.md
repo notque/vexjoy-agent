@@ -48,6 +48,8 @@ routing:
 
 # Video Editing Skill
 
+Edits apply `skills/shared-patterns/interaction-feel.md` #2 and #3 where they fit: a held beat on impacts and one distinct frame for the key moment.
+
 ## Overview
 
 This skill implements a **6-layer pipeline** where AI handles judgment tasks (what to keep, what to cut, highlight selection) and FFmpeg/Remotion handle mechanical execution deterministically.

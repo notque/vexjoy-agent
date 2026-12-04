@@ -31,6 +31,8 @@ Check that components are connected and receive real data. A function can pass u
 
 This skill reads and reports. Return fixes to the active implementation task or `feature-lifecycle`; do not create another approval round when fixes are already authorized.
 
+A wiring check that traced zero calls or zero records passed vacuously: confirm real data flowed (`skills/shared-patterns/system-correctness.md`).
+
 ## Reference loading
 
 Load `references/wiring-checks.md` for language detection, export exclusions, wiring states, data-flow failures, contract patterns, and the requirements map.

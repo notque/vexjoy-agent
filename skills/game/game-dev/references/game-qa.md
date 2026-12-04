@@ -22,6 +22,9 @@ Every UI change passes `skills/shared-patterns/console-game-ui.md` before it shi
 
 3. Keyboard-only and gamepad navigation reach every action, and each action plays a sound.
 
+
+Also verify feel per `skills/shared-patterns/interaction-feel.md`: input grace windows work, key moments land (hitstop, impact frame), waits show progress, and breaking one data source leaves the rest of the screen working. Confirm each automated check ran on a nonzero number of screens or cases (`skills/shared-patterns/system-correctness.md`).
+
 ## Test Seam: window.__TEST__ Global
 
 Inject a global in the game bootstrap that switches the game to deterministic test mode. Playwright reads this to verify game state without pixel inspection.
