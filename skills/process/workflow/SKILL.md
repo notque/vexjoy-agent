@@ -194,6 +194,10 @@ Metric-driven optimization loop. One number moves; everything else stays fixed.
 Each iteration: hypothesis -> one change -> correctness floor -> re-measure ->
 accept or revert.
 
+Before Phase 1, load `references/hill-climb.md` for full phase steps, the error
+table, and judgment-score metrics. Only when changing this mode itself (not
+running it), load the maintainer contract `references/hc-SPEC.md`.
+
 ### Phase 1: SPEC
 
 | Field | Required | Default |
