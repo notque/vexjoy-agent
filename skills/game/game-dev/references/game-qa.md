@@ -4,6 +4,24 @@ Playwright-based testing patterns for browser canvas games. Covers visual regres
 
 ---
 
+## Console game UI gate
+
+Every UI change passes `skills/shared-patterns/console-game-ui.md` before it ships:
+
+1. `python3 scripts/game-ui-check.py <ui-dir>` exits 0 (no footers, UI sound present).
+2. Each changed screen fits 1280x720, 1920x1080, and the phone target with no page scroll:
+
+   ```js
+   for (const [w, h] of [[1280, 720], [1920, 1080], [390, 844]]) {
+     await page.setViewportSize({ width: w, height: h });
+     expect(await page.evaluate(() =>
+       document.scrollingElement.scrollHeight <= innerHeight + 1 &&
+       !document.querySelector('footer, [role="contentinfo"]'))).toBe(true);
+   }
+   ```
+
+3. Keyboard-only and gamepad navigation reach every action, and each action plays a sound.
+
 ## Test Seam: window.__TEST__ Global
 
 Inject a global in the game bootstrap that switches the game to deterministic test mode. Playwright reads this to verify game state without pixel inspection.
