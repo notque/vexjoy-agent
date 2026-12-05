@@ -78,7 +78,7 @@ def _model_family(model: str) -> str:
         return "haiku"
     if "gpt" in m or "codex" in m or "o3" in m or "o4" in m:
         return "gpt"
-    if "gemini" in m or "argon" in m or "flash" in m:
+    if any(k in m for k in ("gemini", "neon", "carbon", "hydrogen", "argon", "flash", "orchestrator")):
         return "gemini"
     return "other"
 
@@ -630,9 +630,15 @@ def build_report(
     if "codex" in providers:
         ingested_counts["codex"] = _ingest_codex(con, codex_dir or (Path.home() / ".codex"), cutoff_epoch)
     if "antigravity" in providers:
-        ingested_counts["antigravity"] = _ingest_antigravity(
-            con, ag_brain or (Path.home() / ".gemini" / "antigravity" / "brain"), cutoff_epoch
-        )
+        if ag_brain is not None:
+            ingested_counts["antigravity"] = _ingest_antigravity(con, ag_brain, cutoff_epoch)
+        else:
+            ag_total = 0
+            for subdir in ("antigravity-cli", "antigravity", "antigravity-ide"):
+                candidate = Path.home() / ".gemini" / subdir / "brain"
+                if candidate.is_dir():
+                    ag_total += _ingest_antigravity(con, candidate, cutoff_epoch)
+            ingested_counts["antigravity"] = ag_total
     con.commit()
 
     placeholders = ",".join("?" for _ in providers)
@@ -690,10 +696,15 @@ def build_report(
         ).fetchall()
     ]
 
+    sql_signals = (
+        "SELECT kind, COUNT(*) AS cnt FROM signals WHERE ts >= ? AND provider IN ("
+        + placeholders
+        + ") GROUP BY kind ORDER BY cnt DESC"
+    )
     signal_counts = {
         r["kind"]: r["cnt"]
         for r in con.execute(
-            f"SELECT kind, COUNT(*) AS cnt FROM signals WHERE ts >= ? AND provider IN ({placeholders}) GROUP BY kind ORDER BY cnt DESC",
+            sql_signals,
             (cutoff_epoch, *providers),
         ).fetchall()
     }

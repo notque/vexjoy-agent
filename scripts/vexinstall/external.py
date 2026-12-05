@@ -54,6 +54,7 @@ class ExternalFile:
     path: Path
     content: bytes | None = None
     error: str | None = None
+    remove: bool = False
 
     def changed(self) -> bool:
         """True when *content* differs from the file on disk."""
@@ -201,7 +202,17 @@ def _antigravity(root: Path, source_root: Path, profile: Profile) -> list[Extern
             f.content = _dump(mod.merge_hooks_json(_read_json(f.path), data))
         except (ValueError, OSError) as exc:
             f.error = str(exc)
-    return [f]
+    out = [f]
+    agy_agents_dir = source_root / "scripts" / "vexinstall" / "agy-agents"
+    if agy_agents_dir.is_dir():
+        for md in sorted(agy_agents_dir.glob("*.md")):
+            agent_file = ExternalFile("antigravity", root / "config" / "agents" / md.name)
+            try:
+                agent_file.content = md.read_bytes()
+            except OSError as exc:
+                agent_file.error = str(exc)
+            out.append(agent_file)
+    return out
 
 
 _BUILDERS = {"codex": _codex, "factory": _factory, "reasonix": _reasonix, "antigravity": _antigravity}
@@ -294,7 +305,15 @@ def removal(target: str, root: Path, home: Path, source_root: Path) -> list[Exte
                 del data[name]
     if removed:
         f.content = _dump(data)
-    return [f]
+    out = [f]
+    if target == "antigravity":
+        agy_agents_dir = source_root / "scripts" / "vexinstall" / "agy-agents"
+        if agy_agents_dir.is_dir():
+            for md in sorted(agy_agents_dir.glob("*.md")):
+                agent_path = root / "config" / "agents" / md.name
+                if agent_path.is_file():
+                    out.append(ExternalFile("antigravity", agent_path, remove=True))
+    return out
 
 
 def _backup(f: ExternalFile, backups: Path, guard: Guard) -> None:
@@ -316,9 +335,16 @@ def write(files: list[ExternalFile], backups: Path, guard: Guard) -> dict:
         if f.error:
             errors.append(f"{f.path}: {f.error}")
             continue
+        if f.remove:
+            if f.path.is_file():
+                _backup(f, backups, guard)
+                f.path.unlink()
+                written.append(str(f.path))
+            continue
         if not f.changed() or f.content is None:
             continue
         _backup(f, backups, guard)
+        mkdirs(f.path.parent, guard)
         atomic_write_bytes(f.path, f.content, guard, mode=0o600)
         written.append(str(f.path))
     return {"written": written, "errors": errors}

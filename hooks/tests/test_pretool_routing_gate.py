@@ -221,6 +221,8 @@ def test_routing_gate_allows_claude_session_no_agy_env(tmp_path: Path):
             "AGY_SESSION": "",
             "ANTIGRAVITY_BRAIN_DIR": "",
             "ANTIGRAVITY_AGENT": "",
+            "ANTIGRAVITY_APP_DATA_DIR": "",
+            "ANTIGRAVITY_CONVERSATION_ID": "",
             "VEXJOY_HOOK_RUNTIME": "",
         },
     )
@@ -341,7 +343,15 @@ def test_routing_gate_allows_claude_session_unset_env(tmp_path: Path):
             "tool_input": {"file_path": "src/main.rs", "old_string": "a", "new_string": "b"},
         },
         env_override={"VEXJOY_ROUTING_STATE_DIR": str(state_dir)},
-        env_remove=["HARNESS", "AGY_SESSION", "ANTIGRAVITY_BRAIN_DIR", "ANTIGRAVITY_AGENT", "VEXJOY_HOOK_RUNTIME"],
+        env_remove=[
+            "HARNESS",
+            "AGY_SESSION",
+            "ANTIGRAVITY_BRAIN_DIR",
+            "ANTIGRAVITY_AGENT",
+            "ANTIGRAVITY_APP_DATA_DIR",
+            "ANTIGRAVITY_CONVERSATION_ID",
+            "VEXJOY_HOOK_RUNTIME",
+        ],
     )
     assert res.returncode == 0
     assert "deny" not in res.stdout
@@ -528,3 +538,44 @@ def test_routing_gate_malformed_json_logs_exception_and_exits_cleanly(tmp_path: 
     assert res.returncode == 0
     assert "JSONDecodeError" in res.stderr
     assert json.loads(res.stdout) == {"hookSpecificOutput": {"hookEventName": "PreToolUse"}}
+
+
+def test_routing_gate_checks_event_transcript_path_and_allows_helper_scripts(tmp_path: Path):
+    state_dir = tmp_path / "routing_state"
+    state_dir.mkdir(parents=True, exist_ok=True)
+    session_id = "test-session-tp"
+    (state_dir / f"routing-state-{session_id}.json").write_text(
+        json.dumps({"session_id": session_id, "routed": False, "non_trivial": True})
+    )
+    transcript = tmp_path / "transcript.jsonl"
+    transcript.write_text(
+        json.dumps({"source": "USER_EXPLICIT", "type": "USER_INPUT"})
+        + "\n"
+        + json.dumps({"source": "MODEL", "content": "=== ROUTING: test ==="})
+        + "\n"
+    )
+    res = run_hook(
+        ROUTING_GATE,
+        {
+            "session_id": session_id,
+            "transcript_path": str(transcript),
+            "tool_name": "Edit",
+            "tool_input": {"file_path": "src/main.rs", "old_string": "a", "new_string": "b"},
+        },
+        {"VEXJOY_ROUTING_STATE_DIR": str(state_dir), "ANTIGRAVITY_AGENT": "1", "CLAUDECODE": "1"},
+    )
+    assert res.returncode == 0
+    assert "deny" not in res.stdout
+
+    # Helper script allowed before routing
+    res_helper = run_hook(
+        ROUTING_GATE,
+        {
+            "session_id": "unrouted-helper",
+            "tool_name": "run_command",
+            "tool_input": {"CommandLine": "python3 scripts/discover-agy-models.py --no-cache"},
+        },
+        {"VEXJOY_ROUTING_STATE_DIR": str(state_dir), "ANTIGRAVITY_AGENT": "1"},
+    )
+    assert res_helper.returncode == 0
+    assert "deny" not in res_helper.stdout

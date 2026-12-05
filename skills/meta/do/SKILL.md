@@ -1,6 +1,6 @@
 ---
 name: do
-description: "Classify user requests and route to the correct skill, pipeline, and stack. Primary entry point for all delegated work."
+description: "Classify user requests and route to the correct skill, pipeline, and stack. Primary entry point for all delegated work. Don't invoke inside an active worker subagent or for pure conversational Q&A."
 user-invocable: true
 argument-hint: "<request>"
 allowed-tools:
@@ -186,7 +186,7 @@ Review overlap: real-diff row wins; fallback only without diff. Unresolved decis
 - **Step 0: Creation** — ADR `adr/{name}.md`, `adr-query.py register`, plan.
 - **Step 1: Plan** (Simple+) — `task_plan.md`; skip Trivial.
 - **Step 1b: Quality-loop** (Medium+ code mod) — `references/quality-loop.md` 14 phases (`general-purpose` + implementation skill; skip non-code/Trivial/Simple).
-- **Step 1c: Workflow** — Pipeline pick, Complex without pick, or explicit → `${CLAUDE_SKILL_DIR}/references/workflow-dispatch.md` (with 1b: quality-loop OUTER, workflow in IMPLEMENT).
+- **Step 1c: Workflow** — Pipeline pick, Complex without pick, or explicit → `references/workflow-dispatch.md` (with 1b: quality-loop OUTER, workflow in IMPLEMENT).
 
 **Step 2: Invoke worker**
 
@@ -217,7 +217,7 @@ python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_JSON"; rm -f "$DISPATCH
 
 Owner, 2026-11-09: "Also I prefer opus 5.5 medium over high". Escalate on a failed objective check: verify, then effort up one level (max high), then next model: haiku → opus/medium → opus/high → fable/medium → fable/high. Tiers, overrides, `inherit`, and history: `skills/meta/do/references/model-selection.md`.
 
-**Antigravity (`agy`) / Google AI:** if `detect-workflow-capability.py` reports `harness="antigravity"`, load `${CLAUDE_SKILL_DIR}/references/antigravity-execution.md`, set `provider="google"` (Gemini 4 Neon: `gemini-4-neon-low|medium|high`), run Trivial/Simple in-thread unless dispatch pays, and dispatch Medium+ or parallel work via `invoke_subagent` or `run_workflow`.
+**Antigravity (`agy`) / Google AI:** if `detect-workflow-capability.py` reports `harness="antigravity"`, load `references/antigravity-execution.md`, set `provider="google"`, discover live session/CLI IDs via `agy models` (`scripts/discover-agy-models.py`, including `Orchestrator (Neon)` and `gemini-4-neon-*`), and respect the 3-surface model contract (session/CLI IDs for telemetry/CLI vs `invoke_subagent`/`run_workflow` tier enum `inherit|flash_lite|flash|pro`). Run Trivial/Simple in-thread unless dispatch pays; dispatch Medium+ or parallel work via `invoke_subagent` / `run_workflow` (or `swarm` only when the user invoked `/swarm`).
 
 Marker records requested selection, not observed identity; use scripts for deterministic work; keep Codex prompts read-only/public unless required. Complex (3+ sources) matrix: `references/routing-examples.md`.
 
@@ -233,13 +233,13 @@ Marker records requested selection, not observed identity; use scripts for deter
 
 ### Routing telemetry (automatic)
 
-Hooks record routing; on route failure or figure re-derivation → `${CLAUDE_SKILL_DIR}/references/routing-telemetry.md`.
+Hooks record routing; on route failure or figure re-derivation → `references/routing-telemetry.md`.
 
 ## Error Handling
 
-On routing error → `${CLAUDE_SKILL_DIR}/references/error-handling.md`.
+On routing error → `references/error-handling.md`.
 
 ## References
 
-- `${CLAUDE_SKILL_DIR}/references/{interview-and-triage,prompt-compiler,routing-examples,progressive-depth,antigravity-execution}.md`
+- `references/{interview-and-triage,prompt-compiler,routing-examples,progressive-depth,antigravity-execution}.md`
 - `skills/INDEX.json`, `skills/process/workflow/references/pipeline-index.json`, `scripts/routing-manifest.py`
