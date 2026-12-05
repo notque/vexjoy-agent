@@ -293,6 +293,32 @@ def _check_repo(ctx: Context, findings: list[Finding]) -> None:
             findings.append(Finding(ERROR, "repo-tracked-local-index", "repo", sub))
 
 
+def _check_agy_roots(ctx: Context, findings: list[Finding]) -> None:
+    """Inspect ~/.gemini/config/{skills,agents} and .agents/{skills,agents} for broken symlinks."""
+    repo_root = getattr(ctx, "repo", None) or getattr(ctx, "public_root", None)
+    agy_roots = [
+        ctx.home / ".gemini" / "config" / "skills",
+        ctx.home / ".gemini" / "config" / "agents",
+    ]
+    if repo_root is not None:
+        agy_roots.extend(
+            [
+                repo_root / ".agents" / "skills",
+                repo_root / ".agents" / "agents",
+            ]
+        )
+    for root in agy_roots:
+        if not root.exists():
+            continue
+        if root.is_symlink() and not root.exists():
+            findings.append(Finding(ERROR, "broken-symlink", "agy", str(root), "dangling symlink"))
+            continue
+        if root.is_dir():
+            for child in sorted(root.iterdir()):
+                if child.is_symlink() and not child.exists():
+                    findings.append(Finding(ERROR, "broken-symlink", "agy", str(child), "dangling symlink"))
+
+
 def _check_git_hooks(ctx: Context, findings: list[Finding]) -> None:
     """Pre-engine post-merge in the hooks dir git uses. Report only: the repo guard forbids rewriting it."""
     found = githooks.find_legacy_post_merge(ctx.source_root)
@@ -325,6 +351,7 @@ def run_doctor(opts: Options) -> Result:
         _check_python(ctx, findings)
         _check_accounts(ctx, findings)
     _check_repo(ctx, findings)
+    _check_agy_roots(ctx, findings)
     _check_git_hooks(ctx, findings)
     _check_source_fresh(ctx, findings)
     errors = sum(1 for f in findings if f.level == ERROR)
