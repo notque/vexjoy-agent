@@ -2319,18 +2319,21 @@ _GUARD_INTEGRITY_BYPASS_ENV = "GUARD_INTEGRITY_BYPASS"
 _SETTINGS_BASENAMES = frozenset({"settings.json", "settings.local.json"})
 
 
-def _live_hooks_dir() -> Path | None:
-    """Resolved deployed-hooks directory (~/.claude/hooks), or None.
+def _live_hooks_dirs() -> tuple[Path, ...]:
+    """Resolved deployed-hooks directories (~/.claude/hooks, ~/.gemini/hooks).
 
     resolve() follows the deployment symlink into the repo, so a write addressed
     via either the deployed path or the repo working copy maps to the same
     protected directory.
     """
-    try:
-        live = Path.home() / ".claude" / "hooks"
-        return live.resolve() if live.is_dir() else None
-    except OSError:
-        return None
+    dirs: list[Path] = []
+    for base in (Path.home() / ".claude" / "hooks", Path.home() / ".gemini" / "hooks"):
+        try:
+            if base.is_dir():
+                dirs.append(base.resolve())
+        except OSError:
+            continue
+    return tuple(dirs)
 
 
 def check_guard_integrity(file_path: str, cwd: str = "") -> None:
@@ -2342,9 +2345,9 @@ def check_guard_integrity(file_path: str, cwd: str = "") -> None:
         resolved = Path(fs_path).resolve()
     except OSError:
         resolved = Path(fs_path)
-    live = _live_hooks_dir()
-    in_live_hooks = live is not None and (resolved == live or live in resolved.parents)
-    if not in_live_hooks and live is not None:
+    live_dirs = _live_hooks_dirs()
+    in_live_hooks = any(resolved == live or live in resolved.parents for live in live_dirs)
+    if not in_live_hooks and live_dirs:
         ledger_path = Path.home() / ".claude" / "vexjoy" / "ledger.json"
         if ledger_path.is_file():
             try:
@@ -2355,7 +2358,9 @@ def check_guard_integrity(file_path: str, cwd: str = "") -> None:
                         in_live_hooks = True
             except (OSError, ValueError):
                 pass
-    is_settings = resolved.name in _SETTINGS_BASENAMES and resolved.parent.name == ".claude"
+    is_settings = (resolved.name in _SETTINGS_BASENAMES and resolved.parent.name == ".claude") or (
+        resolved.name == "hooks.json" and resolved.parent.name == "config" and resolved.parent.parent.name == ".gemini"
+    )
     if not in_live_hooks and not is_settings:
         return
     if _is_worktree_on_feature_branch(str(resolved.parent)):

@@ -223,7 +223,16 @@ def queue_deferred_context(conversation_id: str, text: str) -> None:
             # Corrupt or unreadable: replace it with [cleaned] so the advisory
             # is not silently dropped.
             existing = []
-        if cleaned not in existing:
+        existing_diag = {
+            line.strip() for item in existing for line in item.splitlines() if line.strip().startswith("[diagnostic]")
+        }
+        deduped_lines = [
+            line
+            for line in cleaned.splitlines()
+            if not (line.strip().startswith("[diagnostic]") and line.strip() in existing_diag)
+        ]
+        cleaned = "\n".join(deduped_lines).strip()
+        if cleaned and cleaned not in existing:
             existing.append(cleaned)
         try:
             _write_queue(path, existing)
@@ -309,6 +318,10 @@ def map_claude_updated_input_to_agy(
         if "command" in updated_input:
             merged["CommandLine"] = updated_input["command"]
         return merged
+    if agy_tool_name == "read_file":
+        if "file_path" in updated_input:
+            merged["Path"] = updated_input["file_path"]
+        return merged
     if agy_tool_name == "write_file":
         if "file_path" in updated_input:
             merged["Path"] = updated_input["file_path"]
@@ -383,6 +396,8 @@ def normalize_agy_payload(payload: dict[str, Any], *, agy_event: str) -> dict[st
     if agy_event in ("PreInvocation", "SessionStart"):
         normalized["prompt"] = last_input
         normalized["userMessage"] = last_input
+    if agy_event == "Stop" and "continuationActive" in payload:
+        normalized["stop_hook_active"] = bool(payload["continuationActive"])
 
     tool_call = payload.get("toolCall")
     if isinstance(tool_call, dict):
@@ -582,7 +597,6 @@ def detect_tool_failure(normalized_event: dict[str, Any]) -> tuple[bool, str]:
                 "failed to write",
                 "failed to edit",
                 "cannot open file",
-                "error:",
             )
         ):
             is_error = True
@@ -624,7 +638,7 @@ def translate_child_result(
         detail = stderr.strip() or stdout.strip() or f"child hook exited {returncode}"
         raise AdapterError(detail)
 
-    fields = _extract_claude_fields(stdout) if returncode == 0 else {}
+    fields = _extract_claude_fields(stdout) if returncode in (0, 2) else {}
     exit2_reason = (
         stderr.strip()
         or fields.get("permission_reason")
@@ -682,10 +696,17 @@ def translate_child_result(
             val = fields.get(key)
             if isinstance(val, str) and val and val not in messages:
                 messages.append(val)
-        if agy_event == "PreInvocation" and (returncode == 2 or fields.get("decision") == "block"):
-            block_reason = fields.get("reason") or exit2_reason
-            if block_reason and block_reason not in messages:
-                messages.append(block_reason)
+        if agy_event == "PreInvocation" and (
+            returncode == 2
+            or fields.get("decision") in ("block", "deny")
+            or fields.get("permission") == "deny"
+            or fields.get("continue_flag") is False
+        ):
+            block_reason = fields.get("reason") or fields.get("permission_reason") or exit2_reason
+            return {
+                "injectSteps": [{"errorMessage": {"userMessage": block_reason}}],
+                "terminationBehavior": "terminate",
+            }
         if not messages:
             return {}
         combined = "\n\n".join(messages)
@@ -815,9 +836,11 @@ def main() -> int:
                 _stream.reconfigure(encoding="utf-8", errors="replace")
             except (AttributeError, ValueError, OSError):
                 pass
-    if os.environ.get(_BYPASS_ENV) == "1":
-        return 0
     args = _parser().parse_args()
+    if os.environ.get(_BYPASS_ENV) == "1":
+        bypass_out = {"decision": "allow"} if args.event in ("PreToolUse", "Stop") else {}
+        print(json.dumps(bypass_out))
+        return 0
     try:
         raw_input = read_input(args.timeout)
         if raw_input is None:

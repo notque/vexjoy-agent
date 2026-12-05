@@ -117,18 +117,23 @@ def _is_auto_memory_file(file_path: str) -> bool:
 
 
 def _is_copy_mode_runtime_skill(file_path: str) -> bool:
-    """Return True when editing a copied runtime skill under ~/.claude/skills/."""
+    """Return True when editing a copied runtime skill under ~/.claude/skills/ or ~/.gemini/config/skills/."""
     norm = file_path.replace("\\", "/").lower()
-    if "/.claude/skills/" not in norm:
+    if "/.claude/skills/" not in norm and "/.gemini/config/skills/" not in norm:
         return False
-    ledger = Path.home() / ".claude" / "vexjoy" / "ledger.json"
-    if not ledger.is_file():
-        return False
-    try:
-        data = json.loads(ledger.read_text(encoding="utf-8"))
-        return isinstance(data, dict) and data.get("mode") == "copy"
-    except (OSError, ValueError):
-        return False
+    for ledger in (
+        Path.home() / ".claude" / "vexjoy" / "ledger.json",
+        Path.home() / ".gemini" / "vexjoy" / "ledger.json",
+    ):
+        if not ledger.is_file():
+            continue
+        try:
+            data = json.loads(ledger.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and data.get("mode") == "copy":
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 def _block_reason(file_path: str, tool_name: str, reason: str, sub_rule: str, event: dict | None = None) -> None:

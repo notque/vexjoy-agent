@@ -139,7 +139,7 @@ except Exception:  # pragma: no cover - lib import must never hard-fail the hook
 
 
 _BYPASS_ENV = "WORKTREE_EDIT_GUARD_BYPASS"
-_WORKTREE_MARKER = "/.claude/worktrees/"
+_WORKTREE_MARKERS = ("/.claude/worktrees/", "/.agents/worktrees/")
 # This hook is the SOLE PreToolUse guard covering MultiEdit and NotebookEdit
 # (pretool-unified-gate.py matches only Bash|Write|Edit). The MultiEdit/
 # NotebookEdit schema-parsing in _iter_target_paths and the tests that exercise
@@ -201,7 +201,13 @@ def _split_worktree(cwd: str) -> tuple[str, str] | None:
     Returns None if cwd is not inside a worktree.
     """
     cwd_norm = cwd.replace("\\", "/")
-    idx = cwd_norm.find(_WORKTREE_MARKER)
+    marker = ""
+    idx = -1
+    for candidate in _WORKTREE_MARKERS:
+        idx = cwd_norm.find(candidate)
+        if idx != -1:
+            marker = candidate
+            break
     if idx == -1:
         return None
     main_repo_root_norm = cwd_norm[:idx]
@@ -219,7 +225,7 @@ def _split_worktree(cwd: str) -> tuple[str, str] | None:
         # of this main repo. Otherwise git resolved to something unexpected
         # (e.g. cwd is inside the marker dir but not an actual worktree) and we
         # fall back to the string-split below.
-        marker_root = os.path.normpath(f"{main_repo_root_norm}{_WORKTREE_MARKER}".rstrip("/"))
+        marker_root = os.path.normpath(f"{main_repo_root_norm}{marker}".rstrip("/"))
         if _is_inside(git_root, marker_root):
             return main_repo_root, os.path.normpath(git_root)
 
@@ -227,11 +233,11 @@ def _split_worktree(cwd: str) -> tuple[str, str] | None:
     # single path segment directly after the marker. For a nested layout this
     # computes worktree_root too shallow; we keep it only as a degraded path
     # when git is unavailable, and ultimately fail OPEN if even this fails.
-    after = cwd_norm[idx + len(_WORKTREE_MARKER) :]
+    after = cwd_norm[idx + len(marker) :]
     worktree_id = after.split("/", 1)[0]
     if not worktree_id:
         return None
-    worktree_root = os.path.normpath(f"{main_repo_root_norm}{_WORKTREE_MARKER}{worktree_id}")
+    worktree_root = os.path.normpath(f"{main_repo_root_norm}{marker}{worktree_id}")
     return main_repo_root, worktree_root
 
 

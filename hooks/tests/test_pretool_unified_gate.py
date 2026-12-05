@@ -2692,3 +2692,27 @@ class TestGuardIntegrityPathNormalization:
             patch.object(mod, "_is_worktree_on_feature_branch", return_value=False),
         ):
             assert _run_main(_make_write_event(msys_input), env={"HOME": str(tmp_path)}) == 2
+
+    def test_blocks_direct_edit_to_gemini_hooks(self, tmp_path):
+        live = tmp_path / ".gemini" / "hooks"
+        live.mkdir(parents=True)
+        target = live / "gate.py"
+        target.write_text("# hook\n", encoding="utf-8")
+
+        with (
+            patch.object(Path, "home", return_value=tmp_path),
+            patch.object(mod, "_is_worktree_on_feature_branch", return_value=False),
+        ):
+            assert _run_main(_make_write_event(str(target)), env={"HOME": str(tmp_path)}) == 2
+
+    def test_blocks_direct_edit_to_gemini_hooks_json(self, tmp_path):
+        cfg = tmp_path / ".gemini" / "config"
+        cfg.mkdir(parents=True)
+        target = cfg / "hooks.json"
+        target.write_text("{}\n", encoding="utf-8")
+
+        with (
+            patch.object(Path, "home", return_value=tmp_path),
+            patch.object(mod, "_is_worktree_on_feature_branch", return_value=False),
+        ):
+            assert _run_main(_make_write_event(str(target)), env={"HOME": str(tmp_path)}) == 2
