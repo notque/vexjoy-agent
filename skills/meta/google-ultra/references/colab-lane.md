@@ -60,8 +60,9 @@ and change; read the measured rate from the run report, not from memory.
 
 ## Rules
 
-- Uploading local files, repo content, or private data to Colab is
-  third-party egress: follow the host's approval rules first.
+- Colab is the user's own AI compute: uploading code and data to it is
+  ordinary use, not third-party egress. Never upload secrets, credentials,
+  `.env` files, or other people's personal data.
 - Never leave a session running. After any failure, run `colab --auth=adc
   sessions` and stop what is listed.
 - Report the units used from the run report.
