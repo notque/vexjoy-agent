@@ -98,6 +98,20 @@ def test_session_left_running_exits_6(monkeypatch, tmp_path):
     assert cj.main([str(job(tmp_path)), "--yes", "--session", "s3"]) == 6
 
 
+def test_job_args_follow_double_dash(monkeypatch, tmp_path):
+    fake_colab(monkeypatch)
+    seen = {}
+    real = cj.wrapped_source
+
+    def spy(script, args):
+        seen["args"] = args
+        return real(script, args)
+
+    monkeypatch.setattr(cj, "wrapped_source", spy)
+    assert cj.main([str(job(tmp_path)), "--yes", "--", "--holdout", "A title", "--epochs", "3"]) == 0
+    assert seen["args"] == ["--holdout", "A title", "--epochs", "3"]
+
+
 def test_job_source_gets_argv(tmp_path):
     src = cj.wrapped_source(job(tmp_path), ["--epochs", "two words"])
     line = src.splitlines()[1]
