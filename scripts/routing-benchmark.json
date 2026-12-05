@@ -2488,6 +2488,22 @@
       "category": "colab-lane",
       "routing_tier": "llm_only",
       "notes": "Colab lane: video-to-3D motion on Colab compute units"
+    },
+    {
+      "request": "make reels of my last three claude sessions so I can swipe through what I built",
+      "expected_agent": null,
+      "expected_skill": "session-reels",
+      "category": "content",
+      "routing_tier": "llm_only",
+      "notes": "Local HTML feed of session reels; no server"
+    },
+    {
+      "request": "what did i build this week, show it as a visual recap",
+      "expected_agent": null,
+      "expected_skill": "session-reels",
+      "category": "content",
+      "routing_tier": "llm_only",
+      "notes": "Visual recap of sessions routes to session-reels, not a written summary"
     }
   ]
 }
