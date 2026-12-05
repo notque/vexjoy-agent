@@ -19,7 +19,7 @@ they are checkpoints, not fourteen mandatory agent calls or tracking tasks.
   approach, affected files, and material risks. Use it to resume longer work and
   check the result against the request. Do not create a separate task for every
   checkpoint.
-- **2 — Implement:** Use one feature branch and worktree (or `invoke_subagent(..., Workspace="branch")` in Antigravity `/teamwork` mode). Before creating a git worktree manually, run
+- **2 — Implement:** Use one feature branch and worktree (or `invoke_subagent(..., Workspace="branch")` in Antigravity parallel subagent mode). Before creating a git worktree manually, run
   `worktree_capacity.py --strict` as described in `references/worktree-rules.md`.
   Reuse the checkout for fixes; preserve unrelated work. Give the selected agent
   the task, domain references, worktree rules, and instruction to commit its changes.

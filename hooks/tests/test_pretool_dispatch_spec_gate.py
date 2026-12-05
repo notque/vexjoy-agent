@@ -204,6 +204,19 @@ def test_effort_cap_still_denies_even_in_warn_mode(tmp_path: Path) -> None:
     assert "effort='max'" in out["permissionDecisionReason"]
 
 
+def test_effort_cap_checks_do_route_marker_when_effort_param_absent(tmp_path: Path) -> None:
+    prompt = (
+        "[do-route] agent=general-purpose skill=testing complexity=medium model=gemini-4-neon-xhigh effort=xhigh\n\n"
+        "**Request (verbatim):** test\n**Acceptance criteria:** pass\n## Repo state\nok"
+    )
+    event = json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Agent", "tool_input": {"prompt": prompt}})
+    result = _run(event, env={"CLAUDE_LEARNING_DIR": str(tmp_path)})
+    assert result.returncode == 0
+    out = _payload(result)
+    assert out["permissionDecision"] == "deny"
+    assert "effort='xhigh'" in out["permissionDecisionReason"]
+
+
 # --- round-trip lock against build-dispatch.py --------------------------------
 
 

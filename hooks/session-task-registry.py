@@ -53,7 +53,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib
 from hook_utils import context_output, hook_error
 from stdin_timeout import read_stdin
 
-REGISTRY_PATH = Path.home() / ".claude" / "state" / "task-registry.json"
+
+def _default_registry_path() -> Path:
+    """Resolve task-registry.json path for the active harness runtime."""
+    state_dir = os.environ.get("VEXJOY_STATE_DIR", "").strip()
+    if state_dir:
+        return Path(state_dir) / "task-registry.json"
+    if (
+        os.environ.get("VEXJOY_HOOK_RUNTIME", "").lower() == "antigravity"
+        or os.environ.get("ANTIGRAVITY_AGENT", "") == "1"
+    ):
+        return Path.home() / ".gemini" / "state" / "task-registry.json"
+    return Path.home() / ".claude" / "state" / "task-registry.json"
+
+
+REGISTRY_PATH = _default_registry_path()
 MAX_TASKS = 500
 MAX_INCOMPLETE_INJECT = 10
 # SessionStart injects only incomplete tasks dispatched within this window. The

@@ -173,3 +173,10 @@ def test_agy_hook_adapter_allows_research_without_queuing_warning(tmp_path: Path
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"decision": "allow"}
     assert not list(deferred_dir.glob("deferred-*.json"))
+
+
+def test_antigravity_allows_skill_worker_and_base_agents(tmp_path: Path) -> None:
+    for agent_name in ("debugging-worker", "vexjoy-implementer", "vexjoy-reviewer", "vexjoy-scout", "browser"):
+        res = _run_validator(tmp_path, agent_name, env_extra={"VEXJOY_HOOK_RUNTIME": "antigravity"})
+        assert res.returncode == 0
+        assert res.stdout.strip() == "", f"expected silent allow for {agent_name!r}, got: {res.stdout!r}"
