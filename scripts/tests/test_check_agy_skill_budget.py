@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check-agy-skill-budget.py"
@@ -44,3 +46,18 @@ def test_over_aggregate_token_budget_fails(tmp_path: Path):
     res = casb.check_repo_budget(tmp_path)
     assert res["ok"] is False
     assert any("aggregate customization budget" in err for err in res["errors"])
+
+
+def test_cli_exits_nonzero_when_over_budget(tmp_path: Path):
+    skill = tmp_path / "skills" / "meta" / "huge"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text(
+        f"---\nname: huge\ndescription: Huge skill.\n---\n\n{'x' * 24500}\n", encoding="utf-8"
+    )
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--repo-root", str(tmp_path), "--strict"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 1

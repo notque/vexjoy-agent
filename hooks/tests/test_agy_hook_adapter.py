@@ -728,7 +728,12 @@ def test_routing_decision_recorder_accepts_swarm_brief(tmp_path, monkeypatch):
             },
         }
     )
-    monkeypatch.setattr(mod, "read_stdin", lambda _timeout=2: payload)
+
+    def _fake_read_stdin(timeout: float = 2) -> str:
+        del timeout
+        return payload
+
+    monkeypatch.setattr(mod, "read_stdin", _fake_read_stdin)
     with pytest.raises(SystemExit) as exc_info:
         mod.main()
     assert exc_info.value.code == 0
