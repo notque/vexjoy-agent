@@ -1,0 +1,67 @@
+# Colab lane: GPU jobs on the Ultra compute units
+
+The Ultra plan includes 2,000 Colab compute units a month, rolling over for 90
+days, for the plan manager only. Use them for batch GPU work this machine
+cannot do: model fine-tunes, video-to-3D motion, open image, audio, and 3D
+models, transcription, and GPU-heavy fits. Colab VMs are temporary: never serve
+a site or keep state on one.
+
+## Setup (once per machine)
+
+1. Install the CLI: `pip install google-colab-cli` (or `uv tool install
+   google-colab-cli`). Linux and macOS only.
+2. Install gcloud, then sign in with the Ultra account:
+
+   ```bash
+   gcloud auth application-default login --no-launch-browser \
+     --scopes=openid,https://www.googleapis.com/auth/cloud-platform,https://www.googleapis.com/auth/userinfo.email,https://www.googleapis.com/auth/colaboratory
+   ```
+
+3. Check: `colab --auth=adc usage` prints the balance.
+
+## Run a job
+
+```bash
+python3 scripts/colab_job.py job.py --gpu L4 --yes \
+  --upload data.jsonl=/content/data.jsonl \
+  --download /content/out/result.tgz=out/result.tgz \
+  --max-minutes 90 --report run.json -- --epochs 3
+```
+
+- Without `--yes` it prints the plan and exits 3. Show it to the user before a
+  long or large-GPU run.
+- It runs `new`, `upload`, `exec`, `download`, then `stop` in a finally block,
+  checks no session is left running (exit 6 if one is), and reports the
+  balance before and after, the units used, and the sampled usage rate.
+- `--gpu` accepts `T4`, `L4`, `G4`, `A100`, `H100`; omit it for CPU (free in
+  testing). The script refuses other values, because the CLI silently turns
+  them into A100.
+- Everything after `--` reaches the job as `sys.argv`. `--max-minutes` stops the VM even
+  if the job hangs.
+
+## Writing the job script
+
+- Print progress often (installs, downloads, each training step): the output
+  streams back, and a silent job looks hung.
+- Install packages inside the job (`subprocess.run([sys.executable, "-m",
+  "pip", "install", ...])`). Prefer ungated models; never pass tokens with
+  `--env`.
+- Write results under `/content/out/` and download them with `--download`.
+- Exit non-zero on failure: the exit code comes back as the job's result.
+- Check results before you report them: a nonzero example count, a falling
+  loss, a non-empty output file.
+
+## Choosing a GPU
+
+Pick the smallest GPU that fits the job. T4 (16 GB) handles inference and
+small models; L4 (24 GB) handles 7B to 8B QLoRA fine-tunes and most video
+models; A100 or H100 only when memory or time demands it. Rates differ per GPU
+and change; read the measured rate from the run report, not from memory.
+
+## Rules
+
+- Uploading local files, repo content, or private data to Colab is
+  third-party egress: follow the host's approval rules first.
+- Never leave a session running. After any failure, run `colab --auth=adc
+  sessions` and stop what is listed.
+- Report the units used from the run report.
