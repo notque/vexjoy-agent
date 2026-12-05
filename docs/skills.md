@@ -120,7 +120,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | `d` | Router that runs the work in the main loop: picks skill, pipeline, and stack with /do's rules; Jev checks intent and attaches skills. | `/d` |
 | `do` | Classify user requests and route to the correct skill, pipeline, and stack. | `/do` |
 | `docs-sync-checker` | Detect documentation drift against filesystem state. |  |
-| `google-ultra` | Spend Google AI Ultra benefits: Gemini CLI second opinions on the sign-in quota, then Gemini API credits for video and audio understanding, grounded search, Veo video, Lyria music, speech, and batch. |  |
+| `google-ultra` | Spend Google AI Ultra benefits: every Gemini text task (second opinions, web search, reading files, images, and video) on the signed-in Gemini CLI ... |  |
 | `grill-jev` | Interrogate a plan, spec, design, or code artifact with up to 50 context-specific Jev questions across all primitive shapes to surface hidden problems before they ship. | `/grill-jev` |
 | `toolkit` | Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, apply Claude updates and retros, and generate CLAUDE.md. | `/toolkit` |
 | `workflow-help` | Interactive guide to this toolkit: agents, skills, routing, and execution patterns. | `/workflow-help` |
