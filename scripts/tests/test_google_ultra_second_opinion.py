@@ -91,3 +91,12 @@ def test_login_path_never_passes_an_api_key(monkeypatch, capsys):
     calls = fake_runs(monkeypatch, [(0, OK)])
     assert so.main(["q"]) == 0
     assert not set(so.KEY_VARS) & set(calls[0]["env"])
+
+
+def test_defaults_to_neon_and_honors_an_override(monkeypatch, capsys):
+    monkeypatch.delenv("GEMINI_CLI_MODEL", raising=False)
+    calls = fake_runs(monkeypatch, [(0, OK), (0, OK)])
+    assert so.main(["check this"]) == 0
+    assert calls[0]["cmd"][calls[0]["cmd"].index("-m") + 1] == "gemini-4-neon"
+    assert so.main(["check this", "--model", "other-model"]) == 0
+    assert calls[1]["cmd"][calls[1]["cmd"].index("-m") + 1] == "other-model"

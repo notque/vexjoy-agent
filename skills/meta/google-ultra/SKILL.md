@@ -84,14 +84,17 @@ Use Gemini when the task needs it, not as a default:
    hosts require an explicit owner phrase). Never send secrets, credentials,
    `.env` files, personal data, or private user rows. The script refuses
    secret-looking names and credential directories; content is your call.
-2. **Check model ids.** When a default 404s, run `gemini.py models --filter
+2. **Run Neon.** Every text call (CLI second opinion, `ask`, `batch`)
+   defaults to `gemini-4-neon`; change it only when the owner names another
+   model.
+3. **Check model ids.** When a default 404s, run `gemini.py models --filter
    <family>` and pass `--model`, or set the `GEMINI_*_MODEL` env vars.
-3. **Preview paid calls.** `video`, `music`, and `batch submit` print the
+4. **Preview paid calls.** `video`, `music`, and `batch submit` print the
    request and exit 3 until you add `--yes`. Make one Veo shot, review it, then
    scale.
-4. **Run, then verify the artifact.** Probe what came back (`ffprobe` for
+5. **Run, then verify the artifact.** Probe what came back (`ffprobe` for
    media, read the text). Report the path, the model, and the budget that paid.
-5. **Keep outputs out of repos** unless the user wants them committed; large
+6. **Keep outputs out of repos** unless the user wants them committed; large
    media goes to the project's cold or artifact storage. `--out` never
    overwrites without `--force`.
 
