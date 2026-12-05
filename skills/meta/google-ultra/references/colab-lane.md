@@ -36,6 +36,9 @@ python3 scripts/colab_job.py job.py --gpu L4 --yes \
 - `--gpu` accepts `T4`, `L4`, `G4`, `A100`, `H100`; omit it for CPU (free in
   testing). The script refuses other values, because the CLI silently turns
   them into A100.
+- Uploads over 40 MB are split into pieces and rejoined on the VM before
+  the job starts: the Colab upload API rejects files between 50 and 100 MB.
+  Downloads have no such limit.
 - Everything after `--` reaches the job as `sys.argv`. `--max-minutes` stops the VM even
   if the job hangs.
 
