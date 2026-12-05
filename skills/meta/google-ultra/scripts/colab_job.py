@@ -30,6 +30,7 @@ import threading
 import time
 from pathlib import Path
 
+CHUNK_BYTES = 40 * 1024 * 1024  # Colab's upload API rejects files somewhere between 50 and 100 MB
 GPUS = ("T4", "L4", "G4", "A100", "H100")  # the CLI turns an unknown value into A100: validate here
 _NUM = r"([0-9]+(?:\.[0-9]+)?)"
 
@@ -68,10 +69,43 @@ def pairs(items: list[str], flag: str) -> list[tuple[str, str]]:
     return out
 
 
-def wrapped_source(script: Path, args: list[str]) -> str:
-    """The job's source with sys.argv set, since `colab exec` passes no arguments."""
+def wrapped_source(script: Path, args: list[str], joins: dict[str, list[str]] | None = None) -> str:
+    """The job's source with sys.argv set, since `colab exec` passes no arguments.
+
+    *joins* maps a remote path to the chunk paths uploaded for it; the header rebuilds
+    each file on the VM and deletes its chunks before the job starts.
+    """
     header = f"import sys as _s\n_s.argv = {json.dumps([script.name, *args])}\n"
+    if joins:
+        header += (
+            f"import os as _o\nfor _dst, _parts in {json.dumps(joins)}.items():\n"
+            "    with open(_dst, 'wb') as _w:\n"
+            "        for _p in _parts:\n"
+            "            with open(_p, 'rb') as _r:\n"
+            "                _w.write(_r.read())\n"
+            "            _o.remove(_p)\n"
+        )
     return header + script.read_text(encoding="utf-8")
+
+
+def split_file(local: Path, remote: str, tmp: Path) -> list[tuple[str, str]]:
+    """(local chunk, remote chunk) pairs for a file over CHUNK_BYTES; [(local, remote)] otherwise."""
+    if local.stat().st_size <= CHUNK_BYTES:
+        return [(str(local), remote)]
+    pairs_out = []
+    with local.open("rb") as fh:
+        n = 0
+        while chunk := fh.read(CHUNK_BYTES):
+            part = tmp / f"{local.name}.part{n:03d}"
+            part.write_bytes(chunk)
+            pairs_out.append((str(part), f"{remote}.part{n:03d}"))
+            n += 1
+    return pairs_out
+
+
+def scrub(text: str) -> str:
+    """CLI error text without URLs, which can carry a runtime proxy token."""
+    return re.sub(r"https?://\S+", "<url>", text).strip()
 
 
 def sample_rates(auth: str, stop: threading.Event, rates: list[float], every: float) -> None:
@@ -134,17 +168,23 @@ def main(argv: list[str] | None = None) -> int:
     try:
         res = run(colab_cmd(args.auth, "new", "-s", session, *(["--gpu", gpu] if gpu else [])), timeout=900)
         if res.returncode != 0:
-            print(f"error: colab new failed: {(res.stderr or res.stdout).strip()[-400:]}", file=sys.stderr)
+            print(f"error: colab new failed: {scrub(res.stderr or res.stdout)[-400:]}", file=sys.stderr)
             return 1
         sampler.start()
-        for local, remote in ups:
-            res = run(colab_cmd(args.auth, "upload", "-s", session, local, remote), timeout=1800)
-            if res.returncode != 0:
-                print(f"error: upload {local} failed: {res.stderr.strip()[-300:]}", file=sys.stderr)
-                return 1
         with tempfile.TemporaryDirectory(prefix="colab-job-") as tmp:
+            joins: dict[str, list[str]] = {}
+            for local, remote in ups:
+                pieces = split_file(Path(local), remote, Path(tmp))
+                if len(pieces) > 1:
+                    joins[remote] = [r for _, r in pieces]
+                for piece, rpiece in pieces:
+                    res = run(colab_cmd(args.auth, "upload", "-s", session, piece, rpiece), timeout=1800)
+                    if res.returncode != 0:
+                        why = scrub(res.stderr or res.stdout)[-300:]
+                        print(f"error: upload {local} failed: {why}", file=sys.stderr)
+                        return 1
             job = Path(tmp) / script.name
-            job.write_text(wrapped_source(script, args.arg), encoding="utf-8")
+            job.write_text(wrapped_source(script, args.arg, joins), encoding="utf-8")
             remaining = args.max_minutes * 60 - (time.monotonic() - started)
             try:  # output streams straight through; the job should print progress
                 res = run(colab_cmd(args.auth, "exec", "-s", session, "-f", str(job), "--timeout", "0"),
