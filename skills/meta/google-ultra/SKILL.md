@@ -146,6 +146,7 @@ Use Gemini when the task needs it, not as a default:
 | Running a second opinion or parallel lane through Antigravity or the Gemini CLI | `references/cli-lanes.md` |
 | Choosing which Ultra benefit fits a task, or the user asks what the plan includes | `references/benefits-map.md` |
 | Running a GPU job on Colab | `references/colab-lane.md` |
+| Improving a local model round by round (any fine-tune with a quality goal) | `references/local-model-climb.md` |
 | Fine-tuning a model on one writer's voice | `references/voice-lora.md` |
 | Writing Veo, Lyria, or speech prompts | `references/media-prompts.md` |
 
