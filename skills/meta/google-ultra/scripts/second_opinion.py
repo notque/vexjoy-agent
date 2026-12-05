@@ -8,7 +8,7 @@ re-runs once with an isolated config that uses GEMINI_API_KEY (API credits pay).
 Stdlib only; works on Linux, macOS, and Windows.
 
 Usage:
-  second_opinion.py "Review review.patch for correctness bugs" [--cwd REPO] [--model M]
+  second_opinion.py "Review review.patch for correctness bugs" [--cwd REPO] [--model M (default gemini-4-neon)]
   second_opinion.py --prompt-file ask.md [--api-key-fallback] [--timeout 600] [--json]
 Exit codes: 0 ok, 1 CLI error, 2 gemini not installed, 4 login needed (no fallback).
 """
@@ -25,6 +25,7 @@ import tempfile
 from pathlib import Path
 
 LOGIN_NEEDED = 41
+DEFAULT_MODEL = "gemini-4-neon"  # owner, 2026-12-04: "Gemini always requests neon"
 READ_ONLY_NOTE = (
     "You are giving a second opinion. Read files as needed but do not edit, create, or delete "
     "anything, and do not run commands that change state.\n\n"
@@ -70,7 +71,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("prompt", nargs="?")
     ap.add_argument("--prompt-file")
     ap.add_argument("--cwd", default=".", help="workspace the CLI may read (default: current dir)")
-    ap.add_argument("--model")
+    ap.add_argument(
+        "--model",
+        default=os.environ.get("GEMINI_CLI_MODEL", DEFAULT_MODEL),
+        help="default: %(default)s (owner: Gemini always runs on Neon)",
+    )
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--api-key-fallback", action="store_true", help="on login-needed, retry once on GEMINI_API_KEY")
     ap.add_argument("--json", action="store_true", help="print {response, models, auth} as JSON")

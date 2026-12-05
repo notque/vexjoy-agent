@@ -132,7 +132,7 @@ def build_worker_prompt(entry: dict[str, Any], scope: dict[str, Any], complexity
     primary_skill = entry["skills"][0]
     stack = entry["skills"][1:]
     stack_token = f" stack={{{','.join(stack)}}}" if stack else ""
-    model_token = entry.get("model") or "gemini-4-argon"
+    model_token = entry.get("model") or "gemini-4-neon-medium"
     fallback_token = f" fallback={entry['fallback']}" if entry.get("fallback") else ""
     marker = (
         f"[do-route] agent={entry['agentType']} skill={primary_skill} "
