@@ -2,6 +2,8 @@
 
 Load before planning a fine-tune that should write like a specific person or
 publication. The rules hold for any topic; the scripts run on the Colab lane.
+Run the work as a climb: `references/local-model-climb.md` (frozen held-out
+set, one change per round, blind keep-or-revert with `model_climb_eval.py`).
 
 ## Rules
 
@@ -34,7 +36,7 @@ publication. The rules hold for any topic; the scripts run on the Colab lane.
    https://arxiv.org/abs/2406.00888; low learning rate, 1 pass, check it did
    not turn formal); a two-stage pipeline where a strong model drafts from the
    facts and the voice model rewrites it.
-10. **Evaluate blind, with a fact check.** Blind pairwise tests (people or Jev)
+10. **Evaluate blind, with a fact check** (`scripts/model_climb_eval.py`). Blind pairwise tests (people or Jev)
     of real against generated passages from the same facts; count names and
     events in the output that the facts never mention; keep a few-shot
     frontier-model baseline in every comparison. Loss alone says nothing
