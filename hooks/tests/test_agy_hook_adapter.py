@@ -730,7 +730,12 @@ def test_routing_decision_recorder_accepts_swarm_brief(tmp_path, monkeypatch):
             },
         }
     )
-    monkeypatch.setattr(mod, "read_stdin", lambda timeout=2: payload)
+
+    def _fake_read_stdin(timeout: float = 2) -> str:
+        del timeout
+        return payload
+
+    monkeypatch.setattr(mod, "read_stdin", _fake_read_stdin)
     with pytest.raises(SystemExit) as exc_info:
         mod.main()
     assert exc_info.value.code == 0
@@ -739,7 +744,11 @@ def test_routing_decision_recorder_accepts_swarm_brief(tmp_path, monkeypatch):
 
 
 def test_bypass_env_emits_valid_agy_json(adapter, monkeypatch, capsys):
-    for event, expected in (("PreToolUse", {"decision": "allow"}), ("Stop", {"decision": "allow"}), ("PostToolUse", {})):
+    for event, expected in (
+        ("PreToolUse", {"decision": "allow"}),
+        ("Stop", {"decision": "allow"}),
+        ("PostToolUse", {}),
+    ):
         monkeypatch.setenv("AGY_HOOK_ADAPTER_BYPASS", "1")
         monkeypatch.setattr(sys, "argv", ["agy-hook-adapter.py", "--hook", "dummy.py", "--event", event])
         assert adapter.main() == 0
