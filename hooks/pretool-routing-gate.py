@@ -294,7 +294,9 @@ def check_transcript_for_routing(session_id: str, event: dict | None = None) -> 
 
     app_data = os.environ.get("ANTIGRAVITY_APP_DATA_DIR", "").strip()
     if app_data and session_id and session_id != "default":
-        candidate_paths.append(Path(app_data) / "brain" / session_id / ".system_generated" / "logs" / "transcript.jsonl")
+        candidate_paths.append(
+            Path(app_data) / "brain" / session_id / ".system_generated" / "logs" / "transcript.jsonl"
+        )
 
     for subdir in ("antigravity-cli", "antigravity", "antigravity-ide"):
         base = Path.home() / ".gemini" / subdir / "brain"

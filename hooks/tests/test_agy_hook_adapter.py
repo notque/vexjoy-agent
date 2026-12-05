@@ -678,10 +678,16 @@ def test_agy_adapter_decodes_utf8_child_output_cleanly(tmp_path: Path):
     assert "café" in msg and "🚀" in msg
 
 
-def test_agy_adapter_maps_swarm_and_ignores_exit1_search_commands():
+def test_agy_adapter_maps_swarm_and_ignores_exit1_search_commands(adapter):
     claude_tool, claude_input = adapter.map_agy_tool_to_claude(
         "swarm",
-        {"action": "add", "name": "worker-1", "brief": "do work", "model": "gemini-4-neon-medium", "workspace": "share"},
+        {
+            "action": "add",
+            "name": "worker-1",
+            "brief": "do work",
+            "model": "gemini-4-neon-medium",
+            "workspace": "share",
+        },
     )
     assert claude_tool == "Swarm"
     assert claude_input["action"] == "add"

@@ -212,7 +212,9 @@ def group_by_family(models: list[dict[str, str]]) -> dict[str, list[dict[str, st
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--refresh", action="store_true", help="Bypass the cached model list and re-query `agy models`.")
+    parser.add_argument(
+        "--refresh", action="store_true", help="Bypass the cached model list and re-query `agy models`."
+    )
     parser.add_argument("--no-cache", action="store_true", help="Do not read or write the disk cache.")
     parser.add_argument("--ttl", type=int, default=DEFAULT_CACHE_TTL_SECONDS, help="Cache TTL in seconds.")
     args = parser.parse_args(argv)
@@ -236,5 +238,7 @@ if __name__ == "__main__":
         sys.exit(main(sys.argv[1:]))
     except Exception:
         fallback = [dict(item) for item in FALLBACK_MODELS]
-        sys.stdout.write(json.dumps({"source": "fallback", "models": fallback, "by_family": group_by_family(fallback)}) + "\n")
+        sys.stdout.write(
+            json.dumps({"source": "fallback", "models": fallback, "by_family": group_by_family(fallback)}) + "\n"
+        )
         sys.exit(0)

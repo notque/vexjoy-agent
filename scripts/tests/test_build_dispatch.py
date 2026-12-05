@@ -307,7 +307,8 @@ def test_skill_calls_are_primary_first_ordered_and_deduplicated():
 
 
 @pytest.mark.parametrize("provider", ("google", "antigravity"))
-def test_skill_calls_for_google_antigravity_emit_read_skill_directive(provider):
+def test_skill_calls_for_google_antigravity_emit_read_skill_directive(provider, tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
     decision = _decision(
         skill="review",
         stack=["review", "quick"],
@@ -319,7 +320,8 @@ def test_skill_calls_for_google_antigravity_emit_read_skill_directive(provider):
     assert "Read and follow ~/.gemini/config/skills/quick/SKILL.md before starting work." in rendered
 
 
-def test_render_skill_calls_without_summary_falls_back_to_reference(monkeypatch):
+def test_render_skill_calls_without_summary_falls_back_to_reference(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setattr(bd, "get_skill_operational_summary", lambda _name: "")
     decision = _decision(skill="pr-workflow", stack=[], provider="google")
     calls = bd.render_skill_calls(decision)
@@ -435,7 +437,8 @@ def test_shared_pattern_stack_entry_is_not_a_skill_call():
     assert calls.endswith("Call the Skill tool with `testing`.")
 
 
-def test_render_skill_calls_renders_antigravity_instruction_for_google_provider():
+def test_render_skill_calls_renders_antigravity_instruction_for_google_provider(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
     decision = _decision(skill="pr-workflow", stack=[], provider="google")
     calls = bd.render_skill_calls(decision)
     assert "Read and follow ~/.gemini/config/skills/pr-workflow/SKILL.md before starting work." in calls

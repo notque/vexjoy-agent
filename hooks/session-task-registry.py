@@ -53,6 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "lib
 from hook_utils import context_output, hook_error
 from stdin_timeout import read_stdin
 
+
 def _default_registry_path() -> Path:
     """Resolve task-registry.json path for the active harness runtime."""
     state_dir = os.environ.get("VEXJOY_STATE_DIR", "").strip()

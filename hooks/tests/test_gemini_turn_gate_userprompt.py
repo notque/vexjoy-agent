@@ -68,7 +68,7 @@ class TestClaudeModelSkipGuard:
                 "prompt": _NON_TRIVIAL_PROMPT,
             },
             {"VEXJOY_ROUTING_STATE_DIR": str(tmp_path / "state")},
-            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL"],
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
         )
         _assert_valid_json_skip(res)
 
@@ -81,7 +81,7 @@ class TestClaudeModelSkipGuard:
                 "prompt": _NON_TRIVIAL_PROMPT,
             },
             {"VEXJOY_ROUTING_STATE_DIR": str(tmp_path / "state")},
-            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL"],
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
         )
         _assert_valid_json_skip(res)
 
@@ -94,7 +94,7 @@ class TestClaudeModelSkipGuard:
                 "prompt": _NON_TRIVIAL_PROMPT,
             },
             {"VEXJOY_ROUTING_STATE_DIR": str(tmp_path / "state")},
-            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL"],
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
         )
         _assert_valid_json_skip(res)
 
@@ -109,7 +109,7 @@ class TestClaudeModelSkipGuard:
                 "VEXJOY_ROUTING_STATE_DIR": str(tmp_path / "state"),
                 "ANTHROPIC_MODEL": "claude-opus-4",
             },
-            env_remove=["CLAUDE_MODEL"],
+            env_remove=["CLAUDE_MODEL", *_AGY_ENV],
         )
         _assert_valid_json_skip(res)
 
@@ -122,7 +122,7 @@ class TestClaudeModelSkipGuard:
                 "prompt": _NON_TRIVIAL_PROMPT,
             },
             {"VEXJOY_ROUTING_STATE_DIR": str(tmp_path / "state")},
-            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL"],
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
         )
         assert res.returncode == 0
         assert "[VEXJOY ROUTING MANDATE]" in res.stdout
@@ -135,13 +135,21 @@ class TestClaudeModelSkipGuard:
                 "prompt": _NON_TRIVIAL_PROMPT,
             },
             {"VEXJOY_ROUTING_STATE_DIR": str(tmp_path / "state")},
-            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL"],
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
         )
         assert res.returncode == 0
         assert "[VEXJOY ROUTING MANDATE]" in res.stdout
 
 
-_AGY_ENV = ("HARNESS", "AGY_SESSION", "ANTIGRAVITY_BRAIN_DIR")
+_AGY_ENV = (
+    "HARNESS",
+    "AGY_SESSION",
+    "ANTIGRAVITY_BRAIN_DIR",
+    "ANTIGRAVITY_AGENT",
+    "ANTIGRAVITY_APP_DATA_DIR",
+    "ANTIGRAVITY_CONVERSATION_ID",
+    "VEXJOY_HOOK_RUNTIME",
+)
 
 
 class TestClaudeCodeSessionSkip:
@@ -159,7 +167,7 @@ class TestClaudeCodeSessionSkip:
         res = _run(
             {"session_id": "test-claudecode-agy", "prompt": _NON_TRIVIAL_PROMPT},
             {"VEXJOY_ROUTING_STATE_DIR": str(tmp_path / "state"), "CLAUDECODE": "1", "AGY_SESSION": "1"},
-            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL"],
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
         )
         assert res.returncode == 0
         assert "[VEXJOY ROUTING MANDATE]" in res.stdout

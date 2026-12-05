@@ -260,6 +260,8 @@ def _registry_at(home: Path) -> Path:
 def test_parallel_dispatches_are_all_recorded_with_unique_ids(tmp_path):
     writers = 6
     env = {**os.environ, "HOME": str(tmp_path)}
+    env.pop("ANTIGRAVITY_AGENT", None)
+    env.pop("VEXJOY_HOOK_RUNTIME", None)
     procs = [
         subprocess.Popen(
             [sys.executable, str(HOOK_PATH)],
@@ -294,12 +296,15 @@ def test_a_held_registry_lock_is_waited_for_then_the_write_goes_ahead(tmp_path):
     with open(lock_path, "w") as held:
         fcntl.flock(held.fileno(), fcntl.LOCK_EX)
         started = time.monotonic()
+        sub_env = {**os.environ, "HOME": str(tmp_path)}
+        sub_env.pop("ANTIGRAVITY_AGENT", None)
+        sub_env.pop("VEXJOY_HOOK_RUNTIME", None)
         result = subprocess.run(
             [sys.executable, str(HOOK_PATH)],
             input=_dispatch_event(1),
             capture_output=True,
             text=True,
-            env={**os.environ, "HOME": str(tmp_path)},
+            env=sub_env,
             cwd=tmp_path,
             timeout=30,
         )

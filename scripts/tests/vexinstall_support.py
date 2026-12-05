@@ -198,7 +198,7 @@ class Env:
 
     def skills(self, target: str) -> Path:
         """Skills dir of a target."""
-        return self.root(target) / "skills"
+        return self.root(target) / (ADAPTERS[target].skills or "skills")
 
     def ledger(self) -> dict:
         """Parsed ledger."""

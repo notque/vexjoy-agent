@@ -582,9 +582,7 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
         if effort is not None:
             raise InputError("'model_effort' requires an explicit model")
         return None, None
-    if model not in VALID_MODELS and not (
-        provider in ("google", "antigravity") and model in _discovered_agy_models()
-    ):
+    if model not in VALID_MODELS and not (provider in ("google", "antigravity") and model in _discovered_agy_models()):
         raise InputError(f"'model' {model!r} — must be one of {'/'.join(VALID_MODELS)}")
 
     if model in GPT_56_MODELS:

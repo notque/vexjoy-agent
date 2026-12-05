@@ -118,9 +118,7 @@ def coerce_workflow_model_tier(model: str | None) -> str:
         ("gemini-4-neon", "gemini-4-carbon", "gemini-pro-orchestrator", "claude-")
     ):
         return "inherit"
-    raise ValueError(
-        f"Invalid run_workflow model tier {model!r}; expected one of {sorted(AGY_WORKFLOW_MODEL_TIERS)}"
-    )
+    raise ValueError(f"Invalid run_workflow model tier {model!r}; expected one of {sorted(AGY_WORKFLOW_MODEL_TIERS)}")
 
 
 def validate_roster(roster: list[dict[str, Any]]) -> list[dict[str, Any]]:
