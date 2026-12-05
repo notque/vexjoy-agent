@@ -21,6 +21,9 @@ python3 scripts/second_opinion.py "Review the diff in review.patch for correctne
 python3 scripts/second_opinion.py --prompt-file ask.md --cwd "$PWD" --json
 ```
 
+- Gemini always runs on Neon (owner, 2026-12-04: "Gemini always requests
+  neon"). The wrapper passes `-m gemini-4-neon` by default; `--model` or
+  `GEMINI_CLI_MODEL` overrides it only when the owner names another model.
 - The wrapper runs `gemini -p` read-only: it tells the model not to edit and
   keeps the CLI's default approval mode, which refuses state-changing tools
   in headless runs.

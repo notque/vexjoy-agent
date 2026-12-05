@@ -217,7 +217,7 @@ python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_JSON"; rm -f "$DISPATCH
 
 Owner, 2026-11-09: "Also I prefer opus 5.5 medium over high". Escalate on a failed objective check: verify, then effort up one level (max high), then next model: haiku → opus/medium → opus/high → fable/medium → fable/high. Tiers, overrides, `inherit`, and history: `skills/meta/do/references/model-selection.md`.
 
-**Antigravity (`agy`) / Google AI:** if `detect-workflow-capability.py` reports `harness="antigravity"`, load `${CLAUDE_SKILL_DIR}/references/antigravity-execution.md`, set `provider="google"` (`gemini-3.8-flash`/`gemini-4-argon`/`gemini-4-argon-high`), run Trivial/Simple in-thread unless dispatch pays, and dispatch Medium+ or parallel work via `invoke_subagent` or `run_workflow`.
+**Antigravity (`agy`) / Google AI:** if `detect-workflow-capability.py` reports `harness="antigravity"`, load `${CLAUDE_SKILL_DIR}/references/antigravity-execution.md`, set `provider="google"` (Gemini 4 Neon: `gemini-4-neon-low|medium|high`), run Trivial/Simple in-thread unless dispatch pays, and dispatch Medium+ or parallel work via `invoke_subagent` or `run_workflow`.
 
 Marker records requested selection, not observed identity; use scripts for deterministic work; keep Codex prompts read-only/public unless required. Complex (3+ sources) matrix: `references/routing-examples.md`.
 

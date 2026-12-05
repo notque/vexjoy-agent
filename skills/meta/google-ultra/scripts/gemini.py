@@ -42,7 +42,7 @@ KEY_HEADER = "x-goog-api-key"
 # Request shapes and ids follow the Gemini API docs as read 2026-12-04 (veo, music-generation,
 # speech-generation, batch-api pages). When one 404s, run `models` and override.
 DEFAULTS = {
-    "GEMINI_TEXT_MODEL": "gemini-3.8-flash",
+    "GEMINI_TEXT_MODEL": "gemini-4-neon",
     "GEMINI_VIDEO_MODEL": "veo-3.1-generate-preview",
     "GEMINI_MUSIC_MODEL": "lyria-3.5",
     "GEMINI_MUSIC_CLIP_MODEL": "lyria-3-clip-preview",

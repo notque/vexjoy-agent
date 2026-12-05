@@ -1226,13 +1226,13 @@ def test_provider_openai_uses_openai_table():
 @pytest.mark.parametrize(
     ("task_class", "model", "effort"),
     [
-        ("low-risk", "gemini-3.8-flash", "low"),
-        ("standard", "gemini-4-argon", "medium"),
-        ("high-risk", "gemini-4-argon-high", "high"),
+        ("low-risk", "gemini-4-neon-low", "low"),
+        ("standard", "gemini-4-neon-medium", "medium"),
+        ("high-risk", "gemini-4-neon-high", "high"),
     ],
 )
-def test_google_antigravity_policy_maps_tiers_to_argon_and_flash(provider, task_class, model, effort):
-    """Google/Antigravity lane maps low-risk to Flash, standard to Argon, and high-risk to Argon-High."""
+def test_google_antigravity_policy_maps_tiers_to_neon(provider, task_class, model, effort):
+    """Google/Antigravity lane runs every tier on Gemini 4 Neon at the tier's effort."""
     decision = _decision(model=None, model_policy=task_class, provider=provider)
     marker = bd.build_marker(decision)
     assert f"model={model}" in marker
@@ -1249,13 +1249,24 @@ def test_google_max_power_requires_manual_override(provider):
     marker = bd.build_marker(
         _decision(model=None, model_policy="max-power", manual_model_override=True, provider=provider)
     )
-    assert "model=gemini-4-argon-high" in marker
-    assert "effort=max" in marker
+    assert "model=gemini-4-neon-xhigh" in marker
+    assert "effort=xhigh" in marker
+
+
+def test_neon_xhigh_explicit_pick_requires_manual_override():
+    """An explicit Neon XHigh pick is the top tier and needs manual_model_override=true."""
+    with pytest.raises(bd.InputError, match="manual_model_override"):
+        bd.build_marker(_decision(model="gemini-4-neon-xhigh", model_effort="xhigh", provider="antigravity"))
 
 
 @pytest.mark.parametrize(
     "model",
     (
+        "gemini-4-neon",
+        "gemini-4-neon-low",
+        "gemini-4-neon-medium",
+        "gemini-4-neon-high",
+        "neon",
         "gemini-4-argon",
         "gemini-4-argon-low",
         "gemini-4-argon-medium",
@@ -1736,7 +1747,7 @@ def test_subagent_dispatch_resolves_model_from_policy():
         agent="general-purpose", skill="testing", provider="google", model_policy="low-risk", model=None
     )
     payload = bd.build_subagent_dispatch(decision, gather=False, repo_root=REPO_ROOT)
-    assert payload["invoke_subagent"]["Model"] == "gemini-3.8-flash"
+    assert payload["invoke_subagent"]["Model"] == "gemini-4-neon-low"
 
 
 def test_main_rejects_non_dict_json_cleanly(capsys):

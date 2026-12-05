@@ -1,6 +1,6 @@
-# Antigravity CLI (`agy`) & Google AI (Argon) Execution Reference for `/do`
+# Antigravity CLI (`agy`) & Google AI (Neon) Execution Reference for `/do`
 
-Use this reference when running `/do` (or `/d`) inside the Antigravity CLI (`agy`) or with Google AI models (`gemini-4-argon`, `gemini-3.8-flash`). It maps every phase of VexJoy's `/do` router to Antigravity's native multi-agent primitives (`/teamwork`, `run_workflow`), autonomous deep-work loop (`/goal`), slash commands, brain artifacts, and hook translation layer.
+Use this reference when running `/do` (or `/d`) inside the Antigravity CLI (`agy`) or with Google AI models. Owner, 2026-12-04 (relayed): "Gemini always requests neon": every tier runs Gemini 4 Neon (`gemini-4-neon-low|medium|high|xhigh`) unless the owner names another model. It maps every phase of VexJoy's `/do` router to Antigravity's native multi-agent primitives (`/teamwork`, `run_workflow`), autonomous deep-work loop (`/goal`), slash commands, brain artifacts, and hook translation layer.
 
 ---
 
@@ -27,23 +27,23 @@ Select `model` (and optional `model_effort` or `model_policy`) in `build-dispatc
 
 ### 2.1 Automatic Policy Tiers (`model_policy` with `provider="google"`)
 
-| `model_policy` | `build-dispatch.py` Emitted Marker | CLI Model Variant | `invoke_subagent` `Model` Arg | When to Select |
-|---|---|---|---|---|
-| `low-risk` | `model=gemini-3.8-flash effort=low` | `gemini-3.8-flash-low` | `"flash"` or `"flash_lite"` | Mechanical edits, file lookups, formatting, comment/doc fixes, read-only scouting |
-| `standard` | `model=gemini-4-argon effort=medium` | `gemini-4-argon-medium` | `"inherit"` (or `"pro"`) | Feature implementation in existing patterns, standard debugging, unit/integration tests |
-| `high-risk` | `model=gemini-4-argon-high effort=high` | `gemini-4-argon-high` | `"pro"` or `"inherit"` | Multi-file refactors, concurrency, security-sensitive paths, complex architecture |
-| `max-power` | `model=gemini-4-argon-high effort=max` | `gemini-4-argon-high` (`--effort max`) | `"pro"` | Escalation tier after a miss, deep root-cause debugging, adversarial security audit (requires `manual_model_override: true`) |
+| `model_policy` | `build-dispatch.py` marker and `invoke_subagent` `Model` | When to select |
+|---|---|---|
+| `low-risk` | `gemini-4-neon-low` / `low` | Mechanical edits, file lookups, formatting, comment and doc fixes, read-only scouting |
+| `standard` | `gemini-4-neon-medium` / `medium` | Feature work in existing patterns, standard debugging, unit and integration tests |
+| `high-risk` | `gemini-4-neon-high` / `high` | Multi-file refactors, concurrency, security-sensitive paths, complex architecture |
+| `max-power` | `gemini-4-neon-xhigh` / `xhigh` | Escalation after a miss, deep root-cause debugging, adversarial security audit (requires `manual_model_override: true`) |
 
 ### 2.2 Task-Type Routing Table for Google AI
 
-| Task Type | `build-dispatch.py` `model` | `model_effort` | `invoke_subagent` `Model` | Escalation Path on Verification Miss |
-|---|---|---|---|---|
-| Locate, lookup, cite lines, inventory | `gemini-3.8-flash` | `low` | `flash` (on `research` subagent) | `gemini-4-argon` (`medium`) |
-| Mechanical edit (rename, config, boilerplate) | `gemini-3.8-flash` | `medium` | `flash` | `gemini-4-argon` (`medium`) |
-| Code review / planted-bug scan | `gemini-4-argon` | `medium` | `inherit` | `gemini-4-argon-high` (`high`) |
-| Debug: root cause + regression test | `gemini-4-argon` | `medium` | `inherit` | `gemini-4-argon-high` (`high`) |
-| Feature implementation (multi-file) | `gemini-4-argon` | `medium` | `inherit` | `gemini-4-argon-high` (`high`) |
-| Complex architecture / security / migration | `gemini-4-argon-high` | `high` | `pro` | `gemini-4-argon-high` (`max`, `manual_model_override: true`) |
+| Task type | `model` / `model_effort` | Escalation on a verification miss |
+|---|---|---|
+| Locate, lookup, cite lines, inventory | `gemini-4-neon-low` / `low` (on a `research` subagent) | `gemini-4-neon-medium` |
+| Mechanical edit (rename, config, boilerplate) | `gemini-4-neon-low` / `low` | `gemini-4-neon-medium` |
+| Code review / planted-bug scan | `gemini-4-neon-medium` / `medium` | `gemini-4-neon-high` |
+| Debug: root cause + regression test | `gemini-4-neon-medium` / `medium` | `gemini-4-neon-high` |
+| Feature implementation (multi-file) | `gemini-4-neon-medium` / `medium` | `gemini-4-neon-high` |
+| Complex architecture / security / migration | `gemini-4-neon-high` / `high` | `gemini-4-neon-xhigh` (`manual_model_override: true`) |
 
 ### 2.3 Execution Tier Architecture in Antigravity CLI
 
@@ -192,7 +192,7 @@ When the user invokes `/do` alongside `/goal` (or requests `<afk-mode>`, "loop u
 | **`/goal`** (`<!-- GOAL_COMPLETE -->` + `Stop` hook loop) | Phase 3 & Phase 4.5 (Objective / Deep Work) | Couples VexJoy's `objective-loop` and `quality-loop.md` with `/goal` completion gates so long-running tasks never stop prematurely. Recommend `/goal` for overnight or multi-hour autonomous runs. |
 | **`/plan`** (`implementation_plan.md` + `walkthrough.md` in `<appDataDir>/brain/<conversation-id>/`) | Phase 4 Step 1 & Phase 5 | Writes structured brain artifacts (`implementation_plan.md` with `ArtifactMetadata: {RequestFeedback: true, UserFacing: true}`) for user review before risky/complex changes, plus `task_plan.md` for repo-local checkpointing and `walkthrough.md` at completion. |
 | **`/grill-me`** + **`ask_question`** tool | Phase 3 (Ambiguity Gate / Depth-First Interview) | Uses Antigravity's native `ask_question` tool (`questions` array, unnumbered `options`, `(Recommended)` prefix on first option, `is_multi_select`) to batch independent decision frontiers (`pl-depth-first-interview.md`). Recommend `/grill-me` when the user wants an exhaustive interactive design interview. |
-| **`/boost`** (Deep Thinking + Multi-Perspective Verification + Scratch Prototyping) | Phase 3 & Phase 4.5 (`high-risk` / `max-power`) | Escalates to `gemini-4-argon-high` (`effort: "high"` or `"max"`), runs multi-perspective review fan-out (`review` workers with the `reviewer-code`, `reviewer-system`, `reviewer-domain`, and `reviewer-perspectives` lens references), and builds empirical prototypes (`pl-empirical-prototype.md`) in `<appDataDir>/brain/<conversation-id>/scratch/`. |
+| **`/boost`** (Deep Thinking + Multi-Perspective Verification + Scratch Prototyping) | Phase 3 & Phase 4.5 (`high-risk` / `max-power`) | Escalates to `gemini-4-neon-high` (or `gemini-4-neon-xhigh` with `manual_model_override`), runs multi-perspective review fan-out (`review` workers with the `reviewer-code`, `reviewer-system`, `reviewer-domain`, and `reviewer-perspectives` lens references), and builds empirical prototypes (`pl-empirical-prototype.md`) in `<appDataDir>/brain/<conversation-id>/scratch/`. |
 | **`/browser`** | Phase 4.5 Stage 6 (`LIVE-VALIDATE`) | Validates web applications, UI components, and visual regressions in a live browser. |
 | **`/schedule`** (`schedule` tool) & **`/automation`** (Sidecars) | Phase 4 (Async Monitoring / Recurring Tasks) | Uses the native `schedule` tool (`DurationSeconds` or `CronExpression` + `TimerCondition`) instead of bash `sleep` polling; uses `~/.gemini/config/sidecars/<id>/sidecar.json` (`automation` skill) for standing background daemons. |
 | **`/compact`** | Phase Boundaries (Context Hygiene) | When `suggest-compact.py` or context length signals pressure between phases, checkpoints state to `task_plan.md` and brain artifacts, then recommends `/compact`. |
@@ -215,7 +215,7 @@ When the user invokes `/do` alongside `/goal` (or requests `<afk-mode>`, "loop u
 
 ## 8. Gemini Turn-1 Routing Invariants & Hook Enforcement
 
-Gemini models (`gemini-3.8-flash`, `gemini-4-argon`) possess an aggressive function-calling bias and may attempt tool execution before emitting conversational preamble or routing banners.
+Gemini models possess an aggressive function-calling bias and may attempt tool execution before emitting conversational preamble or routing banners.
 
 1. **Turn-1 Output Invariant**:
    - On action/tool tasks, the very first turn must output the `/do` CLASSIFY and ROUTING banner as user-facing text before invoking mutating tools. (Pure Q&A / conversational turns with zero edits or mutating tools may use a concise 1-line route note.)
