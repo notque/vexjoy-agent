@@ -54,6 +54,7 @@ class ExternalFile:
     path: Path
     content: bytes | None = None
     error: str | None = None
+    remove: bool = False
 
     def changed(self) -> bool:
         """True when *content* differs from the file on disk."""
@@ -304,7 +305,15 @@ def removal(target: str, root: Path, home: Path, source_root: Path) -> list[Exte
                 del data[name]
     if removed:
         f.content = _dump(data)
-    return [f]
+    out = [f]
+    if target == "antigravity":
+        agy_agents_dir = source_root / "scripts" / "vexinstall" / "agy-agents"
+        if agy_agents_dir.is_dir():
+            for md in sorted(agy_agents_dir.glob("*.md")):
+                agent_path = root / "config" / "agents" / md.name
+                if agent_path.is_file():
+                    out.append(ExternalFile("antigravity", agent_path, remove=True))
+    return out
 
 
 def _backup(f: ExternalFile, backups: Path, guard: Guard) -> None:
@@ -325,6 +334,12 @@ def write(files: list[ExternalFile], backups: Path, guard: Guard) -> dict:
     for f in files:
         if f.error:
             errors.append(f"{f.path}: {f.error}")
+            continue
+        if f.remove:
+            if f.path.is_file():
+                _backup(f, backups, guard)
+                f.path.unlink()
+                written.append(str(f.path))
             continue
         if not f.changed() or f.content is None:
             continue

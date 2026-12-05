@@ -258,3 +258,22 @@ async def run_fan_out_workflow(
         "results": results,
         "synthesis": synthesis,
     }
+
+
+def _run_from_args(args_dict: dict[str, Any]) -> dict[str, Any]:
+    """Run ``run_fan_out_workflow`` synchronously from a ``run_workflow`` Args dict."""
+    import asyncio
+
+    return asyncio.run(
+        run_fan_out_workflow(
+            scope=args_dict.get("scope") or {},
+            roster=args_dict.get("roster") or [],
+            synth_agent_type=args_dict.get("synth_agent_type", "general-purpose"),
+            tier=args_dict.get("tier"),
+        )
+    )
+
+
+if "args" in globals() and isinstance(globals().get("args"), dict):
+    _workflow_result = _run_from_args(globals()["args"])
+    print(json.dumps(_workflow_result, indent=2))

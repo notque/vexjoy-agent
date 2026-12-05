@@ -86,6 +86,7 @@ jobs:
       - run: python scripts/validate-references.py --report-skill-orphans
       # CLAUDE.md imports AGENTS.md, command frontmatter, plugin manifest parity.
       - run: python scripts/validate-entrypoints.py
+      - run: python scripts/check-agy-skill-budget.py
       - run: python scripts/validate-doc-counts.py
       - run: python scripts/validate-doc-commands.py
       # skills/, agents/ and commands/ script calls vs each script's argparse (static parse, nothing runs).

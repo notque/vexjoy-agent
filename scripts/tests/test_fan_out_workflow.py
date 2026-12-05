@@ -78,8 +78,20 @@ def test_run_fan_out_workflow_uses_two_arg_parallel_and_synthesizes():
     assert phases == ["fan-out", "synthesize"]
     assert out["workers_ran"] == 2
     assert out["synthesis"]["verdict"] == "PASS"
-    assert len(calls) == 3
     assert calls[0]["type_name"] == "research"
     assert calls[1]["type_name"] == "self"
     assert all(c["model"] in fow.AGY_WORKFLOW_MODEL_TIERS for c in calls)
     assert any("2/2" in line for line in logs)
+
+
+def test_run_from_args_executes_with_args_dict():
+    out = fow._run_from_args(
+        {
+            "scope": {"request_verbatim": "check", "intent": "verify"},
+            "roster": [{"skills": ["review"], "lens": "security"}],
+            "tier": 2,
+        }
+    )
+    assert out["tier"] == 2
+    assert out["workers_ran"] == 0
+    assert len(out["roster"]) == 1

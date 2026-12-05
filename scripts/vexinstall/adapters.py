@@ -15,6 +15,7 @@ external.py.
 |          | support copy            |               |              | hooks/lib                |           |          |
 | cline    | skills/<n>, mode;       | -             | -            | -                        | -         | -        |
 |          | no support dirs         |               |              |                          |           |          |
+| antigravity | config/skills/<n>, mode | config/agents/<e>, mode | -    | hooks (whole dir)        | whole dir | external |
 
 "external" settings files (codex hooks.json, factory/reasonix settings.json)
 stay with their existing generator scripts; the engine does not write them.

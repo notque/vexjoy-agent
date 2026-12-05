@@ -43,7 +43,7 @@ mechanics: `skills/meta/do/SKILL.md`.
 - **Dispatch workers when it pays.** Use `general-purpose` on Claude Code (via
   the Agent tool) or `self` / `research` on Antigravity (via `invoke_subagent`;
   register a specialist via `define_subagent` only when a private overlay agent
-  is installed under `~/.gemini/agents/`). Dispatch for:
+  is installed under `~/.gemini/config/agents/`). Dispatch for:
   - Medium or Complex work
   - Parallel fan-out (2+ independent failures or 3+ subtasks)
   - Long lanes (~5+ files or work that bloats main context)
