@@ -27,6 +27,12 @@ BASE="$(dirname "$SDIR")"
 RBASE="$(dirname "$(cd "$(dirname "$0")" && pwd -P)")"
 CACHE="${HOME}/.claude/cache/routing-manifest.txt"
 CHASH="${HOME}/.claude/cache/routing-manifest.hash"
+case "$(basename "$BASE")" in
+  .*)
+    CACHE="$BASE/cache/routing-manifest.txt"
+    CHASH="$BASE/cache/routing-manifest.hash"
+    ;;
+esac
 if [ -n "${VEXJOY_INDEX_DIR:-}" ]; then
   IDX="$VEXJOY_INDEX_DIR"
 else
@@ -37,7 +43,9 @@ else
 fi
 
 PYTHON_BIN="python3"
-if [ -x "${HOME}/.claude/vexjoy/bin/python3" ]; then
+if [ -x "$BASE/vexjoy/bin/python3" ]; then
+  PYTHON_BIN="$BASE/vexjoy/bin/python3"
+elif [ -x "${HOME}/.claude/vexjoy/bin/python3" ]; then
   PYTHON_BIN="${HOME}/.claude/vexjoy/bin/python3"
 fi
 

@@ -119,7 +119,9 @@ def is_non_trivial_task(prompt: str) -> bool:
     if DIRECT_ANSWER_PATTERN.search(prompt):
         return False
     # Explicit routing triggers or multi-word requests are non-trivial
-    if prompt.startswith(("/do", "/d", "/plan", "/goal", "/teamwork")):
+    if prompt.startswith(
+        ("/do", "/d", "/plan", "/goal", "/teamwork", "/swarm", "/boost", "/run-workflow", "/grill-me")
+    ):
         return True
     # If the prompt contains action words, code references, or is >= 4 words
     words = prompt.split()
@@ -134,6 +136,19 @@ _CLAUDE_MODEL_RE = re.compile(
 )
 
 
+def _is_antigravity_env() -> bool:
+    """True when Antigravity harness environment variables are present."""
+    return (
+        os.environ.get("ANTIGRAVITY_AGENT", "") == "1"
+        or os.environ.get("VEXJOY_HOOK_RUNTIME", "").lower() == "antigravity"
+        or bool(os.environ.get("ANTIGRAVITY_APP_DATA_DIR", ""))
+        or bool(os.environ.get("ANTIGRAVITY_CONVERSATION_ID", ""))
+        or os.environ.get("HARNESS", "").lower() == "agy"
+        or os.environ.get("AGY_SESSION", "") == "1"
+        or bool(os.environ.get("ANTIGRAVITY_BRAIN_DIR", ""))
+    )
+
+
 def _is_claude_code_session() -> bool:
     """True inside Claude Code (CLAUDECODE=1) unless an Antigravity signal is set.
 
@@ -142,11 +157,7 @@ def _is_claude_code_session() -> bool:
     Gemini-only mandate reach Claude sessions, which take routing from
     skills/meta/do/SKILL.md instead.
     """
-    if (
-        os.environ.get("HARNESS", "").lower() == "agy"
-        or os.environ.get("AGY_SESSION", "") == "1"
-        or os.environ.get("ANTIGRAVITY_BRAIN_DIR", "")
-    ):
+    if _is_antigravity_env():
         return False
     return os.environ.get("CLAUDECODE", "") == "1"
 
@@ -166,9 +177,10 @@ def main() -> None:
         hook_error(EVENT_NAME, f"invalid input JSON: {exc}")
         return
 
-    # Skip injection for Claude/Anthropic sessions — this hook targets Gemini models only.
+    # Skip injection for genuine Claude Code sessions; Antigravity supports Claude models too.
+    is_agy = _is_antigravity_env()
     model = str(event.get("model") or os.environ.get("ANTHROPIC_MODEL") or os.environ.get("CLAUDE_MODEL") or "")
-    if _CLAUDE_MODEL_RE.search(model) or _is_claude_code_session():
+    if _is_claude_code_session() or (not is_agy and _CLAUDE_MODEL_RE.search(model)):
         empty_output(EVENT_NAME).print_and_exit()
         return
 
@@ -211,9 +223,10 @@ def main() -> None:
         directive = (
             "[VEXJOY ROUTING MANDATE] Non-trivial task. In Turn 1, show the classification and ROUTING banner "
             "before execution tools. Trivial and Simple: load the skill and run in the main thread. "
-            'Medium, or when dispatch pays (fan-out, ~5+ files, read-only gather): invoke_subagent (Workspace="inherit"). '
-            'Complex or worktree isolation: dispatch every planned subagent (Workspace="branch" or "share", '
-            "or run_workflow); never collapse multiple planned subagents into a single monolithic subagent dispatch. "
+            'Medium, or when dispatch pays (fan-out, ~5+ files, read-only gather): invoke_subagent (Model="inherit", '
+            'Workspace="inherit"). Complex or worktree isolation: dispatch every planned subagent '
+            '(invoke_subagent with Model="inherit", Workspace="branch" or "share", or run_workflow); '
+            "never collapse multiple planned subagents into a single monolithic subagent dispatch. "
             "Do not defer routing to post-execution."
         )
         out = context_output(EVENT_NAME, directive)

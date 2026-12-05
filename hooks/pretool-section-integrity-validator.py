@@ -74,7 +74,7 @@ BUILTIN_AGENTS = frozenset(
 )
 
 # Antigravity CLI built-in subagent types (valid only under Antigravity).
-AGY_BUILTIN_AGENTS = frozenset({"self", "research", "image-generator"})
+AGY_BUILTIN_AGENTS = frozenset({"self", "research", "image-generator", "browser"})
 
 
 def _is_antigravity_runtime(event: dict) -> bool:
@@ -208,9 +208,14 @@ def main() -> None:
 
     project_root = _find_project_root(event)
     agent_names = _get_agent_names(project_root)
-    if _is_antigravity_runtime(event):
-        agent_names = agent_names | AGY_BUILTIN_AGENTS
     skill_names = _get_skill_names(project_root)
+    if _is_antigravity_runtime(event):
+        agent_names = (
+            agent_names
+            | AGY_BUILTIN_AGENTS
+            | {"vexjoy-implementer", "vexjoy-reviewer", "vexjoy-scout"}
+            | {f"{s.lower()}-worker" for s in skill_names}
+        )
 
     if debug:
         print(

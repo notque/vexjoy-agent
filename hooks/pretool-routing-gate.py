@@ -67,6 +67,16 @@ _READ_ONLY_BINARIES = frozenset(
         "readlink",
         "basename",
         "dirname",
+        "true",
+    }
+)
+
+_ROUTING_HELPER_SCRIPTS = frozenset(
+    {
+        "get-routing-manifest.sh",
+        "pre-route.py",
+        "detect-workflow-capability.py",
+        "discover-agy-models.py",
     }
 )
 
@@ -255,47 +265,49 @@ def is_read_only_command(cmd_str: str) -> bool:
         if bin_name in _READ_ONLY_BINARIES:
             continue
 
+        if bin_name == "agy" and len(tokens) >= 2 and tokens[1] in ("models", "agents"):
+            continue
+
+        if bin_name in ("bash", "sh", "python3", "python") and len(tokens) >= 2 and not tokens[1].startswith("-"):
+            script_base = tokens[1].replace("\\", "/").rsplit("/", 1)[-1]
+            if script_base in _ROUTING_HELPER_SCRIPTS:
+                continue
+
         # Any non-whitelisted binary is considered modifying/execution
         return False
 
     return True
 
 
-def check_transcript_for_routing(session_id: str) -> bool:
+def check_transcript_for_routing(session_id: str, event: dict | None = None) -> bool:
     """Check Antigravity conversation transcript for turn-1 routing banner."""
-    if not session_id or session_id == "default":
+    event_tp = ""
+    if isinstance(event, dict):
+        event_tp = str(event.get("transcript_path") or event.get("transcriptPath") or "").strip()
+
+    if (not session_id or session_id == "default") and not event_tp:
         return False
 
-    # Check both brain directory and env paths
-    candidate_paths: list[Path] = [
-        Path.home()
-        / ".gemini"
-        / "antigravity"
-        / "brain"
-        / session_id
-        / ".system_generated"
-        / "logs"
-        / "transcript.jsonl",
-        Path.home() / ".gemini" / "antigravity" / "brain" / ".system_generated" / "logs" / "transcript.jsonl",
-        Path.home()
-        / ".gemini"
-        / "antigravity-cli"
-        / "brain"
-        / session_id
-        / ".system_generated"
-        / "logs"
-        / "transcript.jsonl",
-        Path.home() / ".gemini" / "antigravity-cli" / "brain" / ".system_generated" / "logs" / "transcript.jsonl",
-    ]
+    candidate_paths: list[Path] = []
+    if event_tp:
+        candidate_paths.append(Path(event_tp))
+
+    app_data = os.environ.get("ANTIGRAVITY_APP_DATA_DIR", "").strip()
+    if app_data and session_id and session_id != "default":
+        candidate_paths.append(Path(app_data) / "brain" / session_id / ".system_generated" / "logs" / "transcript.jsonl")
+
+    for subdir in ("antigravity-cli", "antigravity", "antigravity-ide"):
+        base = Path.home() / ".gemini" / subdir / "brain"
+        if session_id and session_id != "default":
+            candidate_paths.append(base / session_id / ".system_generated" / "logs" / "transcript.jsonl")
+        candidate_paths.append(base / ".system_generated" / "logs" / "transcript.jsonl")
+
     brain_env = os.environ.get("ANTIGRAVITY_BRAIN_DIR", "").strip()
     if brain_env:
         bp = Path(brain_env)
-        candidate_paths.extend(
-            [
-                bp / session_id / ".system_generated" / "logs" / "transcript.jsonl",
-                bp / ".system_generated" / "logs" / "transcript.jsonl",
-            ]
-        )
+        if session_id and session_id != "default":
+            candidate_paths.append(bp / session_id / ".system_generated" / "logs" / "transcript.jsonl")
+        candidate_paths.append(bp / ".system_generated" / "logs" / "transcript.jsonl")
 
     transcript_file: Path | None = None
     for p in candidate_paths:
@@ -340,11 +352,11 @@ def check_transcript_for_routing(session_id: str) -> bool:
                     or "[do-route]" in content
                 ):
                     return True
-                # If tool calls include invoke_subagent or run_workflow
+                # If tool calls include invoke_subagent, run_workflow, or swarm
                 tool_calls = step.get("tool_calls")
                 if isinstance(tool_calls, list):
                     for tc in tool_calls:
-                        if isinstance(tc, dict) and tc.get("name") in ("invoke_subagent", "run_workflow"):
+                        if isinstance(tc, dict) and tc.get("name") in ("invoke_subagent", "run_workflow", "swarm"):
                             return True
     except OSError:
         pass
@@ -376,7 +388,7 @@ def main() -> None:
     tool_input = event.get("tool_input") or event.get("agy_tool_args") or {}
 
     # Agent dispatches always satisfy routing requirements
-    if tool_name in ("Agent", "invoke_subagent", "Workflow", "run_workflow"):
+    if tool_name in ("Agent", "invoke_subagent", "Workflow", "run_workflow", "swarm", "Swarm"):
         mark_session_routed(session_id)
         empty_output(EVENT_NAME).print_and_exit()
 
@@ -404,7 +416,7 @@ def main() -> None:
         empty_output(EVENT_NAME).print_and_exit()
 
     # Check live transcript for turn-1 banner
-    if check_transcript_for_routing(session_id):
+    if check_transcript_for_routing(session_id, event=event):
         mark_session_routed(session_id)
         empty_output(EVENT_NAME).print_and_exit()
 
@@ -431,15 +443,19 @@ def main() -> None:
 # this hook trusts the execution environment to provide authentic signals.
 def _is_agy_session() -> bool:
     """True when running under Antigravity / Gemini harness env vars."""
+    if (
+        os.environ.get("VEXJOY_HOOK_RUNTIME", "").lower() == "antigravity"
+        or os.environ.get("ANTIGRAVITY_AGENT", "") == "1"
+        or bool(os.environ.get("ANTIGRAVITY_APP_DATA_DIR", ""))
+        or bool(os.environ.get("ANTIGRAVITY_CONVERSATION_ID", ""))
+        or os.environ.get("HARNESS", "").lower() == "agy"
+        or os.environ.get("AGY_SESSION", "") == "1"
+        or bool(os.environ.get("ANTIGRAVITY_BRAIN_DIR", ""))
+    ):
+        return True
     if os.environ.get("CLAUDECODE") == "1":
         return False
-    return (
-        os.environ.get("HARNESS", "").lower() == "agy"
-        or os.environ.get("AGY_SESSION", "") == "1"
-        or os.environ.get("ANTIGRAVITY_AGENT", "") == "1"
-        or os.environ.get("VEXJOY_HOOK_RUNTIME", "").lower() == "antigravity"
-        or bool(os.environ.get("ANTIGRAVITY_BRAIN_DIR", ""))
-    )
+    return False
 
 
 if __name__ == "__main__":

@@ -17,10 +17,10 @@ if pick is not None and reg.get(pick) and cap.workflow_capable and (Workflow too
         # Claude Code NAMED pipeline: env proxy AND LLM tool-list self-check
                                                             -> Workflow.run(reg[pick], {scope, tier: pick_tier})
 elif cap.harness == "antigravity" and (run_workflow tool in MY tool list) and (pick is not None or complex4):
-        # Antigravity CLI Python run_workflow path (skills/process/workflow/references/fan-out-workflow.py)
-                                                            -> run_workflow(fan-out-workflow.py, {scope, tier, roster})
+        # Antigravity CLI Python run_workflow path
+                                                            -> run_workflow(ScriptPath="skills/process/workflow/references/fan-out-workflow.py", Args={"scope": scope, "tier": pick_tier, "roster": roster}, Description="...")
 elif cap.harness == "antigravity" and complex4:
-        # Antigravity CLI /teamwork subagent path (define_subagent + invoke_subagent Workspace="branch"|"share")
+        # Antigravity parallel subagent path (invoke_subagent with Workspace="branch"|"share", or swarm when user invoked /swarm)
                                                             -> dispatch parallel subagents via invoke_subagent (antigravity-execution.md)
 elif pick is not None and reg.get(pick):                    -> run the prose pipeline markdown (unchanged)
 elif pick is None and complex4 and cap.workflow_capable and (Workflow tool in MY tool list):
@@ -33,7 +33,7 @@ else:                                                       -> agent + skill dir
 
 Pass the right-size tier only to review picks, and only when the script returns `tier_signal: true` (a real diff). On an empty diff or a git error the script still prints `tier: 1`: drop it, so `comprehensive-review` runs every wave. `toolkit-improvement` gets a tier only when the caller names one.
 
-Build `roster` from the Phase-3 enhancement signals, sized by the roster rule below. **Each entry is `{agentType, skills: [...], lens}` — `skills` is a LIST carrying the FULL Phase-3 stack a direct dispatch would build.** Per agent, emit `Call the Skill tool with \`skill-name\`.` once per callable `skills` element and the four /do mandatory injections. Native forms: `comprehensive-review-workflow.js` (named pipeline), `fan-out-workflow.js` (generic Complex/tier-4). Both pseudocode gates (env proxy AND the orchestrator's own tool-list self-check) must hold; a `pick` with no registry entry is prose-only.
+Build `roster` from the Phase-3 enhancement signals, sized by the roster rule below. **Each entry is `{agentType, skills: [...], lens}` — `skills` is a LIST carrying the FULL Phase-3 stack a direct dispatch would build.** On Claude Code, emit `Call the Skill tool with \`skill-name\`.` once per callable `skills` element; on Antigravity (which has no `Skill` tool), emit `Read and follow ~/.gemini/config/skills/<skill-name>/SKILL.md` (or `.agents/skills/<skill-name>/SKILL.md`) plus the four `/do` mandatory injections. Native forms: `comprehensive-review-workflow.js` (named pipeline), `fan-out-workflow.js` (generic Complex/tier-4). Both pseudocode gates (env proxy AND the orchestrator's own tool-list self-check) must hold; a `pick` with no registry entry is prose-only.
 
 **File ownership batching:** batch fan-out items by file ownership before opening PRs — branches touching the same file merge serially and each later one goes CONFLICTING (evidence: PRs #789/#791/#793 each added rows to pr-workflow SKILL.md, costing a remediation wave). Put shared-file items on one branch or declare a merge order.
 

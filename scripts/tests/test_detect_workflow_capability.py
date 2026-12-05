@@ -38,7 +38,9 @@ _spec.loader.exec_module(dwc)
         ({"ANTIGRAVITY_AGENT": "1"}, "antigravity"),
         ({"ANTIGRAVITY_CLI": "1"}, "antigravity"),
         ({"ANTIGRAVITY_SESSION_ID": "s-1"}, "antigravity"),
+        ({"ANTIGRAVITY_CONVERSATION_ID": "c-1"}, "antigravity"),
         ({"ANTIGRAVITY_APP_DATA_DIR": "/Users/u/.gemini/antigravity-cli"}, "antigravity"),
+        ({"ANTIGRAVITY_AGENT": "1", "CLAUDECODE": "1"}, "antigravity"),
         ({"_": "/usr/local/bin/agy"}, "antigravity"),
         ({"_": "/opt/bin/antigravity"}, "antigravity"),
         # codex: home / hooks dir markers

@@ -314,16 +314,16 @@ def test_skill_calls_for_google_antigravity_emit_read_skill_directive(provider):
         provider=provider,
     )
     rendered = bd.render_skill_calls(decision)
-    assert "Read and follow ~/.gemini/skills/review/SKILL.md before starting work." in rendered
+    assert "Read and follow ~/.gemini/config/skills/review/SKILL.md before starting work." in rendered
     assert "Operational Summary (review):" in rendered
-    assert "Read and follow ~/.gemini/skills/quick/SKILL.md before starting work." in rendered
+    assert "Read and follow ~/.gemini/config/skills/quick/SKILL.md before starting work." in rendered
 
 
 def test_render_skill_calls_without_summary_falls_back_to_reference(monkeypatch):
     monkeypatch.setattr(bd, "get_skill_operational_summary", lambda _name: "")
     decision = _decision(skill="pr-workflow", stack=[], provider="google")
     calls = bd.render_skill_calls(decision)
-    assert calls == "Read and follow ~/.gemini/skills/pr-workflow/SKILL.md before starting work."
+    assert calls == "Read and follow ~/.gemini/config/skills/pr-workflow/SKILL.md before starting work."
 
 
 def _review_only_alias() -> str:
@@ -438,7 +438,7 @@ def test_shared_pattern_stack_entry_is_not_a_skill_call():
 def test_render_skill_calls_renders_antigravity_instruction_for_google_provider():
     decision = _decision(skill="pr-workflow", stack=[], provider="google")
     calls = bd.render_skill_calls(decision)
-    assert "Read and follow ~/.gemini/skills/pr-workflow/SKILL.md before starting work." in calls
+    assert "Read and follow ~/.gemini/config/skills/pr-workflow/SKILL.md before starting work." in calls
     assert "Operational Summary (pr-workflow):" in calls
 
 
@@ -1267,6 +1267,10 @@ def test_neon_xhigh_explicit_pick_requires_manual_override():
         "gemini-4-neon-medium",
         "gemini-4-neon-high",
         "neon",
+        "gemini-4-carbon-medium",
+        "gemini-4-hydrogen-medium",
+        "gemini-pro-orchestrator-neon",
+        "claude-opus-5-5-medium",
         "gemini-4-argon",
         "gemini-4-argon-low",
         "gemini-4-argon-medium",
@@ -1747,7 +1751,23 @@ def test_subagent_dispatch_resolves_model_from_policy():
         agent="general-purpose", skill="testing", provider="google", model_policy="low-risk", model=None
     )
     payload = bd.build_subagent_dispatch(decision, gather=False, repo_root=REPO_ROOT)
-    assert payload["invoke_subagent"]["Model"] == "gemini-4-neon-low"
+    assert payload["resolved_model"] == "gemini-4-neon-low"
+    assert payload["invoke_subagent"]["Model"] == "inherit"
+    assert payload["invoke_subagent"]["Role"] == "Testing Implementer"
+
+
+def test_subagent_dispatch_maps_hydrogen_to_flash_tier():
+    decision = _decision(
+        agent="research",
+        skill="research",
+        provider="google",
+        model="gemini-4-hydrogen-medium",
+        model_effort="medium",
+    )
+    payload = bd.build_subagent_dispatch(decision, gather=False, repo_root=REPO_ROOT)
+    assert payload["resolved_model"] == "gemini-4-hydrogen-medium"
+    assert payload["invoke_subagent"]["Model"] == "flash"
+    assert "fallback=" not in payload["preamble"].splitlines()[0]
 
 
 def test_main_rejects_non_dict_json_cleanly(capsys):

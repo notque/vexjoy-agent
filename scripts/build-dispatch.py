@@ -204,6 +204,24 @@ GOOGLE_MODELS = (
     "gemini-4-neon-high",
     "gemini-4-neon-xhigh",
     "neon",
+    "gemini-4-carbon",
+    "gemini-4-carbon-low",
+    "gemini-4-carbon-medium",
+    "gemini-4-carbon-high",
+    "gemini-4-hydrogen",
+    "gemini-4-hydrogen-low",
+    "gemini-4-hydrogen-medium",
+    "gemini-4-hydrogen-high",
+    "gemini-4-hydrogen-xhigh",
+    "gemini-pro-orchestrator-neon",
+    "gemini-pro-orchestrator",
+    "gemini-pro-orchestrator-argon",
+    "claude-opus-5-5-low",
+    "claude-opus-5-5-medium",
+    "claude-opus-5-5-high",
+    "claude-sonnet-5-5-low",
+    "claude-sonnet-5-5-medium",
+    "claude-sonnet-5-5-high",
     # Older ids, kept so past route records and explicit picks still validate.
     "gemini-4-argon",
     "gemini-4-argon-low",
@@ -218,6 +236,7 @@ GOOGLE_MODELS = (
     "flash_lite",
     "pro",
 )
+AGY_SUBAGENT_MODEL_TIERS = ("inherit", "flash_lite", "flash", "pro")
 VALID_MODELS = ("inherit", "haiku", "sonnet", "opus", "fable", "codex", LEGACY_GPT_55, *GPT_56_MODELS, *GOOGLE_MODELS)
 VALID_PROVIDERS = ("anthropic", "openai", "google", "antigravity", "other")
 ANTHROPIC_MODELS = ("fable", "opus", "sonnet", "haiku")
@@ -365,7 +384,19 @@ def _resolved_source(kind: str, tracked: Path, local_name: str | None) -> tuple[
 # validate-do-references.py's set: the Agent tool accepts these names, so
 # coercing them would MANUFACTURE fallbacks instead of catching them. They are
 # always known, so a missing or empty agents index still validates a pick.
-BUILTIN_AGENTS = frozenset({"general-purpose", "claude", "explore", "plan", "statusline-setup"})
+BUILTIN_AGENTS = frozenset(
+    {
+        "general-purpose",
+        "claude",
+        "explore",
+        "plan",
+        "statusline-setup",
+        "self",
+        "research",
+        "browser",
+        "image-generator",
+    }
+)
 # Router entry points: indexed skills whose job is to route a request
 # (scripts/jev-route.py ROUTER_ENTRY_POINT_SKILLS). Never a Skill-tool call.
 ROUTER_ENTRY_POINT_SKILLS = frozenset({"d", "do"})
@@ -401,6 +432,36 @@ _TASK_SPEC_FIELDS = (
 
 class InputError(ValueError):
     """Invalid routing decision — message tells the caller what to fix."""
+
+
+def _discovered_agy_models() -> frozenset[str]:
+    """Return live Antigravity model IDs from discover-agy-models.py when available."""
+    try:
+        from scripts.lib.script_loader import load_script_module
+    except ImportError:
+        from lib.script_loader import load_script_module
+    path = Path(__file__).resolve().parent / "discover-agy-models.py"
+    if not path.is_file():
+        return frozenset()
+    try:
+        mod = load_script_module(path, "discover_agy_models")
+        fn = getattr(mod, "known_agy_model_ids", None)
+        return frozenset(fn(use_cache=True)) if callable(fn) else frozenset()
+    except Exception:
+        return frozenset()
+
+
+def map_model_to_agy_subagent_tier(model: str | None, *, policy: str | None = None) -> str:
+    """Map a resolved session/policy model ID to Antigravity `invoke_subagent.Model` tier enum."""
+    del policy
+    if not model:
+        return "inherit"
+    m = model.strip().lower()
+    if m in AGY_SUBAGENT_MODEL_TIERS:
+        return m
+    if m.startswith(("gemini-4-hydrogen", "gemini-3.8-flash")) or m == "haiku":
+        return "flash"
+    return "inherit"
 
 
 def _optional_model(value: object) -> str | None:
@@ -508,7 +569,9 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
                 raise InputError("OpenAI model_policy overrides must use a GPT-5.6 model")
             if provider == "anthropic" and override_model not in ANTHROPIC_MODELS:
                 raise InputError("Anthropic model_policy overrides must use a Claude model")
-            if provider in ("google", "antigravity") and override_model not in GOOGLE_MODELS:
+            if provider in ("google", "antigravity") and (
+                override_model not in GOOGLE_MODELS and override_model not in _discovered_agy_models()
+            ):
                 raise InputError("Google/Antigravity model_policy overrides must use a Google/Gemini model")
             if model is not None and model != expected_model and effort is None:
                 raise InputError("manual model overrides require 'model_effort'")
@@ -519,7 +582,9 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
         if effort is not None:
             raise InputError("'model_effort' requires an explicit model")
         return None, None
-    if model not in VALID_MODELS:
+    if model not in VALID_MODELS and not (
+        provider in ("google", "antigravity") and model in _discovered_agy_models()
+    ):
         raise InputError(f"'model' {model!r} — must be one of {'/'.join(VALID_MODELS)}")
 
     if model in GPT_56_MODELS:
@@ -656,6 +721,7 @@ def get_skill_operational_summary(skill_name: str) -> str:
             return " ".join(desc.strip().split())
     # Fallback to checking deployed skill or repo file
     candidates = [
+        Path.home() / ".gemini" / "config" / "skills" / clean_name / "SKILL.md",
         Path.home() / ".gemini" / "skills" / clean_name / "SKILL.md",
         INSTALL_ROOT / "skills" / clean_name / "SKILL.md",
     ]
@@ -806,7 +872,13 @@ def render_skill_calls(decision: dict) -> str:
     if provider in ("google", "antigravity"):
         directives = []
         for i, name in enumerate(calls):
-            line = f"Read and follow ~/.gemini/skills/{name}/SKILL.md before starting work."
+            cfg_path = Path.home() / ".gemini" / "config" / "skills" / name / "SKILL.md"
+            legacy_path = Path.home() / ".gemini" / "skills" / name / "SKILL.md"
+            if legacy_path.is_file() and not cfg_path.is_file():
+                skill_ref = f"~/.gemini/skills/{name}/SKILL.md"
+            else:
+                skill_ref = f"~/.gemini/config/skills/{name}/SKILL.md"
+            line = f"Read and follow {skill_ref} before starting work."
             if i == 0:
                 summary = get_skill_operational_summary(name)
                 if summary:
@@ -895,7 +967,7 @@ def check_d_route(decision: dict, repo_root: Path | None = None) -> list[str]:
         decision.get("references"),
         load_skill_index_entries(),
         # The resolved index may be the installed one (flat skills/<name>), also from a checkout.
-        [INSTALL_ROOT, REPO_ROOT, Path.home() / ".claude"],
+        [INSTALL_ROOT, REPO_ROOT, Path.home() / ".claude", Path.home() / ".gemini" / "config", Path.home() / ".gemini"],
     )
     if problem:
         raise InputError(problem)
@@ -1569,21 +1641,25 @@ def build_subagent_dispatch(
             subagent_spec = {}
 
     preamble = build_preamble(decision, gather=gather, repo_root=repo_root)
-    resolved_model, _resolved_effort = resolve_model_selection(decision, _resolve_provider(decision))
+    resolved_model, resolved_effort = resolve_model_selection(decision, _resolve_provider(decision))
 
     category = subagent_spec.get("category", "implementer")
     default_workspace = "inherit" if category in ("reviewer", "scout") else "branch"
+    role_base = (skill_name if skill_name and skill_name != "-" else agent_name).replace("-", " ").title()
+    short_role = f"{role_base} {category.title()}" if skill_name and skill_name != "-" else f"{role_base} Worker"
 
     return {
         "subagent_spec": subagent_spec,
         "preamble": preamble,
+        "resolved_model": resolved_model,
+        "resolved_effort": resolved_effort,
         "define_subagent": subagent_spec.get("define_subagent", {}),
         "invoke_subagent": {
             "TypeName": subagent_spec.get("Name", agent_name),
-            "Role": subagent_spec.get("Description", agent_name),
+            "Role": short_role,
             "Prompt": preamble,
             "Workspace": default_workspace,
-            "Model": resolved_model or "gemini-4-neon-medium",
+            "Model": map_model_to_agy_subagent_tier(resolved_model, policy=decision.get("model_policy")),
         },
     }
 
@@ -1613,6 +1689,8 @@ def record_main_thread_route(marker: str, decision: dict) -> bool:
         "session_id": (
             os.environ.get("CLAUDE_CODE_SESSION_ID")
             or os.environ.get("CLAUDE_SESSION_ID")
+            or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+            or os.environ.get("ANTIGRAVITY_SESSION_ID")
             or os.environ.get("JEV_SESSION_ID")
             or ""
         ),
