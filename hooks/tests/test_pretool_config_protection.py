@@ -147,3 +147,20 @@ def test_hook_is_registered_for_every_tool_it_checks() -> None:
 
     allowlist = (repo / "scripts" / "hook-health-allowlist.txt").read_text(encoding="utf-8")
     assert not any(line.startswith("pretool-config-protection.py") for line in allowlist.splitlines())
+
+
+def test_is_copy_mode_runtime_skill_matches_gemini_config_skills(tmp_path, monkeypatch):
+    import importlib.util
+
+    hook_path = Path(__file__).resolve().parents[1] / "pretool-config-protection.py"
+    spec = importlib.util.spec_from_file_location("pretool_config_protection", hook_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    vexjoy_dir = tmp_path / ".gemini" / "vexjoy"
+    vexjoy_dir.mkdir(parents=True)
+    (vexjoy_dir / "ledger.json").write_text('{"mode": "copy"}\n', encoding="utf-8")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+
+    assert mod._is_copy_mode_runtime_skill(str(tmp_path / ".gemini" / "config" / "skills" / "do" / "SKILL.md")) is True
+    assert mod._is_copy_mode_runtime_skill(str(tmp_path / "repo" / "skills" / "do" / "SKILL.md")) is False

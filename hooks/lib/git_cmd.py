@@ -69,7 +69,16 @@ def is_private_or_runtime_skill_path(file_path: str) -> bool:
         return False
     norm = normalize_bash_path(file_path).replace("\\", "/")
     lower = norm.lower()
-    if any(seg in lower for seg in ("/.claude/skills/", "/.codex/skills/", "/.gemini/skills/", "/private-skills/")):
+    if any(
+        seg in lower
+        for seg in (
+            "/.claude/skills/",
+            "/.codex/skills/",
+            "/.gemini/skills/",
+            "/.gemini/config/skills/",
+            "/private-skills/",
+        )
+    ):
         return True
     try:
         resolved = Path(os.path.expanduser(norm)).resolve()

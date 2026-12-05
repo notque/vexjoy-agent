@@ -44,26 +44,27 @@ PreToolUse:pretool-unified-gate.py matcher=run_command failure=closed
 # PreToolUse edit_file|write_file -> Edit|Write enforcement (11)
 PreToolUse:pretool-routing-gate.py matcher=edit_file|write_file failure=closed
 PreToolUse:suggest-compact.py matcher=edit_file|write_file failure=open
-PreToolUse:pretool-unified-gate.py matcher=edit_file|write_file failure=closed
+PreToolUse:pretool-unified-gate.py matcher=edit_file|write_file|read_file failure=closed
 PreToolUse:pretool-worktree-edit-guard.py matcher=edit_file|write_file failure=closed
 PreToolUse:pretool-config-protection.py matcher=edit_file|write_file failure=closed
 PreToolUse:pretool-synthesis-gate.py matcher=edit_file|write_file failure=closed
 PreToolUse:pretool-plan-gate.py matcher=edit_file|write_file failure=closed
 PreToolUse:pretool-prompt-injection-scanner.py matcher=edit_file|write_file failure=open
 PreToolUse:pipeline-phase-gate.py matcher=edit_file|write_file failure=closed
-PreToolUse:pretool-adr-creation-gate.py matcher=edit_file|write_file failure=closed
-PreToolUse:pretool-file-backup.py matcher=edit_file|write_file failure=open
+PreToolUse:pretool-commit-verification-gate.py matcher=run_command failure=closed
+PreToolUse:pretool-adr-creation-gate.py matcher=write_file failure=closed
+PreToolUse:pretool-file-backup.py matcher=edit_file failure=open
 
 # PreToolUse invoke_subagent|run_workflow|swarm -> Agent|Workflow|Swarm dispatch gates (3)
 PreToolUse:pretool-routing-gate.py matcher=invoke_subagent|run_workflow|swarm failure=open
 PreToolUse:pretool-section-integrity-validator.py matcher=invoke_subagent failure=open
-PreToolUse:pretool-dispatch-spec-gate.py matcher=invoke_subagent failure=open
+PreToolUse:pretool-dispatch-spec-gate.py matcher=invoke_subagent|run_workflow|swarm failure=closed
 
 # PostToolUse run_command -> Bash observers (4)
 PostToolUse:adr-lifecycle-on-merge.py matcher=run_command failure=open
 PostToolUse:posttool-bash-injection-scan.py matcher=run_command failure=open
 PostToolUse:posttool-rename-sweep.py matcher=run_command failure=open
-PostToolUse:posttool-session-reads.py matcher=run_command failure=open
+PostToolUse:posttool-session-reads.py matcher=run_command|read_file failure=open
 
 # PostToolUse edit_file|write_file -> Edit|Write observers (4)
 PostToolUse:posttool-skill-frontmatter-check.py matcher=edit_file|write_file failure=open

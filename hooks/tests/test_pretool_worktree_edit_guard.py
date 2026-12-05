@@ -383,6 +383,18 @@ def test_nested_worktree_id_in_worktree_edit_ALLOWS():
         shutil.rmtree(base, ignore_errors=True)
 
 
+def test_agents_worktree_allows_in_worktree():
+    cwd = "/repo/.agents/worktrees/agy-task/sub"
+    code, denied = _run(_event("Edit", file_path="/repo/.agents/worktrees/agy-task/src/app.py", cwd=cwd))
+    assert code == 0 and not denied
+
+
+def test_agents_worktree_blocks_main_repo_escape():
+    cwd = "/repo/.agents/worktrees/agy-task/sub"
+    code, denied = _run(_event("Edit", file_path="/repo/src/app.py", cwd=cwd))
+    assert code == 0 and denied
+
+
 # ---------------------------------------------------------------------------
 # Standalone runner (no pytest required)
 # ---------------------------------------------------------------------------

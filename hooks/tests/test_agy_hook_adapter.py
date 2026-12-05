@@ -638,8 +638,9 @@ def test_preinvocation_exit2_and_block_decision_inject_reason(adapter):
         "Must confirm destructive plan first.",
         normalized_event={"session_id": "conv-pre-block"},
     )
-    msg_exit2 = out_exit2["injectSteps"][0]["systemMessage"]["systemMessage"]
+    msg_exit2 = out_exit2["injectSteps"][0]["errorMessage"]["userMessage"]
     assert "Must confirm destructive plan first." in msg_exit2
+    assert out_exit2["terminationBehavior"] == "terminate"
 
     block_stdout = json.dumps({"decision": "block", "reason": "Gate rejected prompt."})
     out_block = adapter.translate_child_result(
@@ -649,8 +650,9 @@ def test_preinvocation_exit2_and_block_decision_inject_reason(adapter):
         "",
         normalized_event={"session_id": "conv-pre-block"},
     )
-    msg_block = out_block["injectSteps"][0]["systemMessage"]["systemMessage"]
+    msg_block = out_block["injectSteps"][0]["errorMessage"]["userMessage"]
     assert "Gate rejected prompt." in msg_block
+    assert out_block["terminationBehavior"] == "terminate"
 
 
 def test_agy_adapter_decodes_utf8_child_output_cleanly(tmp_path: Path):
@@ -739,3 +741,74 @@ def test_routing_decision_recorder_accepts_swarm_brief(tmp_path, monkeypatch):
     assert exc_info.value.code == 0
     assert len(recorded) == 1
     assert recorded[0]["key"] == "self:testing"
+
+
+def test_bypass_env_emits_valid_agy_json(adapter, monkeypatch, capsys):
+    for event, expected in (
+        ("PreToolUse", {"decision": "allow"}),
+        ("Stop", {"decision": "allow"}),
+        ("PostToolUse", {}),
+    ):
+        monkeypatch.setenv("AGY_HOOK_ADAPTER_BYPASS", "1")
+        monkeypatch.setattr(sys, "argv", ["agy-hook-adapter.py", "--hook", "dummy.py", "--event", event])
+        assert adapter.main() == 0
+        out = json.loads(capsys.readouterr().out.strip())
+        assert out == expected
+
+
+def test_preinvocation_block_emits_error_step_and_terminates(adapter):
+    for rc, stdout in (
+        (2, json.dumps({"reason": "blocked by policy"})),
+        (0, json.dumps({"decision": "block", "reason": "denied"})),
+        (0, json.dumps({"continue": False, "reason": "stopped"})),
+    ):
+        out = adapter.translate_child_result(
+            "PreInvocation",
+            rc,
+            stdout,
+            "",
+            normalized_event={"agy_tool_name": "", "session_id": "conv-pre-1"},
+            drain_deferred=False,
+        )
+        assert out["terminationBehavior"] == "terminate"
+        assert out["injectSteps"][0]["errorMessage"]["userMessage"] in ("blocked by policy", "denied", "stopped")
+
+
+def test_stop_forwards_continuation_active(adapter):
+    normalized = adapter.normalize_agy_payload({"conversationId": "c1", "continuationActive": True}, agy_event="Stop")
+    assert normalized["stop_hook_active"] is True
+
+
+def test_map_claude_updated_input_read_file(adapter):
+    mapped = adapter.map_claude_updated_input_to_agy("read_file", {"Path": "/old"}, {"file_path": "/new"})
+    assert mapped == {"Path": "/new"}
+
+
+def test_exit2_extracts_structured_stdout_reason(adapter):
+    out = adapter.translate_child_result(
+        "PreToolUse",
+        2,
+        json.dumps({"hookSpecificOutput": {"permissionDecisionReason": "structured reason"}}),
+        "",
+        normalized_event={"agy_tool_name": "run_command", "session_id": "conv-exit2"},
+        drain_deferred=False,
+    )
+    assert out == {"decision": "deny", "reason": "structured reason"}
+
+
+def test_detect_tool_failure_ignores_error_substring_in_read_file(adapter):
+    has_err, _ = adapter.detect_tool_failure(
+        {
+            "agy_tool_name": "read_file",
+            "tool_result": {"is_error": False, "error": None, "output": "1: error: not a failure"},
+        }
+    )
+    assert has_err is False
+
+
+def test_queue_deferred_context_dedups_diagnostic_lines(adapter, tmp_path, monkeypatch):
+    monkeypatch.setenv("AGY_DEFERRED_CONTEXT_DIR", str(tmp_path))
+    adapter.queue_deferred_context("conv-dedup", "[diagnostic] Tool 'run_command' failed")
+    adapter.queue_deferred_context("conv-dedup", "advisory note\n[diagnostic] Tool 'run_command' failed")
+    drained = adapter.drain_deferred_context("conv-dedup")
+    assert drained == ["[diagnostic] Tool 'run_command' failed", "advisory note"]
