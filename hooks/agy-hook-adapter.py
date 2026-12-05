@@ -287,6 +287,14 @@ def map_agy_tool_to_claude(tool_name: str, args: dict[str, Any]) -> tuple[str, d
             "script_path": str(args.get("ScriptPath") or ""),
             "description": str(args.get("Description") or ""),
         }
+    if tool_name == "swarm":
+        return "Swarm", {
+            "action": str(args.get("action") or ""),
+            "name": str(args.get("name") or ""),
+            "brief": str(args.get("brief") or ""),
+            "model": str(args.get("model") or ""),
+            "workspace": str(args.get("workspace") or ""),
+        }
     return tool_name, copy.deepcopy(args)
 
 
@@ -322,6 +330,16 @@ def map_claude_updated_input_to_agy(
             "description": "Role",
             "model": "Model",
             "workspace": "Workspace",
+        }
+        for src_k, dst_k in field_map.items():
+            if src_k in updated_input:
+                merged[dst_k] = updated_input[src_k]
+        return merged
+    if agy_tool_name == "run_workflow":
+        field_map = {
+            "script": "Script",
+            "script_path": "ScriptPath",
+            "description": "Description",
         }
         for src_k, dst_k in field_map.items():
             if src_k in updated_input:
@@ -450,6 +468,7 @@ def compatibility_environment(event: dict[str, Any]) -> dict[str, str]:
     if isinstance(session_id, str) and session_id:
         env["CLAUDE_SESSION_ID"] = session_id
         env["ANTIGRAVITY_SESSION_ID"] = session_id
+        env["ANTIGRAVITY_CONVERSATION_ID"] = session_id
     env["ANTIGRAVITY_AGENT"] = "1"
     env["VEXJOY_HOOK_RUNTIME"] = "antigravity"
     return env
@@ -493,6 +512,26 @@ def _extract_claude_fields(stdout: str) -> dict[str, Any]:
     }
 
 
+_EXIT1_OK_BINARIES = frozenset({"rg", "grep", "egrep", "fgrep", "diff", "cmp", "test", "["})
+
+
+def _is_exit1_search_command(command: str) -> bool:
+    """Return True when *command* is a search/diff/test command where exit 1 is normal."""
+    if not command or not command.strip():
+        return False
+    sub_cmds = [part.strip() for part in re.split(r"(?:&&|\|\||[;|])", command) if part.strip()]
+    if not sub_cmds:
+        return False
+    last = sub_cmds[-1]
+    tokens = last.split()
+    while tokens and "=" in tokens[0] and not tokens[0].startswith(("=", "-")):
+        tokens.pop(0)
+    if not tokens:
+        return False
+    binary = tokens[0].replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
+    return binary in _EXIT1_OK_BINARIES
+
+
 def detect_tool_failure(normalized_event: dict[str, Any]) -> tuple[bool, str]:
     """Detect tool execution failure (non-zero exit code / file error) for on_tool_error parity."""
     tool_name = str(normalized_event.get("agy_tool_name") or normalized_event.get("tool_name") or "")
@@ -519,6 +558,15 @@ def detect_tool_failure(normalized_event: dict[str, Any]) -> tuple[bool, str]:
             is_error = True
             if exit_code is None:
                 exit_code = int(m.group(1))
+
+    if tool_name in ("run_command", "Bash") and not err_field and exit_code is not None:
+        try:
+            if int(exit_code) == 1:
+                cmd = str((normalized_event.get("tool_input") or {}).get("command") or "")
+                if _is_exit1_search_command(cmd):
+                    return False, ""
+        except ValueError:
+            pass
 
     # Check file operation errors (edit_file, write_file, read_file, view_file)
     if tool_name in ("edit_file", "write_file", "read_file", "view_file", "Edit", "Write", "Read"):

@@ -54,7 +54,8 @@ PreToolUse:pipeline-phase-gate.py matcher=edit_file|write_file failure=closed
 PreToolUse:pretool-adr-creation-gate.py matcher=edit_file|write_file failure=closed
 PreToolUse:pretool-file-backup.py matcher=edit_file|write_file failure=open
 
-# PreToolUse invoke_subagent -> Agent dispatch gates (2)
+# PreToolUse invoke_subagent|run_workflow|swarm -> Agent|Workflow|Swarm dispatch gates (3)
+PreToolUse:pretool-routing-gate.py matcher=invoke_subagent|run_workflow|swarm failure=open
 PreToolUse:pretool-section-integrity-validator.py matcher=invoke_subagent failure=open
 PreToolUse:pretool-dispatch-spec-gate.py matcher=invoke_subagent failure=open
 
@@ -70,9 +71,9 @@ PostToolUse:posttooluse-joy-check-warn.py matcher=edit_file|write_file failure=o
 PostToolUse:posttooluse-sync-skill-index.py matcher=edit_file|write_file failure=open
 PostToolUse:security-review-hook.py matcher=edit_file|write_file failure=open
 
-# PostToolUse invoke_subagent|run_workflow -> Agent|Workflow [do-route] telemetry (2)
-PostToolUse:routing-decision-recorder.py matcher=invoke_subagent|run_workflow failure=open
-PostToolUse:session-task-registry.py matcher=invoke_subagent force_unique=true failure=open
+# PostToolUse invoke_subagent|run_workflow|swarm -> Agent|Workflow|Swarm [do-route] telemetry (2)
+PostToolUse:routing-decision-recorder.py matcher=invoke_subagent|run_workflow|swarm failure=open
+PostToolUse:session-task-registry.py matcher=invoke_subagent failure=open
 
 # Stop (2) — flat handler list
 Stop:stop-drift-guard.py failure=open

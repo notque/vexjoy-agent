@@ -43,7 +43,7 @@ Four surfaces compose and fill every slot the request earns:
 | Stack | Which extra rigor rides along | Phase 3 `stack` |
 
 Combine upward from the floor (one surface filled; a fallback skill counts as unfilled):
-- **Simple**: `skill` (main thread on Anthropic lane unless dispatch pays).
+- **Simple**: `skill` (main thread on Claude Code and Antigravity unless dispatch pays).
 - **Medium**: `skill` + `stack` (domain skill plus methodology, e.g. `"Go tests"` → `testing` + stack `programming`).
 - **Complex**: 2+ workers (primary plus `workers`), 2+ skills (`skill` plus Phase 3 `stack`), and a `pipeline` when multiple phases apply.
 
@@ -70,7 +70,7 @@ Combine upward from the floor (one surface filled; a fallback skill counts as un
 | `stack` | Phase 3 enhancement skills and shared patterns. Callable skills emit `Call the Skill tool with \`<skill>\`.` once per skill (primary first, de-duplicated); shared-pattern entries inject inline. |
 | `task_spec` | Mandatory Simple+; rejected if empty at Medium+. Creation routes add `"match ADR"`. |
 | `flags.thinking_override` | `"slow"` for security/arch/5+ files; `"fast"` for lookups; `null` otherwise. |
-| `execution` | `"main"` for Anthropic-lane Trivial/Simple main-thread runs (emits `agent=main exec=main` for telemetry; `--no-record` skips recording). |
+| `execution` | `"main"` for Claude Code and Antigravity Trivial/Simple main-thread runs (emits `agent=main exec=main` for telemetry; `--no-record` skips recording). |
 
 ## Complex (3+ Sources) Dispatch Matrix
 

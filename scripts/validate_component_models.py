@@ -50,10 +50,16 @@ EXEMPT_COMPONENTS: set[tuple[str, str]] = {
 # DISPATCH_SCRIPT_ROOTS that calls agent(...).
 WORKFLOW_SCRIPT_DIR = "skills/process/workflow/references"
 DISPATCH_SCRIPT_ROOTS = ("skills", "agents")
-DISPATCH_SCRIPT_SUFFIXES = {".js", ".mjs"}
+DISPATCH_SCRIPT_SUFFIXES = {".js", ".mjs", ".py"}
 AGENT_CALL_RE = re.compile(r"\bagent\s*\(")
 # The one place a dispatch script may name a model: the modelFor() role table.
 MODEL_TABLE_FILES = {f"{WORKFLOW_SCRIPT_DIR}/workflow-helpers.js"}
+# Allowed tier enums for Python run_workflow `agent(..., model=...)` calls.
+PY_WORKFLOW_ALLOWED_TIERS = frozenset({"inherit", "flash_lite", "flash", "pro"})
+PY_AGENT_MODEL_RE = re.compile(
+    r"\bagent\s*\([^)]*?\bmodel\s*=\s*(?P<quote>[\"'])(?P<value>[^\"'\n]*)(?P=quote)",
+    re.DOTALL,
+)
 # `model: "x"`, `model = 'x'`, or a template literal: any string bound to `model`.
 JS_MODEL_BINDING_RE = re.compile(r"\bmodel\s*[:=]\s*(?P<quote>[\"'`])(?P<value>[^\"'`\n]*)(?P=quote)")
 # A whole string literal that is a Claude model name, wherever it sits (a
@@ -143,6 +149,16 @@ def strip_js_comments(text: str) -> str:
     return "".join(out)
 
 
+def py_model_literals(text: str) -> list[tuple[int, str]]:
+    """Return (line, model string) for invalid literal model strings in Python workflow `agent(...)` calls."""
+    hits: set[tuple[int, str]] = set()
+    for match in PY_AGENT_MODEL_RE.finditer(text):
+        val = match.group("value").strip()
+        if val and val not in PY_WORKFLOW_ALLOWED_TIERS:
+            hits.add((text.count("\n", 0, match.start()) + 1, val))
+    return sorted(hits)
+
+
 def js_model_literals(text: str) -> list[tuple[int, str]]:
     """Return (line, model string) for each literal model string in a script."""
     hits: set[tuple[int, str]] = set()
@@ -199,6 +215,21 @@ def validate_models() -> list[Violation]:
         text = path.read_text(encoding="utf-8", errors="ignore")
         relative = str(path.relative_to(REPO_ROOT))
         if component_type == "dispatch_script":
+            if path.suffix == ".py":
+                for line, value in py_model_literals(text):
+                    violations.append(
+                        Violation(
+                            component_type=component_type,
+                            component=component,
+                            file=relative,
+                            issue=(
+                                f"invalid run_workflow model literal '{value}'; "
+                                "use one of inherit, flash_lite, flash, pro"
+                            ),
+                            line=line,
+                        )
+                    )
+                continue
             for line, value in js_model_literals(text):
                 violations.append(
                     Violation(

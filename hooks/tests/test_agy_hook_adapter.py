@@ -676,3 +676,66 @@ def test_agy_adapter_decodes_utf8_child_output_cleanly(tmp_path: Path):
     assert result.returncode == 0, result.stderr
     msg = json.loads(result.stdout)["injectSteps"][0]["systemMessage"]["systemMessage"]
     assert "café" in msg and "🚀" in msg
+
+
+def test_agy_adapter_maps_swarm_and_ignores_exit1_search_commands(adapter):
+    claude_tool, claude_input = adapter.map_agy_tool_to_claude(
+        "swarm",
+        {
+            "action": "add",
+            "name": "worker-1",
+            "brief": "do work",
+            "model": "gemini-4-neon-medium",
+            "workspace": "share",
+        },
+    )
+    assert claude_tool == "Swarm"
+    assert claude_input["action"] == "add"
+    assert claude_input["name"] == "worker-1"
+
+    failed, diag = adapter.detect_tool_failure(
+        {
+            "agy_tool_name": "run_command",
+            "tool_input": {"command": "rg -n needle src/"},
+            "tool_result": {"is_error": True, "exit_code": 1, "output": ""},
+        }
+    )
+    assert failed is False
+    assert diag == ""
+
+
+def test_routing_decision_recorder_accepts_swarm_brief(tmp_path, monkeypatch):
+    import importlib.util
+    import io
+    import json as _json
+
+    recorder_path = Path(__file__).resolve().parents[1] / "routing-decision-recorder.py"
+    spec = importlib.util.spec_from_file_location("routing_decision_recorder", recorder_path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    recorded = []
+    monkeypatch.setattr(mod, "claim_dispatch", lambda _sid, _sig: True)
+    monkeypatch.setattr("learning_db_v2.record_learning", lambda **kw: recorded.append(kw) or "dec-1")
+    payload = _json.dumps(
+        {
+            "tool_name": "Swarm",
+            "session_id": "sess-swarm-1",
+            "tool_input": {
+                "action": "add",
+                "name": "worker-1",
+                "brief": "[do-route] agent=self skill=testing complexity=complex\nRun tests",
+            },
+        }
+    )
+
+    def _fake_read_stdin(timeout: float = 2) -> str:
+        del timeout
+        return payload
+
+    monkeypatch.setattr(mod, "read_stdin", _fake_read_stdin)
+    with pytest.raises(SystemExit) as exc_info:
+        mod.main()
+    assert exc_info.value.code == 0
+    assert len(recorded) == 1
+    assert recorded[0]["key"] == "self:testing"

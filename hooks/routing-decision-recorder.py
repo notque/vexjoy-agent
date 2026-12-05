@@ -173,6 +173,24 @@ _VALID_MODELS = frozenset(
         "gemini-4-neon-medium",
         "gemini-4-neon-high",
         "gemini-4-neon-xhigh",
+        "gemini-4-carbon",
+        "gemini-4-carbon-low",
+        "gemini-4-carbon-medium",
+        "gemini-4-carbon-high",
+        "gemini-4-hydrogen",
+        "gemini-4-hydrogen-low",
+        "gemini-4-hydrogen-medium",
+        "gemini-4-hydrogen-high",
+        "gemini-4-hydrogen-xhigh",
+        "gemini-pro-orchestrator-neon",
+        "gemini-pro-orchestrator",
+        "gemini-pro-orchestrator-argon",
+        "claude-opus-5-5-low",
+        "claude-opus-5-5-medium",
+        "claude-opus-5-5-high",
+        "claude-sonnet-5-5-low",
+        "claude-sonnet-5-5-medium",
+        "claude-sonnet-5-5-high",
         "gemini-4-argon",
         "gemini-4-argon-low",
         "gemini-4-argon-medium",
@@ -668,7 +686,7 @@ def main() -> None:
         # matcher "Agent|Workflow" in settings.json scopes this hook; guard
         # defensively.
         tool_name = event.get("tool_name") or event.get("tool", "")
-        if tool_name not in ("Agent", "Workflow"):
+        if tool_name not in ("Agent", "Workflow", "Swarm"):
             return
 
         tool_input = event.get("tool_input") or event.get("input") or {}
@@ -697,6 +715,17 @@ def main() -> None:
             # Agent path only: a Workflow script packs N prompts, so a per-marker
             # score is not observable there and the fields stay NULL.
             spec_score, spec_missing, prompt_chars = handoff_spec_fields(prompt)
+        elif tool_name == "Swarm":
+            brief = tool_input.get("brief") or ""
+            routed = parse_do_route_marker(brief)
+            if routed is None:
+                return
+            agent, skill = routed
+            if not agent:
+                return
+            worker_name = tool_input.get("name") or description
+            decisions = [(agent, skill, dispatch_signature(agent, skill, worker_name, brief), brief)]
+            spec_score, spec_missing, prompt_chars = handoff_spec_fields(brief)
         else:
             spec_score, spec_missing, prompt_chars = None, None, None
             script = tool_input.get("script") or ""
