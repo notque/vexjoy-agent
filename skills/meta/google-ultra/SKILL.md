@@ -1,8 +1,8 @@
 ---
 name: google-ultra
-description: "Spend Google AI Ultra benefits: Gemini CLI second opinions on the sign-in quota, then Gemini API credits for video and audio understanding, grounded search, Veo video, Lyria music, speech, and batch."
+description: "Spend Google AI Ultra benefits: every Gemini text task (second opinions, web search, reading files, images, and video) on the signed-in Gemini CLI quota; API credits only for Veo video, Lyria music, and speech."
 user-invocable: false
-compatibility: "Second opinions need the gemini CLI on PATH, signed in with the Ultra account. API commands need Python 3.10+ (stdlib) and GEMINI_API_KEY."
+compatibility: "Text work needs the gemini CLI on PATH, signed in with the Ultra account. Media generation needs Python 3.10+ (stdlib) and GEMINI_API_KEY."
 routing:
   category: meta
   triggers:
@@ -37,12 +37,15 @@ Use the Google AI Ultra plan's machine-usable benefits from any runtime this
 toolkit installs to. Two lanes, in this order:
 
 1. **Gemini CLI quota** through `scripts/second_opinion.py` (`gemini -p`), signed
-   in with the Ultra account. A separate limit the owner leaves mostly unused:
-   the default for every second opinion. Antigravity (`agy`) quota belongs to
-   the owner's own sessions; use it only when the user asks.
-2. **Gemini API credits** through `scripts/gemini.py` and `GEMINI_API_KEY`.
-   Needed for media generation, file and video understanding, grounded search,
-   and batch.
+   in with the Ultra account. Owner: "it shouldn't be api usage though, it
+   should be my logged in usage." Every Gemini text task runs here: second
+   opinions, reviews, web search, and reading files, images, and short video.
+   The script strips API keys, so the sign-in always pays. Antigravity (`agy`)
+   quota belongs to the owner's own sessions; use it only when the user asks.
+2. **Gemini API credits** through `scripts/gemini.py` and `GEMINI_API_KEY`, only
+   for what the CLI cannot do: Veo video, Lyria music, and speech. `ask` and
+   `batch` refuse to send (exit 5) without `--use-api-credits`; pass it only
+   when the owner asks.
 
 ## Three budgets: know which one pays
 
@@ -67,15 +70,15 @@ Use Gemini when the task needs it, not as a default:
 | Need | Lane |
 |---|---|
 | Independent review, plan, or second opinion | `second_opinion.py "..." --cwd REPO`: `references/cli-lanes.md` |
-| Watch or listen: gameplay capture, trailer, mocap clip, recording | `gemini.py ask "..." --file clip.mp4` |
-| Fresh web facts with citations | `gemini.py ask "..." --search` |
-| Read pages named in the prompt | `gemini.py ask "..." --urls` |
-| Very long inputs (large PDFs, long logs, doc sets) | `gemini.py ask "..." --file a.pdf --file b.pdf` |
-| Structured extraction to a JSON schema | `gemini.py ask "..." --schema schema.json` |
+| Watch: gameplay capture, trailer, mocap clip (shrink large video first) | `second_opinion.py "..." --file clip.mp4` |
+| Fresh web facts with sources | `second_opinion.py "Search the web: ... cite the URLs"` |
+| Read pages named in the prompt | `second_opinion.py "Read <url> and ..."` |
+| Long inputs (PDFs, logs, doc sets) | `second_opinion.py "..." --file a.pdf --file b.pdf` |
+| Structured output | `second_opinion.py "... Reply only with JSON matching: <schema>" --json` |
 | Video: trailer shots, reference motion, mannequin masters | `gemini.py video "..." --out shot.mp4 --yes` |
 | Music: themes, loops, stingers | `gemini.py music "..." --out theme.wav --yes` (`--clip` for 30 s loops) |
 | Spoken lines: NPC barks, narration, temp VO | `gemini.py speech "..." --voice Kore --style "..." --out line.wav` |
-| Many independent prompts | `gemini.py batch submit prompts.jsonl --yes`, later `batch get` |
+| Many independent prompts | Loop `second_opinion.py`; `gemini.py batch --use-api-credits` only when the owner asks |
 
 ## Workflow
 
@@ -84,9 +87,8 @@ Use Gemini when the task needs it, not as a default:
    hosts require an explicit owner phrase). Never send secrets, credentials,
    `.env` files, personal data, or private user rows. The script refuses
    secret-looking names and credential directories; content is your call.
-2. **Run Neon.** Every text call (CLI second opinion, `ask`, `batch`)
-   defaults to `gemini-4-neon`; change it only when the owner names another
-   model.
+2. **Run Neon on the sign-in.** `second_opinion.py` defaults to
+   `gemini-4-neon`; change the model only when the owner names another.
 3. **Check model ids.** When a default 404s, run `gemini.py models --filter
    <family>` and pass `--model`, or set the `GEMINI_*_MODEL` env vars.
 4. **Preview paid calls.** `video`, `music`, and `batch submit` print the
@@ -118,7 +120,9 @@ Use Gemini when the task needs it, not as a default:
 | HTTP 404 model | `models --filter`, retry with a listed id |
 | "no answer: SAFETY" or no video samples | Rewrite the prompt without real people, brands, or violence |
 | Veo still rendering at timeout | `gemini.py video --resume <operation> --out shot.mp4` |
-| `second_opinion.py` exit 4 (login needed) | Tell the user to run `NO_BROWSER=true gemini` once and sign in with Google; use `--api-key-fallback` only if they say API credits may pay |
+| `second_opinion.py` exit 4 (sign-in needed) | Tell the user to run `env -u GEMINI_API_KEY NO_BROWSER=true gemini` once and choose Login with Google; never fall back to the API key |
+| `second_opinion.py` "Base64 decoding failed" | The file is too large for the CLI upload; shrink it (`ffmpeg -t 10 -vf scale=320:-2 -an`) and retry |
+| `gemini.py` exit 5 | Text work belongs on `second_opinion.py`; use `--use-api-credits` only when the owner asks |
 | `gemini` not installed (exit 2) | `npm install -g @google/gemini-cli`, or skip the lane and say so |
 
 ## References
