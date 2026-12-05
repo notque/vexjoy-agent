@@ -40,33 +40,30 @@ def test_uses_cli_login_and_read_only_flags(monkeypatch, capsys):
     assert cmd[cmd.index("-p") + 1].startswith(so.READ_ONLY_NOTE)
 
 
-def test_login_needed_without_fallback_exits_4(monkeypatch, capsys):
+def test_login_needed_exits_4_and_never_retries_on_a_key(monkeypatch, capsys):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-not-a-key")
     calls = fake_runs(monkeypatch, [(so.LOGIN_NEEDED, "")])
     assert so.main(["q"]) == 4
-    assert len(calls) == 1 and "NO_BROWSER=true" not in capsys.readouterr().out
+    assert len(calls) == 1 and "Login with Google" in capsys.readouterr().err
+    assert not hasattr(so, "api_key_env")
 
 
-def test_fallback_needs_a_key(monkeypatch):
-    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
-    fake_runs(monkeypatch, [(so.LOGIN_NEEDED, "")])
-    assert so.main(["q", "--api-key-fallback"]) == 4
+def test_files_are_named_in_the_prompt_and_their_dirs_included(monkeypatch, tmp_path):
+    clip = tmp_path / "media" / "clip.mp4"
+    clip.parent.mkdir()
+    clip.write_bytes(b"x")
+    calls = fake_runs(monkeypatch, [(0, OK)])
+    assert so.main(["what happens?", "--file", str(clip)]) == 0
+    cmd = calls[0]["cmd"]
+    assert str(clip.resolve()) in cmd[cmd.index("-p") + 1]
+    assert cmd[cmd.index("--include-directories") + 1] == str(clip.parent.resolve())
 
 
-def test_fallback_runs_once_in_an_isolated_api_key_home(monkeypatch, capsys):
-    monkeypatch.setenv("GEMINI_API_KEY", "test-not-a-key")
-    calls = fake_runs(monkeypatch, [(so.LOGIN_NEEDED, ""), (0, OK)])
-    assert so.main(["q", "--api-key-fallback", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out)["auth"] == "api-key"
-    env = calls[1]["env"]
-    assert env["HOME"] == env["USERPROFILE"] and env["HOME"] != calls[0]["env"].get("HOME")
-
-
-def test_api_key_env_writes_settings(tmp_path):
-    env = so.api_key_env({"PATH": "/bin"}, str(tmp_path))
-    settings = json.loads((tmp_path / ".gemini" / "settings.json").read_text())
-    assert settings["security"]["auth"]["selectedType"] == "gemini-api-key"
-    assert env["PATH"] == "/bin" and env["HOME"] == str(tmp_path)
+def test_large_upload_error_prints_a_shrink_hint(monkeypatch, capsys):
+    monkeypatch.setattr(so, "run", lambda cmd, *_a: subprocess.CompletedProcess(cmd, 144, "Base64 decoding failed", ""))
+    monkeypatch.setattr(so.shutil, "which", lambda _name: "/usr/bin/gemini")
+    assert so.main(["q"]) == 1
+    assert "ffmpeg" in capsys.readouterr().err
 
 
 def test_missing_cli_exits_2(monkeypatch):

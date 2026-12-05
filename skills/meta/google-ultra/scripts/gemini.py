@@ -9,7 +9,7 @@ prints the key. Model ids drift: run `models` and override a default with
 
 Usage:
   gemini.py models [--filter veo]
-  gemini.py ask "prompt" [--file clip.mp4 ...] [--search] [--urls] [--schema s.json] [--system s.txt] [--out a.md]
+  gemini.py ask "prompt" --use-api-credits [--file clip.mp4 ...] [--search] [--urls] [--schema s.json] [--system s.txt] [--out a.md]
   gemini.py video "prompt" --out clip.mp4 --yes [--image first.png] [--last-frame last.png] [--resolution 1080p]
   gemini.py video --resume operations/ID --out clip.mp4
   gemini.py music "prompt" --out track.wav --yes [--clip]
@@ -17,7 +17,11 @@ Usage:
   gemini.py batch submit prompts.jsonl --yes  |  gemini.py batch get batches/ID [--out results.jsonl]
 Every command takes --dry-run (print the request, send nothing). Paid generation
 (video, music, batch submit) needs --yes. --out never overwrites without --force.
-Exit codes: 0 ok, 1 API or input error, 2 no key, 3 paid call without --yes.
+Text work (ask, batch) runs on the signed-in Gemini CLI through second_opinion.py,
+not on API credits: ask and batch send only with --use-api-credits, which the
+owner must ask for.
+Exit codes: 0 ok, 1 API or input error, 2 no key, 3 paid call without --yes,
+5 text call without --use-api-credits.
 """
 
 from __future__ import annotations
@@ -386,6 +390,12 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument(
         "--force", action="store_true", default=argparse.SUPPRESS, help="overwrite an existing --out file"
     )
+    common.add_argument(
+        "--use-api-credits",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="send ask or batch on API credits (only when the owner asks; default lane is second_opinion.py)",
+    )
     common.add_argument("--model")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], parents=[common])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -427,9 +437,20 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    for flag, default in (("dry_run", False), ("yes", False), ("force", False), ("model", None)):
+    for flag, default in (
+        ("dry_run", False),
+        ("yes", False),
+        ("force", False),
+        ("use_api_credits", False),
+        ("model", None),
+    ):
         if not hasattr(args, flag):  # parents share action objects, so defaults are filled here
             setattr(args, flag, default)
+    if args.cmd in ("ask", "batch") and not (args.use_api_credits or args.dry_run):
+        print("error: Gemini text work runs on the signed-in CLI quota, not API credits: use "
+              "`second_opinion.py \"...\" [--file F]`; pass --use-api-credits only when the owner asks",
+              file=sys.stderr)  # fmt: skip
+        return 5
     try:
         {"models": cmd_models, "ask": cmd_ask, "video": cmd_video, "music": cmd_music,
          "speech": cmd_speech, "batch": cmd_batch}[args.cmd](args)  # fmt: skip
