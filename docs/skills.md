@@ -16,7 +16,7 @@ Skills are invoked via `/do [request]` (routed automatically) or directly as `/s
 Regenerate: `python3 scripts/generate-skills-doc.py`.
 CI check: `python3 scripts/generate-skills-doc.py --check`.
 
-44 routed skills.
+45 routed skills.
 
 ---
 
@@ -52,6 +52,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 |-------|-------------|--------|
 | `content` | Content operations: editorial calendar, marketing, publishing, social media management. | `/content` |
 | `image-gen` | Generate still images with AI (Gemini and Nano Banana backends): single, series, or batch, with prompts saved to disk. |  |
+| `session-reels` | Turn past Claude Code sessions into one local HTML feed of short animated reels, one session per reel, showing what was built. |  |
 | `video-editing` | Edit existing footage with FFmpeg and Remotion: cut and assemble clips, make videos from images and audio, and pull transcripts or subtitles. |  |
 | `writing` | Writing: voice creation and validation, prose editing and condensing, interface copy cleanup, anti-AI cleanup, professional communication, translation. | `/writing` |
 
