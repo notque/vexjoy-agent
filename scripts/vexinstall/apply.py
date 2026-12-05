@@ -607,6 +607,11 @@ def _apply_locked(ctx: Context, opts: Options, sync: bool, guard: Guard, label: 
                 if t not in held_back:
                     ext.extend(external.desired(t, ADAPTERS[t].root_path(ctx.home), ctx.source_root, ctx.profile))
             report["external"] = external.write(ext, sdir / "backups", guard)
+            if "antigravity" in targets and "antigravity" not in held_back:
+                gem = ADAPTERS["antigravity"].root_path(ctx.home)
+                report["runtime_hooks_pruned"] = settings_mod.prune_missing_runtime_hooks(
+                    gem / "settings.json", ctx.home, gem / "hooks", sdir / "backups" / "antigravity-settings", guard
+                )
             res.err.extend(f"[{label}] warning: external {e}" for e in report["external"]["errors"])
         except GuardError as exc:
             guard_hit = exc
@@ -664,6 +669,12 @@ def _apply_locked(ctx: Context, opts: Options, sync: bool, guard: Guard, label: 
         res.err.append(
             f"[{label}] warning: {len(not_registered)} hook registration(s) left out because the hook file is not"
             f" deployed (first: {not_registered[0]})"
+        )
+    pruned = report.get("runtime_hooks_pruned") or []
+    if pruned:
+        res.err.append(
+            f"[{label}] removed {len(pruned)} Antigravity hook registration(s) whose hook file no longer exists"
+            f" (first: {pruned[0]}); backup under backups/antigravity-settings"
         )
     if sync:
         # stdout: the SessionStart hook passes it into the session, so the model can tell the user.
