@@ -14,6 +14,14 @@ cj = importlib.util.module_from_spec(spec)
 sys.modules["colab_job"] = cj
 spec.loader.exec_module(cj)
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _ledger(monkeypatch, tmp_path):
+    monkeypatch.setattr(cj, "LEDGER", tmp_path / "ledger-auto")
+
+
 USAGE = "Current balance: {b} compute units\nUsage rate: {r}/hr\nActive assignments: {a}\n"
 
 
@@ -143,3 +151,30 @@ def test_large_upload_is_split_and_rejoined(monkeypatch, tmp_path):
 def test_scrub_removes_urls():
     msg = "Upload failed: 400 Bad Request for url: https://x.colab.dev/api?colab-runtime-proxy-token=abc"
     assert cj.scrub(msg) == "Upload failed: 400 Bad Request for url: <url>"
+
+
+def test_busy_gpu_is_retried_then_runs(monkeypatch, tmp_path):
+    monkeypatch.setattr(cj, "LEDGER", tmp_path / "ledger")
+    calls = fake_colab(monkeypatch)
+    real = cj.run
+    tries = {"n": 0}
+
+    def run(cmd, timeout=None, capture=True):
+        if cmd[2] == "new" and tries["n"] < 2:
+            tries["n"] += 1
+            return subprocess.CompletedProcess(cmd, 1, "", "Backend returned HTTP 503 while allocating L4.")
+        return real(cmd, timeout, capture)
+
+    monkeypatch.setattr(cj, "run", run)
+    assert cj.main([str(job(tmp_path)), "--gpu", "L4", "--yes", "--session", "s4"]) == 0
+    assert tries["n"] == 2 and [c[2] for c in calls].count("new") == 1
+    assert not list((tmp_path / "ledger").glob("*.json"))
+
+
+def test_ledger_and_cleanup_stop_a_leftover(monkeypatch, tmp_path):
+    monkeypatch.setattr(cj, "LEDGER", tmp_path / "ledger")
+    calls = fake_colab(monkeypatch)
+    cj.ledger_add("orphan1", {"gpu": "L4"})
+    assert cj.main(["--cleanup"]) == 0
+    assert ["colab", "--auth=adc", "stop", "-s", "orphan1"] in calls
+    assert not list((tmp_path / "ledger").glob("*.json"))

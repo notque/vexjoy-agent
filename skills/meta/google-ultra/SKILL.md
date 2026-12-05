@@ -134,7 +134,7 @@ Use Gemini when the task needs it, not as a default:
 | `second_opinion.py` exit 4 (sign-in needed) | Tell the user to run `env -u GEMINI_API_KEY NO_BROWSER=true gemini` once and choose Login with Google; never fall back to the API key |
 | `second_opinion.py` "Base64 decoding failed" | The file is too large for the CLI upload; shrink it (`ffmpeg -t 10 -vf scale=320:-2 -an`) and retry |
 | `colab_job.py` exit 3 | Plan only: show the plan, then re-run with `--yes` |
-| `colab_job.py` exit 6, or `colab usage` shows active assignments | A session is still running: `colab --auth=adc sessions`, then `colab --auth=adc stop -s NAME` |
+| `colab_job.py` exit 6, a killed run, or `colab usage` shows active assignments | `colab_job.py --cleanup` stops sessions runs left behind; else `colab --auth=adc sessions`, then `stop -s NAME` |
 | `colab` 401 or 403 | Re-run the gcloud sign-in in `references/colab-lane.md` |
 | `gemini.py` exit 5 | Text work belongs on `second_opinion.py`; use `--use-api-credits` only when the owner asks |
 | `gemini` not installed (exit 2) | `npm install -g @google/gemini-cli`, or skip the lane and say so |
@@ -146,6 +146,7 @@ Use Gemini when the task needs it, not as a default:
 | Running a second opinion or parallel lane through Antigravity or the Gemini CLI | `references/cli-lanes.md` |
 | Choosing which Ultra benefit fits a task, or the user asks what the plan includes | `references/benefits-map.md` |
 | Running a GPU job on Colab | `references/colab-lane.md` |
+| Fine-tuning a model on one writer's voice | `references/voice-lora.md` |
 | Writing Veo, Lyria, or speech prompts | `references/media-prompts.md` |
 
 ## Tests
