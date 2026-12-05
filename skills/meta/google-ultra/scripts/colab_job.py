@@ -11,6 +11,7 @@ Usage:
   colab_job.py job.py --gpu L4 --yes [--upload LOCAL=REMOTE ...]
                [--download REMOTE=LOCAL ...] [--max-minutes 90] [--report r.json] [-- JOB ARGS ...]
   colab_job.py job.py --gpu L4            # plan only: prints what would run, exits 3
+  colab_job.py --cleanup                  # stop sessions a killed run left behind
 Exit codes: 0 ok, 1 job or CLI error, 2 colab missing or bad input, 3 needs --yes,
 6 a session was still active after stop (check `colab sessions`).
 """
@@ -31,7 +32,9 @@ import time
 from pathlib import Path
 
 CHUNK_BYTES = 40 * 1024 * 1024  # Colab's upload API rejects files somewhere between 50 and 100 MB
-GPUS = ("T4", "L4", "G4", "A100", "H100")  # the CLI turns an unknown value into A100: validate here
+GPUS = ("T4", "L4", "G4", "A100", "H100")
+LEDGER = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state")) / "colab-jobs"
+BUSY = "HTTP 503 while allocating"  # the CLI turns an unknown value into A100: validate here
 _NUM = r"([0-9]+(?:\.[0-9]+)?)"
 
 
@@ -108,6 +111,31 @@ def scrub(text: str) -> str:
     return re.sub(r"https?://\S+", "<url>", text).strip()
 
 
+def ledger_add(session: str, plan: dict) -> None:
+    """Record a live session, so --cleanup can stop it if this process is killed."""
+    LEDGER.mkdir(parents=True, exist_ok=True)
+    (LEDGER / f"{session}.json").write_text(json.dumps({**plan, "started": time.time()}))
+
+
+def ledger_remove(session: str) -> None:
+    (LEDGER / f"{session}.json").unlink(missing_ok=True)
+
+
+def cleanup(auth: str) -> int:
+    """Stop every session a run recorded and did not clear; 0 when none remain."""
+    names = sorted(p.stem for p in LEDGER.glob("*.json")) if LEDGER.is_dir() else []
+    for name in names:
+        run(colab_cmd(auth, "stop", "-s", name), timeout=300)
+        print(f"stopped {name}", file=sys.stderr)
+    left = run(colab_cmd(auth, "sessions"), timeout=120).stdout
+    still = [n for n in names if n in left]
+    for name in names:
+        if name not in still:
+            ledger_remove(name)
+    print(json.dumps({"stopped": [n for n in names if n not in still], "still_running": still}))
+    return 6 if still else 0
+
+
 def sample_rates(auth: str, stop: threading.Event, rates: list[float], every: float) -> None:
     while not stop.wait(every):
         rate = usage(auth).get("rate_per_hour")
@@ -117,7 +145,10 @@ def sample_rates(auth: str, stop: threading.Event, rates: list[float], every: fl
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("script", help="local Python file to run on the VM; its arguments go after --")
+    ap.add_argument("script", nargs="?", help="local Python file to run on the VM; its arguments go after --")
+    ap.add_argument("--cleanup", action="store_true", help="stop sessions left by a killed run, then exit")
+    ap.add_argument("--retries", type=int, default=6, help="retries when no GPU of that type is free (default 6)")
+    ap.add_argument("--retry-wait", type=float, default=120, help="seconds between those retries (default 120)")
     ap.add_argument("--gpu", default="", help=f"one of {', '.join(GPUS)}; omit for CPU")
     ap.add_argument("--upload", action="append", default=[], help="LOCAL=REMOTE before the job; repeatable")
     ap.add_argument("--download", action="append", default=[], help="REMOTE=LOCAL after the job; repeatable")
@@ -132,6 +163,13 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv[: argv.index("--")] if "--" in argv else argv)
     args.arg = job_args
 
+    if args.cleanup:
+        if not shutil.which("colab"):
+            print("error: colab CLI not found", file=sys.stderr)
+            return 2
+        return cleanup(args.auth)
+    if not args.script:
+        ap.error("give a job script, or --cleanup")
     script = Path(args.script)
     gpu = args.gpu.upper()
     try:
@@ -166,7 +204,15 @@ def main(argv: list[str] | None = None) -> int:
     started = time.monotonic()
     code = 1
     try:
-        res = run(colab_cmd(args.auth, "new", "-s", session, *(["--gpu", gpu] if gpu else [])), timeout=900)
+        for attempt in range(args.retries + 1):
+            res = run(colab_cmd(args.auth, "new", "-s", session, *(["--gpu", gpu] if gpu else [])), timeout=900)
+            if res.returncode == 0 or BUSY not in (res.stderr or "") + (res.stdout or "") or attempt == args.retries:
+                break
+            print(f"no {gpu} free; retry {attempt + 1}/{args.retries} in {args.retry_wait:.0f}s", file=sys.stderr)
+            time.sleep(args.retry_wait)
+        report["new_attempts"] = attempt + 1
+        if res.returncode == 0:
+            ledger_add(session, plan)
         if res.returncode != 0:
             print(f"error: colab new failed: {scrub(res.stderr or res.stdout)[-400:]}", file=sys.stderr)
             return 1
@@ -220,6 +266,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({k: report.get(k) for k in (
             "session", "gpu", "job_exit", "wall_minutes", "balance_before", "balance_after", "units_used",
             "units_estimated_from_rate", "session_left_running")}), file=sys.stderr)  # fmt: skip
+    if not report.get("session_left_running"):
+        ledger_remove(session)
     if report.get("session_left_running"):
         print(f"error: session {session} still listed after stop; run `colab stop -s {session}`", file=sys.stderr)
         return 6
