@@ -42,6 +42,17 @@ python3 scripts/colab_job.py job.py --gpu L4 --yes \
 - Everything after `--` reaches the job as `sys.argv`. `--max-minutes` stops the VM even
   if the job hangs.
 
+## Lessons from real runs
+
+| Lesson | What to do |
+|---|---|
+| `HTTP 503 while allocating` means no GPU of that type is free, not a terms problem | `colab_job.py` retries 6 times, 2 minutes apart (`--retries`, `--retry-wait`); or pick another GPU |
+| The VM keeps running when the local runner dies (killed for memory, closed terminal) | Run `colab_job.py --cleanup`: it stops every session a run recorded and did not clear. If the job is still useful, poll `colab --auth=adc ssh -s NAME -- 'test -s /content/out/x && echo READY'`, download, then stop |
+| Measured rates (Dec 2026): L4 2.73 units/hour; CPU sessions 0 | A 7B QLoRA (3 passes, 124k tokens) took 21 min and about 1 unit; a 14B run (5 passes) took 62 min and 2.6 units; generating 2 articles on 14B took 10 min and 0.3 units |
+| Uploads near 100 MB fail with a 400 | Handled: uploads over 40 MB are split and rejoined |
+| `colab` error text can include a URL with a runtime token | Handled: `colab_job.py` strips URLs from errors; don't paste raw CLI errors elsewhere |
+| The balance lags the stop by seconds | Read `units_used` with `units_estimated_from_rate`; trust the larger |
+
 ## Writing the job script
 
 - Print progress often (installs, downloads, each training step): the output
