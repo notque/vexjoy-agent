@@ -51,6 +51,6 @@ set, one change per round, blind keep-or-revert with `model_climb_eval.py`).
 | 3. Train | `colab_job.py scripts/colab_voice_lora.py --gpu L4 ... -- --writer NAME --publication SITE --holdout TITLE ...` | Best pass kept; report holds validation loss per pass and base-vs-adapter openings for held-out pieces with an invented-names count |
 | 4. Generate | `colab_job.py scripts/colab_voice_generate.py --gpu L4 ... -- --writer NAME --publication SITE` | Prompts file: `[{"title", "facts"}]`; always give facts |
 
-Cost guide on an L4 (2.7 units an hour, Dec 2026): a 7B QLoRA on about 120k
-tokens for 3 passes takes about 20 minutes; a 14B run takes about 3 times as
-long; loading 14B and writing two articles takes about 10 minutes.
+Cost guide on an L4 (about 2.7 units an hour): a 7B QLoRA on about 120k
+tokens for 3 passes takes about 20 minutes; 14B takes about 3 times as long;
+loading 14B and generating a few thousand tokens takes about 10 minutes.
