@@ -96,8 +96,52 @@ SETTINGS_PATHS = [
 ]
 
 
-def _load_configured_servers() -> set[str]:
-    """Parse all known settings files and return configured mcpServers keys."""
+def _agy_mcp_config_paths(home: Path | None = None) -> list[Path]:
+    """Return Antigravity mcp_config.json paths (global and per-plugin)."""
+    base = home or Path.home()
+    paths = [base / ".gemini" / "config" / "mcp_config.json"]
+    plugins_dir = base / ".gemini" / "config" / "plugins"
+    if plugins_dir.is_dir():
+        paths.extend(sorted(plugins_dir.glob("*/mcp_config.json")))
+    return paths
+
+
+def validate_agy_mcp_config(path: Path) -> tuple[set[str], list[str]]:
+    """Validate an Antigravity mcp_config.json file.
+
+    Supports Stdio (`command`, optional `args`/`env`) and Streamable HTTP (`url`).
+    Flags legacy `/sse` endpoints with a warning.
+    Returns (server_names, warnings).
+    """
+    servers: set[str] = set()
+    warnings: list[str] = []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        return servers, [f"{path}: failed to read/parse ({exc})"]
+
+    mcp_servers = data.get("mcpServers", {})
+    if not isinstance(mcp_servers, dict):
+        return servers, [f"{path}: 'mcpServers' must be an object"]
+
+    for name, cfg in mcp_servers.items():
+        if not isinstance(cfg, dict):
+            warnings.append(f"{path}: server {name!r} entry must be an object")
+            continue
+        has_stdio = isinstance(cfg.get("command"), str) and bool(cfg["command"].strip())
+        url = cfg.get("url")
+        has_http = isinstance(url, str) and bool(url.strip())
+        if not has_stdio and not has_http:
+            warnings.append(f"{path}: server {name!r} missing 'command' (Stdio) or 'url' (Streamable HTTP)")
+            continue
+        servers.add(name)
+        if has_http and url.rstrip("/").endswith("/sse"):
+            warnings.append(f"{path}: server {name!r} uses legacy /sse endpoint ({url}); migrate to Streamable HTTP")
+    return servers, warnings
+
+
+def _load_configured_servers(home: Path | None = None) -> set[str]:
+    """Parse all known settings and AGY mcp_config.json files and return configured mcpServers keys."""
     configured: set[str] = set()
     for path in SETTINGS_PATHS:
         try:
@@ -106,6 +150,10 @@ def _load_configured_servers() -> set[str]:
                 configured.add(key)
         except (json.JSONDecodeError, OSError):
             continue
+    for path in _agy_mcp_config_paths(home):
+        if path.is_file():
+            servers, _ = validate_agy_mcp_config(path)
+            configured.update(servers)
     return configured
 
 
@@ -180,6 +228,11 @@ def cmd_check(*, use_json: bool) -> int:
 
         configured_count = sum(1 for r in results if r["configured"])
         print(f"  {configured_count}/{len(results)} MCP servers configured")
+        for path in _agy_mcp_config_paths():
+            if path.is_file():
+                _, warnings = validate_agy_mcp_config(path)
+                for w in warnings:
+                    print(f"  WARNING: {w}")
         print()
 
     any_configured = any(r["configured"] for r in results)
