@@ -103,9 +103,9 @@ def test_job_args_follow_double_dash(monkeypatch, tmp_path):
     seen = {}
     real = cj.wrapped_source
 
-    def spy(script, args):
+    def spy(script, args, joins=None):
         seen["args"] = args
-        return real(script, args)
+        return real(script, args, joins)
 
     monkeypatch.setattr(cj, "wrapped_source", spy)
     assert cj.main([str(job(tmp_path)), "--yes", "--", "--holdout", "A title", "--epochs", "3"]) == 0
@@ -118,3 +118,28 @@ def test_job_source_gets_argv(tmp_path):
     assert line.startswith("_s.argv = ")
     assert json.loads(line.removeprefix("_s.argv = ")) == ["job.py", "--epochs", "two words"]
     assert src.endswith("print('hi')\n")
+
+
+def test_large_upload_is_split_and_rejoined(monkeypatch, tmp_path):
+    monkeypatch.setattr(cj, "CHUNK_BYTES", 10)
+    big = tmp_path / "adapter.tgz"
+    big.write_bytes(bytes(range(25)))
+    pieces = cj.split_file(big, "/content/a.tgz", tmp_path)
+    assert [r for _, r in pieces] == ["/content/a.tgz.part000", "/content/a.tgz.part001", "/content/a.tgz.part002"]
+    assert b"".join(Path(p).read_bytes() for p, _ in pieces) == big.read_bytes()
+    vm = tmp_path / "vm"
+    vm.mkdir()
+    for p, r in pieces:
+        (vm / Path(r).name).write_bytes(Path(p).read_bytes())
+    joins = {str(vm / "a.tgz"): [str(vm / Path(r).name) for _, r in pieces]}
+    script = tmp_path / "noop.py"
+    script.write_text("")
+    src = cj.wrapped_source(script, [], joins).replace("import sys as _s\n_s.argv", "_argv")
+    exec(src, {})
+    assert (vm / "a.tgz").read_bytes() == big.read_bytes()
+    assert sorted(x.name for x in vm.iterdir()) == ["a.tgz"]
+
+
+def test_scrub_removes_urls():
+    msg = "Upload failed: 400 Bad Request for url: https://x.colab.dev/api?colab-runtime-proxy-token=abc"
+    assert cj.scrub(msg) == "Upload failed: 400 Bad Request for url: <url>"
