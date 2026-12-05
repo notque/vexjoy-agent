@@ -193,6 +193,56 @@ def drop_undeployed(hooks: dict, home: Path, deployed: Callable[[Path], bool]) -
     return out, dropped
 
 
+def prune_missing_runtime_hooks(
+    settings_path: Path, home: Path, hooks_dir: Path, backups_dir: Path, guard: Guard
+) -> list[str]:
+    """Drop hook entries in another runtime's settings file whose file under *hooks_dir* is gone.
+
+    Runtimes such as Antigravity keep their own hook list that the merge above does not own. When
+    a hook is retired from the repo, its entry would otherwise fail on every session. Backs up the
+    file before writing. Returns ``event: name`` labels of the dropped entries.
+    """
+    try:
+        data = read_settings(settings_path)
+    except (OSError, ValueError):
+        return []
+    hooks = data.get("hooks")
+    if not isinstance(hooks, dict):
+        return []
+    root = os.path.normpath(str(hooks_dir))
+    dropped: list[str] = []
+    out: dict = {}
+    for event, groups in hooks.items():
+        if not isinstance(groups, list):
+            out[event] = groups
+            continue
+        kept_groups = []
+        for group in groups:
+            if not isinstance(group, dict) or not isinstance(group.get("hooks"), list):
+                kept_groups.append(group)
+                continue
+            entries = []
+            for e in group["hooks"]:
+                tok = (
+                    first_path_token(e["command"], home)
+                    if isinstance(e, dict) and isinstance(e.get("command"), str)
+                    else None
+                )
+                path = os.path.normpath(tok) if tok else None
+                if path and path != root and is_inside(path, root) and not os.path.exists(path):
+                    dropped.append(f"{event}: {os.path.basename(path)}")
+                    continue
+                entries.append(e)
+            if entries:
+                kept_groups.append({**group, "hooks": entries})
+        if kept_groups:
+            out[event] = kept_groups
+    if dropped:
+        backup(settings_path, backups_dir, guard)
+        write(settings_path, {**data, "hooks": out}, guard)
+    return dropped
+
+
 def missing_hook_files(settings: dict, home: Path) -> list[str]:
     """Registered ``~/.claude/hooks`` files that are not on disk, as ``event: path`` labels."""
     hooks = settings.get("hooks") if isinstance(settings, dict) else None

@@ -16,7 +16,7 @@ Skills are invoked via `/do [request]` (routed automatically) or directly as `/s
 Regenerate: `python3 scripts/generate-skills-doc.py`.
 CI check: `python3 scripts/generate-skills-doc.py --check`.
 
-44 routed skills.
+45 routed skills.
 
 ---
 
@@ -52,6 +52,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 |-------|-------------|--------|
 | `content` | Content operations: editorial calendar, marketing, publishing, social media management. | `/content` |
 | `image-gen` | Generate still images with AI (Gemini and Nano Banana backends): single, series, or batch, with prompts saved to disk. |  |
+| `session-reels` | Turn past Claude Code sessions into one local HTML feed of short animated reels, one session per reel, showing what was built. |  |
 | `video-editing` | Edit existing footage with FFmpeg and Remotion: cut and assemble clips, make videos from images and audio, and pull transcripts or subtitles. |  |
 | `writing` | Writing: voice creation and validation, prose editing and condensing, interface copy cleanup, anti-AI cleanup, professional communication, translation. | `/writing` |
 
@@ -120,7 +121,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | `d` | Router that runs the work in the main loop: picks skill, pipeline, and stack with /do's rules; Jev checks intent and attaches skills. | `/d` |
 | `do` | Classify user requests and route to the correct skill, pipeline, and stack. | `/do` |
 | `docs-sync-checker` | Detect documentation drift against filesystem state. |  |
-| `google-ultra` | Spend Google AI Ultra benefits: Gemini CLI second opinions on the sign-in quota, then Gemini API credits for video and audio understanding, grounded search, Veo video, Lyria music, speech, and batch. |  |
+| `google-ultra` | Spend Google AI Ultra benefits: Gemini text tasks (second opinions, web search, reading files, images, video) on the signed-in CLI quota, GPU jobs ... |  |
 | `grill-jev` | Interrogate a plan, spec, design, or code artifact with up to 50 context-specific Jev questions across all primitive shapes to surface hidden problems before they ship. | `/grill-jev` |
 | `toolkit` | Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, apply Claude updates and retros, and generate CLAUDE.md. | `/toolkit` |
 | `workflow-help` | Interactive guide to this toolkit: agents, skills, routing, and execution patterns. | `/workflow-help` |
