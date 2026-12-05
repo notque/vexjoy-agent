@@ -31,8 +31,11 @@ python3 scripts/second_opinion.py --prompt-file ask.md --cwd "$PWD" --json
   `--cwd` itself. Don't paste secrets.
 - Sending the prompt and readable files to Google is third-party egress:
   follow the host's approval rules.
-- Exit 4 means the CLI needs the sign-in above. `--api-key-fallback` retries
-  on `GEMINI_API_KEY` (API credits pay): use it only when the user says so.
+- Exit 4 means the CLI needs the sign-in above. There is no API-key fallback:
+  the owner wants Gemini text work on the signed-in quota only.
+- `--file PATH` (repeatable) names files outside `--cwd` and adds their
+  folders to the CLI workspace. Images, PDFs, text, and short video work;
+  shrink a large video first.
 
 ## Reading the answer
 

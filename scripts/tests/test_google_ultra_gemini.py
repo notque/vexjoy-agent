@@ -127,6 +127,13 @@ def test_flags_work_after_the_subcommand(capsys):
     assert e.value.code == 0
 
 
+def test_text_calls_need_use_api_credits(monkeypatch, capsys):
+    monkeypatch.setattr(gem, "request", lambda *_a, **_k: pytest.fail("must not send"))
+    assert gem.main(["ask", "hi"]) == 5
+    assert gem.main(["batch", "get", "batches/x"]) == 5
+    assert "second_opinion.py" in capsys.readouterr().err
+
+
 def test_paid_call_without_yes_exits_3_and_sends_nothing(monkeypatch, capsys):
     monkeypatch.setattr(gem, "request", lambda *_a, **_k: pytest.fail("must not send"))
     for argv in (["video", "a cat", "--out", "v.mp4"], ["music", "a loop", "--out", "m.mp3"]):

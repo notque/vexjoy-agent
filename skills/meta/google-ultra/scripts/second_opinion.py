@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Ask the Gemini CLI (`gemini -p`) for a read-only second opinion and print its answer.
+"""Ask the Gemini CLI (`gemini -p`) a read-only question on the Google sign-in and print its answer.
 
-Runs the CLI with API keys removed from its environment, so only the Google sign-in
-quota (the Ultra plan's Gemini CLI limit) pays. When
-the CLI needs an interactive login (exit 41) and --api-key-fallback is set, it
-re-runs once with an isolated config that uses GEMINI_API_KEY (API credits pay).
-Stdlib only; works on Linux, macOS, and Windows.
+The default lane for every Gemini text task: second opinions, reviews, web search,
+and reading files, images, and short videos. API keys are removed from the CLI's
+environment, so only the signed-in Ultra quota pays; this script never uses API
+credits. Stdlib only; works on Linux, macOS, and Windows.
 
 Usage:
   second_opinion.py "Review review.patch for correctness bugs" [--cwd REPO] [--model M (default gemini-4-neon)]
-  second_opinion.py --prompt-file ask.md [--api-key-fallback] [--timeout 600] [--json]
-Exit codes: 0 ok, 1 CLI error, 2 gemini not installed, 4 login needed (no fallback).
+  second_opinion.py "What happens in this clip?" --file clip.mp4 [--file notes.pdf]
+  second_opinion.py --prompt-file ask.md [--timeout 600] [--json]
+Exit codes: 0 ok, 1 CLI error, 2 gemini not installed, 4 sign-in needed.
 """
 
 from __future__ import annotations
@@ -21,19 +21,23 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 LOGIN_NEEDED = 41
 DEFAULT_MODEL = "gemini-4-neon"  # owner, 2026-12-04: "Gemini always requests neon"
 READ_ONLY_NOTE = (
-    "You are giving a second opinion. Read files as needed but do not edit, create, or delete "
+    "Answer the request below. Read files as needed but do not edit, create, or delete "
     "anything, and do not run commands that change state.\n\n"
 )
 
 
-def build_cmd(exe: str, prompt: str, model: str | None) -> list[str]:
+def build_cmd(exe: str, prompt: str, model: str | None, files: list[str] | None = None) -> list[str]:
+    paths = [str(Path(f).resolve()) for f in files or []]
+    if paths:
+        prompt += "\n\nFiles to read:\n" + "\n".join(f"- {p}" for p in paths)
     cmd = [exe, "--skip-trust", "-p", READ_ONLY_NOTE + prompt, "-o", "json", "--approval-mode", "default"]
+    for d in sorted({str(Path(p).parent) for p in paths}):
+        cmd += ["--include-directories", d]
     return cmd + (["-m", model] if model else [])
 
 
@@ -43,14 +47,6 @@ KEY_VARS = ("GEMINI_API_KEY", "GOOGLE_API_KEY")
 def login_env(base: dict) -> dict:
     """Environment without API keys, so the CLI can only use its Google sign-in quota."""
     return {k: v for k, v in base.items() if k not in KEY_VARS}
-
-
-def api_key_env(base: dict, home: str) -> dict:
-    """Environment whose home dir holds a settings file that selects API-key auth."""
-    cfg = Path(home) / ".gemini"
-    cfg.mkdir(parents=True, exist_ok=True)
-    (cfg / "settings.json").write_text(json.dumps({"security": {"auth": {"selectedType": "gemini-api-key"}}}))
-    return {**base, "HOME": home, "USERPROFILE": home}
 
 
 def parse(stdout: str) -> dict:
@@ -77,7 +73,9 @@ def main(argv: list[str] | None = None) -> int:
         help="default: %(default)s (owner: Gemini always runs on Neon)",
     )
     ap.add_argument("--timeout", type=int, default=600)
-    ap.add_argument("--api-key-fallback", action="store_true", help="on login-needed, retry once on GEMINI_API_KEY")
+    ap.add_argument(
+        "--file", action="append", default=[], help="file the model should read (image, video, PDF, text); repeatable"
+    )
     ap.add_argument("--json", action="store_true", help="print {response, models, auth} as JSON")
     args = ap.parse_args(argv)
     prompt = Path(args.prompt_file).read_text(encoding="utf-8") if args.prompt_file else args.prompt
@@ -87,24 +85,26 @@ def main(argv: list[str] | None = None) -> int:
     if not exe:
         print("error: gemini CLI not found; install with `npm install -g @google/gemini-cli`", file=sys.stderr)
         return 2
-    cmd = build_cmd(exe, prompt, args.model)
+    missing = [f for f in args.file if not Path(f).is_file()]
+    if missing:
+        ap.error(f"no such file: {missing[0]}")
+    cmd = build_cmd(exe, prompt, args.model, args.file)
     auth = "cli-login"
     try:
         res = run(cmd, args.cwd, login_env(dict(os.environ)), args.timeout)
         if res.returncode == LOGIN_NEEDED:
-            if not (args.api_key_fallback and (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"))):
-                print("error: the Gemini CLI needs a one-time interactive login: run `gemini` in a terminal and "
-                      "choose Login with Google (or pass --api-key-fallback with GEMINI_API_KEY set)", file=sys.stderr)  # fmt: skip
-                return 4
-            auth = "api-key"
-            with tempfile.TemporaryDirectory(prefix="gemini-lane-") as home:
-                res = run(cmd, args.cwd, api_key_env(dict(os.environ), home), args.timeout)
+            print("error: the Gemini CLI needs a one-time sign-in: run `env -u GEMINI_API_KEY NO_BROWSER=true gemini` "
+                  "in a terminal and choose Login with Google", file=sys.stderr)  # fmt: skip
+            return 4
     except subprocess.TimeoutExpired:
         print(f"error: gemini timed out after {args.timeout}s", file=sys.stderr)
         return 1
     if res.returncode != 0:
         tail = [ln for ln in res.stderr.splitlines() if ln.strip() and not ln.lstrip().startswith("at ")][-3:]
         print(f"error: gemini exited {res.returncode}: {' | '.join(tail)[:400]}", file=sys.stderr)
+        if "Base64 decoding failed" in res.stdout + res.stderr:
+            print("hint: the CLI cannot upload a file this large; shrink it (for video: "
+                  "`ffmpeg -i in.mp4 -t 10 -vf scale=320:-2 -an small.mp4`) and retry", file=sys.stderr)  # fmt: skip
         return 1
     out = {**parse(res.stdout), "auth": auth}
     if args.json:
