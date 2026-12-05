@@ -2472,6 +2472,38 @@
       "category": "standards-resolution",
       "routing_tier": "llm_only",
       "notes": "Advisor improve only when plans or audit without edits are asked for"
+    },
+    {
+      "request": "fine-tune a lora on these writing samples using my colab gpu",
+      "expected_agent": null,
+      "expected_skill": "google-ultra",
+      "category": "colab-lane",
+      "routing_tier": "llm_only",
+      "notes": "Colab lane: GPU fine-tunes run through google-ultra colab_job.py"
+    },
+    {
+      "request": "run gvhmr on this clip on a colab l4",
+      "expected_agent": null,
+      "expected_skill": "google-ultra",
+      "category": "colab-lane",
+      "routing_tier": "llm_only",
+      "notes": "Colab lane: video-to-3D motion on Colab compute units"
+    },
+    {
+      "request": "make reels of my last three claude sessions so I can swipe through what I built",
+      "expected_agent": null,
+      "expected_skill": "session-reels",
+      "category": "content",
+      "routing_tier": "llm_only",
+      "notes": "Local HTML feed of session reels; no server"
+    },
+    {
+      "request": "what did i build this week, show it as a visual recap",
+      "expected_agent": null,
+      "expected_skill": "session-reels",
+      "category": "content",
+      "routing_tier": "llm_only",
+      "notes": "Visual recap of sessions routes to session-reels, not a written summary"
     }
   ]
 }

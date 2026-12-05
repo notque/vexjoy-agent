@@ -8,18 +8,18 @@ benefits page for current terms.
 
 | Benefit | How an agent reaches it | Typical use |
 |---|---|---|
-| Gemini CLI quota (separate limit, mostly unused) | `scripts/second_opinion.py` (`gemini -p`) | Second opinions and reviews |
+| Gemini CLI quota (the signed-in Ultra limit) | `scripts/second_opinion.py` (`gemini -p`) | All Gemini text work: second opinions, reviews, search, reading files and video |
 | Antigravity quota (the owner's working budget) | `agy -p`, only when the user asks | Owner sessions |
-| $100/month Cloud and Gemini API credits (20x tier; $40 on 5x) | `scripts/gemini.py` with a key from the credited project | Everything in the API rows below |
-| Video and audio understanding | `gemini.py ask --file` | Review gameplay captures, trailers, mocap, recordings |
-| Google Search grounding, URL context | `gemini.py ask --search`, `--urls` | Current facts with sources |
-| Long context and PDFs | `gemini.py ask --file` | Whole doc sets, long logs |
+| $100/month Cloud and Gemini API credits (20x tier; $40 on 5x) | `scripts/gemini.py` with a key from the credited project | Media generation only (Veo, Lyria, speech, images) |
+| Video and image understanding | `second_opinion.py --file` (sign-in) | Review gameplay captures, trailers, mocap, recordings |
+| Web search and reading URLs | `second_opinion.py` (sign-in; the CLI searches and fetches) | Current facts with sources |
+| Long context and PDFs | `second_opinion.py --file` (sign-in) | Whole doc sets, long logs |
 | Veo video generation | `gemini.py video` | Trailer shots, reference motion, mannequin masters |
 | Lyria music | `gemini.py music` | Themes, loops, stingers |
 | Gemini speech (TTS) | `gemini.py speech` | NPC barks, narration, temp VO |
 | Image generation (Nano Banana / Gemini image) | `image-gen` skill, Gemini backend | Sprites, card art, concept art |
-| Batch API | `gemini.py batch` | Large independent prompt sets |
-| Colab: 2,000 GPU compute units a month, 90-day rollover | Colab notebooks or the Colab CLI, signed in as the plan owner | CUDA jobs, embeddings, transcription, training |
+| Batch API | `gemini.py batch --use-api-credits`, only when the owner asks | Large independent prompt sets |
+| Colab: 2,000 GPU compute units a month, 90-day rollover | `scripts/colab_job.py` (Colab CLI on the gcloud sign-in): `colab-lane.md` | Fine-tunes, video-to-3D motion, open image/audio/3D models, transcription |
 | 30 TB Google One storage | Drive (owner tools or a Drive connector) | Archive large media and checkpoints |
 
 Colab and the Cloud credits belong to the plan manager only; family members
