@@ -1,6 +1,6 @@
 ---
 name: google-ultra
-description: "Spend Google AI Ultra benefits: every Gemini text task (second opinions, web search, reading files, images, and video) on the signed-in Gemini CLI quota; API credits only for Veo video, Lyria music, and speech."
+description: "Spend Google AI Ultra benefits: Gemini text tasks (second opinions, web search, reading files, images, video) on the signed-in CLI quota, GPU jobs (fine-tunes, video-to-3D motion, open models) on Colab compute units, and API credits only for Veo, Lyria, and speech."
 user-invocable: false
 compatibility: "Text work needs the gemini CLI on PATH, signed in with the Ultra account. Media generation needs Python 3.10+ (stdlib) and GEMINI_API_KEY."
 routing:
@@ -21,6 +21,11 @@ routing:
     - gemini speech
     - gemini video understanding
     - gemini batch
+    - colab
+    - colab gpu
+    - run on a gpu
+    - fine-tune a lora
+    - compute units
   not_for: "Still images (use image-gen, which has a Gemini backend); editing existing video or audio (use video-editing); a Codex or GPT second-opinion review (use pr-workflow); work the current model can do alone"
   pairs_with:
     - image-gen
@@ -46,6 +51,9 @@ toolkit installs to. Two lanes, in this order:
    for what the CLI cannot do: Veo video, Lyria music, and speech. `ask` and
    `batch` refuse to send (exit 5) without `--use-api-credits`; pass it only
    when the owner asks.
+3. **Colab compute units** through `scripts/colab_job.py` and the `colab` CLI
+   on the gcloud sign-in: batch GPU jobs (fine-tunes, video-to-3D motion, open
+   image, audio, and 3D models, transcription). See `references/colab-lane.md`.
 
 ## Three budgets: know which one pays
 
@@ -53,6 +61,7 @@ toolkit installs to. Two lanes, in this order:
 |---|---|---|
 | Gemini CLI quota (Google sign-in) | `second_opinion.py`, `gemini -p` | No: the plan covers it; at the limit the CLI errors |
 | Antigravity quota | `agy -p`, only when the user asks | No; the owner uses it fully, so don't spend it unasked |
+| Colab compute units (2,000 a month, 90-day rollover, plan manager only) | `colab_job.py` | No; at zero, jobs stop starting |
 | Monthly Cloud / Gemini API credits ($100 on Ultra 20x, valid 12 months) | `gemini.py` with a key from the credited project | No, until they run out |
 | Paid billing on the same project | `gemini.py` after credits run out | **Yes, silently** |
 
@@ -78,6 +87,7 @@ Use Gemini when the task needs it, not as a default:
 | Video: trailer shots, reference motion, mannequin masters | `gemini.py video "..." --out shot.mp4 --yes` |
 | Music: themes, loops, stingers | `gemini.py music "..." --out theme.wav --yes` (`--clip` for 30 s loops) |
 | Spoken lines: NPC barks, narration, temp VO | `gemini.py speech "..." --voice Kore --style "..." --out line.wav` |
+| GPU job: LoRA fine-tune, video-to-3D motion, open image/audio/3D model, transcription | `colab_job.py job.py --gpu L4 --yes`: `references/colab-lane.md` |
 | Many independent prompts | Loop `second_opinion.py`; `gemini.py batch --use-api-credits` only when the owner asks |
 
 ## Workflow
@@ -122,6 +132,9 @@ Use Gemini when the task needs it, not as a default:
 | Veo still rendering at timeout | `gemini.py video --resume <operation> --out shot.mp4` |
 | `second_opinion.py` exit 4 (sign-in needed) | Tell the user to run `env -u GEMINI_API_KEY NO_BROWSER=true gemini` once and choose Login with Google; never fall back to the API key |
 | `second_opinion.py` "Base64 decoding failed" | The file is too large for the CLI upload; shrink it (`ffmpeg -t 10 -vf scale=320:-2 -an`) and retry |
+| `colab_job.py` exit 3 | Plan only: show the plan, then re-run with `--yes` |
+| `colab_job.py` exit 6, or `colab usage` shows active assignments | A session is still running: `colab --auth=adc sessions`, then `colab --auth=adc stop -s NAME` |
+| `colab` 401 or 403 | Re-run the gcloud sign-in in `references/colab-lane.md` |
 | `gemini.py` exit 5 | Text work belongs on `second_opinion.py`; use `--use-api-credits` only when the owner asks |
 | `gemini` not installed (exit 2) | `npm install -g @google/gemini-cli`, or skip the lane and say so |
 
@@ -131,6 +144,7 @@ Use Gemini when the task needs it, not as a default:
 |---|---|
 | Running a second opinion or parallel lane through Antigravity or the Gemini CLI | `references/cli-lanes.md` |
 | Choosing which Ultra benefit fits a task, or the user asks what the plan includes | `references/benefits-map.md` |
+| Running a GPU job on Colab | `references/colab-lane.md` |
 | Writing Veo, Lyria, or speech prompts | `references/media-prompts.md` |
 
 ## Tests

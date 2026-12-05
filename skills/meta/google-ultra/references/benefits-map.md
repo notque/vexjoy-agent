@@ -19,7 +19,7 @@ benefits page for current terms.
 | Gemini speech (TTS) | `gemini.py speech` | NPC barks, narration, temp VO |
 | Image generation (Nano Banana / Gemini image) | `image-gen` skill, Gemini backend | Sprites, card art, concept art |
 | Batch API | `gemini.py batch --use-api-credits`, only when the owner asks | Large independent prompt sets |
-| Colab: 2,000 GPU compute units a month, 90-day rollover | Colab notebooks or the Colab CLI, signed in as the plan owner | CUDA jobs, embeddings, transcription, training |
+| Colab: 2,000 GPU compute units a month, 90-day rollover | `scripts/colab_job.py` (Colab CLI on the gcloud sign-in): `colab-lane.md` | Fine-tunes, video-to-3D motion, open image/audio/3D models, transcription |
 | 30 TB Google One storage | Drive (owner tools or a Drive connector) | Archive large media and checkpoints |
 
 Colab and the Cloud credits belong to the plan manager only; family members
