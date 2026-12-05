@@ -324,3 +324,37 @@ def test_apply_and_doctor_handle_non_dict_and_unreadable_settings(world: Env, mo
     doc2 = world.run("doctor", "--target", "claude")
     assert doc2.code == 1
     assert any("settings-unreadable" in line for line in doc2.out), doc2.out
+
+
+def test_prune_missing_runtime_hooks_drops_only_dead_entries(tmp_path):
+    from scripts.vexinstall.fsops import Guard
+
+    home = tmp_path
+    hooks = home / ".gemini" / "hooks"
+    hooks.mkdir(parents=True)
+    (hooks / "alive.py").write_text("")
+    spath = home / ".gemini" / "settings.json"
+    cmd = 'python3 "{}"'.format
+    spath.write_text(
+        json.dumps(
+            {
+                "model": "keep-me",
+                "hooks": {
+                    "SessionStart": [
+                        {"hooks": [{"command": cmd(hooks / "alive.py")}, {"command": cmd(hooks / "gone.py")}]}
+                    ],
+                    "SessionEnd": [{"hooks": [{"command": cmd(hooks / "retired.py")}]}],
+                    "AfterTool": [{"hooks": [{"command": "echo not-a-hook-file"}]}],
+                },
+            }
+        )
+    )
+    backups = tmp_path / "backups"
+    dropped = sm.prune_missing_runtime_hooks(spath, home, hooks, backups, Guard())
+    assert dropped == ["SessionStart: gone.py", "SessionEnd: retired.py"]
+    data = json.loads(spath.read_text())
+    assert data["model"] == "keep-me"
+    assert set(data["hooks"]) == {"SessionStart", "AfterTool"}
+    assert [e["command"] for e in data["hooks"]["SessionStart"][0]["hooks"]] == [cmd(hooks / "alive.py")]
+    assert len(list(backups.glob("settings.*.json"))) == 1
+    assert sm.prune_missing_runtime_hooks(spath, home, hooks, backups, Guard()) == []
