@@ -198,6 +198,13 @@ GPT_56_MODELS = ("gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna")
 GPT_56_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LEGACY_GPT_55 = "gpt-5.5"
 GOOGLE_MODELS = (
+    "gemini-4-neon",
+    "gemini-4-neon-low",
+    "gemini-4-neon-medium",
+    "gemini-4-neon-high",
+    "gemini-4-neon-xhigh",
+    "neon",
+    # Older ids, kept so past route records and explicit picks still validate.
     "gemini-4-argon",
     "gemini-4-argon-low",
     "gemini-4-argon-medium",
@@ -242,16 +249,27 @@ ANTHROPIC_AUTO_POLICIES = {
 }
 # Explicit <model>/max needs manual_model_override=true: the top effort is an
 # escalation, never a starting point.
-_MAX_EFFORT_OVERRIDE_MODELS = frozenset({"opus", "fable", "gemini-4-argon", "gemini-4-argon-high", "argon", "pro"})
-# Google / Antigravity CLI lane (Gemini 4 Argon & Gemini 3.8 Flash):
-# low-risk routes to Flash (fast mechanical/scouting work), standard routes to
-# Argon at medium effort, high-risk routes to Argon-High at high effort, and
-# max-power escalates Argon-High to max effort (requires manual_model_override).
+_MAX_EFFORT_OVERRIDE_MODELS = frozenset(
+    {
+        "opus",
+        "fable",
+        "gemini-4-neon",
+        "gemini-4-neon-xhigh",
+        "neon",
+        "gemini-4-argon",
+        "gemini-4-argon-high",
+        "argon",
+        "pro",
+    }
+)
+# Google / Antigravity CLI lane. Owner, 2026-12-04 (relayed): "Gemini always
+# requests neon". Every tier runs Gemini 4 Neon at the tier's effort, using the
+# ids `agy models` lists; max-power is Neon XHigh (manual_model_override only).
 GOOGLE_AUTO_POLICIES = {
-    "low-risk": ("gemini-3.8-flash", "low"),
-    "standard": ("gemini-4-argon", "medium"),
-    "high-risk": ("gemini-4-argon-high", "high"),
-    "max-power": ("gemini-4-argon-high", "max"),  # explicit only
+    "low-risk": ("gemini-4-neon-low", "low"),
+    "standard": ("gemini-4-neon-medium", "medium"),
+    "high-risk": ("gemini-4-neon-high", "high"),
+    "max-power": ("gemini-4-neon-xhigh", "xhigh"),  # explicit only
 }
 AUTO_POLICIES_BY_PROVIDER = {
     "anthropic": ANTHROPIC_AUTO_POLICIES,
@@ -516,14 +534,16 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
             raise InputError("legacy gpt-5.5 requires manual_model_override=true")
         return model, effort
 
-    # Claude models (fable, opus, sonnet, haiku), Google models (gemini-4-argon*,
-    # gemini-3.8-flash*, flash_lite, flash, pro), and codex wrapper.
+    # Claude models (fable, opus, sonnet, haiku), Google models (gemini-4-neon*,
+    # older argon/flash ids, flash_lite, flash, pro), and codex wrapper.
     # Effort is optional and recorded in the marker (model@effort) for telemetry.
     if model == "opus" and effort == "xhigh" and not manual:
         raise InputError(
             "opus/xhigh requires manual_model_override=true; test fable at high first "
             "(past high, the next model up at a lower effort costs less than one more effort level)"
         )
+    if model == "gemini-4-neon-xhigh" and not manual:
+        raise InputError("gemini-4-neon-xhigh requires manual_model_override=true (top tier; escalate on a miss)")
     if model in _MAX_EFFORT_OVERRIDE_MODELS and effort == "max" and not manual:
         raise InputError(f"{model}/max requires manual_model_override=true (unmeasured top tier; escalate on a miss)")
     return model, effort
@@ -1563,7 +1583,7 @@ def build_subagent_dispatch(
             "Role": subagent_spec.get("Description", agent_name),
             "Prompt": preamble,
             "Workspace": default_workspace,
-            "Model": resolved_model or "gemini-4-argon",
+            "Model": resolved_model or "gemini-4-neon-medium",
         },
     }
 

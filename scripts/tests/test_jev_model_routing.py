@@ -268,8 +268,8 @@ class TestPurePolicy:
         ("provider", "expected_low", "expected_std"),
         [
             ("anthropic", ("haiku", "low"), ("opus", "medium")),
-            ("google", ("gemini-3.8-flash", "low"), ("gemini-4-argon", "medium")),
-            ("antigravity", ("gemini-3.8-flash", "low"), ("gemini-4-argon", "medium")),
+            ("google", ("gemini-4-neon-low", "low"), ("gemini-4-neon-medium", "medium")),
+            ("antigravity", ("gemini-4-neon-low", "low"), ("gemini-4-neon-medium", "medium")),
             ("openai", ("gpt-5.6-terra", "high"), ("gpt-5.6-sol", "high")),
         ],
     )

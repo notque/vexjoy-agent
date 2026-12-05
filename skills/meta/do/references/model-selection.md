@@ -101,12 +101,12 @@ Superseded Anthropic tiers: under the owner order of 2026-11-01, standard and hi
 
 ## Google AI / Antigravity CLI (`provider="google"` or `"antigravity"`)
 
-When running in Antigravity CLI (`agy`) with Google AI models (`gemini-4-argon`, `gemini-3.8-flash`), `build-dispatch.py` maps `model_policy` to the Argon/Flash tiers below. Subagent dispatches (`invoke_subagent` and `run_workflow` `agent()`) map to `"flash_lite"`, `"flash"`, `"inherit"`, or `"pro"`. See `skills/meta/do/references/antigravity-execution.md` for full execution details.
+Owner, 2026-12-04 (relayed): "Gemini always requests neon". Every Gemini call runs Gemini 4 Neon unless the owner names another model. `build-dispatch.py` maps `model_policy` to the Neon ids `agy models` lists and passes the same id as the `invoke_subagent` / `run_workflow` `Model`. See `skills/meta/do/references/antigravity-execution.md` for execution details.
 
-| Task class | `build-dispatch.py` Selection | `invoke_subagent` `Model` | Why |
-|---|---|---|---|
-| deterministic | no LLM | — | Run the script directly. |
-| low-risk | `gemini-3.8-flash` / `low` | `flash` / `flash_lite` | Fast mechanical edits, lookups, scouting, formatting. |
-| standard | `gemini-4-argon` / `medium` | `inherit` | Standard feature work, debugging, and test implementation. |
-| high-risk | `gemini-4-argon-high` / `high` | `pro` | Multi-file architecture, concurrency, security-critical paths. |
-| max-power | `gemini-4-argon-high` / `max` | `pro` | `manual_model_override=true`; escalation tier after an objective verification miss. |
+| Task class | `build-dispatch.py` selection and `Model` | Why |
+|---|---|---|
+| deterministic | no LLM | Run the script directly. |
+| low-risk | `gemini-4-neon-low` / `low` | Fast mechanical edits, lookups, scouting, formatting. |
+| standard | `gemini-4-neon-medium` / `medium` | Standard feature work, debugging, and test implementation. |
+| high-risk | `gemini-4-neon-high` / `high` | Multi-file architecture, concurrency, security-critical paths. |
+| max-power | `gemini-4-neon-xhigh` / `xhigh` | `manual_model_override=true`; escalation tier after an objective verification miss. |

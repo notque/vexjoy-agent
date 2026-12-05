@@ -33,6 +33,11 @@ def test_dry_run_needs_no_key(monkeypatch, capsys):
     assert out["POST"].endswith(":generateContent")
 
 
+def test_text_default_is_neon(monkeypatch, capsys):
+    monkeypatch.delenv("GEMINI_TEXT_MODEL", raising=False)
+    assert "/models/gemini-4-neon:" in dry(capsys, "ask", "hi")["POST"]
+
+
 def test_model_override_order(monkeypatch, capsys):
     monkeypatch.setenv("GEMINI_TEXT_MODEL", "env-model")
     assert "/models/env-model:" in dry(capsys, "ask", "hi")["POST"]
