@@ -25,7 +25,7 @@ a site or keep state on one.
 python3 scripts/colab_job.py job.py --gpu L4 --yes \
   --upload data.jsonl=/content/data.jsonl \
   --download /content/out/result.tgz=out/result.tgz \
-  --arg --epochs --arg 3 --max-minutes 90 --report run.json
+  --max-minutes 90 --report run.json -- --epochs 3
 ```
 
 - Without `--yes` it prints the plan and exits 3. Show it to the user before a
@@ -36,7 +36,7 @@ python3 scripts/colab_job.py job.py --gpu L4 --yes \
 - `--gpu` accepts `T4`, `L4`, `G4`, `A100`, `H100`; omit it for CPU (free in
   testing). The script refuses other values, because the CLI silently turns
   them into A100.
-- `--arg` values reach the job as `sys.argv`. `--max-minutes` stops the VM even
+- Everything after `--` reaches the job as `sys.argv`. `--max-minutes` stops the VM even
   if the job hangs.
 
 ## Writing the job script

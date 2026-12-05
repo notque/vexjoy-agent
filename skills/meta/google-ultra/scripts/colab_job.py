@@ -8,8 +8,8 @@ measure units spent. Stdlib only; Linux and macOS (the Colab CLI has no Windows
 build).
 
 Usage:
-  colab_job.py job.py --gpu L4 --yes [--arg X ...] [--upload LOCAL=REMOTE ...]
-               [--download REMOTE=LOCAL ...] [--max-minutes 90] [--report r.json]
+  colab_job.py job.py --gpu L4 --yes [--upload LOCAL=REMOTE ...]
+               [--download REMOTE=LOCAL ...] [--max-minutes 90] [--report r.json] [-- JOB ARGS ...]
   colab_job.py job.py --gpu L4            # plan only: prints what would run, exits 3
 Exit codes: 0 ok, 1 job or CLI error, 2 colab missing or bad input, 3 needs --yes,
 6 a session was still active after stop (check `colab sessions`).
@@ -83,9 +83,8 @@ def sample_rates(auth: str, stop: threading.Event, rates: list[float], every: fl
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("script", help="local Python file to run on the VM")
+    ap.add_argument("script", help="local Python file to run on the VM; its arguments go after --")
     ap.add_argument("--gpu", default="", help=f"one of {', '.join(GPUS)}; omit for CPU")
-    ap.add_argument("--arg", action="append", default=[], help="argument passed to the job as sys.argv; repeatable")
     ap.add_argument("--upload", action="append", default=[], help="LOCAL=REMOTE before the job; repeatable")
     ap.add_argument("--download", action="append", default=[], help="REMOTE=LOCAL after the job; repeatable")
     ap.add_argument("--max-minutes", type=float, default=90, help="stop the VM after this long (default 90)")
@@ -94,7 +93,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report", help="write the run report as JSON here")
     ap.add_argument("--sample-seconds", type=float, default=120, help=argparse.SUPPRESS)
     ap.add_argument("--yes", action="store_true", help="confirm spending compute units")
-    args = ap.parse_args(argv)
+    argv = list(sys.argv[1:] if argv is None else argv)
+    job_args = argv[argv.index("--") + 1 :] if "--" in argv else []
+    args = ap.parse_args(argv[: argv.index("--")] if "--" in argv else argv)
+    args.arg = job_args
 
     script = Path(args.script)
     gpu = args.gpu.upper()
