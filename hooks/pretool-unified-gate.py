@@ -2319,6 +2319,15 @@ _GUARD_INTEGRITY_BYPASS_ENV = "GUARD_INTEGRITY_BYPASS"
 _SETTINGS_BASENAMES = frozenset({"settings.json", "settings.local.json"})
 
 
+def _live_hooks_dir() -> Path | None:
+    """Resolved deployed-hooks directory (~/.claude/hooks), or None."""
+    try:
+        live = Path.home() / ".claude" / "hooks"
+        return live.resolve() if live.is_dir() else None
+    except OSError:
+        return None
+
+
 def _live_hooks_dirs() -> tuple[Path, ...]:
     """Resolved deployed-hooks directories (~/.claude/hooks, ~/.gemini/hooks).
 
@@ -2327,12 +2336,17 @@ def _live_hooks_dirs() -> tuple[Path, ...]:
     protected directory.
     """
     dirs: list[Path] = []
-    for base in (Path.home() / ".claude" / "hooks", Path.home() / ".gemini" / "hooks"):
-        try:
-            if base.is_dir():
-                dirs.append(base.resolve())
-        except OSError:
-            continue
+    primary = _live_hooks_dir()
+    if primary is not None:
+        dirs.append(primary)
+    try:
+        gemini_live = Path.home() / ".gemini" / "hooks"
+        if gemini_live.is_dir():
+            resolved = gemini_live.resolve()
+            if resolved not in dirs:
+                dirs.append(resolved)
+    except OSError:
+        pass
     return tuple(dirs)
 
 

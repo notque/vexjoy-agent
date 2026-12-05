@@ -836,11 +836,14 @@ def main() -> int:
                 _stream.reconfigure(encoding="utf-8", errors="replace")
             except (AttributeError, ValueError, OSError):
                 pass
-    args = _parser().parse_args()
     if os.environ.get(_BYPASS_ENV) == "1":
+        if "--hook" not in sys.argv and "--event" not in sys.argv:
+            return 0
+        args = _parser().parse_args()
         bypass_out = {"decision": "allow"} if args.event in ("PreToolUse", "Stop") else {}
         print(json.dumps(bypass_out))
         return 0
+    args = _parser().parse_args()
     try:
         raw_input = read_input(args.timeout)
         if raw_input is None:
