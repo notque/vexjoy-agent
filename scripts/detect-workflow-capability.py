@@ -19,9 +19,10 @@ native path. See adr/harness-conditional-workflow-dispatch.md (R1).
 
 Detection markers (distinctive entrypoint/session/home vars — never generic
 API-key vars like GEMINI_API_KEY, which are commonly set under any harness):
+  antigravity : ANTIGRAVITY_AGENT, ANTIGRAVITY_APP_DATA_DIR,
+                ANTIGRAVITY_CONVERSATION_ID, ANTIGRAVITY_CLI,
+                ANTIGRAVITY_SESSION_ID (or ``_`` basename ``agy``/``antigravity``)
   claude-code : CLAUDECODE, CLAUDE_CODE_ENTRYPOINT, CLAUDE_CODE_SESSION_ID
-  antigravity : ANTIGRAVITY_AGENT, ANTIGRAVITY_CLI, ANTIGRAVITY_SESSION_ID,
-                ANTIGRAVITY_APP_DATA_DIR (or ``_`` basename ``agy``/``antigravity``)
   codex       : CODEX_HOME, CODEX_HOOKS_DIR
   factory     : FACTORY_SESSION_ID, FACTORY_HOME, DROID_SESSION_ID, DROID_HOME
   reasonix    : (no env marker) — keyed off the ``_`` invocation var, since
@@ -49,11 +50,23 @@ HARNESSES = ("claude-code", "antigravity", "codex", "factory", "reasonix", "unkn
 # this set so a one-line change flips the contract.
 WORKFLOW_CAPABLE: frozenset[str] = frozenset({"claude-code", "antigravity"})
 
-# Marker var -> harness. Claude Code is checked first so it wins when env from
-# a Claude Code session leaks other harnesses' vars (config copied around).
+# Marker var -> harness. Live Antigravity session markers (ANTIGRAVITY_AGENT,
+# ANTIGRAVITY_APP_DATA_DIR, ANTIGRAVITY_CONVERSATION_ID) are checked first so an
+# `agy` process spawned from a shell that inherited CLAUDECODE=1 still resolves
+# to antigravity unless CLAUDE_CODE_SESSION_ID is set without ANTIGRAVITY_AGENT.
+_PRIMARY_AGY_MARKERS = ("ANTIGRAVITY_AGENT", "ANTIGRAVITY_APP_DATA_DIR", "ANTIGRAVITY_CONVERSATION_ID")
 _MARKERS: list[tuple[str, tuple[str, ...]]] = [
     ("claude-code", ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID")),
-    ("antigravity", ("ANTIGRAVITY_AGENT", "ANTIGRAVITY_CLI", "ANTIGRAVITY_SESSION_ID", "ANTIGRAVITY_APP_DATA_DIR")),
+    (
+        "antigravity",
+        (
+            "ANTIGRAVITY_AGENT",
+            "ANTIGRAVITY_CLI",
+            "ANTIGRAVITY_SESSION_ID",
+            "ANTIGRAVITY_APP_DATA_DIR",
+            "ANTIGRAVITY_CONVERSATION_ID",
+        ),
+    ),
     ("codex", ("CODEX_HOME", "CODEX_HOOKS_DIR")),
     ("factory", ("FACTORY_SESSION_ID", "FACTORY_HOME", "DROID_SESSION_ID", "DROID_HOME")),
 ]
@@ -68,6 +81,10 @@ def detect_harness(env: dict | None) -> str:
     try:
         if not env:
             return "unknown"
+        if any(env.get(k) for k in _PRIMARY_AGY_MARKERS) and (
+            env.get("ANTIGRAVITY_AGENT") or not env.get("CLAUDE_CODE_SESSION_ID")
+        ):
+            return "antigravity"
         for harness, keys in _MARKERS:
             for key in keys:
                 if env.get(key):

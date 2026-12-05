@@ -120,17 +120,41 @@ def emit(reason: str, *, force_deny: bool = False, event: dict | None = None, su
     context_output(EVENT_NAME, reason).print_and_exit()
 
 
+def _marker_disallowed_effort(prompt: str) -> str | None:
+    """Return disallowed effort ('xhigh'/'max') from [do-route] marker tokens, or None."""
+    head = prompt.lstrip()
+    if not head.startswith(MARKER):
+        return None
+    first_line = head.split("\n", 1)[0]
+    for token in first_line.split():
+        low = token.lower()
+        if low.startswith("effort="):
+            val = low[len("effort=") :]
+            if val in _DISALLOWED_EFFORTS:
+                return val
+        elif low.startswith("model="):
+            val = low[len("model=") :]
+            for suffix in _DISALLOWED_EFFORTS:
+                if val.endswith(f"-{suffix}"):
+                    return suffix
+    return None
+
+
 def _check_effort_cap(tool_input: dict, prompt: str, event: dict) -> None:
     """Deny Agent dispatches requesting xhigh/max effort without explicit override."""
-    effort = tool_input.get("effort")
-    if not isinstance(effort, str):
-        return
-    if effort.strip().lower() not in _DISALLOWED_EFFORTS:
-        return
+    raw_effort = tool_input.get("effort")
+    effort = raw_effort.strip().lower() if isinstance(raw_effort, str) else ""
+    if effort in _DISALLOWED_EFFORTS:
+        effort_label = raw_effort.strip() if isinstance(raw_effort, str) else effort
+    else:
+        marker_effort = _marker_disallowed_effort(prompt)
+        if not marker_effort:
+            return
+        effort_label = marker_effort
     if os.environ.get(_EFFORT_OVERRIDE_ENV) == "1" or "[effort-override" in prompt.lower():
         return
     reason = (
-        f"[dispatch-spec-gate] Agent dispatch requested effort={effort!r}. "
+        f"[dispatch-spec-gate] Agent dispatch requested effort={effort_label!r}. "
         "Default worker effort is 'medium' (escalate to 'high' only after a check fails). "
         "Re-dispatch with effort='medium', or pass [effort-override: <reason>] in the prompt / "
         f"enable {_EFFORT_OVERRIDE_ENV} in the environment when explicitly approved."

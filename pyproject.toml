@@ -171,7 +171,7 @@ pythonpath = ["."]
 # share basenames with the real ones, so collecting it aborts the entire local
 # run with 23 duplicate-basename errors. CI never sees this: .codex/ is
 # gitignored and absent on runners.
-norecursedirs = ["fixtures", ".claude", ".codex", ".git", "venv", "node_modules", "tmp"]
+norecursedirs = ["fixtures", ".claude", ".codex", ".agents", ".git", "venv", "node_modules", "tmp"]
 markers = [
     "slow: marks tests as slow (subprocess calls)",
     "integration: marks tests that drive a real external tool end to end (install.sh, Chrome headless)",

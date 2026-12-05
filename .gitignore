@@ -12,6 +12,9 @@
 .hermes/
 .reasonix/
 
+# Linked agent worktrees created during parallel/isolated execution
+.agents/worktrees/
+
 # Local overlay directory (private/org-specific customizations)
 .local/
 !.local/.gitkeep

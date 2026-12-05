@@ -101,12 +101,18 @@ Superseded Anthropic tiers: under the owner order of 2026-11-01, standard and hi
 
 ## Google AI / Antigravity CLI (`provider="google"` or `"antigravity"`)
 
-Owner, 2026-12-04 (relayed): "Gemini always requests neon". Every Gemini call runs Gemini 4 Neon unless the owner names another model. `build-dispatch.py` maps `model_policy` to the Neon ids `agy models` lists and passes the same id as the `invoke_subagent` / `run_workflow` `Model`. See `skills/meta/do/references/antigravity-execution.md` for execution details.
+Owner, 2026-12-04 (relayed): "Gemini always requests neon". Every Gemini call runs Gemini 4 Neon unless the owner names another model. Antigravity separates model selection across three surfaces:
 
-| Task class | `build-dispatch.py` selection and `Model` | Why |
-|---|---|---|
-| deterministic | no LLM | Run the script directly. |
-| low-risk | `gemini-4-neon-low` / `low` | Fast mechanical edits, lookups, scouting, formatting. |
-| standard | `gemini-4-neon-medium` / `medium` | Standard feature work, debugging, and test implementation. |
-| high-risk | `gemini-4-neon-high` / `high` | Multi-file architecture, concurrency, security-critical paths. |
-| max-power | `gemini-4-neon-xhigh` / `xhigh` | `manual_model_override=true`; escalation tier after an objective verification miss. |
+1. **Session / CLI (`agy --model`, `/model`, `/effort`, `build-dispatch.py` telemetry):** Discover live IDs with `agy models` (`scripts/discover-agy-models.py`). Default tiers map to `gemini-4-neon-low|medium|high|xhigh`. For mixed-complexity sessions, recommend `Orchestrator (Neon)` (`gemini-pro-orchestrator-neon`), which pairs a planner (Neon/Carbon/Opus 5.5) with an executor (Hydrogen/Neon/Sonnet 5.5) in-turn; `/effort` does not apply to Orchestrator.
+2. **Subagents & Dynamic Workflows (`invoke_subagent.Model`, `run_workflow` `agent(model=...)`):** Accepts only the tier enum `inherit | flash_lite | flash | pro` (default `inherit` on Neon sessions so workers stay on Neon; custom `.agents/agents/*.md` frontmatter accepts `inherit | flash | pro`).
+3. **Swarm (`swarm` tool, only inside `/swarm`):** Accepts exact model IDs or display names from `swarm(action="models", all=true)`.
+
+See `skills/meta/do/references/antigravity-execution.md` for full 3-surface and Orchestrator rules.
+
+| Task class | `build-dispatch.py` telemetry ID | `invoke_subagent` / `run_workflow` `Model` | Why |
+|---|---|---|---|
+| deterministic | no LLM | — | Run the script directly. |
+| low-risk | `gemini-4-neon-low` / `low` | `inherit` (or `flash_lite` / `flash` for high-volume scouting) | Fast mechanical edits, lookups, scouting, formatting. |
+| standard | `gemini-4-neon-medium` / `medium` | `inherit` | Standard feature work, debugging, and test implementation. |
+| high-risk | `gemini-4-neon-high` / `high` | `inherit` (or `pro`) | Multi-file architecture, concurrency, security-critical paths. |
+| max-power | `gemini-4-neon-xhigh` / `xhigh` | `inherit` (or `pro`) | `manual_model_override=true`; escalation tier after an objective verification miss. |

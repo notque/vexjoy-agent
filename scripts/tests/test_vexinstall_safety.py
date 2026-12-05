@@ -58,13 +58,17 @@ def test_write_through_never_changes_repo(world: Env, target: str, mode: str) ->
     root = world.root(target)
     root.mkdir(parents=True, exist_ok=True)
     # Whole-dir container links into the repo (legacy installs).
-    os.symlink(str(world.repo / "skills" / "meta"), root / "skills")
+    skills_dir = world.skills(target)
+    skills_dir.parent.mkdir(parents=True, exist_ok=True)
+    os.symlink(str(world.repo / "skills" / "meta"), skills_dir)
     if adapter.agents:
-        os.symlink(str(world.repo / "agents"), root / adapter.agents)
+        agents_dir = root / adapter.agents
+        agents_dir.parent.mkdir(parents=True, exist_ok=True)
+        os.symlink(str(world.repo / "agents"), agents_dir)
     before = repo_hash(world.repo)
     _ok(world.run("apply", "--target", target, "--mode", mode))
     assert repo_hash(world.repo) == before
-    assert not (root / "skills").is_symlink()
+    assert not skills_dir.is_symlink()
     # Dest-level link into another repo skill; apply must replace the link, never write through it.
     dest = world.skills(target) / "alpha"
     if dest.is_symlink():

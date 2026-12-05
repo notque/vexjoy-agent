@@ -116,7 +116,8 @@ ADAPTERS: dict[str, Adapter] = {
     "antigravity": Adapter(
         name="antigravity",
         root=".gemini",
-        agents="agents",
+        skills="config/skills",
+        agents="config/agents",
         hooks="whole",
         scripts="whole",
     ),

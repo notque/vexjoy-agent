@@ -676,3 +676,29 @@ def test_agy_adapter_decodes_utf8_child_output_cleanly(tmp_path: Path):
     assert result.returncode == 0, result.stderr
     msg = json.loads(result.stdout)["injectSteps"][0]["systemMessage"]["systemMessage"]
     assert "café" in msg and "🚀" in msg
+
+
+def test_agy_adapter_maps_swarm_and_ignores_exit1_search_commands(adapter):
+    claude_tool, claude_input = adapter.map_agy_tool_to_claude(
+        "swarm",
+        {
+            "action": "add",
+            "name": "worker-1",
+            "brief": "do work",
+            "model": "gemini-4-neon-medium",
+            "workspace": "share",
+        },
+    )
+    assert claude_tool == "Swarm"
+    assert claude_input["action"] == "add"
+    assert claude_input["name"] == "worker-1"
+
+    failed, diag = adapter.detect_tool_failure(
+        {
+            "agy_tool_name": "run_command",
+            "tool_input": {"command": "rg -n needle src/"},
+            "tool_result": {"is_error": True, "exit_code": 1, "output": ""},
+        }
+    )
+    assert failed is False
+    assert diag == ""
