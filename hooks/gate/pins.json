@@ -10,7 +10,7 @@
   "ci-merge-gate.py": {
     "ci-merge-gate.py": "4a33054b9e913c779f6010174b11d7ac3504478909b22389898c59efdd03ecf7",
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
-    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/git_cmd.py": "ac90826d3b2fb7e6ab4ad02d832d730a8949c725371addd319dd428f3a6486fd",
     "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
     "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
@@ -35,7 +35,7 @@
   },
   "posttool-session-reads.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
-    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/git_cmd.py": "ac90826d3b2fb7e6ab4ad02d832d730a8949c725371addd319dd428f3a6486fd",
     "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
     "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
@@ -44,7 +44,7 @@
   },
   "pretool-branch-safety.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
-    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/git_cmd.py": "ac90826d3b2fb7e6ab4ad02d832d730a8949c725371addd319dd428f3a6486fd",
     "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
     "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
@@ -53,7 +53,7 @@
   },
   "pretool-commit-verification-gate.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
-    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/git_cmd.py": "ac90826d3b2fb7e6ab4ad02d832d730a8949c725371addd319dd428f3a6486fd",
     "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
     "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
@@ -62,7 +62,7 @@
   },
   "pretool-private-name-leak-gate.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
-    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/git_cmd.py": "ac90826d3b2fb7e6ab4ad02d832d730a8949c725371addd319dd428f3a6486fd",
     "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
     "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
@@ -88,7 +88,7 @@
   },
   "security-review-hook.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
-    "lib/git_cmd.py": "c6446e88fda25f3a45da8e2883a5c5f24ecbb58b7ad2291694952e2d47e46824",
+    "lib/git_cmd.py": "ac90826d3b2fb7e6ab4ad02d832d730a8949c725371addd319dd428f3a6486fd",
     "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
     "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",

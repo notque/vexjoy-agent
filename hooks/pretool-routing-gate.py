@@ -178,7 +178,8 @@ def _state_dir() -> Path:
     env_dir = os.environ.get("VEXJOY_ROUTING_STATE_DIR")
     if env_dir:
         return Path(env_dir)
-    return Path(tempfile.gettempdir()) / "vexjoy-routing-state"
+    uid = os.getuid() if hasattr(os, "getuid") else "user"
+    return Path(tempfile.gettempdir()) / f"vexjoy-routing-state-{uid}"
 
 
 def _state_path(session_id: str) -> Path:
@@ -203,7 +204,8 @@ def mark_session_routed(session_id: str) -> None:
     path = _state_path(session_id)
     tmp_path: str | None = None
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(path.parent, 0o700)
         data = load_routing_state(session_id)
         data["routed"] = True
         data["timestamp"] = time.time()

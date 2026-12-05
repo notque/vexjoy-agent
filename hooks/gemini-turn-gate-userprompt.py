@@ -70,7 +70,8 @@ def _state_dir() -> Path:
     env_dir = os.environ.get("VEXJOY_ROUTING_STATE_DIR")
     if env_dir:
         return Path(env_dir)
-    return Path(tempfile.gettempdir()) / "vexjoy-routing-state"
+    uid = os.getuid() if hasattr(os, "getuid") else "user"
+    return Path(tempfile.gettempdir()) / f"vexjoy-routing-state-{uid}"
 
 
 def _state_path(session_id: str) -> Path:
@@ -97,12 +98,21 @@ def extract_prompt_text(event: dict) -> str:
 def save_routing_state(session_id: str, state: dict) -> None:
     """Atomically record routing state for the active turn."""
     path = _state_path(session_id)
+    tmp_path: str | None = None
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(path)
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(path.parent, 0o700)
+        fd, tmp_path = tempfile.mkstemp(prefix=".routing-state-", suffix=".tmp", dir=str(path.parent))
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(state, ensure_ascii=False))
+        os.replace(tmp_path, path)
+        tmp_path = None
     except OSError:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
         pass
 
 
