@@ -139,3 +139,28 @@ def test_cli_json_output(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     data = json.loads(capsys.readouterr().out)
     assert data["gates_loaded"] == {"unified": True, "adr": True, "synthesis": True, "private-name": True}
     assert data["paths"][0]["costs"] == []
+
+
+def test_gemini_hooks_fallback_loads_all_four_gates(tmp_path: Path) -> None:
+    fake_home = tmp_path / "home"
+    gemini_hooks = fake_home / ".gemini" / "hooks"
+    gemini_hooks.mkdir(parents=True)
+    for name in (
+        "pretool-unified-gate.py",
+        "pretool-adr-creation-gate.py",
+        "pretool-synthesis-gate.py",
+        "pretool-private-name-leak-gate.py",
+    ):
+        (gemini_hooks / name).symlink_to(REPO / "hooks" / name)
+    (gemini_hooks / "lib").symlink_to(REPO / "hooks" / "lib")
+    non_toolkit_cwd = tmp_path / "other-project"
+    non_toolkit_cwd.mkdir()
+
+    with patch.object(Path, "home", return_value=fake_home):
+        report = preflight.preflight([], non_toolkit_cwd)
+    assert report["gates_loaded"] == {
+        "unified": True,
+        "adr": True,
+        "synthesis": True,
+        "private-name": True,
+    }

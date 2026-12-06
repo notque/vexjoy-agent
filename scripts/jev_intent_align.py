@@ -166,6 +166,11 @@ def _agent_profile() -> tuple[str | None, str | None, str | None]:
         os.environ.get("VEXJOY_HOOK_RUNTIME", "").strip().lower() == "antigravity"
         or os.environ.get("ANTIGRAVITY_AGENT") == "1"
         or bool(os.environ.get("ANTIGRAVITY_SESSION_ID"))
+        or bool(os.environ.get("ANTIGRAVITY_CONVERSATION_ID"))
+        or bool(os.environ.get("ANTIGRAVITY_APP_DATA_DIR"))
+        or bool(os.environ.get("ANTIGRAVITY_BRAIN_DIR"))
+        or os.environ.get("HARNESS", "").strip().lower() == "agy"
+        or os.environ.get("AGY_SESSION") == "1"
         or bool(os.environ.get("AGY_SESSION_ID"))
     ):
         agy_model = os.environ.get("ANTIGRAVITY_MODEL") or os.environ.get("GEMINI_MODEL")
@@ -313,6 +318,7 @@ def _finish_receipt(
         session_id=(
             os.environ.get("JEV_SESSION_ID")
             or os.environ.get("CLAUDE_SESSION_ID")
+            or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
             or os.environ.get("ANTIGRAVITY_SESSION_ID")
             or os.environ.get("AGY_SESSION_ID")
         ),

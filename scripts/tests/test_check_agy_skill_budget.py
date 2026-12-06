@@ -21,8 +21,23 @@ def test_public_repo_within_antigravity_budget():
     assert res["skills_scanned"] > 0
     assert res["agents_scanned"] == 3
     assert res["estimated_tokens"] <= casb.MAX_AGGREGATE_TOKENS
-    do_text = (REPO_ROOT / "skills" / "meta" / "do" / "SKILL.md").read_text(encoding="utf-8")
-    assert "${CLAUDE_SKILL_DIR}" not in do_text
+    for rel in ("skills/meta/do/SKILL.md", "skills/meta/d/SKILL.md"):
+        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        assert "${CLAUDE_SKILL_DIR}" not in text
+
+
+def test_strict_flags_unexpanded_claude_skill_dir_in_d_skill(tmp_path: Path):
+    skill = tmp_path / "skills" / "meta" / "d"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text(
+        "---\nname: d\ndescription: Jev router.\n---\n\nSee ${CLAUDE_SKILL_DIR}/references/foo.md\n",
+        encoding="utf-8",
+    )
+    res_loose = casb.check_repo_budget(tmp_path, strict=False)
+    assert res_loose["ok"] is True
+    res_strict = casb.check_repo_budget(tmp_path, strict=True)
+    assert res_strict["ok"] is False
+    assert any("skills/meta/d/SKILL.md" in err and "CLAUDE_SKILL_DIR" in err for err in res_strict["errors"])
 
 
 def test_over_24kb_body_fails(tmp_path: Path):

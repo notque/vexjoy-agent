@@ -38,6 +38,24 @@ _spec.loader.exec_module(_mod)
 hook = _mod  # alias for readability
 
 
+@pytest.fixture(autouse=True)
+def _isolate_jev_route_state(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Isolate Antigravity PreInvocation dedup state so tests do not collide when run inside agy."""
+    monkeypatch.setenv("VEXJOY_JEV_ROUTE_STATE_DIR", str(tmp_path / "jev-route-state"))
+    for var in (
+        "ANTIGRAVITY_AGENT",
+        "VEXJOY_HOOK_RUNTIME",
+        "ANTIGRAVITY_APP_DATA_DIR",
+        "ANTIGRAVITY_CONVERSATION_ID",
+        "ANTIGRAVITY_SESSION_ID",
+        "AGY_SESSION_ID",
+        "HARNESS",
+        "AGY_SESSION",
+        "ANTIGRAVITY_BRAIN_DIR",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+
 # ------------------------------------------------------------------ #
 # Module-level constants (v3: compose/tools removed)
 # ------------------------------------------------------------------ #

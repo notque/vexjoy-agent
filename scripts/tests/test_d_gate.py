@@ -475,6 +475,8 @@ def test_check_d_route_forwards_explicit_repo_root(tmp_path: Path) -> None:
 def test_record_main_thread_route_uses_jev_session_id_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
     monkeypatch.delenv("CLAUDE_SESSION_ID", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_SESSION_ID", raising=False)
     monkeypatch.setenv("JEV_SESSION_ID", "jev-fallback-sess")
     captured: dict[str, object] = {}
 
@@ -555,3 +557,64 @@ def test_write_receipt_atomic_mkstemp_leaves_no_tmp() -> None:
     p = d_gate.write_receipt(REQUEST, INTENT, {"alignment": "pass"}, "proposed")
     assert p is not None and p.is_file()
     assert list(p.parent.glob("*.tmp")) == []
+
+
+def test_antigravity_conversation_id_isolates_receipts(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in ("JEV_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID", "ANTIGRAVITY_SESSION_ID"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "conv-agy-1")
+    _receipt()
+    assert d_gate.check_receipt({"request_verbatim": REQUEST, "intent": INTENT}) is None
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", "conv-agy-2")
+    assert d_gate.check_receipt({"request_verbatim": REQUEST, "intent": INTENT}) is not None
+
+
+@pytest.mark.parametrize("provider", ["google", "antigravity"])
+@pytest.mark.parametrize(
+    "model",
+    ["gemini-4-neon-low", "flash", "flash_lite", "gemini-4-hydrogen-medium", "gemini-3.8-flash"],
+)
+def test_haiku_gather_accepts_google_low_risk_models(provider: str, model: str) -> None:
+    _receipt()
+    spec = {"request_verbatim": REQUEST, "intent": INTENT}
+    decision = _decision(
+        execution="dispatch",
+        provider=provider,
+        model=model,
+        dispatch_reason="haiku-gather",
+        references=["golang-general"],
+        task_spec=spec,
+    )
+    out = _preamble(decision)
+    assert "reason=haiku-gather router=d" in out.splitlines()[0]
+    assert "~/.gemini/config/skills/programming/SKILL.md" in out or "~/.gemini/skills/programming/SKILL.md" in out
+
+
+@pytest.mark.parametrize("provider", ["google", "antigravity"])
+def test_haiku_gather_rejects_high_tier_google_model(provider: str) -> None:
+    _receipt()
+    spec = {"request_verbatim": REQUEST, "intent": INTENT}
+    decision = _decision(
+        execution="dispatch",
+        provider=provider,
+        model="gemini-4-neon-high",
+        dispatch_reason="haiku-gather",
+        references=["golang-general"],
+        task_spec=spec,
+    )
+    with pytest.raises(bd.InputError, match="low-risk gather model"):
+        _preamble(decision)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "scripts/print-route-rules.py",
+        "scripts/discover-agy-models.py",
+        "scripts/detect-workflow-capability.py",
+        "scripts/generate-agy-hooks-json.py",
+        "scripts/generate-agy-plugin.py",
+    ],
+)
+def test_antigravity_routing_scripts_require_scenario(path: str) -> None:
+    assert d_gate.scenario_paths(path) == [path]

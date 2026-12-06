@@ -77,3 +77,15 @@ def test_d_skill_loads_the_rules_by_script_not_by_copy() -> None:
     assert "print-route-rules.py" in text
     for name in ("SECTION-INTEGRITY RULE", "PIPELINE-SELECTION RULE", "COMBINATION DOCTRINE"):
         assert name not in text, f"{name} is copied into /d; print it from /do instead"
+
+
+def test_do_skill_path_resolves_antigravity_installed_layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    scripts_dir = tmp_path / "scripts"
+    scripts_dir.mkdir()
+    agy_do = tmp_path / "config" / "skills" / "do" / "SKILL.md"
+    agy_do.parent.mkdir(parents=True)
+    agy_do.write_text(f"{rules.START}\nrule body\n{rules.END}\n", encoding="utf-8")
+    monkeypatch.setattr(rules, "_SCRIPTS_DIR", scripts_dir)
+
+    assert rules.do_skill_path() == agy_do
+    assert "rule body" in rules.extract_rules(agy_do.read_text(encoding="utf-8"))
