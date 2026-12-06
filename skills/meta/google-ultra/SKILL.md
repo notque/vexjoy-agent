@@ -148,6 +148,7 @@ Use Gemini when the task needs it, not as a default:
 | Running a GPU job on Colab | `references/colab-lane.md` |
 | Improving a local model round by round (any fine-tune with a quality goal) | `references/local-model-climb.md` |
 | Fine-tuning a model on one writer's voice | `references/voice-lora.md` |
+| Upscaling or restoring a batch of small legacy images or faces on Colab | `references/image-upscale-climb.md` |
 | Writing Veo, Lyria, or speech prompts | `references/media-prompts.md` |
 
 ## Tests
