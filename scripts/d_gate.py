@@ -39,7 +39,13 @@ RECEIPT_DIR_ENV = "VEXJOY_D_RECEIPT_DIR"
 RECEIPT_MAX_AGE_S = 6 * 3600
 # Session id resolution shared by the writer (jev_intent_align) and the reader
 # (build-dispatch), so both sides key the same directory.
-_SESSION_ENVS = ("JEV_SESSION_ID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID")
+_SESSION_ENVS = (
+    "JEV_SESSION_ID",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_SESSION_ID",
+    "ANTIGRAVITY_CONVERSATION_ID",
+    "ANTIGRAVITY_SESSION_ID",
+)
 
 ROUTER_DO = "do"
 ROUTER_D = "d"
@@ -50,7 +56,7 @@ VALID_ROUTERS = (ROUTER_DO, ROUTER_D)
 DISPATCH_REASONS: dict[str, str] = {
     "fan-out": "independent parts that need fresh context, each worker with its own scope (task_spec.ownership or files)",
     "worktree": "work that needs worktree isolation (flags.worktree true)",
-    "haiku-gather": "read-only gathering on haiku (model haiku)",
+    "haiku-gather": "read-only gathering on haiku (or a low-risk Google/Antigravity gather model)",
     "verifier": "an independent reviewer or verifier of work already done (task_spec.acceptance names what to check)",
     "overlay-agent": "work the manifest's AGENTS: section matches, run by that private overlay agent (agent names a live overlay agent)",
     "context-budget": (
@@ -75,6 +81,21 @@ SCENARIO_PREFIXES = (
     "skills/meta/d/",
     "skills/meta/do/",
 )
+# Low-risk read-only gather models accepted for haiku-gather under Google/Antigravity.
+_AGY_GATHER_MODELS = frozenset(
+    {
+        "haiku",
+        "low",
+        "flash",
+        "flash_lite",
+        "gemini-4-neon-low",
+        "gemini-4-hydrogen-low",
+        "gemini-4-hydrogen-medium",
+        "gemini-3.8-flash",
+    }
+)
+_AGY_GATHER_PREFIXES = ("gemini-4-hydrogen", "gemini-3.8-flash")
+
 SCENARIO_FILES = frozenset(
     {
         "install.sh",
@@ -82,10 +103,15 @@ SCENARIO_FILES = frozenset(
         "scripts/build-dispatch.py",
         "scripts/d_gate.py",
         "scripts/d-preflight.py",
+        "scripts/detect-workflow-capability.py",
+        "scripts/discover-agy-models.py",
+        "scripts/generate-agy-hooks-json.py",
+        "scripts/generate-agy-plugin.py",
         "scripts/jev-route.py",
         "scripts/jev_intent_align.py",
         "scripts/jev-intent-align.py",
         "scripts/pre-route.py",
+        "scripts/print-route-rules.py",
         "scripts/routing-manifest.py",
         "scripts/get-routing-manifest.sh",
         "scripts/routing_index_merge.py",
@@ -277,11 +303,20 @@ def resolve_references(
     return resolved, None
 
 
+def _is_agy_gather_model(model: str | None) -> bool:
+    """True when *model* is an allowed low-risk gather model for Google/Antigravity."""
+    if not model:
+        return False
+    m = model.strip().lower()
+    return m in _AGY_GATHER_MODELS or m.startswith(_AGY_GATHER_PREFIXES)
+
+
 def check_dispatch(
     decision: dict,
     model: str | None,
     overlay_agents: frozenset[str] | set[str] = frozenset(),
     base: Path | None = None,
+    provider: str = "anthropic",
 ) -> str | None:
     """Return None when the dispatch reason and its precondition hold, else the instruction to act on.
 
@@ -301,8 +336,17 @@ def check_dispatch(
     spec = decision.get("task_spec") if isinstance(decision.get("task_spec"), dict) else {}
     if reason == "worktree" and not flags.get("worktree"):
         return "dispatch_reason worktree needs flags.worktree true."
-    if reason == "haiku-gather" and model != "haiku":
-        return "dispatch_reason haiku-gather needs model haiku; other work runs in the main loop."
+    if reason == "haiku-gather":
+        norm_provider = str(provider or "anthropic").strip().lower()
+        if norm_provider in ("google", "antigravity"):
+            if not _is_agy_gather_model(model):
+                return (
+                    "dispatch_reason haiku-gather on Google/Antigravity needs a low-risk gather model "
+                    "(gemini-4-neon-low, flash, flash_lite, gemini-4-hydrogen*, gemini-3.8-flash*, low, or haiku); "
+                    "other work runs in the main loop."
+                )
+        elif model != "haiku":
+            return "dispatch_reason haiku-gather needs model haiku; other work runs in the main loop."
     if reason == "fan-out" and not (str(spec.get("ownership") or "").strip() or str(spec.get("files") or "").strip()):
         return "dispatch_reason fan-out needs this worker's own scope in task_spec.ownership or task_spec.files."
     if reason == "verifier" and not str(spec.get("acceptance") or "").strip():

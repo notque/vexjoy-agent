@@ -579,3 +579,75 @@ def test_routing_gate_checks_event_transcript_path_and_allows_helper_scripts(tmp
     )
     assert res_helper.returncode == 0
     assert "deny" not in res_helper.stdout
+
+
+@pytest.mark.parametrize(
+    "script_cmd",
+    [
+        "python3 scripts/jev-route.py --request-file /tmp/req.txt --json-compact",
+        "python3 scripts/print-route-rules.py --skill toolkit",
+        "python3 scripts/d-preflight.py --json",
+        "python3 scripts/jev-intent-align.py --intent-file /tmp/intent.txt",
+        "python3 scripts/build-dispatch.py --provider google --skill toolkit",
+    ],
+)
+def test_routing_gate_allows_d_helper_scripts_before_routing(tmp_path: Path, script_cmd: str):
+    """All /d Phase 1-2 helper scripts must be allowed before the Turn-1 routing banner."""
+    state_dir = tmp_path / "routing_state"
+    state_dir.mkdir(parents=True, exist_ok=True)
+    session_id = "test-session-d-helpers"
+    (state_dir / f"routing-state-{session_id}.json").write_text(
+        json.dumps({"session_id": session_id, "routed": False, "non_trivial": True}),
+        encoding="utf-8",
+    )
+
+    res = run_hook(
+        ROUTING_GATE,
+        {
+            "session_id": session_id,
+            "tool_name": "run_command",
+            "tool_input": {"CommandLine": script_cmd},
+        },
+        {"VEXJOY_ROUTING_STATE_DIR": str(state_dir), "ANTIGRAVITY_AGENT": "1"},
+    )
+    assert res.returncode == 0
+    assert "deny" not in res.stdout, script_cmd
+
+
+@pytest.mark.parametrize(
+    "banner_text",
+    [
+        "ROUTING (/d): skill=toolkit pipeline=direct",
+        "Classification: Trivial — fixing typo in README",
+    ],
+)
+def test_routing_gate_accepts_d_banners_in_transcript(tmp_path: Path, banner_text: str):
+    """/d Phase 3 (ROUTING (/d):) and Phase 1T (Classification: Trivial) satisfy the routing gate."""
+    state_dir = tmp_path / "routing_state"
+    state_dir.mkdir(parents=True, exist_ok=True)
+    session_id = "test-session-d-banner"
+    (state_dir / f"routing-state-{session_id}.json").write_text(
+        json.dumps({"session_id": session_id, "routed": False, "non_trivial": True}),
+        encoding="utf-8",
+    )
+    transcript = tmp_path / "transcript.jsonl"
+    transcript.write_text(
+        json.dumps({"source": "USER_EXPLICIT", "type": "USER_INPUT"})
+        + "\n"
+        + json.dumps({"source": "MODEL", "content": banner_text})
+        + "\n",
+        encoding="utf-8",
+    )
+
+    res = run_hook(
+        ROUTING_GATE,
+        {
+            "session_id": session_id,
+            "transcript_path": str(transcript),
+            "tool_name": "Edit",
+            "tool_input": {"file_path": "src/main.rs", "old_string": "a", "new_string": "b"},
+        },
+        {"VEXJOY_ROUTING_STATE_DIR": str(state_dir), "ANTIGRAVITY_AGENT": "1"},
+    )
+    assert res.returncode == 0
+    assert "deny" not in res.stdout, banner_text

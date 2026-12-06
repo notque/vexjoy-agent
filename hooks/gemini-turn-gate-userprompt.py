@@ -144,6 +144,7 @@ _CLAUDE_MODEL_RE = re.compile(
     r"\b(?:claude|anthropic|sonnet|haiku|opus|fable)\b",
     re.IGNORECASE,
 )
+_D_INVOCATION_RE = re.compile(r"^\s*/d(?:\s|$)", re.IGNORECASE)
 
 
 def _is_antigravity_env() -> bool:
@@ -230,15 +231,26 @@ def main() -> None:
     save_routing_state(session_id, state)
 
     if non_trivial:
-        directive = (
-            "[VEXJOY ROUTING MANDATE] Non-trivial task. In Turn 1, show the classification and ROUTING banner "
-            "before execution tools. Trivial and Simple: load the skill and run in the main thread. "
-            'Medium, or when dispatch pays (fan-out, ~5+ files, read-only gather): invoke_subagent (Model="inherit", '
-            'Workspace="inherit"). Complex or worktree isolation: dispatch every planned subagent '
-            '(invoke_subagent with Model="inherit", Workspace="branch" or "share", or run_workflow); '
-            "never collapse multiple planned subagents into a single monolithic subagent dispatch. "
-            "Do not defer routing to post-execution."
-        )
+        if _D_INVOCATION_RE.match(prompt):
+            directive = (
+                "[VEXJOY ROUTING MANDATE] /d runs in the main loop by default. "
+                "In Turn 1, run the /d Phase 1-2 routing and alignment scripts and emit the Phase 3 "
+                "ROUTING (/d): banner (or Classification: Trivial in Phase 1T) before mutating tools. "
+                'Execute in-thread via build-dispatch.py (provider="google"); dispatch via '
+                "invoke_subagent or run_workflow only when a /d dispatch_reason pays, and never "
+                "collapse multiple planned subagents into a single monolithic subagent dispatch. "
+                "Do not defer routing to post-execution."
+            )
+        else:
+            directive = (
+                "[VEXJOY ROUTING MANDATE] Non-trivial task. In Turn 1, show the classification and ROUTING banner "
+                "before execution tools. Trivial and Simple: load the skill and run in the main thread. "
+                'Medium, or when dispatch pays (fan-out, ~5+ files, read-only gather): invoke_subagent (Model="inherit", '
+                'Workspace="inherit"). Complex or worktree isolation: dispatch every planned subagent '
+                '(invoke_subagent with Model="inherit", Workspace="branch" or "share", or run_workflow); '
+                "never collapse multiple planned subagents into a single monolithic subagent dispatch. "
+                "Do not defer routing to post-execution."
+            )
         out = context_output(EVENT_NAME, directive)
         sys.stdout.write(out.to_json())
     else:
