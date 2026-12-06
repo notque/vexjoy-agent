@@ -953,8 +953,9 @@ def check_d_route(decision: dict, repo_root: Path | None = None) -> list[str]:
     skill = str(decision.get("skill") or "").strip().lower()
     if not skill or skill == "-":
         raise InputError("a /d dispatch needs a skill: the worker loads it and its reference")
-    model, _effort = resolve_model_selection(decision, _resolve_provider(decision))
-    problem = d_gate.check_dispatch(decision, model, load_known_agents() - BUILTIN_AGENTS, base)
+    provider = _resolve_provider(decision)
+    model, _effort = resolve_model_selection(decision, provider)
+    problem = d_gate.check_dispatch(decision, model, load_known_agents() - BUILTIN_AGENTS, base, provider=provider)
     if problem:
         raise InputError(problem)
     reason = str(decision.get("dispatch_reason") or "").strip().lower()

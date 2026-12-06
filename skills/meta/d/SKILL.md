@@ -1,7 +1,7 @@
 ---
 name: d
 version: "3.1.0"
-description: "Router that runs the work in the main loop: picks skill, pipeline, and stack with /do's rules; Jev checks intent and attaches skills."
+description: "Router that runs the work in the main loop: picks skill, pipeline, and stack with /do's rules; Jev checks intent and attaches skills. Don't invoke inside an active worker subagent."
 user-invocable: true
 argument-hint: "[request]"
 allowed-tools:
@@ -24,7 +24,7 @@ routing:
 
 `/d` is `/do`'s Jev-gated main-loop mode: it shares `/do`'s exact manifest (`get-routing-manifest.sh`), rule text (`print-route-rules.py`), `build-dispatch.py`, and `d-preflight.py`, then executes in this thread with the routed skill loaded. `pre-route.py` keeps git/PR and security work on their quality gates; Jev checks attachment signals and verifies that your restated outcome matches the request; scripts validate the pick and enforce gates.
 
-Print `/d > Phase N: NAME` at each phase. Design: `${CLAUDE_SKILL_DIR}/references/jev-classifier-design.md`. `$SDIR`: `${HOME}/.claude/scripts`, else `.gemini`/`.hermes`/`.factory`/`.codex`/`.reasonix`, else repo `scripts/`.
+Print `/d > Phase N: NAME` at each phase. Design: `references/jev-classifier-design.md`. `$SDIR`: `${HOME}/.claude/scripts`, else `.gemini`/`.hermes`/`.factory`/`.codex`/`.reasonix`, else repo `scripts/`.
 
 ---
 
@@ -38,7 +38,7 @@ REQUEST_FILE=$(mktemp); printf '%s' "{user_request}" > "$REQUEST_FILE"
 python3 "$SDIR/jev-route.py" --request-file "$REQUEST_FILE" --json-compact
 ```
 
-Keep `REQUEST_FILE` until Phase 5. Fields you use: `forced` (the safety force
+Keep `REQUEST_FILE` until Phase 5. On Antigravity (`agy`), avoid `$(...)` and `>` shell redirections before the Phase 3 banner: pass `--request` directly or write temp files with `write_file` (`skills/meta/do/references/antigravity-execution.md`). Fields you use: `forced` (the safety force
 route: `pr-workflow`, `pr-pipeline`, `security`, or `null`), `stack`,
 `project` (repo languages, frameworks, datastores, or `null`), `signals`,
 `domain_scores`, `error`. Jev failure never blocks routing.
@@ -209,9 +209,9 @@ python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_FILE"
 ```
 
 ```
-{"router": "d", "execution": "main", "skill": "<ROUTE.skill>",
- "pipeline": "<ROUTE.pipeline; omit when null>", "complexity": "<ROUTE.complexity>",
- "stack": ["<ROUTE.attach, in order>", "anti-rationalization-core"],
+{"router": "d", "execution": "main", "provider": "<anthropic|openai|google|antigravity|other>",
+ "skill": "<ROUTE.skill>", "pipeline": "<ROUTE.pipeline; omit when null>",
+ "complexity": "<ROUTE.complexity>", "stack": ["<ROUTE.attach, in order>", "anti-rationalization-core"],
  "prompt_presets": ["<ROUTE.prompt_presets; omit when empty>"],
  "task_spec": {"request_verbatim": "<user message, unchanged>", "intent": "<PROPOSED_INTENT>",
                "constraints": "<rules, limits, authorization>", "gaps": "<open alignment issues>",
@@ -219,14 +219,14 @@ python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_FILE"
                "scenario": "<real-scenario check, when files touch installer/hooks/routing>"}}
 ```
 
-Medium and Complex main routes also need `task_spec.acceptance` (the check
+Set `"provider": "google"` on Antigravity/Gemini so `build-dispatch.py` emits `~/.gemini/config/skills/<name>/SKILL.md` read directives instead of `Skill` tool calls. Medium and Complex main routes also need `task_spec.acceptance` (the check
 that proves the work), and `task_spec.scenario` when `files` touch the
 installer, hooks, or routing scripts: a real-scenario run, not only unit tests.
 The script refuses without them and prints the closing verifier step.
 
-It prints the marker (`router=d`, recorded for telemetry), any active prompt presets (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper` auto-extracted from `request_verbatim` or passed via `"prompt_presets"`), the Skill-tool
-calls, the pipeline's phases, the reference-loading rule, and the local-only
-block when `local-only` is in the stack. Call the Skill tool as printed, read
+It prints the marker (`router=d`, recorded for telemetry), any active prompt presets (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper` auto-extracted from `request_verbatim` or passed via `"prompt_presets"`), the skill-load
+directives, the pipeline's phases, the reference-loading rule, and the local-only
+block when `local-only` is in the stack. Load the printed skills (on Claude Code, call the `Skill` tool as printed; on Antigravity, read `~/.gemini/config/skills/<name>/SKILL.md`), read
 the matching references, and do the work in this thread, running every
 pipeline phase in order.
 
@@ -238,24 +238,23 @@ pipeline phase in order.
 |---|---|---|
 | `fan-out` | independent parts that each need a fresh context (`ROUTE.workers`, a pipeline's parallel phase) | `task_spec.ownership` or `files` |
 | `worktree` | work that needs worktree isolation | `flags.worktree: true` |
-| `haiku-gather` | read-only gathering (locate, cite, excerpt, fetch) that this thread judges | `model: "haiku"` |
+| `haiku-gather` | read-only gathering (locate, cite, excerpt, fetch) that this thread judges | `model: "haiku"` (Claude) or low-risk gather model (`gemini-4-neon-low`, `flash`, `flash_lite`, `gemini-4-hydrogen*`, `gemini-3.8-flash*`) on `provider="google"`/`"antigravity"` |
 | `verifier` | an independent reviewer or verifier of work already done | `task_spec.acceptance` |
 | `overlay-agent` | `ROUTE.agent` is a private overlay agent (not `general-purpose`) | `"agent": "<ROUTE.agent>"`, a live overlay agent |
 | `context-budget` | one long job whose reading would flood this thread and is not needed afterwards | `task_spec.files` names 10+ existing files or 50+ KB (measured); `acceptance` says what comes back |
 
 A dispatch also needs `references`: one or more files from the skill's
-`references/` directory, so the `general-purpose` worker gets the skill and
-the reference (optional for `overlay-agent`: the agent file carries its domain). The script lists the options when they are missing. Emit
-parallel Agent calls in one message. PR work in a worker: `constraints` says
+`references/` directory, so the worker gets the skill and
+the reference (optional for `overlay-agent`: the agent file carries its domain). The script lists the options when they are missing. On Claude Code, emit parallel `Agent` calls in one message. On Antigravity (`agy`), dispatch via `invoke_subagent` (`Workspace="branch"|"share"` for concurrent edits, `"inherit"` for read-only/sequential) or `run_workflow` for staged pipelines; call `swarm` only when `/swarm` is active. PR work in a worker: `constraints` says
 commit locally, report the SHA, and never push or open a PR without the
 go-ahead. Creation, plan-file, quality-loop, and auto-pipeline rules follow
 `/do` Phase 4.
 
 #### Model choice
 
-Set each dispatch's `model` from the task-type table in `skills/meta/do/references/model-selection.md` (Model choice), the canonical copy with tiers, overrides, and the escalation order. Pass the same `model` on every Agent call, including Explore and Plan.
+Set each dispatch's `model` from the task-type table in `skills/meta/do/references/model-selection.md` (Model choice), the canonical copy with tiers, overrides, and the escalation order. Pass the same `model` on every Claude `Agent` call, including Explore and Plan.
 
-On Antigravity / Google AI (`provider="google"`), follow `skills/meta/do/references/antigravity-execution.md`. Main-loop work runs on the session model; the table sets each dispatch's model.
+On Antigravity (`agy`) / Google AI, check `detect-workflow-capability.py`, load `skills/meta/do/references/antigravity-execution.md`, set `provider="google"`, and discover live IDs via `discover-agy-models.py` (`agy models`). Respect the 3-surface model contract: use live session/CLI IDs in `build-dispatch.py` telemetry and pass `--subagent-spec` to map `invoke_subagent.Model` strictly to `inherit|flash_lite|flash|pro`. Main-loop work runs on the session model; the table sets each dispatch's model.
 
 ---
 
@@ -290,9 +289,10 @@ apply `skills/shared-patterns/jev-production-lessons.md`.
 
 ## References
 
-- `${CLAUDE_SKILL_DIR}/references/jev-classifier-design.md`: contract, what Jev decides, what code enforces
-- `${CLAUDE_SKILL_DIR}/references/model-task-fit.md`: model per task type, re-measure method
-- `${CLAUDE_SKILL_DIR}/SPEC.md`, `${CLAUDE_SKILL_DIR}/EVAL.md`: maintenance contract and evals (load only to change or evaluate /d)
+- `references/jev-classifier-design.md`: contract, what Jev decides, what code enforces
+- `references/model-task-fit.md`: model per task type, re-measure method
+- `skills/meta/d/SPEC.md`, `skills/meta/d/EVAL.md`: maintenance contract and evals (load only to change or evaluate /d)
+- `skills/meta/do/references/antigravity-execution.md`: Antigravity (`agy`) / Google AI execution, 3-surface model contract, and dispatch tools
 - `skills/meta/do/references/prompt-compiler.md`: one-turn 5-line prompt compiler (`--shape` / `/prompt`)
 - Scripts: `jev-route.py`, `print-route-rules.py`, `jev-intent-align.py`, `d_gate.py`, `build-dispatch.py`, `prompt_presets.py`, `d-preflight.py`, `router-metrics.py`
 - Rule text: `skills/meta/do/SKILL.md` Phase 2, printed by `print-route-rules.py`

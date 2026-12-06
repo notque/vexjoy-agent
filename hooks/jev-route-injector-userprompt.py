@@ -51,6 +51,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
@@ -72,6 +73,7 @@ JEV_ROUTE_TIMEOUT_SECONDS = 24
 
 _MODEL_ROUTING_STATE_DIR_ENV = "VEXJOY_MODEL_ROUTING_STATE_DIR"
 _DEFAULT_MODEL_ROUTING_STATE_DIR = "/tmp/vexjoy-model-routing-state"
+_JEV_ROUTE_STATE_DIR_ENV = "VEXJOY_JEV_ROUTE_STATE_DIR"
 
 
 def _safe_session_id(session_id: str | None) -> str:
@@ -79,18 +81,85 @@ def _safe_session_id(session_id: str | None) -> str:
     return "".join(c if c.isalnum() or c in "-_" else "_" for c in sid)[:64] or "nosession"
 
 
+def _is_antigravity_env() -> bool:
+    """True when Antigravity harness environment variables are present."""
+    return (
+        os.environ.get("ANTIGRAVITY_AGENT", "") == "1"
+        or os.environ.get("VEXJOY_HOOK_RUNTIME", "").strip().lower() == "antigravity"
+        or bool(os.environ.get("ANTIGRAVITY_APP_DATA_DIR", ""))
+        or bool(os.environ.get("ANTIGRAVITY_CONVERSATION_ID", ""))
+        or bool(os.environ.get("ANTIGRAVITY_SESSION_ID", ""))
+        or bool(os.environ.get("AGY_SESSION_ID", ""))
+        or os.environ.get("HARNESS", "").strip().lower() == "agy"
+        or os.environ.get("AGY_SESSION", "") == "1"
+        or bool(os.environ.get("ANTIGRAVITY_BRAIN_DIR", ""))
+    )
+
+
 def _detect_provider() -> str:
     """Infer target provider lane from hook runtime environment."""
-    if (
-        os.environ.get("VEXJOY_HOOK_RUNTIME", "").strip().lower() == "antigravity"
-        or os.environ.get("ANTIGRAVITY_AGENT") == "1"
-        or bool(os.environ.get("ANTIGRAVITY_SESSION_ID"))
-        or bool(os.environ.get("AGY_SESSION_ID"))
-    ):
+    if _is_antigravity_env():
         return "antigravity"
     if os.environ.get("CODEX_SESSION_ID") or os.environ.get("CODEX_THREAD_ID"):
         return "openai"
     return "anthropic"
+
+
+def _resolve_session_id(event: dict) -> str:
+    """Resolve session/conversation identifier from event payload or Antigravity env."""
+    if isinstance(event, dict):
+        for key in ("session_id", "conversationId"):
+            val = event.get(key)
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+    env_cid = os.environ.get("ANTIGRAVITY_CONVERSATION_ID", "").strip()
+    if env_cid:
+        return env_cid
+    return ""
+
+
+def _jev_route_state_dir() -> Path:
+    override = os.environ.get(_JEV_ROUTE_STATE_DIR_ENV, "").strip()
+    if override:
+        return Path(override)
+    uid = os.getuid() if hasattr(os, "getuid") else "user"
+    return Path(tempfile.gettempdir()) / f"vexjoy-jev-route-state-{uid}"
+
+
+def _jev_route_state_path(session_id: str) -> Path:
+    return _jev_route_state_dir() / f"jev-route-state-{_safe_session_id(session_id)}.json"
+
+
+def _load_jev_route_state(session_id: str) -> dict:
+    path = _jev_route_state_path(session_id)
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except (OSError, json.JSONDecodeError, ValueError):
+        pass
+    return {}
+
+
+def _save_jev_route_state(session_id: str, state: dict) -> None:
+    path = _jev_route_state_path(session_id)
+    tmp_path: str | None = None
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(path.parent, 0o700)
+        fd, tmp_path = tempfile.mkstemp(prefix=".jev-route-state-", suffix=".tmp", dir=str(path.parent))
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(state, ensure_ascii=False))
+        os.replace(tmp_path, path)
+        tmp_path = None
+    except OSError:
+        if tmp_path is not None:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
 
 
 def _read_previous_human_message(session_id: str, current_prompt: str = "") -> str | None:
@@ -273,11 +342,23 @@ def main() -> None:
         empty_output(EVENT_NAME).print_and_exit()
         return
 
-    session_id = event.get("session_id") if isinstance(event, dict) else ""
-    cwd = event.get("cwd")
+    is_agy = _is_antigravity_env()
+    session_id = _resolve_session_id(event)
+    prompt_hash = hashlib.sha256(prompt.encode("utf-8", errors="replace")).hexdigest()[:16]
+
+    # PreInvocation fires before every model step in Antigravity with the same
+    # lastUserInput. Deduplicate per distinct user prompt in Antigravity only;
+    # Claude Code UserPromptSubmit fires once per human turn.
+    if is_agy:
+        existing_state = _load_jev_route_state(session_id)
+        if existing_state.get("prompt_hash") == prompt_hash:
+            empty_output(EVENT_NAME).print_and_exit()
+            return
+
+    cwd = event.get("cwd") if isinstance(event, dict) else ""
     jev_result = run_jev_route(
         request_text,
-        session_id if isinstance(session_id, str) else "",
+        session_id,
         cwd if isinstance(cwd, str) else "",
         raw_prompt=prompt,
     )
@@ -286,6 +367,16 @@ def main() -> None:
         # unchanged from before this hook existed.
         empty_output(EVENT_NAME).print_and_exit()
         return
+
+    if is_agy:
+        _save_jev_route_state(
+            session_id,
+            {
+                "session_id": session_id,
+                "prompt_hash": prompt_hash,
+                "timestamp": time.time(),
+            },
+        )
 
     context_output(EVENT_NAME, build_injection(jev_result)).print_and_exit()
 

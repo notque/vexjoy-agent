@@ -191,7 +191,15 @@ def private_term_hits(files: list[str], leak: ModuleType | None, root: Path | No
 def preflight(paths: list[str], cwd: Path) -> dict:
     start = time.monotonic()
     root = toolkit_root(cwd)
-    hook_roots = [r for r in ((root / "hooks") if root else None, Path.home() / ".claude" / "hooks") if r]
+    hook_roots = [
+        r
+        for r in (
+            (root / "hooks") if root else None,
+            Path.home() / ".claude" / "hooks",
+            Path.home() / ".gemini" / "hooks",
+        )
+        if r
+    ]
     gates = {
         "unified": load_hook("pretool-unified-gate.py", hook_roots),
         "adr": load_hook("pretool-adr-creation-gate.py", hook_roots),

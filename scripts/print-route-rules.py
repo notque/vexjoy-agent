@@ -30,9 +30,14 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 
 
 def do_skill_path() -> Path | None:
-    """/do's SKILL.md in the repo layout (skills/meta/do) or the flat installed layout (skills/do)."""
+    """/do's SKILL.md in repo layout (skills/meta/do), flat installed layout (skills/do), or Antigravity layout (config/skills/do)."""
     base = _SCRIPTS_DIR.parent
-    for candidate in (base / "skills" / "meta" / "do" / "SKILL.md", base / "skills" / "do" / "SKILL.md"):
+    for candidate in (
+        base / "skills" / "meta" / "do" / "SKILL.md",
+        base / "skills" / "do" / "SKILL.md",
+        base / "config" / "skills" / "do" / "SKILL.md",
+        base / "config" / "skills" / "meta" / "do" / "SKILL.md",
+    ):
         if candidate.is_file():
             return candidate
     return None

@@ -12,11 +12,10 @@ Use `/d` to A/B-test against `/do`; use `/do` for normal work.
 
 ## Instructions
 
-Call the Skill tool with `d`. Follow its classify, decide, enhance, and
-execute phases.
+Load the `d` skill (on Claude Code, call the `Skill` tool with `d`; on Antigravity, read `~/.gemini/config/skills/d/SKILL.md` or `skills/meta/d/SKILL.md`). Follow its classify, align, decide, enhance, and execute phases.
 
 ```
-Base directory: $CLAUDE_PROJECT_DIR or the current working directory
+Base directory: $CLAUDE_PROJECT_DIR, workspace root, or the current working directory
 Skill file: skills/meta/d/SKILL.md
 ```
 
@@ -43,7 +42,7 @@ The routing banner MUST include the Phase 2 intent alignment result:
    -> Alignment: [aligned|review|unavailable] [— issues, if any]
 
  Selected:
-   -> Worker: [main|general-purpose|<overlay-agent>] - [reasoning]
+   -> Worker: [main|general-purpose|self|research|<overlay-agent>] - [reasoning]
    -> Skill: [name] - [reasoning]
    -> Source: [session|pre-route-force] (confidence: [level])
 

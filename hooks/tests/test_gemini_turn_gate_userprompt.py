@@ -171,3 +171,44 @@ class TestClaudeCodeSessionSkip:
         )
         assert res.returncode == 0
         assert "[VEXJOY ROUTING MANDATE]" in res.stdout
+
+
+class TestDSlashCommandMandate:
+    """/d emits a main-loop Turn-1 mandate while /do keeps the dispatch-first mandate."""
+
+    def test_d_invocation_emits_main_loop_mandate(self, tmp_path: Path) -> None:
+        res = _run(
+            {
+                "session_id": "test-d-mandate",
+                "prompt": "/d refactor the hook guards and add tests",
+            },
+            {"VEXJOY_ROUTING_STATE_DIR": str(tmp_path / "state"), "ANTIGRAVITY_AGENT": "1"},
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
+        )
+        assert res.returncode == 0
+        ctx = json.loads(res.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert "[VEXJOY ROUTING MANDATE]" in ctx
+        assert "/d runs in the main loop by default" in ctx
+        assert "ROUTING (/d):" in ctx
+        assert "Classification: Trivial" in ctx
+        assert 'build-dispatch.py (provider="google")' in ctx
+        assert "dispatch_reason" in ctx
+        assert "invoke_subagent" in ctx
+        assert "run_workflow" in ctx
+        assert "never collapse multiple planned subagents" in ctx
+
+    def test_do_invocation_keeps_existing_dispatch_mandate(self, tmp_path: Path) -> None:
+        res = _run(
+            {
+                "session_id": "test-do-mandate",
+                "prompt": "/do refactor the hook guards and add tests",
+            },
+            {"VEXJOY_ROUTING_STATE_DIR": str(tmp_path / "state"), "ANTIGRAVITY_AGENT": "1"},
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
+        )
+        assert res.returncode == 0
+        ctx = json.loads(res.stdout)["hookSpecificOutput"]["additionalContext"]
+        assert "[VEXJOY ROUTING MANDATE] Non-trivial task." in ctx
+        assert 'Workspace="inherit"' in ctx
+        assert 'Workspace="branch"' in ctx
+        assert "ROUTING (/d):" not in ctx

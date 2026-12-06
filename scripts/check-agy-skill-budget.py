@@ -7,7 +7,7 @@ Checks official Antigravity bounds (https://antigravity.google/docs/skills):
   - Preloaded body size <= 24,000 bytes (warn if > 20,000 bytes)
   - Line count <= 800 lines (warn if > 500 lines)
   - Aggregate customization budget estimate <= 20,000 tokens (warn if > 15,000)
-  - Optional `--strict`: fail if `${CLAUDE_SKILL_DIR}` appears in `skills/meta/do/SKILL.md`
+  - Optional `--strict`: fail if `${CLAUDE_SKILL_DIR}` appears in `skills/meta/do/SKILL.md` or `skills/meta/d/SKILL.md`
 
 Pure stdlib. Exit 0 when within budget, 1 on errors.
 """
@@ -85,7 +85,7 @@ def check_repo_budget(repo_root: Path = REPO_ROOT, *, strict: bool = False) -> d
         elif line_count > WARN_LINES:
             warnings.append(f"{rel}: exceeds {WARN_LINES} lines ({line_count})")
 
-        if strict and rel == "skills/meta/do/SKILL.md" and "${CLAUDE_SKILL_DIR}" in text:
+        if strict and rel in ("skills/meta/do/SKILL.md", "skills/meta/d/SKILL.md") and "${CLAUDE_SKILL_DIR}" in text:
             errors.append(f"{rel}: contains unexpanded ${{CLAUDE_SKILL_DIR}}")
 
         total_chars += len(name) + len(f"~/.gemini/config/skills/{name}/SKILL.md") + len(desc)
@@ -124,7 +124,9 @@ def check_repo_budget(repo_root: Path = REPO_ROOT, *, strict: bool = False) -> d
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=REPO_ROOT, help="Repository root to scan.")
-    parser.add_argument("--strict", action="store_true", help="Also fail on ${CLAUDE_SKILL_DIR} in do/SKILL.md.")
+    parser.add_argument(
+        "--strict", action="store_true", help="Also fail on ${CLAUDE_SKILL_DIR} in do/SKILL.md and d/SKILL.md."
+    )
     parser.add_argument("--json", dest="json_output", action="store_true", help="Emit JSON summary.")
     args = parser.parse_args(argv)
 

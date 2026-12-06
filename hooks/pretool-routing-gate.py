@@ -77,6 +77,11 @@ _ROUTING_HELPER_SCRIPTS = frozenset(
         "pre-route.py",
         "detect-workflow-capability.py",
         "discover-agy-models.py",
+        "jev-route.py",
+        "print-route-rules.py",
+        "d-preflight.py",
+        "jev-intent-align.py",
+        "build-dispatch.py",
     }
 )
 
@@ -352,6 +357,8 @@ def check_transcript_for_routing(session_id: str, event: dict | None = None) -> 
                 content = str(step.get("content") or "")
                 if (
                     "ROUTING:" in content
+                    or "ROUTING (/d):" in content
+                    or "Classification: Trivial" in content
                     or "===================================================================" in content
                     or "[do-route]" in content
                 ):
