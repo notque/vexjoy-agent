@@ -185,6 +185,7 @@ _write_git_hook() {
 }
 
 # post-merge: engine sync after git pull. pre-commit: private-leak gate (spec 7.5).
+# commit-msg: no claude.ai links or Claude attribution in commit messages.
 install_git_hooks() {
     [ "${VEXJOY_NO_GIT_HOOKS:-0}" = "1" ] && return 0
     if [ -f "${SCRIPT_DIR}/.git" ]; then
@@ -219,6 +220,16 @@ if [ "$rc" -eq 1 ]; then
 fi
 [ "$rc" -eq 0 ] || echo "[vexjoy-agent] check-private-leak exited $rc; commit allowed" >&2
 exit 0
+HOOK
+    _write_git_hook commit-msg << 'HOOK'
+#!/usr/bin/env bash
+# Written by vexjoy-agent install.sh: blocks claude.ai links and Claude attribution
+# (Claude-Session, Co-Authored-By: Claude, "Generated with Claude Code") in commit messages.
+# Owner, 2026-12-07: "never. ever."
+REPO_DIR="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+[ -f "$REPO_DIR/scripts/check-claude-links.py" ] || exit 0
+command -v python3 >/dev/null 2>&1 || exit 0
+python3 "$REPO_DIR/scripts/check-claude-links.py" --message-file "$1"
 HOOK
 }
 

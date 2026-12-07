@@ -187,7 +187,7 @@ def test_apply_gives_profiles_the_repo_env_and_attribution(world: Env) -> None:
     assert merged["env"] == {"USER_SET": "mine", "OTHER": "x", "REPO_FLAG": "1"}
     assert merged["attribution"] is False
     assert merged["theme"] == "dark"
-    assert json.loads((kept / "settings.json").read_text())["attribution"] == {"commit": "custom", "pr": ""}
+    assert json.loads((kept / "settings.json").read_text())["attribution"] is False  # owner: never any attribution
     base_settings = json.loads(base.read_text())
     assert merged["env"].keys() >= base_settings["env"].keys()
     assert merged["attribution"] == base_settings["attribution"]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# hook-version: 1.2.1
+# hook-version: 1.3.0
 """
 PreToolUse Hook: Unified Gate (ADR-068)
 
@@ -20,7 +20,8 @@ Consolidates 5 PreToolUse gate hooks into a single entry point:
                                   (python http.server binds 0.0.0.0 by default; php -S, vite --host, etc.)
                                   Supersedes the narrow, dormant prevent-homedir-server.py.
 
-Attribution blocking removed: use settings.json {"attribution": {"commit": "", "pr": ""}} instead.
+7. claude-link-gate          — Bash: blocks commits, tags and gh writes that carry a claude.ai link or
+                              Claude attribution; settings.json {"attribution": false} stops Claude Code adding them.
 Each check preserves its original stderr prefix and bypass mechanism.
 Exit 0 always. Blocks emit JSON permissionDecision:deny to stdout. Entire main() wrapped in try/except to fail OPEN;
 a crash is recorded with hook_error() so it shows in hook-errors.jsonl.
@@ -1889,6 +1890,44 @@ def check_git_submission(command: str) -> None:
                 f"[git-submission-gate] BLOCKED: {message}\n[fix-with-skill] {skill_name}",
                 reason=(f"{message}. [fix-with-skill] {skill_name}\nCall the Skill tool with `{skill_name}`."),
             )
+
+
+_CLAUDE_LINK_BYPASS_ENV = "CLAUDE_LINK_GATE_BYPASS"
+# Commands that publish text: commits, tags, notes, and gh writes to PRs, issues, releases, the API.
+_PUBLISHING_COMMAND = _rx(
+    r"(?:\bgit\b[^|;&\n]*\b(?:commit|tag|notes|merge)\b|\bgh\s+(?:pr|issue)\s+(?:create|edit|comment|review|merge|close)\b|\bgh\s+release\s+(?:create|edit)\b|\bgh\s+api\b[^|;&\n]*(?:\s-[fF]\s|\s--field\b|\s--raw-field\b|\s-X\s*(?:POST|PATCH|PUT)\b|--method\s+(?:POST|PATCH|PUT)\b))"
+)
+_CLAUDE_LINK = _rx(
+    r"(?i)(?:[\w-]+\.)?claude\.ai/\S|claude-session:|co-authored-by:\s*claude\b|generated with \[?claude code"
+)
+_BODY_FILE_FLAG = _rx(r"(?:--body-file|--file|-F)(?:\s+|=)(?:@)?(\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
+
+
+def check_claude_links(command: str) -> None:
+    """Block publishing a claude.ai link or Claude attribution (owner, 2026-12-07: "never. ever.").
+
+    Checks the command text and any --body-file / -F file it names. Bypass: CLAUDE_LINK_GATE_BYPASS=1,
+    only when the owner says so.
+    """
+    if os.environ.get(_CLAUDE_LINK_BYPASS_ENV) == "1":
+        return
+    if not _PUBLISHING_COMMAND.search(command):
+        return
+    texts = [command]
+    for m in _BODY_FILE_FLAG.finditer(command):
+        path = m.group(1).strip("\"'")
+        if path and path != "-":
+            try:
+                texts.append(Path(os.path.expanduser(path)).read_text(encoding="utf-8", errors="replace")[:1_000_000])
+            except OSError:
+                pass
+    if any(_CLAUDE_LINK.search(t) for t in texts):
+        msg = (
+            "[claude-link-gate] BLOCKED: this would publish a claude.ai link or Claude attribution "
+            "(Claude-Session, Co-Authored-By: Claude, Generated with Claude Code). Owner, 2026-12-07: "
+            '"never. ever." Remove it from the message, body, or file and retry.'
+        )
+        _block(msg, tool_name="Bash")
 
 
 # Safe-path advice appended to a block message, keyed by the check description.
@@ -3917,6 +3956,7 @@ def main() -> None:
                 return
             check_gitignore_bypass(command)
             check_git_submission(command)
+            check_claude_links(command)
             check_dangerous_command(command)
             check_public_dev_server(command)
             check_sysadmin_security(command)

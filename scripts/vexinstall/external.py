@@ -162,7 +162,7 @@ def _factory(root: Path, source_root: Path, profile: Profile) -> list[ExternalFi
     for form in ("$HOME", "${HOME}", "~"):
         text = text.replace(f"{form}/.claude/", f"{form}/.factory/")
     merged["hooks"] = json.loads(text)
-    merged.setdefault("attribution", repo.get("attribution", {"commit": "", "pr": ""}))
+    settings_mod.merge_attribution(merged, repo.get("attribution", False))
     f.content = _dump(merged)
     return [f]
 

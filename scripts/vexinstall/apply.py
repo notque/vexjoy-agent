@@ -388,7 +388,7 @@ def apply_settings(ctx: Context, ledger: Ledger, guard: Guard, *, desired: dict 
     """Merge owned hook entries and the repo's env vars and attribution into ~/.claude/settings.json.
 
     Env vars and attribution are added only on install (``desired`` is None) and never removed on
-    uninstall. A user value is never overwritten, except an env var still holding an old shipped
+    uninstall. ``attribution: false`` from the repo always overwrites. Otherwise a user value is never overwritten, except an env var still holding an old shipped
     default listed in ``SUPERSEDED_ENV``, once per install (recorded in the ledger as
     ``env_migrated``). Returns a report dict.
     """

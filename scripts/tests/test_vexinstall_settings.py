@@ -260,26 +260,30 @@ def test_repo_settings_do_not_ship_superseded_value() -> None:
         assert desired.get(key) not in old_values
 
 
-def test_apply_settings_adds_attribution_once_and_keeps_user_value(world: Env) -> None:
+def test_apply_settings_always_forces_attribution_off(world: Env) -> None:
     spath = world.home / ".claude" / "settings.json"
     spath.write_text(json.dumps({"theme": "dark"}))
     res = world.run("apply", "--target", "claude")
     assert res.code == 0, res.err
     assert json.loads(spath.read_text())["attribution"] is False
-    spath.write_text(json.dumps({**json.loads(spath.read_text()), "attribution": {"commit": "mine", "pr": ""}}))
-    assert world.run("apply", "--target", "claude").code == 0
-    assert json.loads(spath.read_text())["attribution"] == {"commit": "mine", "pr": ""}
+    for user_value in ({"commit": "mine", "pr": ""}, {"sessionUrl": True}, True):
+        spath.write_text(json.dumps({**json.loads(spath.read_text()), "attribution": user_value}))
+        assert world.run("apply", "--target", "claude").code == 0
+        assert json.loads(spath.read_text())["attribution"] is False
 
 
-def test_merge_attribution_adds_only_when_absent() -> None:
+def test_merge_attribution_forces_false_and_fills_gaps_for_objects() -> None:
     settings: dict = {}
     assert sm.merge_attribution(settings, False)
     assert settings == {"attribution": False}
     assert not sm.merge_attribution(settings, {"commit": "x", "pr": "x"})
     assert not sm.merge_attribution({}, None)
     custom = {"attribution": {"commit": "mine", "pr": ""}}
+    assert sm.merge_attribution(custom, False)
+    assert custom == {"attribution": False}
     assert not sm.merge_attribution(custom, False)
-    assert custom == {"attribution": {"commit": "mine", "pr": ""}}
+    kept = {"attribution": {"commit": "mine", "pr": ""}}
+    assert not sm.merge_attribution(kept, {"commit": "x", "pr": "x"})
 
 
 def test_merge_attribution_replaces_superseded_default_that_left_session_link_on() -> None:

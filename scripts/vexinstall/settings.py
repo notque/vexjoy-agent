@@ -365,11 +365,16 @@ def desired_attribution_from_repo(source_root: Path) -> dict | bool | None:
 
 
 def merge_attribution(settings: dict, desired: dict | bool | None) -> bool:
-    """Add the repo ``attribution`` key when absent or still a superseded installer default; keep user values."""
+    """Set the repo ``attribution`` key; ``false`` is always enforced, any other value only fills a gap.
+
+    Owner, 2026-12-07, on claude.ai links in commits and PRs: "never. ever." When the repo ships
+    ``false``, every install overwrites whatever is there, so no Claude Code attribution or session
+    link can come back. A repo object value is added when absent or still a superseded default.
+    """
     if desired is None:
         return False
     current = settings.get("attribution")
-    if "attribution" in settings and current not in SUPERSEDED_ATTRIBUTION:
+    if desired is not False and "attribution" in settings and current not in SUPERSEDED_ATTRIBUTION:
         return False
     if current == desired:
         return False
