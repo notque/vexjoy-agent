@@ -11,7 +11,6 @@
         "do": "The router itself, not a routing target. /do is the entry point that selects agents and skills; it is never the result of a routing decision.",
         "image-gen": "Image-generation route depends on visual task context and available provider.",
         "integration-checker": "Integration-review route requires changed-component scope.",
-        "jev-design": "Design-planning companion selected by frontend workflow state, not a standalone deterministic route.",
         "joy-check": "Editorial judgment companion selected by content workflow state.",
         "plant-seed": "Lifecycle companion selected by deferred-work context, not direct user intent.",
         "video-editing": "Media route requires source assets and desired output context.",
@@ -21,7 +20,6 @@
         "debugging": "Umbrella debugging skill; routing depends on error and investigation context.",
         "domain": "Umbrella domain skill; routing depends on domain-specific context.",
         "github": "Umbrella GitHub integration skill; routing depends on repository and notification context.",
-        "grill-jev": "Artifact interrogation is invoked explicitly or after a structured plan; it has no stable single-query routing benchmark contract.",
         "accounts": "Multi-account management skill invoked by explicit setup intent; trigger phrases are too broad for a stable single-query benchmark contract."
     }
 }

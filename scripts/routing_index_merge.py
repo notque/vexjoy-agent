@@ -103,9 +103,25 @@ RETIRED_AGENTS: frozenset[str] = frozenset(
 )
 
 
-def _retired_agent_missing(name: str, data: object, base: Path) -> bool:
-    """True when *name* is a retired repo agent whose backing file is absent on disk."""
-    if name not in RETIRED_AGENTS:
+# Retired repo skills: renamed or folded into another skill. Installed copies of an
+# older checkout are cleanup for the installer (outside the mass-removal cap), and a
+# stale index entry whose SKILL.md is gone is dropped like a retired agent. 2026-12-07:
+# building-with-jev was renamed decisions; grill-jev, jev-design, and
+# browser-jev-automation were folded into decisions (owner: "i want grill-jev and any
+# skill named jev moved to decisions").
+RETIRED_SKILLS: frozenset[str] = frozenset(
+    {
+        "building-with-jev",
+        "grill-jev",
+        "jev-design",
+        "browser-jev-automation",
+    }
+)
+
+
+def _retired_agent_missing(name: str, data: object, base: Path, retired: frozenset[str] = RETIRED_AGENTS) -> bool:
+    """True when *name* is a retired repo agent (or skill) whose backing file is absent on disk."""
+    if name not in retired:
         return False
     file_field = data.get("file") if isinstance(data, dict) else None
     if not isinstance(file_field, str) or not file_field:
@@ -134,9 +150,9 @@ def load_index_items(tracked: Path, local_name: str | None, key: str, *, base: P
     or agent, and never overrides tracked entry content such as triggers or
     force_route — full replacement and per-name update both did.
 
-    For ``key == "agents"``, entries naming ``RETIRED_AGENTS`` whose backing
-    file no longer exists on disk are filtered out so a stale local overlay
-    cannot leak retired repo agents.
+    For ``key == "agents"`` (``RETIRED_AGENTS``) and ``key == "skills"``
+    (``RETIRED_SKILLS``), retired entries whose backing file no longer exists on
+    disk are filtered out so a stale local overlay cannot leak them.
     """
     items: dict = {}
     resolved_base = _index_base(tracked, base)
@@ -154,6 +170,8 @@ def load_index_items(tracked: Path, local_name: str | None, key: str, *, base: P
         if isinstance(loaded, dict):
             for name, data in loaded.items():
                 if key == "agents" and _retired_agent_missing(name, data, resolved_base):
+                    continue
+                if key == "skills" and _retired_agent_missing(name, data, resolved_base, RETIRED_SKILLS):
                     continue
                 items.setdefault(name, data)
     return items

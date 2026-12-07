@@ -135,7 +135,7 @@ class TestSkillRecording:
     def test_skill_records_name_from_input_key(self, db_env):
         """Alternate event shape: input.skill is read (was the unknown bug)."""
         result = _run_hook(
-            _skill_event_input_key("browser-jev-automation"),
+            _skill_event_input_key("decisions"),
             {"CLAUDE_LEARNING_DIR": str(db_env["db_dir"])},
         )
         assert result.returncode == 0
@@ -145,7 +145,7 @@ class TestSkillRecording:
         rows = conn.execute("SELECT skill_name FROM skill_invocations").fetchall()
         conn.close()
         assert len(rows) == 1
-        assert rows[0]["skill_name"] == "browser-jev-automation"
+        assert rows[0]["skill_name"] == "decisions"
 
     def test_skill_unknown_when_both_keys_missing(self, db_env):
         """No tool_input or input => skill_name defaults to 'unknown'."""

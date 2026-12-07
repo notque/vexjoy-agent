@@ -17,7 +17,7 @@ python3 scripts/discover-agy-models.py
 - **`agy models`**: queries live session/CLI model IDs and aliases (`Orchestrator (Neon)`, `gemini-4-neon-*`, etc.).
 - **Inside `/swarm`**: call `swarm(action="models", all=true)` to list exact worker model names.
 - **Effort check**: `agy -p "/effort" --output-format json` inspects current session effort.
-- **Skill injection**: Antigravity has no callable `Skill` tool. Pass each worker the prompt from `scripts/build-dispatch.py`, which instructs it to read `~/.gemini/config/skills/<skill>/SKILL.md` (or `.agents/skills/<skill>/SKILL.md`).
+- **Skill injection**: Antigravity has no callable `Skill` tool. Pass each worker the prompt from `scripts/build-dispatch.py`, which instructs it to read `~/.gemini/config/skills/<skill>/SKILL.md` (or `.agents/skills/<skill>/SKILL.md`). Every prompt also carries the always-on `decisions` block and `decisions` in the marker stack (owner, 2026-12-07); on first real use the worker reads `~/.gemini/config/skills/decisions/SKILL.md`.
 
 ---
 

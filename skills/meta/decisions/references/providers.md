@@ -1,6 +1,6 @@
-# Decisions providers: Jev or Gemini
+# Decisions providers: Gemini first, Jev second
 
-Owner, 2026-12-07: "make sure our jev stuff becomes generic as "decisions" and you can use gemini or jev"; "when it's working i want the d skill and building with decisions and all of it to default to gemini decisions".
+Owner, 2026-12-07: "make sure our jev stuff becomes generic as "decisions" and you can use gemini or jev"; "when it's working i want the d skill and building with decisions and all of it to default to gemini decisions"; "i want everythign default gemini first. and i want grill-jev and any skill named jev moved to decisions supporting both gemini decisions and jev".
 
 Two services answer the same Noul, Choice, and Score questions: TypeSafe's Jev and Google's Gemini Decisions API (`gemini-decision-1`). Write questions in the Jev shape this skill teaches. `scripts/decisions.py` sends them to either service and returns the Jev response shape.
 
@@ -8,17 +8,40 @@ Two services answer the same Noul, Choice, and Score questions: TypeSafe's Jev a
 
 | `DECISIONS_PROVIDER` | Answers | Key |
 |---|---|---|
-| `auto` (default) | Gemini when its key is set, else Jev; Box questions always go to Jev | Gemini key, then Jev keys |
+| `auto` (default) | Gemini when its key is set, else Jev; Box questions always go to Jev; a Gemini provider failure retries once on Jev | Gemini key, then Jev keys |
 | `jev` | Jev through `jev_transport` (Gateway or direct) | `AI_GATEWAY_API_KEY` or `TYPESAFE_API_KEY` |
 | `gemini` | Gemini through `scripts/decisions_gemini.py` | `DECISIONS_GEMINI_API_KEY`, else `GEMINI_API_KEY`, else `GOOGLE_API_KEY` |
 
 - New code: call `decisions.evaluate_packed(state, questions, timeout=..., provider=None)`. It raises `decisions.DecisionsError` with `provider` and `source` set.
 - Existing code: `jev_transport.evaluate`, `evaluate_packed`, and `available` honor `DECISIONS_PROVIDER` too, so a caller switches with the env var alone. A Gemini failure raises `JevTransportError` with source `gemini:<class>`.
-- Jev-only: Box questions, `jev-size-probe.py` (it measures Jev itself), and the `jev-browser-*` scripts, which still call the Jev API directly. `/d` routing (`jev-route.py`), `jev-compact.py`, `jev_harness`, `grill-jev`, `taste-judge`, and `jev-design` follow the provider.
+- Gemini first everywhere: `/d` routing (`jev-route.py`), `jev-compact.py`, `jev_harness`, the decisions grill (`grill-decisions.py`), `taste-judge`, the decisions design planner (`design_plan.py`), `jev_search.py`, `jev_intent_align.py`, `jev_eval_classifiers.py`, `jev_model_routing.py`, and the `jev-browser-*` scripts (through `decisions.call`) follow the provider. Receipts that name a transport read `jev_transport.select_source()` before the call and `_meta.transport` after it.
+- Jev-only, and why: Box questions (Gemini has no Box; `jev_box.py`), `jev-size-probe.py` (it measures Jev itself), `jev_alt_model.py` (a separate alt model, not a decisions provider), the Jev Gateway bridge (`scripts/jev_gateway/`), and the `plugins/jev-auto-compact` plugin (dependency-free JavaScript that calls the Jev URL itself and cannot import the Python decisions layer).
 - `JevImage` objects and `{img:name}` placeholders work on Gemini too: each image is sent as a block labelled `image_1`, `image_2`, ..., and references in state and questions are rewritten to that label.
-- An explicit provider never falls back to the other one. Read `_meta.provider` and `_meta.is_jev` before reporting an answer as Jev's.
+- Read `_meta.provider` and `_meta.is_jev` before reporting an answer as Jev's. See "Gemini first, Jev second" below for when Jev answers a Gemini-first call.
 - Check the choice: `python3 scripts/decisions.py [--provider gemini]` prints the provider and the reason. Add `--live` to send one fixed toy request (no repo content) and print the answers.
 - Cross-check: `decisions.second_opinion(state, questions, timeout=...)` asks both and returns `{"jev": ..., "gemini": ...}`, never merged.
+
+## Gemini first, Jev second
+
+Owner, 2026-12-07: "i want everythign default gemini first". In `auto` mode only, a Gemini call that fails for a provider or transport reason is retried once on Jev, when Jev is configured. Both `decisions.evaluate`/`evaluate_packed` and `jev_transport.evaluate`/`evaluate_packed` do this (`decisions.gemini_first`).
+
+| Gemini failure | Retry on Jev? |
+|---|---|
+| Breaker open (a recent 401, 402, 403, or API-key 400) | yes |
+| HTTP 401, 402, 403 (403 is often a reached spend cap) | yes |
+| HTTP 400 that names the API key | yes |
+| Network error or deadline passed | yes |
+| HTTP 429, 500, 503, 504 after retries | yes |
+| Bad question shape (`unsupported`), `request_too_large`, `invalid_response`, any other 4xx | no: a caller or validation error |
+| Run budget (`JEV_MAX_RUN_TOKENS`) refused the call | no: a stop, not an outage |
+| `media=` given (video, audio, PDF) | no: Jev cannot read media |
+| `DECISIONS_PROVIDER=gemini` or `=jev` | no: an explicit pick fails closed |
+
+- "Jev configured" means a Jev transport key is set (`AI_GATEWAY_API_KEY` or `TYPESAFE_API_KEY`). A request with images also needs `TYPESAFE_API_KEY`, since the Gateway cannot carry images.
+- Jev gets the caller's original state, questions, and images, once, with the same timeout.
+- The answer carries `_meta.provider = "jev"`, `_meta.is_jev = true`, `_meta.fallback_from = "gemini"`, and `_meta.fallback_reason` (for example `HTTP 403 (auth, billing, or spend cap)`). A line on stderr says so too. Report it as Jev's answer to a Gemini-first call.
+- When Jev fails too, the call raises with source `fallback_failed`: `DecisionsError` (provider `jev`) from `decisions.py`, `JevTransportError` from `jev_transport`. The message names both failures, and `telemetry` holds `gemini_status`, `gemini_error`, `jev_source`, and `jev_telemetry`.
+- Thresholds tuned on one provider's answers need a recheck on the other (see "How answers differ"); a fallback answer is Jev's scale.
 
 ## Video, audio, PDF, and images (Gemini only)
 

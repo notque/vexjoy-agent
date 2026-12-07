@@ -31,6 +31,7 @@ from pathlib import Path
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+import decisions
 import jev_router_common
 from lib import jev_untrusted
 
@@ -334,7 +335,7 @@ def verify(request: dict, *, timeout: float = DEFAULT_TIMEOUT) -> dict:
     deterministic = _deterministic(request.get("page", {}), checks)
     det_ok = all(deterministic.values())
 
-    available, reason = jev_router_common.typesafe_available()
+    available, reason = decisions.available()
     if not available:
         out = _unavailable(reason, "unavailable", deterministic)
         # With no Jev, deterministic checks alone decide only when present.
@@ -342,9 +343,9 @@ def verify(request: dict, *, timeout: float = DEFAULT_TIMEOUT) -> dict:
         out["passed"] = out["goal_met"]
         return out
 
-    api_key = os.environ.get("TYPESAFE_API_KEY", "").strip()
     try:
-        data, latency_ms = jev_router_common.validated_call_jev(build_payload(request), api_key, timeout)
+        # Gemini first, Jev second: the decisions layer picks the provider and validates the reply.
+        data, latency_ms = decisions.call(build_payload(request), timeout)
     except Exception as exc:
         return _unavailable(f"{type(exc).__name__}: {str(exc)[:200]}", "error", deterministic)
 
@@ -363,6 +364,7 @@ def verify(request: dict, *, timeout: float = DEFAULT_TIMEOUT) -> dict:
     result["passed"] = bool(result["goal_met"]) and (conf is None or conf >= PASS_EVIDENCE)
     result["deterministic"] = deterministic
     result["source"] = "jev"
+    result["provider"] = decisions.answered_by(data)
     result["latency_ms"] = round(latency_ms, 1)
     result["usage"] = data.get("usage", {})
     result["model"] = data.get("model", "")

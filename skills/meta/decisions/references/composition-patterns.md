@@ -129,7 +129,7 @@ result = checkpoint_search(start, subgoals, expand,       # expand(state) -> can
                            escalate=ask_llm, ledger=ledger)
 ```
 
-Worked example: `scripts/jev_search.py`. Measure against per-step picks bucketed by task length before adopting (`browser-jev-automation`, Long tasks).
+Worked example: `scripts/jev_search.py`. Measure against per-step picks bucketed by task length before adopting (`references/browser-automation.md`, Long tasks).
 
 ## Bounded search over generation
 

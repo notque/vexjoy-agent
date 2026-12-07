@@ -988,3 +988,196 @@ def test_estimate_tracks_measured_gemini_billing():
     wire = {k: dg.translate_question(k, q) for k, q in qs.items()}
     estimate = dg.jev_limits.estimate_tokens(state) + sum(dg.question_tokens(q) for q in wire.values())
     assert 549 * 0.75 <= estimate <= 549 * 1.25
+
+
+# --- Gemini first, Jev second (auto-mode fallback) ---------------------------
+
+_Q1 = {"q": {"type": "noul", "instructions": "x?"}}
+_JEV_ANSWER = {"answers": {"q": {"type": "noul", "noul": 0.3}}, "_meta": {"transport": "typesafe-jev-api"}}
+
+
+def _both_keys(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "t")
+    dg._clear_breaker()
+
+
+def _fake_jev(monkeypatch, result=None, exc=None):
+    calls = []
+
+    def fake(state, questions, *, timeout, limit, images=None):
+        calls.append({"state": state, "questions": questions, "images": images, "limit": limit})
+        if exc is not None:
+            raise exc
+        return json.loads(json.dumps(result or _JEV_ANSWER))
+
+    monkeypatch.setattr(jev_transport, "_evaluate_jev", fake)
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("outcome", "reason_part"),
+    [
+        (_http_error(403, "spend cap"), "403"),
+        (_http_error(401), "401"),
+        (_http_error(402), "402"),
+        (_http_error(503), "503"),
+        (_http_error(429), "429"),
+        (urllib.error.URLError("down"), "network"),
+        (_http_error(400, "API key not valid"), "API key"),
+    ],
+)
+def test_auto_falls_back_to_jev_on_provider_failure(monkeypatch, outcome, reason_part):
+    _both_keys(monkeypatch)
+    monkeypatch.setenv("JEV_RETRY_MAX", "0")
+    _install_opener(monkeypatch, [outcome])
+    calls = _fake_jev(monkeypatch)
+    out = decisions.evaluate_packed({"note": "n"}, _Q1, timeout=5)
+    assert out["answers"]["q"]["noul"] == 0.3
+    meta = out["_meta"]
+    assert meta["provider"] == "jev" and meta["is_jev"] is True
+    assert meta["fallback_from"] == "gemini"
+    assert reason_part in meta["fallback_reason"]
+    assert calls[0]["state"] == {"note": "n"} and calls[0]["questions"] == _Q1
+
+
+def test_auto_falls_back_when_breaker_is_open(monkeypatch):
+    _both_keys(monkeypatch)
+    _install_opener(monkeypatch, [_http_error(403)])
+    _fake_jev(monkeypatch)
+    decisions.evaluate("s1", _Q1, timeout=5)  # trips the Gemini breaker, falls back
+    opener = _install_opener(monkeypatch, [])
+    out = decisions.evaluate("s2", _Q1, timeout=5)
+    assert opener.requests == []  # breaker refused the send
+    assert out["_meta"]["fallback_reason"].startswith("breaker open")
+    dg._clear_breaker()
+
+
+def test_jev_transport_callers_get_the_fallback_too(monkeypatch):
+    _both_keys(monkeypatch)
+    _install_opener(monkeypatch, [_http_error(500)])
+    monkeypatch.setenv("JEV_RETRY_MAX", "0")
+    _fake_jev(monkeypatch)
+    out = jev_transport.evaluate("s", _Q1, timeout=5)
+    assert out["_meta"]["provider"] == "jev" and out["_meta"]["fallback_from"] == "gemini"
+
+
+@pytest.mark.parametrize("explicit", ["gemini", "jev"])
+def test_explicit_provider_never_falls_back(monkeypatch, explicit):
+    _both_keys(monkeypatch)
+    monkeypatch.setenv("DECISIONS_PROVIDER", explicit)
+    _install_opener(monkeypatch, [_http_error(403)])
+    if explicit == "gemini":
+        _fake_jev(monkeypatch, exc=AssertionError("Jev must not be called"))
+        with pytest.raises(decisions.DecisionsError) as err:
+            decisions.evaluate("s", _Q1, timeout=5)
+        assert err.value.provider == "gemini"
+        with pytest.raises(jev_transport.JevTransportError) as terr:
+            jev_transport.evaluate("s3", _Q1, timeout=5)
+        assert terr.value.source == "gemini:http_error"
+    else:
+        boom = jev_transport.JevTransportError("jev down", source=jev_transport.DIRECT)
+        _fake_jev(monkeypatch, exc=boom)
+        with pytest.raises(decisions.DecisionsError) as err:
+            decisions.evaluate("s", _Q1, timeout=5)
+        assert err.value.provider == "jev" and err.value.source == jev_transport.DIRECT
+    dg._clear_breaker()
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [_http_error(400, "bad question"), _http_error(404), {"not": "answers"}],
+)
+def test_caller_and_validation_errors_never_fall_back(monkeypatch, outcome):
+    _both_keys(monkeypatch)
+    _install_opener(monkeypatch, [outcome])
+    _fake_jev(monkeypatch, exc=AssertionError("Jev must not be called"))
+    with pytest.raises(decisions.DecisionsError) as err:
+        decisions.evaluate("s", _Q1, timeout=5)
+    assert err.value.provider == "gemini"
+
+
+def test_unsupported_question_and_run_budget_never_fall_back(monkeypatch):
+    _both_keys(monkeypatch)
+    _fake_jev(monkeypatch, exc=AssertionError("Jev must not be called"))
+    with pytest.raises(decisions.DecisionsError) as err:
+        decisions.evaluate("s", {"q": {"type": "choice", "instructions": "x?"}}, timeout=5)
+    assert err.value.source == dg.UNSUPPORTED
+    monkeypatch.setenv("JEV_MAX_RUN_TOKENS", "1")
+    with pytest.raises(decisions.DecisionsError) as err:
+        decisions.evaluate("s" * 400, _Q1, timeout=5)
+    assert err.value.source == jev_transport.RUN_BUDGET
+
+
+def test_no_fallback_when_jev_is_not_configured(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    dg._clear_breaker()
+    _install_opener(monkeypatch, [_http_error(503)])
+    monkeypatch.setenv("JEV_RETRY_MAX", "0")
+    _fake_jev(monkeypatch, exc=AssertionError("Jev must not be called"))
+    with pytest.raises(decisions.DecisionsError) as err:
+        decisions.evaluate("s", _Q1, timeout=5)
+    assert err.value.provider == "gemini"
+
+
+def test_images_fall_back_only_with_the_direct_jev_key(monkeypatch, tmp_path):
+    png = tmp_path / "a.png"
+    png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0" * 64)
+    images = {"shot": jev_images.JevImage(png)}
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "g")  # gateway cannot carry images
+    dg._clear_breaker()
+    monkeypatch.setattr(dg, "_bind_jev_images", lambda s, q, _i: (s, q, []))
+    _install_opener(monkeypatch, [_http_error(403)])
+    _fake_jev(monkeypatch, exc=AssertionError("Jev must not be called"))
+    with pytest.raises(decisions.DecisionsError):
+        decisions.evaluate("see {img:shot}", _Q1, timeout=5, images=images)
+    dg._clear_breaker()
+    monkeypatch.setenv("TYPESAFE_API_KEY", "t")
+    _install_opener(monkeypatch, [_http_error(403)])
+    calls = _fake_jev(monkeypatch)
+    out = decisions.evaluate("see {img:shot}", _Q1, timeout=5, images=images)
+    assert out["_meta"]["fallback_from"] == "gemini"
+    assert calls[0]["images"] is images
+    dg._clear_breaker()
+
+
+def test_media_never_falls_back(monkeypatch, tmp_path):
+    _both_keys(monkeypatch)
+    monkeypatch.setenv("JEV_RETRY_MAX", "0")
+    clip = _video(tmp_path)
+    opener = _Opener([_http_error(503)])
+    _gemini_env(monkeypatch, opener)
+    _fake_jev(monkeypatch, exc=AssertionError("Jev must not be called"))
+    with pytest.raises(decisions.DecisionsError) as err:
+        decisions.evaluate(
+            "s", {"q": {"type": "noul", "instructions": "x in kick?"}}, timeout=5, media=[dm.Media(clip, "kick")]
+        )
+    assert err.value.provider == "gemini"
+
+
+def test_both_failing_reports_both_reasons(monkeypatch):
+    _both_keys(monkeypatch)
+    _install_opener(monkeypatch, [_http_error(403)])
+    _fake_jev(monkeypatch, exc=jev_transport.JevTransportError("jev 502", source=jev_transport.DIRECT))
+    with pytest.raises(decisions.DecisionsError) as err:
+        decisions.evaluate("s", _Q1, timeout=5)
+    exc = err.value
+    assert exc.provider == "jev" and exc.source == jev_transport.FALLBACK_FAILED
+    assert "403" in str(exc) and "jev 502" in str(exc)
+    assert exc.telemetry["gemini_status"] == 403 and exc.telemetry["jev_source"] == jev_transport.DIRECT
+    with pytest.raises(jev_transport.JevTransportError) as terr:
+        jev_transport.evaluate("s2", _Q1, timeout=5)
+    assert terr.value.source == jev_transport.FALLBACK_FAILED
+    dg._clear_breaker()
+
+
+def test_call_seam_returns_data_latency_and_provider(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    dg._clear_breaker()
+    _install_opener(monkeypatch, [{"answers": {"q": {"type": "noul", "noul": 0.8}}}])
+    data, latency = decisions.call({"model": "ignored", "state": {"a": 1}, "questions": _Q1}, 5)
+    assert data["answers"]["q"]["noul"] == 0.8 and latency >= 0
+    assert decisions.answered_by(data) == "gemini"
+    assert decisions.answered_by({}) == "jev"
+    assert decisions.transport_label()[0] == dg.TRANSPORT

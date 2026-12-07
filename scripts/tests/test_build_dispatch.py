@@ -238,7 +238,8 @@ def test_marker_round_trip_with_real_recorder(overrides, expected):
     complexity, invalid = recorder.parse_marker_complexity(preamble)
     assert (complexity, invalid) == (expected["complexity"], "")
 
-    assert recorder.parse_stack(preamble) == expected["stack"]
+    # Every route carries the always-on `decisions` attachment (owner, 2026-12-07).
+    assert recorder.parse_stack(preamble) == bd.with_always_stack(expected["stack"] or [])
     assert recorder.parse_model(preamble) == expected["model"]
 
     health = recorder.parse_health_inputs(preamble)
@@ -365,7 +366,7 @@ def test_alias_to_unknown_skill_still_fails_closed():
 SHARED_ALIAS_SKILLS = {
     "programming": {"category": "language", "triggers": ["go test"]},
     "quuxcorp-ui-modding": {"category": "language", "triggers": ["quuxcorp ui"]},
-    "browser-jev-automation": {"category": "infrastructure", "triggers": ["drive the browser"]},
+    "decisions": {"category": "infrastructure", "triggers": ["drive the browser"]},
     "deploy": {"category": "infrastructure", "triggers": ["deploy website"]},
     "architecture-deepening": {"category": "analysis", "triggers": ["deepen the architecture"]},
     "assessment": {"category": "analysis", "triggers": ["explain the codebase"]},
@@ -391,7 +392,7 @@ def shared_alias_index(tmp_path, monkeypatch):
     ("alias", "candidates"),
     [
         ("language", ["programming", "quuxcorp-ui-modding"]),
-        ("infrastructure", ["browser-jev-automation", "deploy"]),
+        ("infrastructure", ["decisions", "deploy"]),
         ("analysis", ["architecture-deepening", "assessment", "data"]),
     ],
 )
@@ -406,7 +407,7 @@ def test_alias_several_skills_share_is_an_error_naming_them(shared_alias_index, 
 
 
 def test_shared_alias_in_the_stack_is_an_error_too(shared_alias_index):
-    with pytest.raises(bd.InputError, match="browser-jev-automation, deploy"):
+    with pytest.raises(bd.InputError, match="decisions, deploy"):
         bd.render_skill_calls(_decision(skill="review", stack=["infrastructure"]))
 
 
@@ -420,7 +421,7 @@ def test_cli_shared_alias_exits_2_naming_the_candidates(shared_alias_index):
     result = _run_cli("--json", json.dumps(decision), "--no-gather", "--no-record")
     assert result.returncode == 2
     assert result.stdout == ""
-    assert "browser-jev-automation, deploy" in result.stderr
+    assert "decisions, deploy" in result.stderr
 
 
 @pytest.mark.parametrize(("skill", "stack"), [("do", []), ("d", []), ("testing", ["do"])])
@@ -494,12 +495,20 @@ def test_missing_optional_fields_omit_their_blocks_only():
     # skill-greediness gate is HARD for simple/medium/complex).
     minimal = {"agent": "claude", "complexity": "trivial", "model": "opus"}
     preamble = _preamble(minimal)
-    assert preamble.startswith("[do-route] agent=claude skill=- complexity=trivial model=opus health=-\n")
+    assert preamble.startswith(
+        "[do-route] agent=claude skill=- complexity=trivial model=opus health=- stack={decisions}\n"
+    )
     assert "## Task Specification" not in preamble
     assert "Call the Skill tool" not in preamble
-    assert "stack={" not in preamble
+    assert preamble.count("stack={") == 1  # only the always-on decisions attachment
     # Mandatory blocks survive the minimal input.
-    for injection in (bd.INJ_REFERENCE_LOADING, bd.INJ_COMPLETENESS, bd.INJ_DENSE_COMPLETE, bd.INJ_BASE_INSTRUCTIONS):
+    for injection in (
+        bd.DECISIONS_BLOCK,
+        bd.INJ_REFERENCE_LOADING,
+        bd.INJ_COMPLETENESS,
+        bd.INJ_DENSE_COMPLETE,
+        bd.INJ_BASE_INSTRUCTIONS,
+    ):
         assert injection in preamble
     assert "tokens available for this task" in preamble
 
@@ -1061,7 +1070,10 @@ def _main_decision(**overrides):
 def test_main_thread_marker_records_agent_main_and_exec_token():
     """Main-thread routes keep a valid, recorder-parseable marker with no fallback."""
     marker = bd.build_marker(_main_decision())
-    assert marker == "[do-route] agent=main skill=testing complexity=simple model=inherit health=- exec=main"
+    assert (
+        marker
+        == "[do-route] agent=main skill=testing complexity=simple model=inherit health=- stack={decisions} exec=main"
+    )
     assert recorder.parse_do_route_marker(marker) == ("main", "testing")
     assert recorder.parse_fallback_reason(marker) is None
 
@@ -1815,3 +1827,16 @@ def test_trigger_claims_merges_local_overlay(tmp_path, monkeypatch):
         assert claims["local-trig"] == ("beta",)
     finally:
         bd._trigger_claims.cache_clear()
+
+
+def test_every_route_carries_the_short_decisions_block_not_a_skill_call():
+    """Owner, 2026-12-07: decisions always rides as an attachment; the block stays short."""
+    for decision in (_decision(), _main_decision(), _decision(stack=["testing", "decisions"])):
+        out = _preamble(decision)
+        assert "decisions" in recorder.parse_stack(out)
+        assert bd.DECISIONS_BLOCK in out
+        assert "Call the Skill tool with `decisions`." not in out
+        assert out.count("decisions}") == 1
+    assert len(bd.DECISIONS_BLOCK.split()) < 200  # about 170 tokens, under the 500-token cap
+    primary = _preamble(_main_decision(skill="decisions"))
+    assert "Call the Skill tool with `decisions`." in primary

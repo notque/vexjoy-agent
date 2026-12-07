@@ -412,3 +412,33 @@ def test_sync_cleans_retired_agents_without_tripping_the_cap(world: Env, mode: s
     assert not any(os.path.lexists(p) for p in links)
     trashed = {i["original"]: i["reason"] for i in _trash_items(world)}
     assert all(trashed[str(p)] == plan.RETIRED_REASON for p in links)
+
+
+# G: skills folded into decisions (2026-12-07) are retired: sync removes their installs as cleanup
+
+
+@pytest.mark.parametrize("mode", ["symlink", "copy"])
+def test_sync_retires_skills_folded_into_decisions(world: Env, mode: str) -> None:
+    from routing_index_merge import RETIRED_SKILLS
+
+    old = {"meta/grill-jev", "frontend/jev-design", "infrastructure/browser-jev-automation", "meta/building-with-jev"}
+    assert {o.split("/")[1] for o in old} <= RETIRED_SKILLS
+    for rel in sorted(old):
+        name = rel.split("/")[1]
+        path = world.repo / "skills" / rel / "SKILL.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"---\nname: {name}\ndescription: {name}\n---\n# {name}\n")
+    commit_all(world.repo, "add jev-named skills")
+    _ok(world.run("apply", "--target", "claude", "--mode", mode))
+    skills = world.skills("claude")
+    installed = [skills / rel.split("/")[1] for rel in sorted(old)]
+    assert all(os.path.lexists(p) for p in installed)
+
+    git(world.repo, "rm", "-rq", *[f"skills/{rel}" for rel in sorted(old)])
+    commit_all(world.repo, "fold into decisions")
+    res = world.run("sync", "--target", "claude", "--mode", mode)
+
+    _ok(res)
+    assert not any(os.path.lexists(p) for p in installed), res.out
+    trashed = {i["original"]: i["reason"] for i in _trash_items(world)}
+    assert all(trashed[str(p)] == plan.RETIRED_REASON for p in installed), trashed

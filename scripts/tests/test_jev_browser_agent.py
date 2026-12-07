@@ -123,9 +123,9 @@ class TestRunnerUpAndReplay:
         }
 
     def test_runner_up_replay_triggers_between_low_and_uncertain_confidence(self, monkeypatch):
-        import jev_router_common
+        import decisions
 
-        monkeypatch.setattr(jev_router_common, "typesafe_available", lambda: (False, "offline"))
+        monkeypatch.setattr(decisions, "available", lambda *_a: (False, "offline"))
         drv = _StubDriver(self._base_snap())
         steps = iter(
             [
@@ -151,9 +151,9 @@ class TestRunnerUpAndReplay:
         assert acts == ["e1:click", "e2:click"]
 
     def test_runner_up_enforces_blocked_link(self, monkeypatch):
-        import jev_router_common
+        import decisions
 
-        monkeypatch.setattr(jev_router_common, "typesafe_available", lambda: (False, "offline"))
+        monkeypatch.setattr(decisions, "available", lambda *_a: (False, "offline"))
         snap = self._base_snap()
         snap["elements"][1] = {
             "index": "2",
@@ -187,9 +187,9 @@ class TestRunnerUpAndReplay:
         assert acts == ["e1:click"]
 
     def test_runner_up_never_replays_secret_onto_different_field(self, monkeypatch):
-        import jev_router_common
+        import decisions
 
-        monkeypatch.setattr(jev_router_common, "typesafe_available", lambda: (False, "offline"))
+        monkeypatch.setattr(decisions, "available", lambda *_a: (False, "offline"))
         snap = {
             "url": "http://127.0.0.1:8000/",
             "title": "Login",
@@ -233,13 +233,13 @@ class TestRunnerUpAndReplay:
         assert acts == ["e1:fill"]
 
     def test_pure_replay_skips_step0_classify_and_reuses_init_obs(self, monkeypatch):
-        import jev_router_common
+        import decisions
 
         called = {"classify": 0}
-        monkeypatch.setattr(jev_router_common, "typesafe_available", lambda: (True, "online"))
+        monkeypatch.setattr(decisions, "available", lambda *_a: (True, "online"))
         monkeypatch.setattr(
-            jev_router_common,
-            "validated_call_jev",
+            decisions,
+            "call",
             lambda *_a, **_k: called.__setitem__("classify", called["classify"] + 1),
         )
 

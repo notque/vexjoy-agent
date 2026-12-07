@@ -101,7 +101,7 @@ GAME GEOMETRY RULE: When the work creates or revises a rigid game asset from sha
 - Rigging or painting an existing mesh, character sculpting, a sprite, a web layout, a stock-asset search, or a GLB format conversion alone does not call for Forma. Honor an explicit tool constraint such as an editable Blender modifier stack.
 ```
 
-**COMBINATION DOCTRINE.** Four surfaces compose (`workers` for fan-out, `skill`, `pipeline`, Phase 3 `stack`); fill every slot earned (`references/routing-examples.md`). Floor = one real surface: Simple = `skill`; Medium = `skill` + `stack`; Complex = 2+ workers + 2+ skills + `pipeline` when staged. A pipeline structures phases while `skill` fills its slot; `anti-rationalization-core` always rides in `stack`; FORCE skill + FORCE pipeline compose. Contradictions keep one: `quick` drops pipeline; `right-size-review.py` (`tier_signal: true`) beats `comprehensive-review`; domain skill beats `workflow` fallback; two pipelines pick outer, nest inner via Step 1c.
+**COMBINATION DOCTRINE.** Four surfaces compose (`workers` for fan-out, `skill`, `pipeline`, Phase 3 `stack`); fill every slot earned (`references/routing-examples.md`). Floor = one real surface: Simple = `skill`; Medium = `skill` + `stack`; Complex = 2+ workers + 2+ skills + `pipeline` when staged. A pipeline structures phases while `skill` fills its slot; `anti-rationalization-core` and `decisions` always ride in `stack` (owner, 2026-12-07: "decisions should always be used as an attachment to do"; `build-dispatch.py` adds `decisions` and its short block on every route, Trivial included); FORCE skill + FORCE pipeline compose. Contradictions keep one: `quick` drops pipeline; `right-size-review.py` (`tier_signal: true`) beats `comprehensive-review`; domain skill beats `workflow` fallback; two pipelines pick outer, nest inner via Step 1c.
 
 **Step 0b: Apply the routing decision** — use `skill`, `pipeline`, `workers`; verify low confidence in `skills/INDEX.json`.
 
@@ -154,6 +154,7 @@ Trivial: `Classification: Trivial - [reason]`, `Handling directly`. Main-thread 
 
 | Signal | Enhancement |
 |---|---|
+| Every route, Trivial included | Stack `decisions` (always on): ask Gemini Decisions (Jev fallback) at the plan step of Medium/Complex work, once on readiness before done or ship, and when genuinely unsure on design, scope, or a cut |
 | Substantive | Retro knowledge when material |
 | "with tests"/"production ready" | `testing` |
 | "research needed"/"investigate first" | `research`; fan out per source group |

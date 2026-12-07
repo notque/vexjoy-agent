@@ -42,7 +42,7 @@ TAKEOVER_REASON = "takeover: unowned entry moved to trash and replaced"
 DANGLING_REASON = "cleanup: dangling link into a toolkit source"
 CATEGORY_LINK_REASON = "cleanup: legacy category link in flat skills root"
 CATEGORY_DIR_REASON = "cleanup: legacy category dir in flat skills root"
-RETIRED_REASON = "cleanup: dangling link to a retired agent"
+RETIRED_REASON = "cleanup: dangling link to a retired agent or skill"
 CLEANUP_REASONS = frozenset({DANGLING_REASON, CATEGORY_LINK_REASON, CATEGORY_DIR_REASON, RETIRED_REASON})
 _WINDOWS = os.name == "nt"
 
@@ -77,6 +77,21 @@ def _retired_agent(dest: Path) -> bool:
         RETIRED_AGENTS = _RETIRED_FALLBACK
 
     return dest.name.removesuffix(".md") in RETIRED_AGENTS
+
+
+def _retired_skill(dest: Path) -> bool:
+    """True when *dest* names a skill retired by a rename or fold (``routing_index_merge.RETIRED_SKILLS``)."""
+    try:
+        from routing_index_merge import RETIRED_SKILLS
+    except ImportError:
+        scripts_dir = Path(__file__).resolve().parent.parent
+        if str(scripts_dir) not in sys.path:
+            sys.path.insert(0, str(scripts_dir))
+        try:
+            from routing_index_merge import RETIRED_SKILLS
+        except ImportError:
+            return False
+    return dest.name in RETIRED_SKILLS
 
 
 @dataclass
@@ -723,7 +738,9 @@ def plan_target(
             base.op, base.reason = "skip", "user-edited copy; not removed"
         elif d in desire.filtered:
             base.reason = PROFILE_REASON
-        elif led.kind == "agent" and led.owner == "public" and _retired_agent(dest):
+        elif led.owner == "public" and (
+            (led.kind == "agent" and _retired_agent(dest)) or (led.kind == "skill" and _retired_skill(dest))
+        ):
             # An unedited install of an agent retired by plans/009 (link or copy) is cleanup,
             # outside the cap. Any other source shrink still trips it, so a bad checkout cannot
             # mass-remove. User-edited copies were skipped above.

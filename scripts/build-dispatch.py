@@ -315,6 +315,21 @@ MAIN_THREAD_NOTE = (
     "Execution: main thread. Load the skill(s) above and do the work in this thread. "
     "Do not dispatch an Agent for this route."
 )
+# Owner, 2026-12-07: "And decisions should always be used as an attachment to do. As one of the
+# extra skills always used." Every /do and /d route carries `decisions` in the marker stack and
+# gets this short block, not the full SKILL.md: the thread loads the skill on first real use.
+ALWAYS_STACK_SKILL = "decisions"
+DECISIONS_BLOCK = (
+    "**Decisions (always on).** When you are genuinely unsure on a design, scope, cut, or ready-to-ship "
+    "call, ask decisions (Gemini Decisions first, Jev fallback) instead of guessing. Ask at the plan step "
+    "of Medium and Complex work and once on readiness before you report done or ship; not at every phase "
+    "gate. When you are sure, decide and say why. On first real use, load the `decisions` skill "
+    "(`skills/meta/decisions/SKILL.md`; load it now when the task itself builds decision programs) and call "
+    "`jev_transport.evaluate_packed(state, questions, timeout=60)` with scrubbed state, the owner's words "
+    "verbatim, and one judgment per question. Decisions calls: report the questions, primitive, answer, "
+    "probabilities, and `_meta.provider`; when `_meta.fallback_from` is `gemini`, say the call fell back "
+    "to Jev. A decisions answer is never owner approval."
+)
 # /d main loop with a pipeline: the phases still run in order (owner: pipelines
 # make the same actions happen every time); only fan-out or verifier phases leave.
 D_PIPELINE_NOTE = (
@@ -812,6 +827,11 @@ def _canonical_skill_for_trigger(name: str, known_skills: frozenset[str]) -> str
     return owners[0] if owners else None
 
 
+def with_always_stack(stack: list[str]) -> list[str]:
+    """``stack`` with the always-on ``decisions`` attachment appended once."""
+    return stack if ALWAYS_STACK_SKILL in stack else [*stack, ALWAYS_STACK_SKILL]
+
+
 def ordered_skill_calls(decision: dict) -> list[str]:
     """Return callable skill names, primary first, ordered and de-duplicated.
 
@@ -820,7 +840,9 @@ def ordered_skill_calls(decision: dict) -> list[str]:
     names, and unknown names fail closed instead of producing invalid calls.
     """
     primary = str(decision.get("skill") or "").strip().lower()
-    stack = _key_list(decision.get("stack") or [], "stack")
+    # The always-on `decisions` attachment rides as DECISIONS_BLOCK, not a Skill call; it is a
+    # Skill call only when it is the primary skill.
+    stack = [n for n in _key_list(decision.get("stack") or [], "stack") if n != ALWAYS_STACK_SKILL]
     candidates = ([primary] if primary and primary != "-" else []) + stack
     known_skills = load_known_skills()
     known_agents = load_known_agents()
@@ -1125,9 +1147,8 @@ def build_marker(decision: dict) -> str:
         if alts:
             parts.append(f"alts={','.join(alts)}")
 
-    stack = _key_list(decision.get("stack") or [], "stack")
-    if stack:
-        parts.append(f"stack={{{','.join(stack)}}}")
+    stack = with_always_stack(_key_list(decision.get("stack") or [], "stack"))
+    parts.append(f"stack={{{','.join(stack)}}}")
 
     # `fallback=<slug>` last: an independent \b-delimited token, appended after
     # every existing one so no recorder regex shifts. Verified round-trip
@@ -1564,7 +1585,8 @@ def build_preamble(
             if d_verify_required(decision):
                 spec = decision.get("task_spec") if isinstance(decision.get("task_spec"), dict) else {}
                 extra.append(d_gate.verify_step(spec))
-        return "\n\n".join(block for block in (marker, preset_banner, skill_calls, note, *extra) if block) + "\n"
+        blocks = (marker, preset_banner, skill_calls, note, DECISIONS_BLOCK, *extra)
+        return "\n\n".join(block for block in blocks if block) + "\n"
     if references:
         skill_calls += "\nRead these references before work: " + ", ".join(f"`{r}`" for r in references) + "."
     thinking = build_thinking(decision)
@@ -1586,6 +1608,7 @@ def build_preamble(
         INJ_GOOGLE_DEVDOCS,
         INJ_BASE_INSTRUCTIONS,
         INJ_ROUTE_FIT,
+        DECISIONS_BLOCK,
         WORKTREE_RULES if flags.get("worktree") else "",
         LOCAL_ONLY_BLOCK if (flags.get("local_only") or "local-only" in stack) else "",
     ]

@@ -38,7 +38,6 @@ routing:
   pairs_with:
     - video-editing
     - decisions
-    - grill-jev
     - programming
     - game-dev
 ---

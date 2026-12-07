@@ -962,3 +962,27 @@ def test_eval_sessions_live_mocked_cli_writes_out(
     assert out_file.is_file()
     saved = json.loads(out_file.read_text(encoding="utf-8"))
     assert len(saved["rows"]) == 3
+
+
+def test_gemini_key_alone_is_available_and_labelled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gemini first: no Jev key, a Gemini key; the receipt names the Gemini transport and model."""
+    monkeypatch.setenv("DECISIONS_GEMINI_API_KEY", "k")
+    monkeypatch.setattr(jev_transport, "select", lambda: (None, "no Jev key"))
+
+    def fake_packed(state, questions, *, timeout, images=None):
+        return {
+            "answers": _good_answers(completion="partial", sentiment="rework"),
+            "usage": {"input_tokens": 10, "output_tokens": 0},
+            "_meta": {"provider": "gemini", "transport": "gemini-decisions-api"},
+        }
+
+    monkeypatch.setattr(jev_transport, "evaluate_packed", fake_packed)
+    receipt = jec.evaluate_turn(
+        user_request="Fix both endpoints",
+        assistant_response="Fixed endpoint A only",
+        user_followup="Please also fix endpoint B.",
+        execution_evidence={"acceptance_passed": 1, "acceptance_total": 2},
+    )
+    assert receipt["available"] is True and receipt["status"] == "ok"
+    assert receipt["source"] == "gemini-decisions-api"
+    assert receipt["model"] == "gemini-decision-1"

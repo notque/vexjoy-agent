@@ -153,7 +153,7 @@ class TestSpecifiedRoutes:
             ("create skill for parsing", "toolkit"),
             ("explain workflow routing", "workflow-help"),
             ("write a jev question for this", "decisions"),
-            ("grill the plan before coding", "grill-jev"),
+            ("grill the plan before coding", "decisions"),
             ("make game levels", "game-dev"),
             ("cut a trailer for my game", "game-trailer"),
         ],

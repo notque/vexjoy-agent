@@ -1,27 +1,8 @@
----
-name: browser-jev-automation
-description: "Jev-driven browser automation: Jev picks operations, programs execute, a text model writes field values only when Jev cannot pick one from the goal."
-version: 1.1.0
-context: fork
-routing:
-  category: infrastructure
-  pairs_with:
-    - testing
-  triggers:
-    - "browser automation"
-    - "browser use"
-    - "web scraping with jev"
-    - "jev browser"
-    - "automated browsing"
-    - "fill form"
-    - "click through"
-    - "navigate site"
-  not_for: "Manual browser testing, Playwright E2E test suites, or screenshot comparison (use testing)."
----
+# Browser decisions automation
 
-# Browser Jev Automation
+Zero-dependency browser harness. Programs read the DOM and execute actions, a decisions model makes every judgment call, an LLM writes text only when the goal does not already contain the value. Built in-house; no pip or npm packages.
 
-Zero-dependency browser harness. Programs read the DOM and execute actions, Jev makes every judgment call, an LLM writes text only when the goal does not already contain the value. Built in-house; no pip or npm packages.
+Formerly `browser-jev-automation`; that name still routes here. Owner, 2026-12-07: "i want everythign default gemini first". `jev-browser-decide.py`, `jev-browser-verify.py`, and the agent's field picks and page check go through `decisions.call`: Gemini Decisions first, Jev second (`DECISIONS_PROVIDER`; in `auto`, a Gemini outage retries once on Jev). Results carry `provider`. Box (locate by screenshot) is Jev-only, because Gemini has no Box. The script names keep `jev-` for compatibility. Below, "Jev" names the measured numbers and model habits from the Jev era; recheck thresholds on Gemini answers (`skills/meta/decisions/references/providers.md`).
 
 ## Quick start
 
@@ -32,7 +13,7 @@ python3 scripts/jev-browser-agent.py \
   --check-text-contains "Welcome alice" --json-compact
 ```
 
-Requires `TYPESAFE_API_KEY`, Node 22+, and a local Chromium (Playwright cache or `CHROME_PATH`). Output is one JSON object: `status` (`done|blocked|budget|error`), `reason`, `steps`, `requests`, `final_url`, `verify`, `log` (full probability distributions per step), `usage`.
+Requires a decisions key (`DECISIONS_GEMINI_API_KEY`, or `AI_GATEWAY_API_KEY` / `TYPESAFE_API_KEY` for Jev), Node 22+, and a local Chromium (Playwright cache or `CHROME_PATH`). Output is one JSON object: `status` (`done|blocked|budget|error`), `reason`, `steps`, `requests`, `final_url`, `verify`, `log` (full probability distributions per step), `usage`.
 
 Measured on a local login form: 5 steps, 7 Jev calls, 1.4 s wall, zero LLM tokens, goal verified.
 
@@ -41,10 +22,10 @@ Measured on a local login form: 5 steps, 7 Jev calls, 1.4 s wall, zero LLM token
 | Tier | Role | Cost |
 |---|---|---|
 | Programs (tier 1) | Snapshot DOM, extract goal candidates, execute actions, deterministic checks, secret scrubbing | CPU only |
-| Jev (tier 2) | Pick operation + target, pick field value from goal candidates, verify goal | ~$0.042/M tokens, <300 ms |
-| LLM (tier 3) | Compose text for TYPE_TEXT only when Jev says no goal candidate fits | Per-token, rare |
+| Decisions model (tier 2): Gemini Decisions, else Jev | Pick operation + target, pick field value from goal candidates, verify goal | Gemini: free tier or $0.10/M input tokens; Jev: ~$0.042/M tokens, <300 ms |
+| LLM (tier 3) | Compose text for TYPE_TEXT only when the decisions model says no goal candidate fits | Per-token, rare |
 
-One Jev call per decision cycle. Speculative fan-out: operation Choice + per-operation target Choices evaluated in one forward pass. Only the target matching the selected operation executes.
+One decisions call per decision cycle. Speculative fan-out: operation Choice + per-operation target Choices evaluated in one forward pass. Only the target matching the selected operation executes.
 
 ## Components
 
@@ -139,7 +120,7 @@ The text model writes one value. It never picks actions or judges progress.
 
 ## Screenshots and Box
 
-When DOM text cannot identify the target (canvas, charts, icon-only controls, text in images), take a `screenshot`, ask a Box question for the target plus a "visible?" Noul, and click the box center. Keep deterministic verifiers as the veto. Load `references/jev-images.md` for the pattern and code; API and limits: [images.md](../../meta/decisions/references/images.md).
+When DOM text cannot identify the target (canvas, charts, icon-only controls, text in images), take a `screenshot`, ask a Box question for the target plus a "visible?" Noul, and click the box center. Keep deterministic verifiers as the veto. Load `browser-images.md` for the pattern and code; API and limits: [images.md](images.md).
 
 ## Phase 1: OBSERVE
 
@@ -192,7 +173,7 @@ Plus `actions` (`e2:fill`, `e3:sel:ca`, `scroll_down`, `wait`), `page_key`, `gua
 
 ## Long tasks: checkpoint search
 
-The loop above picks every step with Jev. For tasks longer than a few steps, use checkpoint search: an LLM or the caller sets subgoals, and Jev beam-searches between them (`../../meta/decisions/references/composition-patterns.md`, Checkpoint search; `scripts/jev_search.py`). Branching needs a way back to a kept state (re-navigate to the checkpoint URL and replay); count that cost. The agent loop does not run checkpoint search yet. Adopt it only after this eval:
+The loop above picks every step with Jev. For tasks longer than a few steps, use checkpoint search: an LLM or the caller sets subgoals, and Jev beam-searches between them (`composition-patterns.md`, Checkpoint search; `scripts/jev_search.py`). Branching needs a way back to a kept state (re-navigate to the checkpoint URL and replay); count that cost. The agent loop does not run checkpoint search yet. Adopt it only after this eval:
 
 | Arm | Planner | Step picker |
 |---|---|---|
@@ -206,7 +187,7 @@ The loop above picks every step with Jev. For tasks longer than a few steps, use
 
 ## Request sizing and retries
 
-Apply [Jev production rules](../../shared-patterns/jev-production-lessons.md) when you change the decide, text, or verify calls:
+Apply [Jev production rules](../../../shared-patterns/jev-production-lessons.md) when you change the decide, text, or verify calls:
 
 - Keep each request at or under the reliable size from `python3 scripts/jev-size-probe.py --payload <dumped requests>` (2.5–4k tokens via Gateway until measured). Large pages grow the element table: bound it by the priority sort and field limits rather than sending the whole page.
 - Use Vercel AI Gateway. Too much context is the most common failure, and page snapshots are the usual cause: estimate each request before sending and trim the element table or split questions rather than send an oversized request. A ~100-token probe that returns proves the cause is size.
@@ -228,7 +209,7 @@ Field-tested on a booking-sim web app (loopback dev server): closes the help mod
 
 ## References
 
-- `references/jev-images.md`: screenshot and Box locate pattern
+- `browser-images.md`: screenshot and Box locate pattern
 - [jev-ultrafast](https://github.com/browser-use/jev-ultrafast): patterns studied, code not reused
 - `docs/PHILOSOPHY.md`: three execution tiers
 - `scripts/jev_router_common.py`: `validated_call_jev`, `bound_text`, `typesafe_available`

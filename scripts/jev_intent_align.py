@@ -253,11 +253,7 @@ def _finish_receipt(
 ) -> dict[str, Any]:
     """Normalize and optionally persist one privacy-bounded alignment receipt."""
     source = str(result.get("source") or "unavailable")
-    default_model = None
-    if source == jev_transport.VERCEL:
-        default_model = "typesafe-ai/jev-1.14.0"
-    elif source == jev_transport.DIRECT:
-        default_model = jev_router_common.JEV_MODEL
+    default_model = jev_transport.default_model_for(source)
     normalized = {
         "available": False,
         "source": source,
@@ -337,7 +333,7 @@ def evaluate_alignment(
     """Evaluate candidate intent through the selected Jev transport."""
     phase = "proposed" if isinstance(intent, str) and intent.strip() else "baseline"
     candidate = intent if isinstance(intent, str) and intent.strip() else proposed_intent(request, route)
-    transport, transport_reason = jev_transport.select()
+    transport, transport_reason = jev_transport.select_source()
     source = transport or "unavailable"
     if transport is None:
         return _finish_receipt(
@@ -392,6 +388,7 @@ def evaluate_alignment(
             phase=phase,
             persist=persist,
         )
+    source = jev_transport.answered_source(data, source)
     answers = data.get("answers", {}) if isinstance(data, dict) else {}
     if not _complete_answers(answers, payload["questions"]):
         meta = data.get("_meta") if isinstance(data, dict) else None
@@ -456,7 +453,7 @@ def evaluate_alignment(
     result = {
         "available": True,
         "source": source,
-        "model": model or ("typesafe-ai/jev-1.14.0" if source == jev_transport.VERCEL else jev_router_common.JEV_MODEL),
+        "model": model or jev_transport.default_model_for(source) or jev_router_common.JEV_MODEL,
         "proposed_intent": candidate,
         "alignment": "aligned" if aligned else "review",
         "aligned": aligned,

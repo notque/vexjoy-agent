@@ -1,9 +1,10 @@
 # Question Battery Guide
 
-Use this guide to author a context-specific JSON battery for `grill-jev`.
-The LLM executing the skill writes the battery; `scripts/grill-jev.py` only
-validates and evaluates it through Jev. Do not call another model or require
-an API key.
+Use this guide to author a context-specific JSON battery for the decisions grill (`grill.md`).
+The LLM executing the skill writes the battery; `scripts/grill-decisions.py` only
+validates and evaluates it through the decisions layer (Gemini Decisions first,
+Jev second). Do not call another model to write the battery or require
+an extra API key.
 
 ## Coverage
 

@@ -117,14 +117,18 @@ game UI, and run `scripts/game-ui-check.py` before you report.
 
 ---
 
-## Use Jev as a map
+## Use decisions as a map
 
 You drive the work and make the calls you are sure of; say why in the report.
-Jev is the map you check when you are unsure: a design, scope, or trade-off
-call, cutting anything, or whether work is ready to report or ship. Load
-`decisions` (`skills/meta/decisions/references/jev-loop-mechanics.md`)
-for the loop steps, answer-reading rules, and `evaluate_packed` mechanics; run
-`grill-jev` when requested or when a plan leaves you unsure.
+Decisions (Gemini Decisions first, Jev second) is the map you check when you
+are unsure: a design, scope, or trade-off call, cutting anything, or whether
+work is ready to report or ship. Owner, 2026-12-07: "i want everythign default
+gemini first". `DECISIONS_PROVIDER=auto` asks Gemini and, after a Gemini
+outage, retries once on Jev; read `_meta.provider` and report who answered.
+Load `decisions` (`skills/meta/decisions/references/jev-loop-mechanics.md`,
+`references/providers.md`) for the loop steps, answer-reading rules, providers,
+and `evaluate_packed` mechanics; run the decisions grill (`references/grill.md`; `/grill-jev` still
+works) when requested or when a plan leaves you unsure.
 
 ---
 

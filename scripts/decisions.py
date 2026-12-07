@@ -14,8 +14,16 @@ argument):
 
 Requests and responses use the Jev shape on both providers (``state``,
 ``questions``; ``answers``, ``_meta``). ``_meta.provider`` names who answered
-and ``_meta.is_jev`` is ``False`` for Gemini. A failed provider is never
-retried on the other one: an explicit pick fails closed.
+and ``_meta.is_jev`` is ``False`` for Gemini.
+
+Owner, 2026-12-07: "i want everythign default gemini first". Gemini first, Jev
+second: in ``auto`` mode only, a Gemini provider or transport failure (breaker
+open, 401/402/403 such as a spend cap, network error or deadline, 429 or 5xx
+after retries) is retried once on Jev when Jev is configured, and the answer
+carries ``_meta.provider = "jev"``, ``_meta.fallback_from = "gemini"``, and
+``_meta.fallback_reason``. A caller error (bad question, request too large,
+invalid reply, other 4xx), the run budget, and ``media=`` never fall back. An
+explicit ``gemini`` or ``jev`` pick never falls back: it fails closed.
 
 Owner, 2026-12-07: "when it's working i want the d skill and building with
 decisions and all of it to default to gemini decisions".
@@ -24,15 +32,17 @@ Video, audio, PDF, and images: pass ``media=[Media("clip.mp4", "kick_take3")]``
 and name the label in the question text. Gemini only; Jev raises
 ``DecisionsError`` (source ``media_unsupported``).
 
-``jev_transport.evaluate``/``evaluate_packed`` honor ``DECISIONS_PROVIDER`` too,
-so existing callers switch with the env var alone. Scripts that call the Jev
-API directly (``call_jev``) stay Jev-only.
+``jev_transport.evaluate``/``evaluate_packed`` honor ``DECISIONS_PROVIDER`` and
+the fallback too, so existing callers switch with the env var alone. Scripts
+that send a Jev-shaped payload use ``call(payload, timeout)``. Only Jev-specific
+tools (``jev-size-probe.py``, Box questions) call the Jev API directly.
 """
 
 from __future__ import annotations
 
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -63,12 +73,24 @@ class DecisionsError(RuntimeError):
         self.telemetry = telemetry
 
 
+AUTO = "auto"
+
+
+def _raw(provider: str | None) -> str:
+    return (provider if provider is not None else os.environ.get("DECISIONS_PROVIDER", AUTO)).strip().lower()
+
+
+def requested_provider(provider: str | None = None) -> str | None:
+    """The asked-for mode: ``auto``, ``jev``, or ``gemini``; None for an invalid name."""
+    return _ALIASES.get(_raw(provider))
+
+
 def select_provider(provider: str | None = None, questions: dict[str, Any] | None = None) -> tuple[str | None, str]:
     """Return ``(provider, reason)``; provider is None when nothing usable is configured.
 
     ``questions`` lets ``auto`` send Box questions (Jev only) to Jev.
     """
-    raw = (provider if provider is not None else os.environ.get("DECISIONS_PROVIDER", "auto")).strip().lower()
+    raw = _raw(provider)
     requested = _ALIASES.get(raw)
     if requested is None:
         return None, f"invalid DECISIONS_PROVIDER={raw!r}; use auto, jev, or gemini"
@@ -93,6 +115,99 @@ def available(provider: str | None = None) -> tuple[bool, str]:
     return chosen is not None, reason
 
 
+def transport_label(provider: str | None = None, questions: dict[str, Any] | None = None) -> tuple[str | None, str]:
+    """Return ``(label, reason)``: ``gemini-decisions-api``, a Jev transport name, or None.
+
+    For receipts that name the transport (``source``); read ``_meta.transport`` after a call,
+    since an auto-mode fallback answers on Jev.
+    """
+    chosen, reason = select_provider(provider, questions)
+    if chosen == GEMINI:
+        return decisions_gemini.TRANSPORT, reason
+    if chosen == JEV:
+        transport, _ = jev_transport.select()
+        return transport, reason
+    return None, reason
+
+
+def fallback_reason(exc: BaseException) -> str | None:
+    """Why a Gemini failure may be retried once on Jev, or None when it must not be.
+
+    Only provider and transport failures qualify: breaker open, 401/402/403 (auth, billing,
+    spend cap), a 400 that names the API key, network error or deadline, and 429 or 5xx after
+    retries. Bad questions, oversized or unsupported requests, invalid replies, and other 4xx
+    are caller or validation errors and never fall back.
+    """
+    if not isinstance(exc, decisions_gemini.GeminiDecisionsError) or exc.source != decisions_gemini.HTTP_ERROR:
+        return None
+    status = exc.status
+    if exc.breaker:
+        return f"breaker open (HTTP {status})"
+    if status is None:
+        return "network error or deadline"
+    if status in (401, 402, 403):
+        return f"HTTP {status} (auth, billing, or spend cap)"
+    if status == 429 or status >= 500:
+        return f"HTTP {status} after retries"
+    if status == 400 and "api key" in str(exc).lower():
+        return "HTTP 400 (API key rejected)"
+    return None
+
+
+def _jev_ready(state: Any, questions: dict[str, Any], images: dict[str, Any] | None) -> bool:
+    """True when Jev can take this request: a transport is set, and images have the direct API."""
+    transport, _ = jev_transport.select()
+    if transport is None:
+        return False
+    if jev_transport.jev_images.contains_images(state, questions, images):
+        return bool(os.environ.get("TYPESAFE_API_KEY", "").strip())
+    return True
+
+
+def gemini_first(
+    state: Any,
+    questions: dict[str, Any],
+    *,
+    timeout: float,
+    limit: int,
+    images: dict[str, Any] | None = None,
+    media: list[Media] | None = None,
+    auto: bool,
+) -> dict[str, Any]:
+    """Ask Gemini; with ``auto``, retry once on Jev after a provider failure (see ``fallback_reason``).
+
+    Raises ``GeminiDecisionsError`` when Gemini fails with no fallback, or ``JevTransportError``
+    (source ``fallback_failed``, both errors in ``telemetry``) when Jev fails too.
+    """
+    try:
+        return decisions_gemini.evaluate(state, questions, timeout=timeout, images=images, media=media)
+    except decisions_gemini.GeminiDecisionsError as exc:
+        why = fallback_reason(exc) if auto and not media else None
+        if why is None or not _jev_ready(state, questions, images):
+            raise
+        print(f"[decisions] gemini failed ({why}); retrying once on jev", file=sys.stderr)
+        started = time.monotonic()
+        try:
+            result = jev_transport._evaluate_jev(state, questions, timeout=timeout, limit=limit, images=images)
+        except jev_transport.JevTransportError as jexc:
+            raise jev_transport.JevTransportError(
+                f"gemini failed ({why}); jev fallback also failed: {str(jexc)[:200]}",
+                source=jev_transport.FALLBACK_FAILED,
+                telemetry={
+                    "fallback_from": GEMINI,
+                    "gemini_source": exc.source,
+                    "gemini_status": exc.status,
+                    "gemini_error": str(exc)[:200],
+                    "jev_source": jexc.source,
+                    "jev_telemetry": jexc.telemetry,
+                    "duration_ms": round((time.monotonic() - started) * 1000, 2),
+                },
+            ) from jexc
+        meta = result.setdefault("_meta", {})
+        meta.update({"provider": JEV, "is_jev": True, "fallback_from": GEMINI, "fallback_reason": why})
+        return result
+
+
 def _run(
     state: Any,
     questions: dict[str, Any],
@@ -112,16 +227,26 @@ def _run(
             provider=chosen,
             source="media_unsupported",
         )
+    limit = jev_transport.jev_limits.TARGET_REQUEST_TOKENS if packed else jev_transport.jev_limits.MAX_REQUEST_TOKENS
     if chosen == GEMINI:
         try:
-            return decisions_gemini.evaluate(state, questions, timeout=timeout, images=images, media=media)
+            return gemini_first(
+                state,
+                questions,
+                timeout=timeout,
+                limit=limit,
+                images=images,
+                media=media,
+                auto=requested_provider(provider) == AUTO,
+            )
         except decisions_gemini.GeminiDecisionsError as exc:
             raise DecisionsError(str(exc), provider=GEMINI, source=exc.source) from exc
+        except jev_transport.JevTransportError as exc:
+            raise DecisionsError(str(exc), provider=JEV, source=exc.source, telemetry=exc.telemetry) from exc
         except jev_transport.jev_router_common.RunBudgetExceeded as exc:
             raise DecisionsError(str(exc), provider=GEMINI, source=jev_transport.RUN_BUDGET) from exc
         except Exception as exc:  # never let a raw error escape a decisions call
             raise DecisionsError(f"{type(exc).__name__}: {str(exc)[:200]}", provider=GEMINI, source="error") from exc
-    limit = jev_transport.jev_limits.TARGET_REQUEST_TOKENS if packed else jev_transport.jev_limits.MAX_REQUEST_TOKENS
     try:
         result = jev_transport._evaluate_jev(state, questions, timeout=timeout, limit=limit, images=images)
     except jev_transport.JevTransportError as exc:
@@ -158,6 +283,31 @@ def evaluate_packed(
 ) -> dict[str, Any]:
     """Like ``evaluate``; on Jev, splits at the 3,500-token target. Gemini packs up to 1,000 questions per request."""
     return _run(state, questions, timeout=timeout, images=images, provider=provider, packed=True, media=media)
+
+
+def call(
+    payload: dict[str, Any],
+    timeout: float,
+    *,
+    provider: str | None = None,
+) -> tuple[dict[str, Any], float]:
+    """Send a Jev-shaped ``payload`` (``state``, ``questions``) through the decisions layer.
+
+    Drop-in for ``jev_router_common.validated_call_jev``: returns ``(response, latency_ms)``
+    and raises ``DecisionsError`` on any failure. ``model`` in the payload is ignored; the
+    provider picks its own, named in ``response["model"]`` and ``response["_meta"]``. Every
+    path validates the reply before it returns.
+    """
+    started = time.monotonic()
+    data = evaluate_packed(payload.get("state", {}), payload.get("questions", {}), timeout=timeout, provider=provider)
+    return data, (time.monotonic() - started) * 1000
+
+
+def answered_by(data: Any) -> str:
+    """The provider named in a response's ``_meta`` (``gemini`` or ``jev``); ``jev`` when absent."""
+    meta = data.get("_meta") if isinstance(data, dict) else None
+    provider = meta.get("provider") if isinstance(meta, dict) else None
+    return provider if isinstance(provider, str) and provider else JEV
 
 
 def second_opinion(
