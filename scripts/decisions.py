@@ -156,7 +156,7 @@ def evaluate_packed(
     provider: str | None = None,
     media: list[Media] | None = None,
 ) -> dict[str, Any]:
-    """Like ``evaluate``; on Jev, splits at the 3,500-token target. Gemini sends one request (262k context)."""
+    """Like ``evaluate``; on Jev, splits at the 3,500-token target. Gemini packs up to 1,000 questions per request."""
     return _run(state, questions, timeout=timeout, images=images, provider=provider, packed=True, media=media)
 
 

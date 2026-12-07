@@ -52,6 +52,10 @@ def _isolate_jev_state(tmp_path, monkeypatch):
             _jrc._cache_conn_path = None
     except Exception:
         pass  # Module may not be importable in every test context
+    # The Gemini decisions breaker has its own in-process flag; clear it when the module is loaded.
+    gemini = sys.modules.get("decisions_gemini")
+    if gemini is not None:
+        gemini._gemini_down = None
 
 
 @pytest.fixture
