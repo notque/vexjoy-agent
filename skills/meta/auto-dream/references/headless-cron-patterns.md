@@ -8,7 +8,7 @@
 
 ## Overview
 
-Auto-dream runs as a headless cron process: `claude -p` receives the dream prompt and executes without any interactive session, CLAUDE.md context, or hooks. The wrapper script (`scripts/auto-dream-cron.sh`) handles safety concerns the Claude session cannot: preventing concurrent runs, capping spend, substituting project-specific paths, and dual-logging output. Getting these patterns wrong causes silent failures, duplicate runs, or runaway costs.
+Auto-dream runs as a headless cron process: `claude -p` receives the dream prompt and executes without any interactive session, AGENTS.md context, or hooks. The wrapper script (`scripts/auto-dream-cron.sh`) handles safety concerns the Claude session cannot: preventing concurrent runs, capping spend, substituting project-specific paths, and dual-logging output. Getting these patterns wrong causes silent failures, duplicate runs, or runaway costs.
 
 ---
 

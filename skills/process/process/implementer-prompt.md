@@ -71,7 +71,7 @@ Begin the task when its requirements are clear; ask only for a needed decision.
 |-------------|-------------|---------|
 | `{PROJECT_CONTEXT}` | Brief project description | "This is the user-preferences service that handles storing and retrieving user settings." |
 | `{LANGUAGE}` | Primary language | "Go", "Python", "TypeScript" |
-| `{CONVENTIONS}` | Key conventions from CLAUDE.md | "- Use snake_case for functions\n- Tests go in _test.go files" |
+| `{CONVENTIONS}` | Key conventions from AGENTS.md | "- Use snake_case for functions\n- Tests go in _test.go files" |
 | `{BRANCH}` | Current git branch | "feature/add-user-preferences" |
 | `{TEST_COMMAND}` | How to run tests | "go test ./...", "pytest", "npm test" |
 | `{BASE_SHA}` | Git SHA before implementation starts | Run `git rev-parse HEAD` before dispatching |

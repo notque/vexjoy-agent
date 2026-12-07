@@ -46,7 +46,7 @@ python3 scripts/weak_model_run.py --task tasks/pool.txt --out runs/r0/guided-poo
 ```
 
 - The runner calls `claude -p --model claude-opus-4-6 --tools "" --output-format stream-json` and removes `CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING`, which forces older models onto a deprecated thinking mode. It keeps every assistant text block (the `result` field holds only the last one, so a closing summary used to replace all the files), moves prose after the last file into `<out>.commentary`, writes `<out>.cost.json`, and exits 1 when a files-format reply has no files (rate-limit and session-limit replies).
-- Run it from a directory outside the repo (the session scratchpad): `claude -p` loads the `CLAUDE.md` files above its working directory, which would leak guidance into the no-guidance arm.
+- Run it from a directory outside the repo (the session scratchpad): `claude -p` loads the `AGENTS.md` (and any `CLAUDE.md`) files above its working directory, which would leak guidance into the no-guidance arm.
 - `--format html` keeps one HTML document; `--format files` splits `=== FILE: path ===` blocks into a directory (unsafe paths are refused).
 - Run 2–6 generations at once. More trips rate limits; the session limit can end a run mid-round, so keep outputs on disk and resume only what's missing.
 - Log the cost of each round: sum the `.cost.json` files (the Go loop was 56 calls, about $42; the `/d` loop about $20; the Python loop 70 calls, $39).

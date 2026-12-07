@@ -12,9 +12,9 @@ Sync local changes to GitHub in a single command. Detects current state (main vs
 
 ## Instructions
 
-### Step 0: Read CLAUDE.md and Classify Repo
+### Step 0: Read AGENTS.md and Classify Repo
 
-Read and follow the repository CLAUDE.md before any git operations, because repo-specific branch conventions, commit formats, or CI requirements override defaults in this skill.
+Read and follow the repository AGENTS.md before any git operations, because repo-specific branch conventions, commit formats, or CI requirements override defaults in this skill.
 
 Then determine repo type:
 

@@ -43,7 +43,7 @@ def test_always_mode_states_the_setting_not_an_observation():
     # The proactive-work guidance stays.
     assert "Work proactively. Complete multi-step tasks without asking for confirmation." in context
     assert "If you can determine the next logical step, take it." in context
-    assert "CLAUDE.md" in context
+    assert "AGENTS.md" in context
 
 
 def test_auto_mode_names_what_it_detected():

@@ -1,6 +1,6 @@
 # Image Auditor Skill
 
-Non-destructive 4-phase image validation pipeline: Discover, Validate, Analyze, Report. Read and follow the repository CLAUDE.md before starting any audit.
+Non-destructive 4-phase image validation pipeline: Discover, Validate, Analyze, Report. Read and follow the repository AGENTS.md before starting any audit.
 
 ```
 /image-audit                    # Audit entire site

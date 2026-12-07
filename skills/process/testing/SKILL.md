@@ -63,7 +63,7 @@ routing:
 # Testing
 
 Eight modes. Match the request to one mode and follow its section. Read
-repository CLAUDE.md first -- project conventions override defaults here.
+repository AGENTS.md first -- project conventions override defaults here.
 
 ## Mode Selection
 

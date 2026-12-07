@@ -16,9 +16,9 @@ Deterministic HTTP endpoint validation following a **Discover, Validate, Report*
 
 **Goal**: Locate or receive endpoint definitions before making any requests.
 
-**Step 1: Read repository CLAUDE.md**
+**Step 1: Read repository AGENTS.md**
 
-Check for and follow any repository-level CLAUDE.md before running validation. It may contain base URL conventions, environment variable names, or endpoint paths relevant to the project.
+Check for and follow any repository-level AGENTS.md before running validation. It may contain base URL conventions, environment variable names, or endpoint paths relevant to the project.
 
 **Step 2: Search for endpoint configuration**
 

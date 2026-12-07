@@ -17,7 +17,7 @@ Evidence-based quality assessment for agents and skills. The deterministic score
 
 **Goal**: Determine what to evaluate and confirm targets exist.
 
-Read the repository CLAUDE.md first to understand current standards before evaluating anything. Only evaluate what was explicitly requested — do not speculatively analyze additional agents or skills.
+Read the repository AGENTS.md first to understand current standards before evaluating anything. Only evaluate what was explicitly requested — do not speculatively analyze additional agents or skills.
 
 ```bash
 # List all agents

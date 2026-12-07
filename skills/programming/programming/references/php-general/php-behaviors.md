@@ -32,7 +32,7 @@ Run these on each edited `.php` file:
 - **STOP. Run tests/analysis before reporting completion.** Execute `./vendor/bin/phpunit` (or `./vendor/bin/pest`) and `./vendor/bin/phpstan analyse` and show their actual output rather than a "tests pass" summary.
 - **Create a feature branch for all code changes.** On main → branch first, then commit.
 - **Verify dependencies exist before importing them.** Check `composer.json` for the package before adding a `use` statement.
-- **CLAUDE.md compliance.** Read and follow repository CLAUDE.md files before any implementation; project instructions override these defaults.
+- **AGENTS.md compliance.** Read and follow repository AGENTS.md files before any implementation; project instructions override these defaults.
 - **Over-engineering prevention.** Only changes directly requested or clearly necessary; reuse existing abstractions over creating new ones.
 - **`declare(strict_types=1)` on new files.** Every new PHP application file opens with `<?php` + `declare(strict_types=1);`. Non-negotiable.
 - **Format after every edit.** `./vendor/bin/pint` (Laravel) or `php-cs-fixer fix` before committing.

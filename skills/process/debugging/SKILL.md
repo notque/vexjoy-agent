@@ -114,7 +114,7 @@ and never progressed").
 Collect raw evidence. Determine branch, plan, and time range.
 
 **Step 1: Identify target.** Priority: explicit branch > current branch > explicit plan.
-Read CLAUDE.md if present -- conventions define "normal."
+Read AGENTS.md if present -- conventions define "normal."
 
 **Step 2: Locate plan file.** Check `task_plan.md`, `.feature/state/plan/`,
 `plan/active/`. Record whether found. Three of five detectors work without a

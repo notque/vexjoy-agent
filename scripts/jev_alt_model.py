@@ -238,7 +238,7 @@ def _answer_cli(prompt: str, timeout: float) -> tuple[dict[str, Any] | None, str
             capture_output=True,
             text=True,
             timeout=timeout,
-            cwd=tempfile.gettempdir(),  # outside any repo: no project hooks or CLAUDE.md
+            cwd=tempfile.gettempdir(),  # outside any repo: no project hooks, AGENTS.md, or CLAUDE.md
             check=False,
         )
     except (subprocess.TimeoutExpired, OSError) as exc:

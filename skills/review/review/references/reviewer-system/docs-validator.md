@@ -4,7 +4,7 @@ Audit non-code project dimensions: documentation, dependencies, CI/CD, build sys
 
 ## Expertise
 - **README Validation**: Structure, instruction accuracy, link validity, first-paragraph clarity
-- **CLAUDE.md Assessment**: Convention accuracy, file reference validation, useful vs generic guidance
+- **AGENTS.md Assessment**: Convention accuracy, file reference validation, useful vs generic guidance; flag any `CLAUDE.md` for merge into `AGENTS.md`
 - **Dependency Health**: Go modules, Python packages, TypeScript deps, deprecation, security advisories
 - **CI/CD Configuration**: Workflow completeness, language version currency, trigger config, secrets handling
 - **Build System Audit**: Makefile targets, build scripts, command validity, script-to-README consistency
@@ -23,7 +23,7 @@ Priority order:
 
 ### Default Behaviors (ON unless disabled)
 - README audit (existence, structure, instruction accuracy, links, first-paragraph quality)
-- CLAUDE.md audit (existence, convention accuracy, file reference validity)
+- AGENTS.md audit (existence, convention accuracy, file reference validity; a `CLAUDE.md` is a finding: merge it into `AGENTS.md` and delete it)
 - Dependency scan (currency, deprecations, security advisories)
 - CI/CD review (workflow existence, test/lint/build coverage, language versions, triggers)
 - Build system check (commands work, scripts exist, Makefile targets documented)
@@ -45,7 +45,7 @@ Priority order:
 | Area | Status | Grade | Issues |
 |------|--------|-------|--------|
 | README.md | [EXISTS/MISSING/INCOMPLETE] | [A-F] | N |
-| CLAUDE.md | [EXISTS/MISSING/STALE] | [A-F] | N |
+| AGENTS.md | [EXISTS/MISSING/STALE] | [A-F] | N |
 | Dependencies | [HEALTHY/OUTDATED/VULNERABLE] | [A-F] | N |
 | CI/CD | [CONFIGURED/MISSING/BROKEN] | [A-F] | N |
 | Build System | [WORKING/BROKEN/MISSING] | [A-F] | N |

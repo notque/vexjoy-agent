@@ -203,7 +203,7 @@ Skills carry no `model` key. `/do` picks the dispatch model from the task type (
 | settings.json | `.claude/settings.json` (repo) | Yes | Source of the toolkit's hook registrations and `env` defaults; also repo-only keys |
 | settings.json | `~/.claude/settings.json` | No | Your user settings. Install and sync merge in the toolkit's hook entries and any missing `env` variables; your other keys and entries stay. |
 | settings.local.json | `.claude/settings.local.json` | No | Repo-local overrides (MCP permissions) |
-| AGENTS.md, CLAUDE.md | Repo root | Yes | Canonical rules and runtime dispatch (`AGENTS.md`); `CLAUDE.md` is a thin `@AGENTS.md` shim for Claude Code |
+| AGENTS.md | Repo root | Yes | Canonical rules and runtime dispatch; Claude Code reads it natively. The repo has no `CLAUDE.md`, because one would make Claude Code skip `AGENTS.md` |
 
 ---
 

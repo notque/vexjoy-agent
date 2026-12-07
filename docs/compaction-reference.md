@@ -18,7 +18,7 @@ configurable thresholds during active implementation sessions.
 
 | Survives Compaction | Lost in Compaction |
 |--------------------|--------------------|
-| CLAUDE.md instructions | Intermediate reasoning and analysis |
+| AGENTS.md instructions | Intermediate reasoning and analysis |
 | TodoWrite task list | File contents previously read (must re-read) |
 | Memory files (`~/.claude/memory/`) | Multi-step conversation context |
 | Git state (commits, branches, working tree) | Tool call history and counts |

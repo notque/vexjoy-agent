@@ -101,7 +101,7 @@ principles? Does it introduce hidden coupling?
 ADR Content:
 {full adr content}
 
-Also read the repository's CLAUDE.md for established principles before analyzing.
+Also read the repository's AGENTS.md for established principles before analyzing.
 
 Write your consultation response to: adr/{adr-name}/reviewer-perspectives-meta-process.md
 
@@ -118,7 +118,7 @@ Structure your response as:
 [Does this create or remove single points of failure? Which components become indispensable?]
 
 ## Architecture Alignment
-[Does this fit with the Router → Agent → Skill → Script pattern? CLAUDE.md principles?]
+[Does this fit with the Router → Agent → Skill → Script pattern? AGENTS.md principles?]
 
 ## Coupling and Dependencies
 [What new dependencies does this introduce? Hidden coupling? Cross-component entanglement?]

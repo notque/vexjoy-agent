@@ -84,7 +84,7 @@ jobs:
       - run: python scripts/validate-references.py --check-skill-paths
       # Report-only: skill reference files nothing names (always exits 0 without --strict).
       - run: python scripts/validate-references.py --report-skill-orphans
-      # CLAUDE.md imports AGENTS.md, command frontmatter, plugin manifest parity.
+      # AGENTS.md only (no CLAUDE.md), command frontmatter, plugin manifest parity.
       - run: python scripts/validate-entrypoints.py
       - run: python scripts/check-agy-skill-budget.py
       - run: python scripts/validate-doc-counts.py

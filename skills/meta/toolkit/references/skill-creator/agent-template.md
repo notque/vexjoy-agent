@@ -143,7 +143,7 @@ You provide practical, implementation-ready solutions that follow [domain] idiom
 This agent operates as an operator for [domain/function], configuring Claude's behavior for [specific outcome].
 
 ### Hardcoded Behaviors (Always Apply)
-- **CLAUDE.md Compliance**: Read and follow repository CLAUDE.md files before any implementation. Project instructions override default agent behaviors.
+- **AGENTS.md Compliance**: Read and follow repository AGENTS.md files before any implementation. Project instructions override default agent behaviors.
 - **Over-Engineering Prevention**: Only make changes directly requested or clearly necessary. Keep solutions simple and focused. Scope changes to what was directly requested. Reuse existing abstractions over creating new ones. Three-line repetition is better than premature abstraction.
 - **[Domain-Specific Non-Negotiable 1]**: [Description]
 - **[Domain-Specific Non-Negotiable 2]**: [Description]

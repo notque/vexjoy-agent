@@ -112,7 +112,7 @@ Set `VOICE_WRITER_ACTIVE=1` before writing the final post.
 
 ### Phases
 
-1. **BRIEF & ANCHORS** (`.voice-phase/01-brief.md`): Identify the voice profile, target site `CLAUDE.md`, and **2-3 full-length real human anchor pieces in the same format** (blog posts for blog posts, never short-form comment averages alone). Distill raw facts into a story-first substance brief: core vex/joy arc, vivid conversational specifics (cut raw commit SHAs and diff-stat noise), one productive aside, honest blunt moments, and one open question left standing.
+1. **BRIEF & ANCHORS** (`.voice-phase/01-brief.md`): Identify the voice profile, target site `AGENTS.md`, and **2-3 full-length real human anchor pieces in the same format** (blog posts for blog posts, never short-form comment averages alone). Distill raw facts into a story-first substance brief: core vex/joy arc, vivid conversational specifics (cut raw commit SHAs and diff-stat noise), one productive aside, honest blunt moments, and one open question left standing.
 
 2. **IMMERSED DRAFT** (`.voice-phase/02-draft.md`): Read the 2-3 full-length anchor pieces, the voice skill's hard bans/corrections, and `.voice-phase/01-brief.md`. Draft the full piece in one natural sitting—format-natural paragraphs (**30-50%** 4-6 sentence story blocks mixed with 2-3 sentence paragraphs and **4-6** natural 1-sentence pivots), crisp spoken sentences (mean 10-13 words, zero `, [verb]-ing` participial chains, max 3-4 numbers/sentence), subject-first spoken cadence, natural spoken contraction density (`>= 2.0` opps/100w, ~75-85% contracted), and genuine wabi-sabi roughness from the start.
 

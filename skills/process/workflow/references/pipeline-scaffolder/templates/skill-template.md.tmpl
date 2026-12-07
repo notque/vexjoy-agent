@@ -26,7 +26,7 @@ routing:
 This skill operates as an operator for {{subdomain_name}} within the {{domain}} domain, configuring Claude's behavior for {{task_type}} workflows. It implements a **Pipeline** pattern with {{phase_count}} phases, deterministic validation gates, and dual-layer artifact output.
 
 ### Hardcoded Behaviors (Always Apply)
-- **CLAUDE.md Compliance**: Read and follow repository CLAUDE.md files before execution. Project instructions override default skill behaviors.
+- **AGENTS.md Compliance**: Read and follow repository AGENTS.md files before execution. Project instructions override default skill behaviors.
 - **Over-Engineering Prevention**: Produce only what the task requires. Do not add speculative features, optional enhancements, or content not grounded in research findings or source analysis.
 - **Source-Grounded Output**: Every claim, example, or recommendation in the output must trace to research findings or direct source analysis. Hallucinated content undermines trust and misleads users.
 - **ADR Mandate**: Phase 0 creates an ADR before any work begins. The ADR is re-read before every major decision to prevent context drift (Architecture Rule 10). WHY: Without a persistent reference, decisions made in Phase 1 are forgotten by Phase 5.

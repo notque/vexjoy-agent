@@ -64,16 +64,16 @@ class ValidationIssue:
 
 def load_banned_patterns() -> List[str]:
     """
-    Load banned patterns from CLAUDE.md if available.
+    Load banned patterns from AGENTS.md (or a legacy CLAUDE.md) if available.
 
     Returns:
         List of banned pattern strings
     """
     banned_patterns = DEFAULT_BANNED_PATTERNS.copy()
 
-    # Try to load from validate_state.py (CLAUDE.md parsing)
+    # Try to load from validate_state.py (instruction-file parsing)
     try:
-        # Import validate_state to use its CLAUDE.md parsing
+        # Import validate_state to use its AGENTS.md/CLAUDE.md parsing
         import sys
 
         sys.path.insert(0, str(Path(__file__).parent))

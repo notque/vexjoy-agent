@@ -10,7 +10,7 @@ Review code comments for temporal references, development-activity language, and
 
 **Step 1: Determine scope**
 
-Read the repository `CLAUDE.md` first to pick up project-specific comment conventions.
+Read the repository `AGENTS.md` first to pick up project-specific comment conventions.
 
 Scan only what was requested. If the user specifies files, scan those files. If the user specifies a directory, scan that directory. Honor explicit scope and suggest expansion separately at the end.
 

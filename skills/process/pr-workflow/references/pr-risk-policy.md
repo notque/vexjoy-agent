@@ -16,7 +16,8 @@ Changes touching infrastructure, safety controls, or install surfaces:
 | `scripts/sync-*` | Post-merge sync to user config; add-only invariant |
 | `.claude/settings.json` | Permissions, hook registration, tool allowlists |
 | `.claude/settings.local.json` | Local permission overrides |
-| `CLAUDE.md` (root) | Top-level policy file; governs all agent behavior |
+| `AGENTS.md` (root) | Top-level policy file; governs all agent behavior |
+| `CLAUDE.md` (root) | Legacy policy file; still high risk because Claude Code reads it and then skips `AGENTS.md` |
 
 ### LOW-risk paths (LOW when no HIGH paths present and size is small)
 

@@ -2,9 +2,9 @@
 
 Verbatim Phase 1 (GATHER) detail.
 
-## Step 1: Read CLAUDE.md
+## Step 1: Read AGENTS.md
 
-Read and follow the repository CLAUDE.md before any other operations because it establishes conventions for the current project that may differ from defaults.
+Read and follow the repository AGENTS.md before any other operations because it establishes conventions for the current project that may differ from defaults.
 
 ## Step 2: Identify project root
 

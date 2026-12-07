@@ -18,7 +18,7 @@ Based on the review request, load the appropriate reference(s):
 | API Contract | [api-contract.md](reviewer-system/api-contract.md) | Breaking changes, backward compatibility, HTTP status codes, schema validation |
 | Migration Safety | [migration-safety.md](reviewer-system/migration-safety.md) | Database migrations, rollback safety, schema evolution, feature flags, deprecation |
 | Dependency Audit | [dependency-audit.md](reviewer-system/dependency-audit.md) | CVEs, licenses, deprecated packages, supply chain, unused dependencies |
-| Docs Validator | [docs-validator.md](reviewer-system/docs-validator.md) | README, CLAUDE.md, CI/CD, build system, project metadata |
+| Docs Validator | [docs-validator.md](reviewer-system/docs-validator.md) | README, AGENTS.md, CI/CD, build system, project metadata |
 
 **Security sub-references** (loaded when security domain is active):
 - [security-finding-template.md](reviewer-system/security-finding-template.md) — Structured output format for security findings
@@ -38,11 +38,11 @@ Based on the review request, load the appropriate reference(s):
 
 ### Phase 1: Scope and Load
 
-1. **Read and follow the repository CLAUDE.md** before any review because CLAUDE.md contains project-specific constraints that override generic review rules, and missing them causes false positives.
+1. **Read and follow the repository AGENTS.md** before any review because AGENTS.md contains project-specific constraints that override generic review rules, and missing them causes false positives.
 2. **Identify the review focus** from the user's request.
 3. **Load 1-3 domain references** matching the request. If the request is ambiguous, load fewer domains and review them deeply rather than many domains shallowly because shallow reviews miss the findings that matter.
 
-**STOP. Reading CLAUDE.md is not optional. If you skipped step 1, go back now.** Projects define their own invariants (e.g., "never use ORM X", "all errors must be wrapped with %w"). Missing these turns valid code into false findings and valid findings into missed bugs.
+**STOP. Reading AGENTS.md is not optional. If you skipped step 1, go back now.** Projects define their own invariants (e.g., "never use ORM X", "all errors must be wrapped with %w"). Missing these turns valid code into false findings and valid findings into missed bugs.
 
 ### Phase 2: Read and Understand
 
@@ -155,7 +155,7 @@ These rules are yours to follow; nothing enforces them.
 | API Contract | `reviewer-system/api-contract.md` | Breaking changes, backward compatibility, HTTP status codes, schema validation |
 | Migration Safety | `reviewer-system/migration-safety.md` | Database migrations, rollback safety, schema evolution, feature flags, deprecation |
 | Dependency Audit | `reviewer-system/dependency-audit.md` | CVEs, licenses, deprecated packages, supply chain, unused dependencies |
-| Docs Validator | `reviewer-system/docs-validator.md` | README, CLAUDE.md, CI/CD, build system, project metadata |
+| Docs Validator | `reviewer-system/docs-validator.md` | README, AGENTS.md, CI/CD, build system, project metadata |
 | Grundschutz, KRITIS, NIS2, German IT security | `reviewer-system/german-it-security.md` | BSI IT-Grundschutz, KRITIS expanded checks, NIS2UmsuCG code-level checks |
 | DORA, MaRisk, German banking, financial resilience | `reviewer-system/financial-resilience-de-eu.md` | DORA five pillars, KWG/MaRisk residual checks, financial sector compliance |
 | TISAX, automotive, VDA ISA | `reviewer-system/industry-specific-compliance.md` | TISAX assessment levels, prototype protection, automotive supply chain |

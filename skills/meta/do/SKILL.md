@@ -36,7 +36,7 @@ Emit `/do > Phase N: PHASE_NAME — ...` each phase and the `===` routing banner
 
 ### Phase 1: CLASSIFY
 
-Read `AGENTS.md` first (`CLAUDE.md` imports it for Claude Code).
+Read `AGENTS.md` first.
 
 | Complexity | Worker | Skill | Direct |
 |---|---|---|---|

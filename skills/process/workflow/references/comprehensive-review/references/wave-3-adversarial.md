@@ -54,7 +54,7 @@ Identify false positives. Flag overreactions. Surface tradeoffs that earlier
 waves accepted without scrutiny.
 
 INSTRUCTIONS:
-1. Read the CLAUDE.md file(s) in this repository first
+1. Read the AGENTS.md file(s) in this repository first
 2. Read the code being reviewed
 3. Read the Wave 0+1+2 findings carefully
 4. For each finding from earlier waves, determine:

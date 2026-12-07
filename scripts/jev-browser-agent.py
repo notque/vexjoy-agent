@@ -419,7 +419,7 @@ def generate_text_cli(
             encoding="utf-8",
             errors="replace",
             timeout=timeout,
-            cwd=tempfile.gettempdir(),  # outside any repo: no project hooks or CLAUDE.md
+            cwd=tempfile.gettempdir(),  # outside any repo: no project hooks, AGENTS.md, or CLAUDE.md
             check=False,
         )
     except (subprocess.TimeoutExpired, OSError) as exc:

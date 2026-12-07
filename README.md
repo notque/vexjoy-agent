@@ -68,7 +68,7 @@ Replaces generated compaction summaries with Jev-judged verbatim pruning after c
 claude --system-prompt "."
 ```
 
-Strips Claude Code's default tool-use prompt so the toolkit's skills, hooks, and `CLAUDE.md` supply the guidance. Trade-off: you also drop Claude Code's built-in prompt updates and rely only on this toolkit's instructions and [gates](docs/start-here.md#gates-in-every-repo).
+Strips Claude Code's default tool-use prompt so the toolkit's skills, hooks, and `AGENTS.md` supply the guidance. Trade-off: you also drop Claude Code's built-in prompt updates and rely only on this toolkit's instructions and [gates](docs/start-here.md#gates-in-every-repo).
 
 </details>
 
@@ -211,7 +211,7 @@ VexJoy separates **hard hooks** (code that blocks an action with a non-zero exit
 
 ## Supported CLIs
 
-`AGENTS.md` is the single canonical rule file: Antigravity CLI and Codex read it natively, and Claude Code imports it through `CLAUDE.md` (`@AGENTS.md`).
+`AGENTS.md` is the single canonical rule file, and Claude Code, Antigravity CLI, and Codex all read it natively. The repo has no `CLAUDE.md`: one would make Claude Code skip `AGENTS.md`, and `scripts/validate-entrypoints.py` rejects it.
 
 | Tier | CLI | Entry point | Support level |
 |---|---|---|---|

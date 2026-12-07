@@ -17,7 +17,7 @@ Static analysis of cron and scheduled job scripts against a 9-point reliability 
 
 **Goal**: Locate all cron/scheduled scripts to audit.
 
-**Step 1: Read repository CLAUDE.md** (if present) to understand project conventions before auditing.
+**Step 1: Read repository AGENTS.md** (if present) to understand project conventions before auditing.
 
 **Step 2: Identify target scripts**
 

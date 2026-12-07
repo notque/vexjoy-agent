@@ -44,7 +44,7 @@ self-contained packages.
 - `skills/meta/do/SKILL.md` — the router
 - `skills/process/workflow/references/` — 3-4 representative pipelines
 - `agents/` — 3-4 representative agents
-- `CLAUDE.md`
+- `AGENTS.md`
 
 **Output format**: Standard finding report. Note specific philosophy violations with
 file:line evidence.

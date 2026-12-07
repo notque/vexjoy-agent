@@ -87,7 +87,7 @@ binding architectural decisions — not suggestions — that govern how agents c
 knowledge, how skills structure workflows, how references are organized, and how
 content is framed. Components that violate the philosophy will fail review.
 
-Read the repository CLAUDE.md before writing anything. Project conventions override
+Read the repository AGENTS.md before writing anything. Project conventions override
 default patterns.
 
 ### Write the SKILL.md

@@ -1,4 +1,4 @@
-# Generate CLAUDE.md — Examples and Error Handling
+# Generate AGENTS.md — Examples and Error Handling
 
 ## Examples
 
@@ -12,13 +12,13 @@ Actions:
 3. GENERATE: Fill template with Go-specific content, add sapcc enrichment to Code Style and Testing sections, include error handling section
 4. VALIDATE: Verify all `internal/` paths exist, confirm `make check` target exists in Makefile, no placeholders
 
-Result: CLAUDE.md with sapcc-aware conventions, real Makefile commands, verified paths
+Result: AGENTS.md with sapcc-aware conventions, real Makefile commands, verified paths
 
 ---
 
 ### Example 2: Node.js/TypeScript Project
 
-User says: "create a claude.md for this repo"
+User says: "create an agents.md for this repo"
 
 Actions:
 1. SCAN: Detect `package.json`, extract npm scripts (`npm test`, `npm run build`, `npm run lint`), map `src/`, `tests/` directories, find `.test.ts` files with vitest
@@ -26,21 +26,21 @@ Actions:
 3. GENERATE: Fill template with TypeScript content, include API patterns (Express routes, middleware), testing conventions (vitest, co-located tests)
 4. VALIDATE: Verify all paths, confirm npm scripts exist, no generic filler
 
-Result: CLAUDE.md with actual npm commands, Express API patterns, vitest testing conventions
+Result: AGENTS.md with actual npm commands, Express API patterns, vitest testing conventions
 
 ---
 
-### Example 3: Existing CLAUDE.md
+### Example 3: Existing AGENTS.md
 
 User says: "generate claude.md"
 
 Actions:
-1. SCAN: Find existing CLAUDE.md, set output to `CLAUDE.md.generated`, continue analysis
+1. SCAN: Find existing AGENTS.md, set output to `AGENTS.md.generated`, continue analysis
 2. DETECT: Standard detection, no special domain
-3. GENERATE: Write to `CLAUDE.md.generated`
+3. GENERATE: Write to `AGENTS.md.generated`
 4. VALIDATE: Show diff between existing and generated, suggest using claude-md-improver to merge
 
-Result: CLAUDE.md.generated alongside existing file, with diff for comparison
+Result: AGENTS.md.generated alongside existing file, with diff for comparison
 
 ---
 
@@ -50,15 +50,23 @@ Result: CLAUDE.md.generated alongside existing file, with diff for comparison
 
 **Cause**: No Makefile, package.json scripts, Taskfile, or other build configuration found.
 
-**Solution**: Generate a minimal CLAUDE.md documenting only what can be verified (directory structure, language, test patterns). Note prominently in the Build and Test Commands section: "No build system detected — add build commands manually." Continue with all other phases.
+**Solution**: Generate a minimal AGENTS.md documenting only what can be verified (directory structure, language, test patterns). Note prominently in the Build and Test Commands section: "No build system detected — add build commands manually." Continue with all other phases.
 
 ---
 
-### Error: CLAUDE.md Already Exists
+### Error: CLAUDE.md Exists
 
-**Cause**: Repository already has a CLAUDE.md (root or `.claude/` directory).
+**Cause**: Repository has a `CLAUDE.md` (root, subdirectory, or `.claude/` directory).
 
-**Solution**: Write output to `CLAUDE.md.generated`. Show diff between existing and generated files. Suggest using `claude-md-improver` to merge improvements. Never overwrite without explicit user confirmation.
+**Solution**: Merge its rules into `AGENTS.md` (create `AGENTS.md` if absent), show the merged result, and delete the `CLAUDE.md` after user confirmation. A `CLAUDE.md` makes Claude Code skip `AGENTS.md`, so never leave both.
+
+---
+
+### Error: AGENTS.md Already Exists
+
+**Cause**: Repository already has an AGENTS.md at the root.
+
+**Solution**: Write output to `AGENTS.md.generated`. Show diff between existing and generated files. Suggest using `claude-md-improver` to merge improvements. Never overwrite without explicit user confirmation.
 
 ---
 
@@ -66,7 +74,7 @@ Result: CLAUDE.md.generated alongside existing file, with diff for comparison
 
 **Cause**: No recognized language indicator files in the repository root.
 
-**Solution**: Produce a language-agnostic CLAUDE.md focusing on directory structure, Makefile targets (if present), and any README content. Note the gap: "Language could not be auto-detected — add language-specific sections manually."
+**Solution**: Produce a language-agnostic AGENTS.md focusing on directory structure, Makefile targets (if present), and any README content. Note the gap: "Language could not be auto-detected — add language-specific sections manually."
 
 ---
 
@@ -74,13 +82,13 @@ Result: CLAUDE.md.generated alongside existing file, with diff for comparison
 
 ### Required Section Details
 
-**Section 1 — Project Overview**: Use project name from config file and a description derived from README.md (first paragraph), go.mod module path, or package.json description. List 3-5 key concepts extracted from directory names and core module names. Extract relevant facts from README (project purpose, key concepts) but reframe for Claude's needs — README is for GitHub visitors, CLAUDE.md is for Claude sessions, so skip installation guides, badges, and user-facing documentation.
+**Section 1 — Project Overview**: Use project name from config file and a description derived from README.md (first paragraph), go.mod module path, or package.json description. List 3-5 key concepts extracted from directory names and core module names. Extract relevant facts from README (project purpose, key concepts) but reframe for Claude's needs — README is for GitHub visitors, AGENTS.md is for Claude sessions, so skip installation guides, badges, and user-facing documentation.
 
 **Section 2 — Build and Test Commands**: Use ONLY commands found in Makefile, package.json scripts, or equivalent. Format as table. Include "check everything" command prominently. Include single-test and package-test commands. Never write `go test ./...` without checking the Makefile first because the project's canonical command may include flags, coverage, or race detection.
 
 **Section 3 — Architecture**: Map directory structure from Phase 1 Step 4. Identify key components by reading entry points and core modules. Use absolute directory descriptions, not guesses.
 
-**Section 4 — Code Style**: Document linter config findings, import ordering, naming conventions, and tooling that enforces style. Document CLI commands for linting and formatting — do not include IDE/editor setup because CLAUDE.md is read by Claude, not by editors.
+**Section 4 — Code Style**: Document linter config findings, import ordering, naming conventions, and tooling that enforces style. Document CLI commands for linting and formatting — do not include IDE/editor setup because AGENTS.md is read by Claude, not by editors.
 
 **Section 5 — Testing Conventions**: Document test framework, assertion library, mocking approach, file naming pattern, and integration test requirements from Phase 1 Step 5.
 
@@ -115,7 +123,7 @@ In Common Pitfalls, add:
 Display this summary after completing all validation steps:
 
 ```
-CLAUDE.md Generation Complete
+AGENTS.md Generation Complete
 ==============================
 Output: <path>
 Sections: <count> required + <count> optional
@@ -130,7 +138,7 @@ Domain enrichment applied:
 
 Next steps:
 - Review the generated file
-- If CLAUDE.md.generated: compare with existing CLAUDE.md and merge manually
+- If AGENTS.md.generated: compare with existing AGENTS.md and merge manually
 - Use /claude-md-improver to refine further
 ```
 

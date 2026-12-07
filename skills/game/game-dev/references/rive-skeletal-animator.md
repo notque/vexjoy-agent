@@ -15,7 +15,7 @@ Domains:
 ## Phases
 
 ### ASSESS
-- Read CLAUDE.md and any existing combat component files before touching anything, because project conventions override these defaults
+- Read AGENTS.md and any existing combat component files before touching anything, because project conventions override these defaults
 - Identify current animation approach: which components use Framer Motion, what animation variants exist, what CombatEngine events are dispatched
 - Confirm React version (19 assumed; patterns differ for 18), Vite config for WASM/asset loading, Zustand store shape
 - Check `package.json` for `@rive-app/react-canvas`; if absent, install before any integration work

@@ -9,7 +9,7 @@ Coding standards extracted from extensive PR review analysis across `sapcc/keppe
 
 Read project context and reference files before writing any code. Project conventions override general Go patterns because the lead reviewer evaluates against these specific standards, not generic best practices.
 
-**1a. Read CLAUDE.md first** because project-level overrides (custom linter config, local build commands, repo-specific patterns) take precedence over this skill's defaults.
+**1a. Read AGENTS.md first** because project-level overrides (custom linter config, local build commands, repo-specific patterns) take precedence over this skill's defaults.
 
 **1b. Use gopls MCP when available**: Run `go_workspace` at session start, `go_file_context` after reading .go files, `go_symbol_references` before modifying any symbol (critical for sapcc -- lead review checks cross-package impact), `go_diagnostics` after every edit, `go_vulncheck` after go.mod changes. This gives type-aware analysis that catches issues grep cannot.
 

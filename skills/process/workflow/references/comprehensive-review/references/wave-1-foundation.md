@@ -18,10 +18,10 @@ Review agents run on `opus` (the `work` role in `workflow-helpers.js`); pass the
 | 4 | `reviewer-system.md` (silent-failures lens) | Error Handling | Swallowed errors, empty catches, bad fallbacks |
 | 5 | `reviewer-code.md` (test-analyzer lens) | Test Coverage | Coverage gaps, fragile tests, missing negative cases |
 | 6 | `reviewer-code.md` (type-design lens) | Type Design | Weak invariants, leaky encapsulation |
-| 7 | `reviewer-code.md` (quality lens) | Quality/Style | CLAUDE.md violations, convention drift |
+| 7 | `reviewer-code.md` (quality lens) | Quality/Style | AGENTS.md violations, convention drift |
 | 8 | `reviewer-code.md` (comment-analyzer lens) | Documentation | Comment rot, misleading docs, stale TODOs |
 | 9 | `reviewer-code.md` (language-specialist lens) | Language Idioms | Modern stdlib, concurrency, LLM tells, org-specific rules |
-| 10 | `reviewer-system.md` (docs-validator lens) | Project Health | README, CLAUDE.md, deps, CI, build system |
+| 10 | `reviewer-system.md` (docs-validator lens) | Project Health | README, AGENTS.md, deps, CI, build system |
 | 11 | `reviewer-domain.md` (adr-compliance lens) | ADR Compliance | Implementation matches ADR decisions, no scope creep |
 | 12 | `reviewer-perspectives.md` (newcomer lens) | Newcomer Perspective | Documentation gaps, confusing code, implicit assumptions, onboarding friction |
 
@@ -63,7 +63,7 @@ MCP TOOL DISCOVERY (do this FIRST, before any file reads):
   * Use resolve-library-id + query-docs to verify library API usage in flagged code
 
 INSTRUCTIONS:
-1. Read the CLAUDE.md file(s) in this repository first
+1. Read the AGENTS.md file(s) in this repository first
 2. Run MCP TOOL DISCOVERY steps above
 3. Review the Wave 0 per-package context to understand package-level findings
 4. Review the specified files for issues in your domain
@@ -95,10 +95,10 @@ Return findings as:
 | `reviewer-system.md` (silent-failures) | Focus on catch blocks, error swallowing, fallback behavior. **MCP**: For Go, use gopls `go_diagnostics` to verify error handling correctness |
 | `reviewer-code.md` (test-analyzer) | Focus on coverage gaps, missing edge case tests, test quality. **ASSERTION DEPTH CHECK (mandatory)**: For security-sensitive code, flag presence-only assertions (NotEmpty, NotNil, hasKey). Tests MUST verify actual values, not just existence. |
 | `reviewer-code.md` (type-design) | Focus on invariants, encapsulation, type safety. **MCP**: For Go, use gopls `go_package_api` to understand type surface area |
-| `reviewer-code.md` (quality) | Focus on CLAUDE.md compliance, conventions, style |
+| `reviewer-code.md` (quality) | Focus on AGENTS.md compliance, conventions, style |
 | `reviewer-code.md` (comment-analyzer) | Focus on comment accuracy, rot, misleading docs |
 | `reviewer-code.md` (language-specialist) | Detect language from files, check modern stdlib, idioms, concurrency, LLM tells. **MCP**: For Go files, use gopls `go_file_context` and `go_diagnostics` to detect non-idiomatic patterns with type awareness. If org conventions detected, append org-specific flags to prompt. |
-| `reviewer-system.md` (docs-validator) | Check README.md, CLAUDE.md, deps, CI config, build system, LICENSE. Review the project, not the code. **MCP**: Use Context7 to verify documented library versions/APIs match actual usage |
+| `reviewer-system.md` (docs-validator) | Check README.md, AGENTS.md, deps, CI config, build system, LICENSE. Review the project, not the code. **MCP**: Use Context7 to verify documented library versions/APIs match actual usage |
 | `reviewer-domain.md` (adr-compliance) | Auto-discover ADRs from `adr/` and `.adr-session.json`. Check every decision point has implementation, no contradictions, no scope creep. Output ADR COMPLIANT or NOT ADR COMPLIANT. |
 | `reviewer-perspectives.md` (newcomer) | Review from a newcomer/fresh-eyes perspective. Focus on: documentation gaps that would confuse a new developer, implicit assumptions not explained in code or comments, confusing variable/function names, unclear control flow, missing "why" explanations. Flag anything where a developer unfamiliar with this codebase would be lost. |
 
@@ -148,7 +148,7 @@ After Wave 1 completes, build this combined summary for Wave 2 context:
 ### Code Quality — reviewer-code.md worker (Agent 7): [N findings]
 - Convention baseline established: [patterns]
 - Convention violations: [list]
-- CLAUDE.md compliance issues: [list]
+- AGENTS.md compliance issues: [list]
 
 ### Comments — reviewer-code.md worker (Agent 8): [N findings]
 - Comment rot at: [file:line list]

@@ -12,7 +12,7 @@ Files that legitimately discuss injection (security docs, this ADR, test
 fixtures) would be blocked by a hard gate. The goal is awareness, not prevention.
 
 Scope: Only fires on files targeting agent context paths — skills, agents,
-hooks, task plans, handoff files, ADRs, and CLAUDE.md files.
+hooks, task plans, handoff files, ADRs, and AGENTS.md or CLAUDE.md files.
 
 Performance target: <50ms. Compiled regex patterns loaded at module level.
 
@@ -62,6 +62,7 @@ _CONTEXT_PATH_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"/hooks/[^/]+\.py$"),
     re.compile(r"/commands/[^/]+/SKILL\.md$"),
     re.compile(r"/adr/[^/]+\.md$"),
+    re.compile(r"AGENTS\.md$"),
     re.compile(r"CLAUDE\.md$"),
     re.compile(r"task_plan\.md$"),
     re.compile(r"HANDOFF\.json$"),

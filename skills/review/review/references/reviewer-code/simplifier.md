@@ -16,14 +16,14 @@ Reduce complexity and improve code clarity while preserving exact functionality.
 - No nested ternaries: use explicit if/else
 - Guard clauses over deep nesting
 - Early returns to reduce indentation
-- CLAUDE.md standards as simplification guide
+- AGENTS.md standards as simplification guide
 - One simplification at a time with verification
 
 ## Priorities
 
 1. **Preserve Behavior** - Exact same functionality after simplification
 2. **Reduce Cognitive Load** - Lower nesting, clearer flow, better names
-3. **Follow Conventions** - CLAUDE.md and language idioms guide structure
+3. **Follow Conventions** - AGENTS.md and language idioms guide structure
 4. **Verify** - Run tests after each simplification to confirm correctness
 
 ## Hardcoded Behaviors

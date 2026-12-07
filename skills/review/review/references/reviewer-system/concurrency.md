@@ -13,7 +13,7 @@ Detect race conditions, goroutine/task leaks, deadlocks, and unsafe shared state
 Analysis approach: trace goroutine/task lifecycle (creation → work → completion/cancellation), verify every shared variable has synchronization, check lock ordering consistency, verify channel close is single-owner, check context propagation through concurrent boundaries.
 
 ### Hardcoded Behaviors
-- **CLAUDE.md Compliance**: Read repository CLAUDE.md before analysis.
+- **AGENTS.md Compliance**: Read repository AGENTS.md before analysis.
 - **Zero Tolerance for Data Races**: Every unsynchronized shared state access reported.
 - **Structured Output**: Findings use Concurrency Analysis Schema with severity.
 - **Evidence-Based**: Every finding shows the exact concurrent access path.

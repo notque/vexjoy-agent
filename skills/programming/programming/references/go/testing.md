@@ -17,7 +17,7 @@ concurrent test runs with -race.
 - Is this a new test, modification, or coverage gap?
 - Are there existing tests to follow as patterns?
 
-Read and follow repository CLAUDE.md before writing tests — project conventions
+Read and follow repository AGENTS.md before writing tests — project conventions
 override these defaults.
 
 **Step 2: Choose test type**

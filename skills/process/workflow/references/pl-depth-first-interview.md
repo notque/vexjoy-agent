@@ -23,7 +23,7 @@ Proceed without an interview when question value is low: the choice is reversibl
 
 ## Phase 0: PRIME (no question round)
 
-1. Load CLAUDE.md (root and any subdirectory matching the topic).
+1. Load AGENTS.md (root and any subdirectory matching the topic).
 2. Establish a one-sentence scope boundary (what is in vs out).
 3. **Classify the trigger source**:
    - **Explicit**: user typed "interview me", "grill me", "depth-first review", or invoked `/quick --interview`.

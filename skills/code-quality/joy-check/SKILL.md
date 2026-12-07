@@ -56,7 +56,7 @@ Auto-detection (priority order):
 2. `agents/*.md` → **instruction**
 3. `skills/**/SKILL.md` → **instruction**
 4. `skills/process/workflow/references/*.md` → **instruction**
-5. `CLAUDE.md` or `README.md` → **instruction**
+5. `AGENTS.md`, `CLAUDE.md`, or `README.md` → **instruction**
 6. Everything else → **writing**
 
 Load `references/{mode}-rubric.md` for scoring criteria and examples.

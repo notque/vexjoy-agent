@@ -1,6 +1,6 @@
 ---
 name: toolkit
-description: "Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, apply Claude updates and retros, and generate CLAUDE.md."
+description: "Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, apply Claude updates and retros, and generate AGENTS.md."
 user-invocable: true
 allowed-tools:
   - Read
@@ -37,6 +37,8 @@ routing:
     - "routing maintenance"
     - "generate claude.md"
     - "create claude.md"
+    - "generate agents.md"
+    - "create agents.md"
     - "compose skills"
     - "bake-off"
     - "skill quality"
@@ -97,7 +99,7 @@ routing:
 # Toolkit
 
 Fourteen modes covering the full toolkit lifecycle: creating and improving skills
-and agents; evaluating agents; maintaining routing tables; generating CLAUDE.md;
+and agents; evaluating agents; maintaining routing tables; generating AGENTS.md;
 composing multi-skill DAGs; running the evolution loop; governance; system upgrades; hook development; GitHub profile rule extraction; and model-aware prompt engineering. Classify the request
 and follow the matching section.
 
@@ -113,7 +115,7 @@ and follow the matching section.
 | **Skill Composer** | compose skills, DAG orchestration, skill pipeline | Compose Skills |
 | **Routing Tables** | update routing tables, sync routing, routing drift | Update Routing |
 | **Toolkit Evolution** | evolve toolkit, self-improve, discover gaps | Evolve Toolkit |
-| **Generate CLAUDE.md** | generate claude.md, create claude.md, init | Generate CLAUDE.md |
+| **Generate AGENTS.md** | generate agents.md, create agents.md, generate claude.md, create claude.md, init | Generate AGENTS.md |
 | **Governance** | edit skill, routing governance, ADR lifecycle, hook standardization, consistency check | Load `references/toolkit-governance.md` |
 | **System Upgrade** | claude update, upgrade skills, apply update, apply retro | Load `references/system-upgrade.md` |
 | **Hook Development** | create hook, PreToolUse, PostToolUse, SessionStart, hook registration | Load `references/hook-development.md` |
@@ -244,16 +246,16 @@ Load `references/toolkit-evolution.md` for the full pipeline.
 
 ---
 
-## Generate CLAUDE.md
+## Generate AGENTS.md
 
 4-phase pipeline: SCAN -> DETECT -> GENERATE -> VALIDATE.
 
-1. **SCAN.** Check for existing CLAUDE.md. If present, write to `CLAUDE.md.generated` for comparison. Detect language, framework, build system from repo files.
+1. **SCAN.** Check for existing AGENTS.md. If present, write to `AGENTS.md.generated` for comparison. If a `CLAUDE.md` or `.claude/CLAUDE.md` exists, merge its content into AGENTS.md and delete the CLAUDE.md after user confirmation, because a CLAUDE.md makes Claude Code skip AGENTS.md. Detect language, framework, build system from repo files.
 2. **DETECT.** Identify domain enrichment opportunities. Load `references/generate-claudemd/examples-and-errors.md` for language-specific patterns.
 3. **GENERATE.** Load template from `references/generate-claudemd/CLAUDEMD_TEMPLATE.md`. Fill sections: overview, commands, architecture, conventions, testing, deployment.
 4. **VALIDATE.** Run all documented commands. Verify paths exist. Check for secrets in output.
 
-Optional modes: subdirectory CLAUDE.md for monorepos; minimal mode (overview + commands + architecture only).
+Optional modes: subdirectory AGENTS.md for monorepos; minimal mode (overview + commands + architecture only).
 
 ---
 
@@ -276,7 +278,7 @@ Load when the task needs detailed schemas, templates, or methodology.
 | Skill Composer | `references/skill-composer.md`, `references/skill-composer/{compatibility-matrix,composition-patterns,skill-patterns,examples}.md` |
 | Routing Tables | `references/routing-table-updater.md`, `references/routing-table-updater/{routing-format,extraction-patterns,conflict-resolution,examples}.md` |
 | Toolkit Evolution | `references/toolkit-evolution.md`, `references/toolkit-evolution/{diagnose-scripts,evolution-history,evolve-preferred-patterns}.md` |
-| Generate CLAUDE.md | `references/generate-claudemd.md`, `references/generate-claudemd/{CLAUDEMD_TEMPLATE,examples-and-errors}.md` |
+| Generate AGENTS.md | `references/generate-claudemd.md`, `references/generate-claudemd/{CLAUDEMD_TEMPLATE,examples-and-errors}.md` |
 | Governance | `references/toolkit-governance.md`, `references/toolkit-governance/{frontmatter-compliance,routing-table-patterns,adr-lifecycle,hook-standardization}.md` |
 | System Upgrade | `references/system-upgrade.md`, `references/system-upgrade/{upgrade-signal-parsing,component-audit-checklists,upgrade-failure-modes}.md` |
 | Hook Development | `references/hook-development.md`, `references/hook-development/{architecture,preferred-patterns,code-examples,telemetry-database}.md` |

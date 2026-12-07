@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate that every relative/absolute repo-rooted link in docs/ + root markdown resolves.
 
-Walks `docs/*.md` and the root guides (README.md, CONTRIBUTING.md, CLAUDE.md, AGENTS.md,
+Walks `docs/*.md` and the root guides (README.md, CONTRIBUTING.md, AGENTS.md,
 GEMINI.md, hooks/README.md, .local.example/README.md), extracts markdown links and
 inline backtick paths that look like repo paths, and verifies each target exists on disk.
 
@@ -41,7 +41,6 @@ DOCS_DIR = REPO_ROOT / "docs"
 ROOT_MARKDOWN = [
     "README.md",
     "CONTRIBUTING.md",
-    "CLAUDE.md",
     "AGENTS.md",
     "GEMINI.md",
     "hooks/README.md",

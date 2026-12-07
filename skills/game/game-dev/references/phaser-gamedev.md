@@ -32,7 +32,7 @@ This skill builds complete Phaser 3 2D games using a **Phased Construction** pat
 **Goal**: Understand what to build, select the physics system, and plan the scene graph before writing any code.
 
 **Core constraints**:
-- **Read repository CLAUDE.md before building** — local standards override defaults here
+- **Read repository AGENTS.md before building** — local standards override defaults here
 - **Select physics system before any other decision** — Arcade (fast AABB), Matter.js (complex shapes), or no physics cannot be mixed per scene without deliberate design
 - **Plan scenes upfront** — Boot → Preload → Game → UI is the standard flow; diverge only when the game requires it
 

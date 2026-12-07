@@ -41,7 +41,6 @@ DOCS_DIR = REPO_ROOT / "docs"
 ROOT_MARKDOWN = [
     "README.md",
     "CONTRIBUTING.md",
-    "CLAUDE.md",
     "AGENTS.md",
     "GEMINI.md",
     "hooks/README.md",

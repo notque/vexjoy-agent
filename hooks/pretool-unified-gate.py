@@ -960,7 +960,7 @@ _SENSITIVE_PATTERNS: list[tuple[re.Pattern[str], str, str]] = [
     # THIS gate's dangerous/sensitive checks — writing one IS the disarm act, and
     # no agent flow legitimately writes them (owner-authored config only).
     (_rx(r"/\.guard-(?:whitelist|patterns)$", re.IGNORECASE), "guard-config", ".guard-* guard config"),
-    # Credential stores the home CLAUDE.md names but the list above missed
+    # Credential stores the home AGENTS.md names but the list above missed
     # (audit S4). Each holds a live credential in plaintext.
     (_rx(r"/\.git-credentials$", re.IGNORECASE), "credentials", ".git-credentials"),
     (_rx(r"/\.netrc$", re.IGNORECASE), "credentials", ".netrc"),
@@ -1444,7 +1444,7 @@ _JS_DEV_SERVERS = frozenset(
         "remix",
         "svelte-kit",
         "vue-cli-service",
-        # `serve` (the npm static-file server). The home CLAUDE.md names
+        # `serve` (the npm static-file server). The home AGENTS.md names
         # `npx serve -l tcp://0.0.0.0` as forbidden by default, but the command
         # was not recognized as a server at all, so it was ALLOWED (audit S3).
         "serve",
@@ -2104,7 +2104,7 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
     """Flag access to sensitive files unless bypassed or excepted.
 
     Write/Edit (deny=True, default): hard block. Creating or changing a
-    credential file is the act CLAUDE.md's secret rules exist to stop, and
+    credential file is the act AGENTS.md's secret rules exist to stop, and
     this file already denies equivalent-risk write-adjacent acts (chmod
     loosening a key, git-add staging one). Deny keeps Write/Edit consistent.
 
@@ -2131,7 +2131,7 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
                     f"[sensitive-file-guard] Path: {file_path}\n"
                     f"[sensitive-file-guard] Pattern: {description}\n"
                     f"[sensitive-file-guard] Reading credential files needs owner approval "
-                    f"(OWNER-APPROVED-SECRET-READ) per CLAUDE.md. Not blocked — flagged for review."
+                    f"(OWNER-APPROVED-SECRET-READ) per AGENTS.md. Not blocked — flagged for review."
                 )
                 print(advisory, file=sys.stderr)
                 try:
@@ -2157,10 +2157,10 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
                 # the guard as the first response to a block — and this file
                 # already made the opposite choice for the guard-integrity and
                 # sysadmin denies, whose messages withhold the same hint.
-                f"[sensitive-file-guard] Writing a credential file needs explicit owner approval per CLAUDE.md.",
+                f"[sensitive-file-guard] Writing a credential file needs explicit owner approval per AGENTS.md.",
                 reason=(
                     f"Write to sensitive file blocked ({category}: {description}). Path: {file_path}. "
-                    f"Creating or changing a credential file needs explicit owner approval per CLAUDE.md."
+                    f"Creating or changing a credential file needs explicit owner approval per AGENTS.md."
                 ),
             )
 
@@ -2182,7 +2182,7 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
 
 # Verbs that duplicate or mutate a file → deny on a sensitive path in any
 # argument position (source OR destination: copying a secret out is the
-# exfiltration shape the home CLAUDE.md forbids).
+# exfiltration shape the home AGENTS.md forbids).
 _SENSITIVE_COPY_VERBS = frozenset({"cp", "mv", "scp", "rsync", "install", "tee", "dd", "rclone"})
 
 # Verbs that only display a file → warn.
@@ -2280,7 +2280,7 @@ def check_sensitive_bash(command: str) -> None:
                         reason=(
                             f"Shell command writes or copies a sensitive file ({category}: {description}). "
                             f"Path: {path}. Duplicating or overwriting a credential file needs explicit owner "
-                            f"approval per CLAUDE.md."
+                            f"approval per AGENTS.md."
                         ),
                     )
             for path in warn_paths:
@@ -2292,7 +2292,7 @@ def check_sensitive_bash(command: str) -> None:
                         f"[sensitive-file-guard] Path: {path}\n"
                         f"[sensitive-file-guard] Pattern: {description}\n"
                         f"[sensitive-file-guard] Reading credential files needs owner approval "
-                        f"(OWNER-APPROVED-SECRET-READ) per CLAUDE.md. Not blocked — flagged for review.",
+                        f"(OWNER-APPROVED-SECRET-READ) per AGENTS.md. Not blocked — flagged for review.",
                         file=sys.stderr,
                     )
 

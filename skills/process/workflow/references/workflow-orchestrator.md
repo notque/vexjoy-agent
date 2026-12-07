@@ -81,7 +81,7 @@ Document:
 - **External Dependencies**: Services, databases, APIs that must be available
 - **Compatibility Requirements**: Backward compatibility, migration needs
 
-**Constraint**: Read and follow repository CLAUDE.md files before orchestration. Project instructions override default behaviors. This ensures alignment with local norms.
+**Constraint**: Read and follow repository AGENTS.md files before orchestration. Project instructions override default behaviors. This ensures alignment with local norms.
 
 #### Step 3: Generate Multiple Approaches
 

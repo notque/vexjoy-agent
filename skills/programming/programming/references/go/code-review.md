@@ -15,7 +15,7 @@ Systematic, read-only analysis of Go codebases and pull requests across 6 struct
 
 **Step 1: Read project conventions**
 
-Read the repository CLAUDE.md first because project conventions override default review expectations. Note any project-specific linting rules, naming conventions, or architectural decisions that should inform the review.
+Read the repository AGENTS.md first because project conventions override default review expectations. Note any project-specific linting rules, naming conventions, or architectural decisions that should inform the review.
 
 **Step 2: Review scope analysis**
 

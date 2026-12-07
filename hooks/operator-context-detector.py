@@ -70,10 +70,10 @@ PRODUCTION_BRANCH_PATTERN = re.compile(r"^(refs/heads/)?(release/|production$)")
 # Profile-specific behavioral guidance
 PROFILE_GUIDANCE = {
     "personal": (
-        "Autonomous for routine work, within branch safety and the CLAUDE.md approval rules.\n"
+        "Autonomous for routine work, within branch safety and the AGENTS.md approval rules.\n"
         "- Create feature branches for changes (never commit to main)\n"
         "- No extra approval steps for routine code and git work\n"
-        "- Actions CLAUDE.md reserves for the owner (public binds, egress, secret reads, destructive\n"
+        "- Actions AGENTS.md reserves for the owner (public binds, egress, secret reads, destructive\n"
         "  data work, persistence, remote access, live infra) still need explicit owner approval\n"
         "- Learning database updates ungated"
     ),
@@ -328,7 +328,7 @@ def get_profile_injection(profile: str, detection: str) -> str:
     ADR hook-injection-condensation: ~130 chars instead of ~616 chars.
     """
     summaries = {
-        "personal": "Autonomous for routine work, within branch safety and the CLAUDE.md approval rules.",
+        "personal": "Autonomous for routine work, within branch safety and the AGENTS.md approval rules.",
         "work": "Convention-enforced. APPROVE for production changes.",
         "ci": "Fully autonomous, disposable environment. Database ungated.",
         "production": "Maximum gates. APPROVE mandatory. SNAPSHOT before changes.",

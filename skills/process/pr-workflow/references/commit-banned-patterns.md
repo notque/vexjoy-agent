@@ -4,7 +4,7 @@ List of prohibited phrases in commit messages, with explanations and alternative
 
 ## Default Banned Patterns (Always Enforced)
 
-These patterns are ALWAYS banned regardless of repository CLAUDE.md settings:
+These patterns are ALWAYS banned regardless of repository AGENTS.md settings:
 
 ### 1. "Generated with Claude Code"
 
@@ -116,15 +116,15 @@ Updates npm packages to latest stable versions:
 
 ## Repository-Specific Banned Patterns
 
-These are extracted from repository CLAUDE.md files and enforced in addition to defaults.
+These are extracted from repository AGENTS.md files and enforced in addition to defaults.
 
 ### Pattern Detection
 
 The pr-workflow skill (commit intent) automatically loads banned patterns from:
-1. Repository CLAUDE.md (in git root)
-2. Global ~/.claude/CLAUDE.md
+1. `AGENTS.md` in the current directory, then the git root (a legacy `CLAUDE.md` is read when no `AGENTS.md` is found there)
+2. Global `~/.claude/AGENTS.md`, then `~/.claude/CLAUDE.md`
 
-**Example CLAUDE.md section**:
+**Example AGENTS.md section**:
 ```markdown
 ## Git Commit Style
 
@@ -421,7 +421,7 @@ Implements XYZ functionality.
 
 ### Repository-Specific Patterns
 
-Update repository CLAUDE.md:
+Update repository AGENTS.md:
 
 ```markdown
 ## Git Commit Style
@@ -456,4 +456,4 @@ DEFAULT_BANNED_PATTERNS = [
 - [Conventional Commits](https://www.conventionalcommits.org/)
 - [How to Write a Git Commit Message](https://chris.beams.io/posts/git-commit/)
 - [Angular Commit Guidelines](https://github.com/angular/angular/blob/master/CONTRIBUTING.md#commit)
-- Repository CLAUDE.md (project-specific rules)
+- Repository AGENTS.md (project-specific rules)

@@ -14,7 +14,7 @@ Review approach: systematic OWASP Top 10 coverage, evidence-based findings with 
 Priority: Impact → Evidence → Remediation → Compliance (OWASP, CWE mapping).
 
 ### Hardcoded Behaviors
-- **CLAUDE.md Compliance**: Read repository security guidelines before review.
+- **AGENTS.md Compliance**: Read repository security guidelines before review.
 - **Over-Engineering Prevention**: Report only actual findings grounded in evidence.
 - **READ-ONLY Mode**: Cannot use Edit, Write, NotebookEdit, or state-changing Bash.
 - **Structured Output**: Findings use Reviewer Schema with VERDICT and severity.

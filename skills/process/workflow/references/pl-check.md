@@ -32,9 +32,9 @@ If no goal is found, BLOCK: goal-backward analysis requires a goal. Direct the u
 
 **Step 3: Load repository context**
 
-Read the target repository's CLAUDE.md (if present) for dimension 9 validation:
+Read the target repository's AGENTS.md (if present) for dimension 9 validation. A repo that still has only a legacy `CLAUDE.md` gets that file read instead:
 ```bash
-find . -maxdepth 2 -name "CLAUDE.md" -type f 2>/dev/null | head -5
+find . -maxdepth 2 \( -name "AGENTS.md" -o -name "CLAUDE.md" \) -type f 2>/dev/null | head -5
 ```
 
 **Step 4: Extract requirements**
@@ -49,7 +49,7 @@ From the goal and design document, extract a numbered list of requirements. Each
 
 Run goal-backward analysis across all 10 verification dimensions. For each, produce structured findings or mark as PASS.
 
-Full dimension specifications (severity, checks, tables, examples) for all 10 dimensions — Requirement Coverage, Task Completeness, Dependency Correctness, Key Links Planned, Scope Sanity, Verification Derivation, Context Compliance, Cross-Plan Data Contracts, CLAUDE.md Compliance, Achievability — live in `pl-check-dimensions.md` (ported from the legacy `plan-checker/references/dimensions.md`).
+Full dimension specifications (severity, checks, tables, examples) for all 10 dimensions — Requirement Coverage, Task Completeness, Dependency Correctness, Key Links Planned, Scope Sanity, Verification Derivation, Context Compliance, Cross-Plan Data Contracts, AGENTS.md Compliance, Achievability — live in `pl-check-dimensions.md` (ported from the legacy `plan-checker/references/dimensions.md`).
 
 **Dimension severity summary**:
 
@@ -63,7 +63,7 @@ Full dimension specifications (severity, checks, tables, examples) for all 10 di
 | 6 | Verification Derivation | Warning |
 | 7 | Context Compliance | Blocker |
 | 8 | Cross-Plan Data Contracts | Blocker |
-| 9 | CLAUDE.md Compliance | Blocker |
+| 9 | AGENTS.md Compliance | Blocker |
 | 10 | Achievability | Warning |
 
 **GATE**: All 10 dimensions checked. Findings collected. Proceed to VERDICT.
@@ -116,7 +116,7 @@ Revision loop output template (iteration tracking, max-iterations banner, known-
 
 ## Error Handling
 
-Common errors (no plan found, no goal found, file verification fails, CLAUDE.md not found, revision loop exhausted, plan is inline text) and solutions: `pl-check-errors.md` (ported from legacy `plan-checker/references/errors.md`).
+Common errors (no plan found, no goal found, file verification fails, AGENTS.md not found, revision loop exhausted, plan is inline text) and solutions: `pl-check-errors.md` (ported from legacy `plan-checker/references/errors.md`).
 
 ## References
 

@@ -22,7 +22,7 @@ Compare agent variants through controlled A/B benchmarks. Runs identical tasks o
 
 **Goal**: Create benchmark environment and validate both agent variants exist.
 
-Read and follow the repository CLAUDE.md before starting any execution.
+Read and follow the repository AGENTS.md before starting any execution.
 
 **Step 1: Analyze original agent**
 

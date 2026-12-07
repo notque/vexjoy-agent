@@ -925,7 +925,7 @@ def find_skill_reference_orphans(root: Path = REPO_ROOT) -> list[str]:
             for p in d.rglob("*"):
                 if p.is_file() and p.suffix in text_suffixes and "node_modules" not in p.parts:
                     repo_texts[p] = p.read_text(encoding="utf-8", errors="replace")
-    for name in ("README.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md"):
+    for name in ("README.md", "AGENTS.md", "CONTRIBUTING.md"):
         p = root / name
         if p.is_file():
             repo_texts[p] = p.read_text(encoding="utf-8", errors="replace")

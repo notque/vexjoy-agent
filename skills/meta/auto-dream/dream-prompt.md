@@ -1,5 +1,5 @@
 You are running the Auto-Dream memory consolidation cycle.
-This is a headless background job — no interactive session, no CLAUDE.md, no hooks.
+This is a headless background job — no interactive session, no AGENTS.md, no hooks.
 All instructions are contained in this prompt.
 
 ## Execution order — READ THIS FIRST

@@ -4,7 +4,7 @@ Rules Compiler — deduplicate, categorize, and score extracted programming rule
 
 Caller: skills/process/workflow/references/github-profile-rules.md (Phases 4-6)
 Purpose: Deterministic processing of raw pattern data into confidence-scored,
-         categorized rules. Produces both CLAUDE.md-compatible markdown and
+         categorized rules. Produces both AGENTS.md-compatible markdown and
          structured JSON output.
 
 Usage:
@@ -227,7 +227,7 @@ def validate_rules(rules: list[dict]) -> list[dict]:
 
 
 def format_rules_markdown(rules: list[dict], username: str, metadata: dict) -> str:
-    """Format rules as CLAUDE.md-compatible markdown."""
+    """Format rules as AGENTS.md-compatible markdown."""
     lines = [
         f"# Programming Rules for {username}",
         "",

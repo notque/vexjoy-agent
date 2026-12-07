@@ -23,7 +23,7 @@
     "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
     "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
-    "posttool-bash-injection-scan.py": "e4548a27067aba5509b5c489846fdbcae0ffcb20a3c233e38d487b810f2e6c05"
+    "posttool-bash-injection-scan.py": "874ef216f3d462d850cdab2316152822c134b18b562ebe0a7da89b200e74598f"
   },
   "posttool-rename-sweep.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",

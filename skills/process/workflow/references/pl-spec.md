@@ -8,7 +8,7 @@ Produce a structured SPEC.md before any design or implementation begins. This is
 
 ### Step 1: Gather Context
 
-1. Read the repository CLAUDE.md if present
+1. Read the repository AGENTS.md if present
 2. Ask the user what feature or capability they want to specify
 3. Identify the target users/roles (who benefits?)
 4. Identify existing related functionality (what already exists?)

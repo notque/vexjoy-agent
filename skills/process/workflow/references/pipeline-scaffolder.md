@@ -27,7 +27,7 @@ routing:
 
 This skill operates as the build engine of the self-improving pipeline generator. It consumes a Pipeline Spec JSON (produced by `chain-composer`) and scaffolds all components: one domain reference (bound or new), N skills (one per subdomain), N sets of reference files, optional scripts, optional hooks, and routing entries for all N skills. Repo agents are retired (plan 009), so the scaffolder writes no repo agent file; a dispatched phase runs on a fresh `general-purpose` worker told which skill reference to load. It implements a **Spec-Driven Fan-Out** pattern: parse the spec, validate it, fan out skill creation per subdomain, integrate into routing.
 
-The skill MUST read and follow repository CLAUDE.md files before execution (project instructions override default behaviors). It ONLY accepts Pipeline Spec JSON as input—no freestyle scaffolding, no manual component manifests, no "just create a skill" requests. The spec is a validated, type-checked contract; freestyle scaffolding produces orphan components and type mismatches.
+The skill MUST read and follow repository AGENTS.md files before execution (project instructions override default behaviors). It ONLY accepts Pipeline Spec JSON as input—no freestyle scaffolding, no manual component manifests, no "just create a skill" requests. The spec is a validated, type-checked contract; freestyle scaffolding produces orphan components and type mismatches.
 
 ## Instructions
 

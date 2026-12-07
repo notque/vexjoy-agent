@@ -197,7 +197,7 @@ Cause: Content directory is empty or does not exist yet
 Solution:
 1. Focus entirely on problem mining instead of gap analysis
 2. Ask user about recent debugging sessions or technical struggles
-3. Check repository CLAUDE.md or project docs for tech stack hints
+3. Check repository AGENTS.md or project docs for tech stack hints
 4. Generate topics from technology interests alone
 
 ### Error: "All Candidates Fail content quality Filter"

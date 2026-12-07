@@ -34,14 +34,14 @@ If sensitive files detected:
 
 This scan applies to every commit, including documentation-only changes, because doc commits can accidentally include `.env` files staged alongside them.
 
-### Step 3: Load CLAUDE.md rules
+### Step 3: Load AGENTS.md rules
 
-Read repository CLAUDE.md to extract:
+Read repository AGENTS.md to extract:
 - Banned commit message patterns
 - Conventional commit requirements
 - Custom commit rules
 
-If no CLAUDE.md exists, use defaults: ban "Generated with Claude Code" and "Co-Authored-By: Claude".
+If no AGENTS.md exists, use defaults: ban "Generated with Claude Code" and "Co-Authored-By: Claude".
 
 These banned patterns are enforced because they add noise instead of meaningful context and violate repository standards. They will be checked again in Phase 3 during message validation.
 
@@ -115,7 +115,7 @@ This is advisory -- the implementer can acknowledge uncovered points as intentio
 
 Check:
 - Conventional commit format: `<type>[scope]: <description>` (see `references/commit-conventional.md`). Skip this check if `--skip-validation` flag is set.
-- No banned patterns from CLAUDE.md (see `references/commit-banned-patterns.md`). Always enforce banned patterns -- this check applies even with `--skip-validation` because these patterns violate repository-level standards, not just formatting preferences.
+- No banned patterns from AGENTS.md (see `references/commit-banned-patterns.md`). Always enforce banned patterns -- this check applies even with `--skip-validation` because these patterns violate repository-level standards, not just formatting preferences.
 - Subject line: lowercase after type, no trailing period, max 72 chars, imperative mood
 - Body: separated by blank line, wrapped at 72 chars
 - Focus on WHAT changed and WHY -- no attribution, no emoji unless repo style requires it
@@ -145,7 +145,7 @@ Capture commit hash from output for verification.
 ### Example 1: Standard Feature Commit
 User says: "Commit my changes"
 Actions:
-1. Validate working tree, scan for sensitive files, load CLAUDE.md (VALIDATE)
+1. Validate working tree, scan for sensitive files, load AGENTS.md (VALIDATE)
 2. Group files by type, present staging plan, user confirms (STAGE)
 3. Generate message like `feat: add user authentication`, validate format (COMMIT)
 4. Verify commit in log, confirm clean tree (VERIFY)

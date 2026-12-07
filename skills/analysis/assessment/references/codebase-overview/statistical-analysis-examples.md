@@ -124,7 +124,7 @@ python3 ~/.claude/skills/assessment/scripts/cartographer.py ~/repos/registry-ser
 
 ### Action Items
 
-1. **Update team CLAUDE.md** with these rules
+1. **Update team AGENTS.md** with these rules
 2. **Create team-wide golangci-lint config** enforcing these patterns
 3. **Onboarding docs**: Point new developers to these statistics
 
@@ -246,7 +246,7 @@ python3 ~/.claude/skills/assessment/scripts/cartographer.py ~/repos/your-project
 
 ### Action Items
 
-1. **Clarify team standard**: Document "prefer standard testing" in CLAUDE.md
+1. **Clarify team standard**: Document "prefer standard testing" in AGENTS.md
 2. **Reviewer alignment**: Share these statistics with reviewers
 3. **New PRs**: Use standard testing, point to statistics if questioned
 

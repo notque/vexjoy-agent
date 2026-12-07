@@ -51,7 +51,7 @@ _AFK_GUIDANCE = (
     "Work proactively. Complete multi-step tasks without asking for confirmation.\n"
     "If you can determine the next logical step, take it.\n"
     "Produce concise task-completion summaries when finishing long-running work.\n"
-    "Actions that CLAUDE.md reserves for owner approval still need that approval."
+    "Actions that AGENTS.md reserves for owner approval still need that approval."
 )
 
 # 'always' mode detects nothing, so the block states the setting.

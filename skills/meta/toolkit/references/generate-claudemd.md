@@ -1,16 +1,18 @@
-# Generate CLAUDE.md Skill
+# Generate AGENTS.md Skill
 
-Produce a project-specific CLAUDE.md through a 4-phase pipeline: SCAN repo facts, DETECT domain enrichment, GENERATE from template, VALIDATE output. The goal is a CLAUDE.md that makes new Claude sessions immediately productive by documenting only verified, project-specific facts.
+The file keeps its `generate-claudemd` name for the `/generate-claudemd` command, but it writes `AGENTS.md`. Projects use `AGENTS.md` only: Claude Code, Codex, and Antigravity read it natively, and a `CLAUDE.md` in a directory or its parents makes Claude Code skip `AGENTS.md`.
 
-This skill generates new CLAUDE.md files. It cannot improve an existing one (use `claude-md-improver` for that), cannot document private dependencies or encrypted configs it cannot read, cannot infer runtime behavior from static files, and cannot replace deep domain expertise — enrichment patterns are templates, not knowledge.
+Produce a project-specific AGENTS.md through a 4-phase pipeline: SCAN repo facts, DETECT domain enrichment, GENERATE from template, VALIDATE output. The goal is an AGENTS.md that makes new Claude sessions immediately productive by documenting only verified, project-specific facts.
 
-This skill does not use `context: fork` because it requires interactive user gates (confirmation when CLAUDE.md already exists, review of generated output), which a forked context would bypass.
+This skill generates new AGENTS.md files. It cannot improve an existing one (use `claude-md-improver` for that), cannot document private dependencies or encrypted configs it cannot read, cannot infer runtime behavior from static files, and cannot replace deep domain expertise — enrichment patterns are templates, not knowledge.
+
+This skill does not use `context: fork` because it requires interactive user gates (confirmation when AGENTS.md already exists, review of generated output), which a forked context would bypass.
 
 ## Reference Loading Table
 
 | Signal | Load These Files | Why |
 |---|---|---|
-| drafting CLAUDE.md sections in Phase 3 | `CLAUDEMD_TEMPLATE.md` | Loads detailed guidance from `CLAUDEMD_TEMPLATE.md`. |
+| drafting AGENTS.md sections in Phase 3 | `CLAUDEMD_TEMPLATE.md` | Loads detailed guidance from `CLAUDEMD_TEMPLATE.md`. |
 | example-driven tasks, errors | `examples-and-errors.md` | Loads detailed guidance from `examples-and-errors.md`. |
 
 ## Instructions
@@ -18,8 +20,8 @@ This skill does not use `context: fork` because it requires interactive user gat
 Execute all phases sequentially. Verify each gate before advancing. Load the template from `${CLAUDE_SKILL_DIR}/references/CLAUDEMD_TEMPLATE.md` before Phase 3.
 
 On explicit user request, two optional modes are available:
-- **Subdirectory CLAUDE.md**: Generate per-package CLAUDE.md files for monorepos.
-- **Minimal Mode** ("minimal claude.md"): Only 3 sections — Overview, Commands, Architecture.
+- **Subdirectory AGENTS.md**: Generate per-package AGENTS.md files for monorepos. Merge and delete any per-package CLAUDE.md the same way as Phase 1 Step 1.
+- **Minimal Mode** ("minimal agents.md" or "minimal claude.md"): Only 3 sections — Overview, Commands, Architecture.
 
 > See `references/examples-and-errors.md` for worked examples by language and the complete language indicator table.
 
@@ -27,15 +29,17 @@ On explicit user request, two optional modes are available:
 
 **Goal**: Gather facts about the repository — language, build system, directory structure, test patterns, config approach.
 
-**Step 1: Check for existing CLAUDE.md**
+**Step 1: Check for existing AGENTS.md and CLAUDE.md**
 
 ```bash
-ls -la CLAUDE.md .claude/CLAUDE.md 2>/dev/null
+ls -la AGENTS.md CLAUDE.md .claude/CLAUDE.md 2>/dev/null
 ```
 
-If a CLAUDE.md already exists, write output to `CLAUDE.md.generated` and show a diff, because overwriting a hand-tuned CLAUDE.md destroys work. Inform the user: "CLAUDE.md already exists. Output will be written to CLAUDE.md.generated so you can compare." Continue with all phases — the generated file is still useful for comparison.
+If a `CLAUDE.md` or `.claude/CLAUDE.md` exists, merge it into `AGENTS.md`: move every rule it holds into `AGENTS.md` (create `AGENTS.md` if absent; drop an `@AGENTS.md` import line, since it only points back), show the user the merged result, and delete the CLAUDE.md after the user confirms. Never leave both files: a `CLAUDE.md` makes Claude Code skip `AGENTS.md`.
 
-If no CLAUDE.md exists, set output path to `CLAUDE.md`.
+If an AGENTS.md already exists, write output to `AGENTS.md.generated` and show a diff, because overwriting a hand-tuned AGENTS.md destroys work. Inform the user: "AGENTS.md already exists. Output will be written to AGENTS.md.generated so you can compare." Continue with all phases — the generated file is still useful for comparison.
+
+If no AGENTS.md exists (and no CLAUDE.md was merged into one), set output path to `AGENTS.md`.
 
 **Step 2: Detect language and framework**
 
@@ -116,7 +120,7 @@ If found, note the license type and header convention.
 
 ### Phase 2: DETECT
 
-**Goal**: Identify domain-specific enrichment sources based on repo characteristics. Auto-detect the repo domain and load domain-specific patterns (sapcc Go conventions, OpenStack patterns, etc.) because generic language knowledge is insufficient for project-specific CLAUDE.md generation.
+**Goal**: Identify domain-specific enrichment sources based on repo characteristics. Auto-detect the repo domain and load domain-specific patterns (sapcc Go conventions, OpenStack patterns, etc.) because generic language knowledge is insufficient for project-specific AGENTS.md generation.
 
 **Step 1: Check for sapcc domain (Go repos)**
 
@@ -180,11 +184,11 @@ Enrichment Plan:
 
 ### Phase 3: GENERATE
 
-**Goal**: Load template, fill sections from scan results and enrichment, write CLAUDE.md. Every section must be derived from actual repo analysis because guessed content wastes the context window and teaches Claude wrong patterns.
+**Goal**: Load template, fill sections from scan results and enrichment, write AGENTS.md. Every section must be derived from actual repo analysis because guessed content wastes the context window and teaches Claude wrong patterns.
 
 **Step 1: Load template**
 
-Read `${CLAUDE_SKILL_DIR}/references/CLAUDEMD_TEMPLATE.md` for the output structure. Follow its structure exactly because consistent structure means Claude sessions can parse CLAUDE.md predictably across projects.
+Read `${CLAUDE_SKILL_DIR}/references/CLAUDEMD_TEMPLATE.md` for the output structure. Follow its structure exactly because consistent structure means Claude sessions can parse AGENTS.md predictably across projects.
 
 **Step 2: Fill required sections**
 
@@ -202,24 +206,24 @@ Based on the Phase 2 enrichment plan, fill applicable optional sections. Optiona
 
 **Step 5: Write output**
 
-Write the completed CLAUDE.md (or CLAUDE.md.generated) to the output path determined in Phase 1 Step 1. Verify every path mentioned in the output exists and every command is runnable before writing, because a CLAUDE.md with broken paths is worse than no CLAUDE.md — it teaches Claude to trust wrong information.
+Write the completed AGENTS.md (or AGENTS.md.generated) to the output path determined in Phase 1 Step 1. Verify every path mentioned in the output exists and every command is runnable before writing, because an AGENTS.md with broken paths is worse than no AGENTS.md — it teaches Claude to trust wrong information.
 
-If writing to `CLAUDE.md.generated`, show the user a summary diff:
+If writing to `AGENTS.md.generated`, show the user a summary diff:
 ```bash
-diff CLAUDE.md CLAUDE.md.generated 2>/dev/null || echo "New file created"
+diff AGENTS.md AGENTS.md.generated 2>/dev/null || echo "New file created"
 ```
 
-**GATE**: CLAUDE.md written. All required sections populated with project-specific content (no placeholders). Optional sections populated based on enrichment plan. Output path is correct. Proceed ONLY when gate passes.
+**GATE**: AGENTS.md written. All required sections populated with project-specific content (no placeholders). Optional sections populated based on enrichment plan. Output path is correct. Proceed ONLY when gate passes.
 
 ---
 
 ### Phase 4: VALIDATE
 
-**Goal**: Verify the generated CLAUDE.md is accurate, complete, and free of generic filler.
+**Goal**: Verify the generated AGENTS.md is accurate, complete, and free of generic filler.
 
 **Step 1: Verify all paths exist**
 
-Extract every file path and directory path mentioned in the generated CLAUDE.md. Check each one with `test -e` because one broken path undermines the entire document:
+Extract every file path and directory path mentioned in the generated AGENTS.md. Check each one with `test -e` because one broken path undermines the entire document:
 
 ```bash
 test -e "<path>" && echo "OK: <path>" || echo "MISSING: <path>"
@@ -258,11 +262,11 @@ Display the validation report from `references/examples-and-errors.md` (Phase 4 
 
 ### Reference Files
 
-- `${CLAUDE_SKILL_DIR}/references/CLAUDEMD_TEMPLATE.md`: Template structure for generated CLAUDE.md files with required and optional sections
+- `${CLAUDE_SKILL_DIR}/references/CLAUDEMD_TEMPLATE.md`: Template structure for generated AGENTS.md files with required and optional sections
 - `${CLAUDE_SKILL_DIR}/references/examples-and-errors.md`: Worked examples by language/scenario, error handling, language indicator table, banned generic phrases
-- Official Anthropic `claude-md-management:claude-md-improver`: Companion skill for improving existing CLAUDE.md files (use after generation for refinement)
+- Official Anthropic `claude-md-management:claude-md-improver`: Companion skill for improving existing AGENTS.md files (use after generation for refinement)
 
 ### Companion Skills
 
 - `go-patterns`: Domain-specific patterns for sapcc Go repositories (loaded during Phase 2 enrichment)
-- `codebase-overview`: Deeper codebase exploration when CLAUDE.md generation needs more architectural context
+- `codebase-overview`: Deeper codebase exploration when AGENTS.md generation needs more architectural context

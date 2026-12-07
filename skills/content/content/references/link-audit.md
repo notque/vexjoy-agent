@@ -2,7 +2,7 @@
 
 Hugo site link health analysis through a 4-phase pipeline: Scan, Analyze, Validate, Report. Extracts internal, external, and image links from Hugo markdown content; builds an adjacency matrix of internal link relationships; identifies orphan pages, under-linked pages, link sinks, and hub pages; validates that link targets resolve to real files; and generates audit reports with actionable fix suggestions.
 
-Read and follow the repository CLAUDE.md before starting any audit.
+Read and follow the repository AGENTS.md before starting any audit.
 
 ## Instructions
 

@@ -2,9 +2,9 @@
 """Tests for the operator-context-detector SessionStart hook.
 
 The personal profile used to tell every session "Full autonomy. No approval
-gates.", which contradicts the approval phrases /home/feedgen/CLAUDE.md
+gates.", which contradicts the approval phrases /home/feedgen/AGENTS.md
 reserves for the owner (B-12 / I-02). It now grants autonomy within branch
-safety and the CLAUDE.md approval rules.
+safety and the AGENTS.md approval rules.
 
 Run with: python3 -m pytest hooks/tests/test_operator_context_detector.py -v
 """
@@ -34,7 +34,7 @@ def test_personal_summary_keeps_the_claude_md_approval_rules() -> None:
     first_line = injection.splitlines()[0]
     assert first_line.startswith("[operator-context] Profile: personal — ")
     assert "branch safety" in first_line
-    assert "CLAUDE.md approval rules" in first_line
+    assert "AGENTS.md approval rules" in first_line
     for claim in _FALSE_CLAIMS:
         assert claim not in injection
     assert injection.splitlines()[1] == "[operator-context] Detection: default"
@@ -50,7 +50,7 @@ def test_personal_guidance_names_the_owner_approval_reservation() -> None:
     guidance = mod.PROFILE_GUIDANCE["personal"]
     for claim in _FALSE_CLAIMS:
         assert claim not in guidance
-    assert "CLAUDE.md" in guidance
+    assert "AGENTS.md" in guidance
     assert "never commit to main" in guidance
 
 
@@ -70,7 +70,7 @@ def test_hook_injects_the_personal_summary(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stderr
     context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
     assert context.startswith("[operator-context] Profile: personal — ")
-    assert "CLAUDE.md approval rules" in context
+    assert "AGENTS.md approval rules" in context
     assert "No approval gates" not in context
 
 

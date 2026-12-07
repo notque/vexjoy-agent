@@ -1,6 +1,6 @@
 # GitHub Profile Rules — Category Taxonomy
 
-> **Scope**: Rule taxonomy, confidence scoring, CLAUDE.md output formats
+> **Scope**: Rule taxonomy, confidence scoring, AGENTS.md output formats
 
 Six categories (not all always present). Confidence scoring prevents over-fitting to single-repo conventions. Low-confidence rules: flag, don't omit.
 
@@ -29,7 +29,7 @@ EXCEPTION: If repos < 3 total, downgrade all scores by one level.
 
 ### Evidence Requirements by Confidence Level
 
-| Level | Minimum Evidence | CLAUDE.md Output |
+| Level | Minimum Evidence | AGENTS.md Output |
 |-------|-----------------|-----------------|
 | HIGH | 3+ repos, independent occurrence | Full rule with examples |
 | MEDIUM | 2 repos or 1 repo, multiple instances | Rule with confidence note |
@@ -40,7 +40,7 @@ EXCEPTION: If repos < 3 total, downgrade all scores by one level.
 
 ## Correct Rule Output Format
 
-### CLAUDE.md-Compatible Rule (High Confidence)
+### AGENTS.md-Compatible Rule (High Confidence)
 
 ```markdown
 ## Error Handling

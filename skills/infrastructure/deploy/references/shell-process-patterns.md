@@ -41,7 +41,7 @@ Start, supervise, and terminate shell processes safely -- background jobs, subsh
 
 ## Instructions
 
-Before implementing any pattern, read the repository CLAUDE.md and search the codebase for existing process-management patterns so the new code matches what is already there. Consistency with existing scripts beats local optimization.
+Before implementing any pattern, read the repository AGENTS.md and search the codebase for existing process-management patterns so the new code matches what is already there. Consistency with existing scripts beats local optimization.
 
 ### Step 1: Pick the pattern
 

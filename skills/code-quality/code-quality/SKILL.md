@@ -73,7 +73,7 @@ A quality gate or linter that scanned zero files passed vacuously: confirm the f
 Scan for 9 categories of technical debt: stale TODOs, unused imports, dead code, missing type hints, deprecated functions, naming inconsistencies, high complexity, duplicate code, missing docstrings. Follow `references/code-cleanup.md` for the full 3-phase workflow (SCOPE, SCAN, REPORT).
 
 Key principles:
-- Read CLAUDE.md first for project conventions
+- Read AGENTS.md first for project conventions
 - Scan only what was requested; ask for a target rather than scanning everything
 - Exclude vendor/, node_modules/, .venv/, build/, dist/, generated/, .git/
 - Prioritize findings by impact/effort: Quick Wins (auto-fixable, <5 min) > Important (bugs, security) > Polish (style)
