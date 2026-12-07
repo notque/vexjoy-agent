@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Jev cost and efficiency report.
+"""Decisions (Jev and Gemini) cost and efficiency report.
 
 Reads jev_calls from learning.db and reports:
+  - Totals and cost per provider (Jev at $0.042, Gemini at $0.10 per 1M input tokens)
   - Total cost by script
   - Failed/wasted calls
   - Duplicate payload hashes (cache misses)
@@ -22,7 +23,16 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-COST_PER_MTOK = 0.042  # $/MTok input; output is free
+COST_PER_MTOK = 0.042  # Jev $/MTok input; output is free
+# $/MTok input per provider. Gemini Decision 1 paid tier; the free tier costs nothing.
+PROVIDER_COST_PER_MTOK = {"jev": COST_PER_MTOK, "gemini": 0.10}
+# decisions_gemini logs script "gemini:<caller>"; rows before that logged "decisions_gemini.py".
+PROVIDER_SQL = "CASE WHEN script LIKE 'gemini:%' OR script = 'decisions_gemini.py' THEN 'gemini' ELSE 'jev' END"
+# Cost of one row's input tokens at its provider's rate, in SQL, so mixed sessions price right.
+COST_SQL = (
+    f"CASE WHEN {PROVIDER_SQL} = 'gemini' THEN COALESCE(input_tokens, 0) * {PROVIDER_COST_PER_MTOK['gemini']} "
+    f"ELSE COALESCE(input_tokens, 0) * {PROVIDER_COST_PER_MTOK['jev']} END / 1e6"
+)
 
 try:
     import learning_db_v2 as _ldb
@@ -61,19 +71,34 @@ def report(since: str) -> dict:
     # Totals
     row = c.execute(
         "SELECT count(*) as calls, sum(ok) as ok, "
-        "sum(input_tokens) as in_tok, sum(output_tokens) as out_tok "
+        f"sum(input_tokens) as in_tok, sum(output_tokens) as out_tok, sum({COST_SQL}) as cost "
         "FROM jev_calls WHERE ts >= ?",
         (ts,),
     ).fetchone()
     totals = dict(row)
-    totals["cost_usd"] = round((totals["in_tok"] or 0) / 1e6 * COST_PER_MTOK, 4)
+    totals["cost_usd"] = round(totals.pop("cost") or 0, 4)
     totals["failed"] = (totals["calls"] or 0) - (totals["ok"] or 0)
+
+    # Per provider
+    providers = []
+    for r in c.execute(
+        f"SELECT {PROVIDER_SQL} as provider, count(*) as calls, sum(ok) as ok, "
+        f"sum(input_tokens) as in_tok, sum(CASE WHEN cached=1 THEN 1 ELSE 0 END) as cache_hits, "
+        f"sum({COST_SQL}) as cost "
+        "FROM jev_calls WHERE ts >= ? GROUP BY provider ORDER BY provider",
+        (ts,),
+    ):
+        d = dict(r)
+        d["cost_usd"] = round(d.pop("cost") or 0, 4)
+        d["failed"] = (d["calls"] or 0) - (d["ok"] or 0)
+        d["usd_per_mtok"] = PROVIDER_COST_PER_MTOK[d["provider"]]
+        providers.append(d)
 
     # Per script
     scripts = []
     for r in c.execute(
-        "SELECT script, count(*) as calls, sum(ok) as ok, "
-        "sum(input_tokens) as in_tok, "
+        f"SELECT script, {PROVIDER_SQL} as provider, count(*) as calls, sum(ok) as ok, "
+        f"sum(input_tokens) as in_tok, sum({COST_SQL}) as cost, "
         "round(avg(CASE WHEN ok=1 THEN latency_ms END)) as avg_ms, "
         "round(avg(n_questions),1) as avg_q, "
         "sum(CASE WHEN cached=1 THEN 1 ELSE 0 END) as cache_hits, "
@@ -83,7 +108,7 @@ def report(since: str) -> dict:
         (ts,),
     ):
         d = dict(r)
-        d["cost_usd"] = round((d["in_tok"] or 0) / 1e6 * COST_PER_MTOK, 4)
+        d["cost_usd"] = round(d.pop("cost") or 0, 4)
         d["failed"] = (d["calls"] or 0) - (d["ok"] or 0)
         scripts.append(d)
 
@@ -130,14 +155,14 @@ def report(since: str) -> dict:
     sessions = []
     for r in c.execute(
         "SELECT session_id, count(*) as calls, sum(ok) as ok, "
-        "sum(input_tokens) as in_tok, "
+        f"sum(input_tokens) as in_tok, sum({COST_SQL}) as cost, "
         "count(distinct script) as scripts "
         "FROM jev_calls WHERE ts >= ? AND session_id IS NOT NULL "
         "GROUP BY session_id ORDER BY in_tok DESC",
         (ts,),
     ):
         d = dict(r)
-        d["cost_usd"] = round((d["in_tok"] or 0) / 1e6 * COST_PER_MTOK, 4)
+        d["cost_usd"] = round(d.pop("cost") or 0, 4)
         d["failed"] = (d["calls"] or 0) - (d["ok"] or 0)
         sessions.append(d)
 
@@ -154,6 +179,7 @@ def report(since: str) -> dict:
     return {
         "since": ts,
         "totals": totals,
+        "per_provider": providers,
         "per_script": scripts,
         "fixed_overhead": fixed_overhead,
         "errors": errors,
@@ -167,6 +193,11 @@ def print_report(data: dict) -> None:
     t = data["totals"]
     print(f"Since: {data['since']}")
     print(f"Calls: {t['calls']}  OK: {t['ok']}  Failed: {t['failed']}  Cost: ${t['cost_usd']}")
+    for p in data.get("per_provider", []):
+        print(
+            f"  {p['provider']:<7} calls {p['calls']:>6}  failed {p['failed']:>5}  cache {p['cache_hits'] or 0:>5}  "
+            f"tokens {p['in_tok'] or 0:>10}  ${p['cost_usd']} (at ${p['usd_per_mtok']}/MTok)"
+        )
     print()
     print(f"{'Script':<40} {'Calls':>6} {'OK':>6} {'Fail':>5} {'Cost':>8} {'Avg ms':>7} {'Q/call':>6} {'Cache':>5}")
     print("-" * 90)
@@ -218,7 +249,7 @@ def ingest_plugin_calls() -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Jev cost and efficiency report")
+    ap = argparse.ArgumentParser(description="Decisions (Jev and Gemini) cost and efficiency report")
     ap.add_argument("--since", default="24h", help="Time window: 24h, 7d, 30d, or ISO date")
     ap.add_argument("--json", action="store_true", help="JSON output")
     args = ap.parse_args()

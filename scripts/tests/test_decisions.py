@@ -5,6 +5,8 @@ from __future__ import annotations
 import io
 import json
 import sys
+import threading
+import time
 import urllib.error
 from pathlib import Path
 
@@ -342,7 +344,7 @@ def test_decisions_routes_to_gemini_and_wraps_errors(monkeypatch):
     out = decisions.evaluate_packed("s", {"q": {"type": "noul", "instructions": "x?"}}, timeout=5, provider="gemini")
     assert out["_meta"]["provider"] == "gemini"
     with pytest.raises(decisions.DecisionsError) as err:
-        decisions.evaluate("s", {"q": {"type": "noul", "instructions": "x?"}}, timeout=5, provider="gemini")
+        decisions.evaluate("s2", {"q": {"type": "noul", "instructions": "x?"}}, timeout=5, provider="gemini")
     assert err.value.provider == "gemini" and err.value.source == dg.HTTP_ERROR
 
 
@@ -370,7 +372,7 @@ def test_jev_transport_honors_decisions_provider(monkeypatch):
     out = jev_transport.evaluate_packed("s", {"q": {"type": "noul", "instructions": "x?"}}, timeout=5)
     assert out["_meta"]["is_jev"] is False
     with pytest.raises(jev_transport.JevTransportError) as err:
-        jev_transport.evaluate("s", {"q": {"type": "noul", "instructions": "x?"}}, timeout=5)
+        jev_transport.evaluate("s2", {"q": {"type": "noul", "instructions": "x?"}}, timeout=5)
     assert err.value.source == "gemini:http_error"
 
 
@@ -662,3 +664,327 @@ def test_cli_ask_builds_questions(tmp_path, monkeypatch, capsys):
     body = json.loads(opener.calls[-1][2].data)
     assert body["questions"]["score_0"]["criteria"] == ["stiff", "ok", "natural"]
     assert '"noul_0"' in capsys.readouterr().out
+
+
+# --- parity with the Jev path: split, cache, breaker, dedupe, retries, telemetry ---
+
+
+class _EchoOpener:
+    """Thread-safe: answers every question in the request body; optional scripted failures first."""
+
+    def __init__(self, failures=(), gate=None, usage=10):
+        self.failures = list(failures)
+        self.bodies = []
+        self.gate = gate
+        self.usage = usage
+        self.lock = threading.Lock()
+        self.sleeps = []
+
+    def open(self, request, timeout):
+        body = json.loads(request.data)
+        with self.lock:
+            self.bodies.append(body)
+            failure = self.failures.pop(0) if self.failures else None
+        if self.gate is not None:
+            self.gate.wait(5)
+        if failure is not None:
+            raise failure
+        answers = {k: {"type": "noul", "noul": 0.25} for k in body["questions"]}
+        usage = {"total_input_tokens": self.usage, "total_output_tokens": 0}
+        return _Resp(json.dumps({"answers": answers, "usage": usage}).encode())
+
+
+_real_sleep = time.sleep  # tests patch time.sleep (dg.time is the time module)
+
+
+def _echo(monkeypatch, **kwargs):
+    monkeypatch.setenv("DECISIONS_GEMINI_API_KEY", "k")
+    opener = _EchoOpener(**kwargs)
+    monkeypatch.setattr(dg.urllib.request, "build_opener", lambda *_a: opener)
+    monkeypatch.setattr(dg.time, "sleep", opener.sleeps.append)
+    return opener
+
+
+def _nouls(n, prefix="q"):
+    return {f"{prefix}{i}": {"type": "noul", "instructions": f"Is item {i} red?"} for i in range(n)}
+
+
+def _calls(monkeypatch):
+    rows = []
+    monkeypatch.setattr(jev_router_common, "_count_call", lambda **kw: rows.append(kw))
+    return rows
+
+
+def _retry_error(code, headers):
+    err = _http_error(code)
+    err.headers = _Headers(headers)
+    return err
+
+
+def test_over_1000_questions_split_into_balanced_parts_and_merge(monkeypatch):
+    opener = _echo(monkeypatch)
+    out = dg.evaluate({"items": "toy"}, _nouls(1200), timeout=5)
+    assert sorted(len(b["questions"]) for b in opener.bodies) == [600, 600]
+    assert all(b["input"] == opener.bodies[0]["input"] for b in opener.bodies)
+    assert len(out["answers"]) == 1200 and out["answers"]["q1199"]["noul"] == 0.25
+    split = out["_meta"]["split"]
+    assert split["requests"] == 2 and split["questions"] == [600, 600] and split["cached_parts"] == 0
+    assert out["usage"] == {"input_tokens": 20, "output_tokens": 0}
+    assert out["_meta"]["provider"] == "gemini" and out["_meta"]["is_jev"] is False
+
+
+def test_up_to_1000_questions_is_one_request_without_split_meta(monkeypatch):
+    opener = _echo(monkeypatch)
+    out = dg.evaluate("toy", _nouls(1000), timeout=5)
+    assert len(opener.bodies) == 1
+    assert "split" not in out["_meta"]
+
+
+def test_token_cap_splits_into_as_few_requests_as_fit(monkeypatch):
+    opener = _echo(monkeypatch)
+    monkeypatch.setattr(dg, "MAX_REQUEST_TOKENS", 200)
+    out = dg.evaluate("toy", _nouls(30), timeout=5)
+    assert len(opener.bodies) == out["_meta"]["split"]["requests"] > 1
+    assert all(t <= 200 for t in out["_meta"]["split"]["estimated_tokens"])
+    assert len(out["answers"]) == 30
+
+
+def test_state_too_large_for_one_question_is_refused_unsent(monkeypatch):
+    opener = _echo(monkeypatch)
+    monkeypatch.setattr(dg, "MAX_REQUEST_TOKENS", 100)
+    with pytest.raises(dg.GeminiDecisionsError) as err:
+        dg.evaluate("x" * 2000, _nouls(3), timeout=5)
+    assert err.value.source == dg.REQUEST_TOO_LARGE
+    assert opener.bodies == []
+
+
+def test_failed_part_fails_the_call_never_partial(monkeypatch):
+    opener = _echo(monkeypatch, failures=[_http_error(400, "bad question")])
+    rows = _calls(monkeypatch)
+    with pytest.raises(dg.GeminiDecisionsError):
+        dg.evaluate("toy", _nouls(1200), timeout=5)
+    assert 1 <= len(opener.bodies) <= 2
+    assert not any(r.get("cached") for r in rows)
+    opener.failures.clear()
+    out = dg.evaluate("toy", _nouls(1200), timeout=5)  # a retry answers everything; nothing partial was kept
+    assert len(out["answers"]) == 1200
+
+
+def test_split_uploads_media_once_and_reuses_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(dm, "INLINE_LIMIT_BYTES", 100)
+    route = _RouteOpener()
+    echo = _EchoOpener()
+
+    class _Both:
+        def open(self, request, timeout):
+            if request.full_url.endswith("/decisions"):
+                return echo.open(request, timeout)
+            return route.open(request, timeout)
+
+    _gemini_env(monkeypatch, _Both())
+    out = dg.evaluate(
+        "toy", _nouls(1200), timeout=5, media=[dm.Media(_video(tmp_path, size=500), "big", resolution="low")]
+    )
+    uploads = [c for c in route.calls if c[1].endswith("/upload/v1beta/files")]
+    assert len(uploads) == 1
+    assert len(echo.bodies) == 2
+    assert {b["input"][2]["uri"] for b in echo.bodies} == {"https://g/v1beta/files/abc"}
+    assert route.calls[-1][0] == "DELETE"
+    assert out["_meta"]["files_uploaded"] == 1
+    assert out["_meta"]["split"]["media_tokens_resent"] > 0
+
+
+def test_repeat_call_is_served_from_cache_without_sending(monkeypatch):
+    opener = _echo(monkeypatch)
+    rows = _calls(monkeypatch)
+    first = dg.evaluate("toy", _nouls(1200), timeout=5)
+    monkeypatch.setenv("JEV_MAX_RUN_TOKENS", "1")  # a cache hit spends nothing, so the cap is not reached
+    second = dg.evaluate("toy", _nouls(1200), timeout=5)
+    assert len(opener.bodies) == 2
+    assert second["answers"] == first["answers"]
+    assert second["_meta"]["cached"] is True and second["_meta"]["split"]["cached_parts"] == 2
+    assert second["usage"] == {"input_tokens": 0, "output_tokens": 0}
+    assert first["_meta"]["retry"]["attempts"] == 2 and second["_meta"]["retry"]["attempts"] == 0
+    assert [r["cached"] for r in rows] == [False, False, True, True]
+
+
+def test_cache_key_includes_provider_model_and_media_content(monkeypatch, tmp_path):
+    opener = _echo(monkeypatch)
+    dg.evaluate("toy", _nouls(2), timeout=5)
+    monkeypatch.setenv("DECISIONS_GEMINI_MODEL", "gemini-decision-2")
+    dg.evaluate("toy", _nouls(2), timeout=5)
+    assert len(opener.bodies) == 2
+    # The Jev hash of the same state and questions finds nothing: the two providers never share answers.
+    jev_hash = jev_router_common._payload_hash(
+        {"state": "toy", "model": jev_router_common.JEV_MODEL, "questions": _nouls(2)}
+    )
+    assert jev_router_common._cache_lookup(jev_hash) is None
+    clip = _video(tmp_path)
+    monkeypatch.setattr(dm, "video_seconds", lambda _p: 1.0)
+    dg.evaluate("toy", _nouls(2), timeout=5, media=[dm.Media(clip, "clip")])
+    clip.write_bytes(b"\1" * 1000)  # re-rendered at the same path
+    dg.evaluate("toy", _nouls(2), timeout=5, media=[dm.Media(clip, "clip")])
+    assert len(opener.bodies) == 4
+
+
+def test_cache_ttl_zero_disables_cache(monkeypatch):
+    monkeypatch.setenv("JEV_CACHE_TTL_S", "0")
+    opener = _echo(monkeypatch)
+    dg.evaluate("toy", _nouls(2), timeout=5)
+    dg.evaluate("toy", _nouls(2), timeout=5)
+    assert len(opener.bodies) == 2
+
+
+@pytest.mark.parametrize(
+    ("code", "message"), [(403, "spend cap"), (401, "bad"), (402, "billing"), (400, "API key not valid")]
+)
+def test_auth_and_spend_failures_trip_a_gemini_only_breaker(monkeypatch, code, message):
+    opener = _echo(monkeypatch, failures=[_http_error(code, message)])
+    rows = _calls(monkeypatch)
+    with pytest.raises(dg.GeminiDecisionsError):
+        dg.evaluate("toy", _nouls(1), timeout=5)
+    with pytest.raises(dg.GeminiDecisionsError) as err:
+        dg.evaluate("other", _nouls(1), timeout=5)
+    assert len(opener.bodies) == 1
+    assert err.value.status == code and "breaker" in str(err.value)
+    assert rows[-1]["error"] == f"HTTP {code} (breaker)"
+    assert jev_router_common._check_breaker() is None  # Jev is not tripped
+    dg._gemini_down = None  # another process still reads the file
+    with pytest.raises(dg.GeminiDecisionsError):
+        dg.evaluate("third", _nouls(1), timeout=5)
+    assert len(opener.bodies) == 1
+
+
+def test_breaker_ttl_zero_disables_and_success_clears(monkeypatch):
+    monkeypatch.setenv("JEV_BREAKER_TTL_S", "0")
+    opener = _echo(monkeypatch, failures=[_http_error(403)])
+    with pytest.raises(dg.GeminiDecisionsError):
+        dg.evaluate("toy", _nouls(1), timeout=5)
+    dg.evaluate("toy", _nouls(1), timeout=5)
+    assert len(opener.bodies) == 2
+    assert not dg._breaker_path().exists()
+
+
+def test_400_bad_request_does_not_trip_breaker(monkeypatch):
+    opener = _echo(monkeypatch, failures=[_http_error(400, "Invalid question")])
+    with pytest.raises(dg.GeminiDecisionsError):
+        dg.evaluate("toy", _nouls(1), timeout=5)
+    dg.evaluate("toy", _nouls(1), timeout=5)
+    assert len(opener.bodies) == 2
+
+
+def test_jev_breaker_does_not_block_gemini(monkeypatch):
+    opener = _echo(monkeypatch)
+    jev_router_common._trip_breaker(402)
+    dg.evaluate("toy", _nouls(1), timeout=5)
+    assert len(opener.bodies) == 1
+
+
+def test_concurrent_identical_calls_share_one_request(monkeypatch):
+    gate = threading.Event()
+    opener = _echo(monkeypatch, gate=gate)
+    monkeypatch.setenv("JEV_CACHE_TTL_S", "0")  # prove dedupe, not the cache
+    rows = _calls(monkeypatch)
+    results = []
+    threads = [
+        threading.Thread(target=lambda: results.append(dg.evaluate("toy", _nouls(3), timeout=5))) for _ in range(3)
+    ]
+    for t in threads:
+        t.start()
+    deadline = time.monotonic() + 5
+    while not opener.bodies and time.monotonic() < deadline:
+        _real_sleep(0.01)
+    _real_sleep(0.2)  # let the other two callers reach the in-flight wait
+    gate.set()
+    for t in threads:
+        t.join(5)
+    assert len(opener.bodies) == 1
+    assert len(results) == 3 and all(r["answers"] == results[0]["answers"] for r in results)
+    assert sorted(r["cached"] for r in rows) == [False, True, True]
+
+
+def test_retry_after_is_a_floor_and_attempts_are_logged(monkeypatch):
+    failures = [
+        _retry_error(429, {"Retry-After": "7"}),
+        _retry_error(503, {"retry-after-ms": "6500"}),
+        _http_error(504),
+    ]
+    opener = _echo(monkeypatch, failures=failures)
+    rows = _calls(monkeypatch)
+    out = dg.evaluate("toy", _nouls(1), timeout=60)
+    assert len(opener.bodies) == 4
+    assert opener.sleeps[0] >= 7 and opener.sleeps[1] >= 6.5
+    assert out["_meta"]["retry"] == {"attempts": 4, "retries": 3}
+    assert [r["error"] for r in rows] == ["HTTP 429 (retrying)", "HTTP 503 (retrying)", "HTTP 504 (retrying)", None]
+
+
+def test_retry_max_env_and_deadline_stop_retries(monkeypatch):
+    monkeypatch.setenv("JEV_RETRY_MAX", "0")
+    opener = _echo(monkeypatch, failures=[_http_error(429)])
+    with pytest.raises(dg.GeminiDecisionsError):
+        dg.evaluate("toy", _nouls(1), timeout=5)
+    assert len(opener.bodies) == 1
+    monkeypatch.delenv("JEV_RETRY_MAX")
+    opener = _echo(monkeypatch, failures=[_retry_error(429, {"Retry-After": "30"})])
+    with pytest.raises(dg.GeminiDecisionsError):
+        dg.evaluate("toy2", _nouls(1), timeout=2)  # the wait would pass the deadline
+    assert len(opener.bodies) == 1 and opener.sleeps == []
+
+
+def test_telemetry_rows_name_provider_and_caller(monkeypatch):
+    _echo(monkeypatch)
+    rows = _calls(monkeypatch)
+    dg.evaluate("toy", _nouls(1200), timeout=5, script_name="jev-route.py")
+    assert [r["script_name"] for r in rows] == ["gemini:jev-route.py"] * 2
+    assert {r["n_questions"] for r in rows} == {600}
+    assert all(r["payload_hash"] and r["ok"] for r in rows)
+    assert rows[0]["data"]["usage"]["input_tokens"] == 10
+
+
+def test_run_budget_counts_every_uncached_part_before_sending(monkeypatch):
+    opener = _echo(monkeypatch)
+    monkeypatch.setenv("JEV_MAX_RUN_TOKENS", "100")
+    with pytest.raises(jev_router_common.RunBudgetExceeded):
+        dg.evaluate("toy", _nouls(1200), timeout=5)
+    assert opener.bodies == []
+
+
+def test_cost_report_prices_each_provider(tmp_path, monkeypatch):
+    import importlib.util
+    import sqlite3
+
+    spec = importlib.util.spec_from_file_location(
+        "jev_cost_report", Path(__file__).resolve().parent.parent / "jev-cost-report.py"
+    )
+    report = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(report)
+    db = tmp_path / "learning.db"
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "CREATE TABLE jev_calls (id INTEGER PRIMARY KEY, ts TEXT, script TEXT, session_id TEXT, ok INTEGER, "
+        "latency_ms REAL, input_tokens INTEGER, output_tokens INTEGER, n_questions INTEGER, n_redacted INTEGER, "
+        "error TEXT, payload_hash TEXT, answers_json TEXT, cached INTEGER)"
+    )
+    for script in ("jev_transport.py", "gemini:jev-route.py", "decisions_gemini.py"):
+        conn.execute(
+            "INSERT INTO jev_calls (ts, script, session_id, ok, input_tokens, cached) VALUES (?, ?, 's', 1, ?, 0)",
+            ("2999-01-01T00:00:00+00:00", script, 1_000_000),
+        )
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(report, "DB", db)
+    data = report.report("1d")
+    by = {p["provider"]: p for p in data["per_provider"]}
+    assert by["jev"]["cost_usd"] == 0.042 and by["jev"]["calls"] == 1
+    assert by["gemini"]["cost_usd"] == 0.2 and by["gemini"]["calls"] == 2
+    assert data["totals"]["cost_usd"] == 0.242
+    assert data["per_session"][0]["cost_usd"] == 0.242
+
+
+def test_estimate_tracks_measured_gemini_billing():
+    """Live 2026-12-07: this toy request billed 549 input tokens (input once, ~50 per question)."""
+    state = dg.state_as_input({"note": "A toy shelf holds a red cup."})
+    qs = {f"q{i}": {"type": "noul", "instructions": f"Is there a cup of color number {i}?"} for i in range(10)}
+    wire = {k: dg.translate_question(k, q) for k, q in qs.items()}
+    estimate = dg.jev_limits.estimate_tokens(state) + sum(dg.question_tokens(q) for q in wire.values())
+    assert 549 * 0.75 <= estimate <= 549 * 1.25

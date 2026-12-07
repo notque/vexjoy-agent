@@ -161,7 +161,23 @@ Fields: tokens, requests, retries, failures by status code, screen ms, first-res
 - The direct API and the Gateway fail independently. A direct-key 401/402 says nothing about a Gateway app.
 - A Gateway app has one transport in code. Do not select the transport from whether `TYPESAFE_API_KEY` exists: a leftover key in the Production env silently switches every request to the direct API. Example: jev-sap production returned 402 on every request and showed only unverified results until the key was removed and the direct path deleted. After deploying, check `vercel env ls` and one production response's model (`typesafe-ai/jev` means the Gateway).
 
-## 11. When calls fail, measure in this order
+## 11. Gemini Decisions: what carries over
+
+`decisions_gemini` (the default provider) applies these rules where they fit. Details: `skills/meta/decisions/references/providers.md`.
+
+| Rule | On Gemini |
+|---|---|
+| Split, never send an oversized request (fact 2) | Applied at Gemini's own caps: 1,000 questions and ~200k estimated tokens per request. Above that, as few parts as fit, parallel, merged, `_meta.split`; a failed part fails the call. |
+| 1. Keep requests at 2.5–4k tokens | Not applied. The size-failure curve is a Vercel AI Gateway measurement. Gemini bills the state once per request, so fewer, larger requests are cheaper. |
+| 2. Price the run | Applied: the estimate adds ~33 tokens of per-question overhead (measured 2026-12-07 on Nouls without criteria; within 2% of billed on 1,200 questions), and `JEV_MAX_RUN_TOKENS` refuses before any upload or send. |
+| 3–4. Screen, then detail; send independent requests at once | Partly. The ~50-item and 50k-tokens-per-run thresholds are Jev rate-limit numbers: on Gemini, ask every question about one state in one call, even 1,000+. The 50k per-run warning still prints on Gemini; read it as a cost note. Split parts go 4 at a time. |
+| 5. Retry by failure type | Applied: 429, 500, 503, 504 with jittered backoff, `Retry-After` and `retry-after-ms` as floors, one deadline per call, a shared retry budget. 401, 402, 403, and a 400 naming the API key trip a Gemini-only breaker. Not applied: the fast Gateway-503 retry and 529 (Gateway and TypeSafe only), and halving in-flight on 429 (splits rarely pass 2–3 parts). |
+| 6. Missing means unknown | Applied: a reply missing any answer fails; only complete, validated answers are cached. |
+| 8. Cache | Applied: the Jev answer cache and TTL, keyed by provider, model, and media content. |
+| 9. Log | Applied: one `jev_calls` row per request, script `gemini:<caller>`; `jev-cost-report.py` prices Gemini at $0.10 per 1M input tokens. |
+| 10. Transport facts, `jev-size-probe.py` | Not applied: Gateway and TypeSafe only. |
+
+## 12. When calls fail, measure in this order
 
 1. **Read the per-run log line:** failures by status, retries, and which stage failed.
 2. **Run `jev-budget-check.py` on one run's requests.** Over 25% of a per-second limit: cut tokens per run (rule 3).

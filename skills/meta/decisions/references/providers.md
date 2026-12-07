@@ -71,18 +71,47 @@ result = evaluate_packed(
 
 | | Jev | Gemini Decision 1 |
 |---|---|---|
-| Context | 64k tokens per request; we split at 3.5k | 262,144 tokens; one request, no split |
-| Questions per request | split by size | 1 to 1,000 |
+| Context | 64k tokens per request; we split at 3.5k | 262,144 tokens; we cap at ~200k estimated and split above |
+| Questions per request | split by size | 1 to 1,000; more is split into parts |
+| Billing per request | state plus questions | input once, plus each question's text and ~33 tokens of fixed overhead (measured on Nouls without criteria) |
 | Input price | $0.042 per 1M tokens | free tier; paid $0.10 per 1M tokens |
 | Free-tier data use | not trained on requests | free-tier inputs may be used to improve Google products and read by human reviewers; paid tier is not |
 | Rate limit (free / tier 1) | 1,200 RPM | 200 RPM, 10k RPD / 1,500 RPM, 50k RPD |
 | Images, video, audio, PDF | images (direct API) and Box | all four through `media=`; no Box |
 
-Send only scrubbed state on the free tier. Redaction (`jev_redact`), the run budget (`JEV_MAX_RUN_TOKENS`), and call telemetry apply to both providers. Gemini calls log as script `decisions_gemini.py` in the Jev call log; the cost report prices them at Jev rates.
+Send only scrubbed state on the free tier.
+
+## Many questions in one call
+
+Owner, 2026-12-07: "gemini decisions should have all the things we've learned from jev too, submitting lots of questions at once, etc."
+
+Ask every question about one state in one call. Gemini bills the input once per request, so 600 questions about one state cost the state once, not 600 times. Do not pre-split for Gemini: Jev's 3.5k target exists because the Vercel AI Gateway fails more often on bigger requests, and Gemini has no such curve on record.
+
+- Up to 1,000 questions and ~200k estimated tokens go in one request.
+- More is split into as few parts as fit, balanced by count, each with the full state, sent in parallel (up to 4 in flight) and merged into one answer. `_meta.split` records `requests`, `questions`, `estimated_tokens`, `cached_parts`, and `media_tokens_resent`. A failed part fails the whole call; partial answers are never returned.
+- Each part resends the state and all media, and both are billed again per part (`media_tokens_resent`). Inline media is sent again; Files API media is uploaded once, referenced by every part, and deleted after the last.
+- A state too large for even one question is refused unsent (`request_too_large`). Shrink it; questions are split, the state is not.
+- Measured live 2026-12-07: 1,200 toy Nouls split 600 + 600, billed 56,690 input tokens (estimate 57,624), 0.9 s wall time. The same call again came from the cache in 0.07 s and billed 0.
+
+## Layers shared with Jev
+
+`decisions_gemini.evaluate` applies the same layers as `call_jev`, with the same env knobs:
+
+| Layer | Gemini behavior |
+|---|---|
+| Redaction | `jev_redact` before anything is hashed or sent |
+| Answer cache | the same SQLite store and `JEV_CACHE_TTL_S` (default 30 min, `0` disables). The key holds the provider, the model, the redacted state and questions, and a content digest of each media file, so Jev and Gemini answers never mix and a re-rendered clip misses. Only validated, complete answers are stored. |
+| Breaker | its own file (`gemini-breaker.json`), so Gemini failures never stop Jev and the reverse. 401, 402, 403 (spend cap), or a 400 that names the API key trips it for `JEV_BREAKER_TTL_S` (default 60 s); a success clears it. |
+| In-flight dedupe | concurrent identical parts share one request |
+| Run budget | `JEV_MAX_RUN_TOKENS` counts the uncached parts before any upload or send; a cache hit counts nothing |
+| Retries | 429, 500, 503, and 504, up to `JEV_RETRY_MAX` (default 3) per part, jittered backoff, `Retry-After` or `retry-after-ms` as a floor, one deadline (`timeout`) across attempts, and a shared retry budget per call |
+| Telemetry | one `jev_calls` row per request, retried attempt, breaker refusal, and cache hit, with payload hash; script `gemini:<caller>` |
+
+`python3 scripts/jev-cost-report.py` shows totals per provider and prices Jev at $0.042 and Gemini at $0.10 per 1M input tokens (paid tier; the free tier costs nothing).
 
 ## Gemini setup and errors
 
 - Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`. Docs: [Gemini Decisions API guide](https://aistudio.google.com/docs/decisions-api).
 - Put the AI Studio key in `~/.env` as `DECISIONS_GEMINI_API_KEY`. The Gemini CLI ignores that name, so `GEMINI_API_KEY` can stay unset and the CLI keeps its Google login. Create keys on the [AI Studio API keys page](https://aistudio.google.com/apikey). `403 PERMISSION_DENIED` (reason `ACCESS_DENIED`) on every Gemini endpoint, even `GET /v1beta/models`, is what a reached **spend cap** returns (seen 2026-12-07; the docs say 402, which we never got). Raise the cap in AI Studio above this month's spend; the 403 lasted over an hour after the raise before calls succeeded. Other causes with the same error: a project-level block or an unpaid billing account. Check the key's project and billing status on that page.
 - Billing: the key's Cloud project links to a Cloud Billing account. Google Developer Program credits apply only to a paid Gemini key, and a prepay account needs a balance above $0 first.
-- Retries: 429, 500, and 503, up to 3 attempts with backoff. Any other status fails fast. Safety blocks come back as 400.
+- Retries: see "Layers shared with Jev". Any other status fails fast. Safety blocks come back as 400.
