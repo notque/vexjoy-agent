@@ -324,7 +324,7 @@ _SCOPE_ARG = rf"(?:{_PATH_ATOM}|\$[A-Za-z_]\w*)"
 _SEPARATOR = r"[ \t]*(?:&&|;|\r?\n)\s*"
 _PS_BINDING = re.compile(rf"^\$(\w+)\s*=\s*({_PATH_ATOM}){_SEPARATOR}")
 _CHANGE_DIR = re.compile(rf"^(?:cd|Set-Location|Push-Location|sl)\s+({_SCOPE_ARG}){_SEPARATOR}", re.I)
-_GIT_DIR = re.compile(rf"^git\s+-C\s+({_SCOPE_ARG})\s+(?=commit\b|push\b)")
+_GIT_DIR = re.compile(rf"^git\s+-C\s+({_SCOPE_ARG})\s+")
 # A quoted message can contain literal separators. A second shell operation
 # cannot be scoped by the directory of the first.
 _SIMPLE_ARGS = re.compile(r"""(?:[^\s'";&|()$`<>\\]|'[^'\r\n]*'|"[^"$`\\\r\n]*"|[ \t])*""")
@@ -341,7 +341,9 @@ def _extract_effective_cwd(command: str, default_cwd: str | None) -> str | None:
         command = command[location.end() :]
     git_dir = _GIT_DIR.match(command)
     gated = _CMD_RE.match(command)
-    if not gated or not (location or git_dir):
+    if not (location or git_dir):
+        return default_cwd
+    if not gated and not (git_dir and _CMD_RE.search(command[git_dir.end() :])):
         return default_cwd
 
     if not git_dir and not re.match(r"^(?:git\s+(?:commit|push)\b|gh\s+pr\s+)", command):
@@ -367,8 +369,9 @@ def _extract_effective_cwd(command: str, default_cwd: str | None) -> str | None:
         if not path.is_dir():
             return default_cwd
         cwd = str(path)
-    if not _SIMPLE_ARGS.fullmatch(command[gated.end() :]):
-        # Ambiguous command lists must retain the starting toolkit scope.
+    if not gated or not _SIMPLE_ARGS.fullmatch(command[gated.end() :]):
+        # A leading git -C can add a toolkit to the scope of a command list,
+        # even for a read such as status. It cannot exempt the starting toolkit.
         if _find_toolkit_root(default_cwd) or not _find_toolkit_root(cwd):
             return default_cwd
     return cwd
@@ -1084,7 +1087,8 @@ def _gh_visibility(slug: tuple[str, str, str], deadline: float) -> str:
 # "Private repos don't do the private names gate"). Inside a private repo any
 # command shape passes, unless its text points somewhere else.
 _DIR_CHANGE_RE = re.compile(
-    r"(?:(?<![\w-])(?:cd|pushd)\s+|(?<![\w-])-C\s*|--git-dir[=\s]\s*|--work-tree[=\s]\s*)(['\"]?)([^\s'\";&|)]+)\1"
+    r"""(?:(?<![\w-])(?:cd|pushd|Set-Location|Push-Location|sl)\s+|(?<![\w-])-C\s*|--git-dir[=\s]\s*|--work-tree[=\s]\s*)"""
+    r"""(?:"([^"]*)"|'([^']*)'|([^\s'";&|)]+))?"""
 )
 _INLINE_REDIRECT_RE = re.compile(r"(?<![\w-])(?:GIT_|GH_|GITHUB_)\w*=")
 _REMOTE_TEXT_RE = re.compile(r"[a-z][a-z0-9+.-]*://[^\s'\"`)]+|(?<![\w/])[\w.-]+@[\w.-]+:[^\s'\"`)]+", re.IGNORECASE)
@@ -1115,7 +1119,8 @@ def _fallback_slugs(command: str, cwd: str | None, deadline: float) -> set[tuple
     if _INLINE_REDIRECT_RE.search(command.replace(f"{_BYPASS_ENV}=", "")):
         raise _Unknown
     for m in _DIR_CHANGE_RE.finditer(command):
-        if not _same_dir(m.group(2), cwd):
+        path = next((part for part in m.groups() if part is not None), "")
+        if not path or "\n" in path or "\r" in path or not _same_dir(path, cwd):
             raise _Unknown
     slugs: set[tuple[str, str, str]] = set()
     for url in _all_remote_urls(cwd, deadline):
