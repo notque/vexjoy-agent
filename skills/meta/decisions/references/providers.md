@@ -22,6 +22,8 @@ Two services answer the same Noul, Choice, and Score questions: TypeSafe's Jev a
 
 ## Video, audio, PDF, and images (Gemini only)
 
+Checked live 2026-12-07: a 6-second synthetic clip at `low` cost 666 input tokens. Gemini answered "red square moves" 0.89, "person on screen" 0.13, and the direction Choice `left_to_right` at 0.98. A static clip got "moves" 0.19, so it reads motion, not just frames.
+
 Gemini judges a whole clip in one request, so a quality question can cover motion (cloth swing, timing, clipping) that still frames miss.
 
 ```python
@@ -61,7 +63,7 @@ result = evaluate_packed(
 
 - Noul: `noul` in [0.01, 0.99]. Gemini's `confidence` is only `max(p, 1-p)`, so it is dropped, matching Jev.
 - Choice and Score keep `confidence`, but Gemini defines it as the probability that the top answer is correct. `_meta.confidence_semantics` says so. Never reuse a threshold tuned on Jev: retune on Gemini answers.
-- Score: `score` is rebased to 0-based level numbers, like Jev. Gemini's index base is not stated in its docs and is not yet checked live; run `--live` and read `legend` to confirm.
+- Score: `score` uses 0-based level numbers, like Jev (checked live 2026-12-07: `legend` keys `0`..`n-1`). The rebase code stays as a guard.
 - Choice ties go to the alphabetically first option key on Gemini.
 - Gemini questions are independent and cannot see each other, as on Jev.
 
@@ -81,6 +83,6 @@ Send only scrubbed state on the free tier. Redaction (`jev_redact`), the run bud
 ## Gemini setup and errors
 
 - Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`. Docs: [Gemini Decisions API guide](https://aistudio.google.com/docs/decisions-api).
-- Put the AI Studio key in `~/.env` as `DECISIONS_GEMINI_API_KEY`. The Gemini CLI ignores that name, so `GEMINI_API_KEY` can stay unset and the CLI keeps its Google login. Create keys on the [AI Studio API keys page](https://aistudio.google.com/apikey). `403 PERMISSION_DENIED` (reason `ACCESS_DENIED`) on every Gemini endpoint, even `GET /v1beta/models`, is what a reached **spend cap** returns (seen 2026-12-07; the docs say 402, which we never got). Raise the cap in AI Studio above this month's spend; the 403 can persist for several minutes after the raise. Other causes with the same error: a project-level block or an unpaid billing account. Check the key's project and billing status on that page.
+- Put the AI Studio key in `~/.env` as `DECISIONS_GEMINI_API_KEY`. The Gemini CLI ignores that name, so `GEMINI_API_KEY` can stay unset and the CLI keeps its Google login. Create keys on the [AI Studio API keys page](https://aistudio.google.com/apikey). `403 PERMISSION_DENIED` (reason `ACCESS_DENIED`) on every Gemini endpoint, even `GET /v1beta/models`, is what a reached **spend cap** returns (seen 2026-12-07; the docs say 402, which we never got). Raise the cap in AI Studio above this month's spend; the 403 lasted over an hour after the raise before calls succeeded. Other causes with the same error: a project-level block or an unpaid billing account. Check the key's project and billing status on that page.
 - Billing: the key's Cloud project links to a Cloud Billing account. Google Developer Program credits apply only to a paid Gemini key, and a prepay account needs a balance above $0 first.
 - Retries: 429, 500, and 503, up to 3 attempts with backoff. Any other status fails fast. Safety blocks come back as 400.
