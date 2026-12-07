@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -25,6 +26,59 @@ HOOKS = Path(__file__).resolve().parent.parent
 # The hooks read with timeout=2; this is the most a passing case may take.
 _MAX_SECONDS = 10.0
 
+# On POSIX the hooks bound stdin with SIGALRM (setitimer, or alarm in the
+# worktree guard's fallback). The driver below runs a hook unchanged as
+# __main__, but shortens each real-time timer by _TIMER_SCALE and logs the
+# seconds the hook asked for, so a case proves the hook's own bound fired
+# without waiting the full 2 s. Windows has no setitimer: the driver passes
+# through and the case waits the real bound.
+_TIMER_SCALE = 0.1
+_SCALED = hasattr(signal, "setitimer")
+_TIMER_DRIVER = """\
+import os, runpy, signal, sys
+
+SCALE = float(os.environ["STDIN_TEST_TIMER_SCALE"])
+if hasattr(signal, "setitimer"):
+    _setitimer = signal.setitimer
+
+    def _scaled(seconds):
+        sys.stderr.write("[test-timer] requested=%g\\n" % seconds)
+        return seconds * SCALE
+
+    def setitimer(which, seconds, interval=0.0):
+        if which == signal.ITIMER_REAL and seconds > 0:
+            seconds = _scaled(seconds)
+        return _setitimer(which, seconds, interval)
+
+    def alarm(seconds):
+        _setitimer(signal.ITIMER_REAL, _scaled(seconds) if seconds > 0 else 0)
+        return 0
+
+    signal.setitimer = setitimer
+    signal.alarm = alarm
+
+hook = sys.argv[1]
+sys.argv = sys.argv[1:]
+sys.path[0] = os.path.dirname(os.path.abspath(hook))
+runpy.run_path(hook, run_name="__main__")
+"""
+
+
+def _timed_argv(tmp_path: Path, hook: Path) -> list[str]:
+    """argv that runs *hook* through the timer driver."""
+    driver = tmp_path / "timer_driver.py"
+    driver.write_text(_TIMER_DRIVER, encoding="utf-8")
+    return [sys.executable, str(driver), str(hook)]
+
+
+def _assert_bound(stderr: str, elapsed: float, requested: int) -> None:
+    """The hook waited on its own *requested*-second stdin bound before giving up."""
+    if _SCALED:
+        assert f"[test-timer] requested={requested}" in stderr
+        assert elapsed >= requested * _TIMER_SCALE * 0.9
+    else:
+        assert elapsed >= requested / 2
+
 
 def _env(home: Path) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
@@ -33,6 +87,7 @@ def _env(home: Path) -> dict[str, str]:
             "HOME": str(home),
             "USERPROFILE": str(home),
             "CLAUDE_HOOK_ERRORS_PATH": str(home / "hook-errors.jsonl"),
+            "STDIN_TEST_TIMER_SCALE": str(_TIMER_SCALE),
         }
     )
     return env
@@ -81,10 +136,10 @@ def _run_with_open_stdin(argv: list[str], *, cwd: Path, env: dict[str, str]) -> 
 )
 def test_hook_gives_up_on_a_stdin_that_never_closes(tmp_path: Path, hook: str) -> None:
     rc, stdout, stderr, elapsed = _run_with_open_stdin(
-        [sys.executable, str(HOOKS / hook)], cwd=tmp_path, env=_env(tmp_path)
+        _timed_argv(tmp_path, HOOKS / hook), cwd=tmp_path, env=_env(tmp_path)
     )
     assert rc == 0, stderr
-    assert elapsed >= 1.0, "the bound is the shared read_stdin(timeout=2)"
+    _assert_bound(stderr, elapsed, 2)  # the bound is the shared read_stdin(timeout=2)
     assert "stdin read timed out" in stderr
     if stdout.strip():
         # Silent or an empty, valid result: a half-read event never reaches the checks.
@@ -98,12 +153,12 @@ def test_worktree_edit_guard_fallback_reader_is_bounded_too(tmp_path: Path) -> N
     shutil.copy(HOOKS / "pretool-worktree-edit-guard.py", install / "pretool-worktree-edit-guard.py")
 
     rc, stdout, stderr, elapsed = _run_with_open_stdin(
-        [sys.executable, str(install / "pretool-worktree-edit-guard.py")], cwd=tmp_path, env=_env(tmp_path)
+        _timed_argv(tmp_path, install / "pretool-worktree-edit-guard.py"), cwd=tmp_path, env=_env(tmp_path)
     )
 
     assert rc == 0, stderr
     assert stdout == "", "a timed-out read is a malformed payload: fail open, as with hooks/lib present"
-    assert elapsed >= 1.0
+    _assert_bound(stderr, elapsed, 2)
 
 
 def _child_hook(tmp_path: Path) -> Path:
@@ -136,19 +191,19 @@ def test_codex_adapter_applies_its_failure_policy_when_stdin_never_closes(
         "--failure-policy",
         policy,
         "--timeout",
-        "1",
+        "0.2",
     ]
     rc, stdout, stderr, elapsed = _run_with_open_stdin(argv, cwd=tmp_path, env=_env(tmp_path))
 
     assert rc == 0, stderr
-    assert elapsed >= 0.9
+    assert elapsed >= 0.18
     output = json.loads(stdout)
     if expected is None:
-        assert "stdin was not closed within 1s" in output["systemMessage"]
+        assert "stdin was not closed within 0.2s" in output["systemMessage"]
     else:
         specific = output["hookSpecificOutput"]
         assert specific["permissionDecision"] == expected["permissionDecision"]
-        assert "stdin was not closed within 1s" in specific["permissionDecisionReason"]
+        assert "stdin was not closed within 0.2s" in specific["permissionDecisionReason"]
 
 
 @pytest.mark.parametrize(
@@ -171,18 +226,18 @@ def test_agy_adapter_applies_its_failure_policy_when_stdin_never_closes(
         "--failure-policy",
         policy,
         "--timeout",
-        "1",
+        "0.2",
     ]
     env = _env(tmp_path)
     env["VEXJOY_AGY_DEFERRED_DIR"] = str(tmp_path / "deferred")
     rc, stdout, stderr, elapsed = _run_with_open_stdin(argv, cwd=tmp_path, env=env)
 
     assert rc == 0, stderr
-    assert elapsed >= 0.9
+    assert elapsed >= 0.18
     output = json.loads(stdout)
     assert output["decision"] == expected["decision"]
     if policy == "closed":
-        assert "stdin was not closed within 1s" in output["reason"]
+        assert "stdin was not closed within 0.2s" in output["reason"]
 
 
 def test_agy_adapter_still_treats_empty_closed_stdin_as_an_empty_event(tmp_path: Path) -> None:

@@ -340,7 +340,7 @@ class TestSandbox:
     def test_timeout_counts_as_killed(self, sandbox):
         original = sandbox.read("hooks/gate.py")
         hang = original.replace("def decide(command):\n", "def decide(command):\n    while True:\n        pass\n")
-        status, kind, _ = engine.run_mutant(sandbox, "hooks/gate.py", hang, original, self.TESTS, [], 8)
+        status, kind, _ = engine.run_mutant(sandbox, "hooks/gate.py", hang, original, self.TESTS, [], 2)
         assert (status, kind) == ("killed", "timeout")
 
     def test_real_repo_is_not_the_cwd_of_a_sandbox_run(self, sandbox):

@@ -189,9 +189,10 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> Callable[[Callable[..., dict[str, A
     return install
 
 
-@pytest.fixture
-def photo(tmp_path: Path) -> Path:
-    path = tmp_path / "big.png"
+@pytest.fixture(scope="module")
+def photo(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    # Read-only input: jev_box never writes to the picture, so one file serves the module.
+    path = tmp_path_factory.mktemp("photo") / "big.png"
     Image.new("RGB", (3000, 2000), "white").save(path)
     return path
 

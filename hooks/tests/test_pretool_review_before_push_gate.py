@@ -10,12 +10,14 @@ Run with: python3 -m pytest hooks/tests/test_pretool_review_before_push_gate.py 
 
 from __future__ import annotations
 
+import atexit
 import importlib.util
 import json
 import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -61,14 +63,29 @@ def _git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, env=env).stdout.strip()
 
 
+_TEMPLATE: list[Path] = []
+
+
+def _template_repo() -> Path:
+    """One committed repo per test process; make_repo copies it instead of re-running git init and commit."""
+    if not _TEMPLATE:
+        root = Path(tempfile.mkdtemp(prefix="push-gate-template-"))
+        atexit.register(shutil.rmtree, root, True)
+        path = root / "repo"
+        path.mkdir()
+        _git(path, "init", "-q", "-b", "main")
+        _git(path, "config", "user.email", "t@example.com")
+        _git(path, "config", "user.name", "t")
+        (path / "a.txt").write_text("one\n")
+        _git(path, "add", "a.txt")
+        _git(path, "commit", "-q", "-m", "one")
+        _TEMPLATE.append(path)
+    return _TEMPLATE[0]
+
+
 def make_repo(path: Path, remotes: dict[str, str]) -> Path:
-    path.mkdir(parents=True)
-    _git(path, "init", "-q", "-b", "main")
-    _git(path, "config", "user.email", "t@example.com")
-    _git(path, "config", "user.name", "t")
-    (path / "a.txt").write_text("one\n")
-    _git(path, "add", "a.txt")
-    _git(path, "commit", "-q", "-m", "one")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(_template_repo(), path, symlinks=True)
     for name, url in remotes.items():
         _git(path, "remote", "add", name, url)
     return path
@@ -610,14 +627,35 @@ class TestGitDirEnv:
 class TestDeadline:
     """I3: a hanging gh cannot run the hook past its timeout."""
 
+    # The shipped budget: a 4 s gh call fits the 6 s run deadline, and the run
+    # ends well inside the 10 s hook timeout. The run below shrinks the gh
+    # timeout so the same path fires in about half a second.
+    GH_TIMEOUT = 0.5
+
     def test_hanging_gh_is_called_once_and_denies_in_time(self, env: Env, sapcc: Path):
+        assert gate.GH_TIMEOUT + 0.5 < gate.DEADLINE_SECONDS < 8
         (env.bin / "gh").write_text('#!/bin/sh\necho "$@" >> "$FAKE_GH_DIR/calls"\nsleep 30\n')
         repo = make_repo(env.tmp / "x", {"origin": "https://github.com/notque/x.git"})
         assert env.mark(repo).returncode == 0  # unknown fork status, so each push needs the record and passes
         command = f"git push origin main; git push origin main; git push origin main; git -C {sapcc} push origin main"
+        driver = (
+            "import importlib.util, sys\n"
+            f"spec = importlib.util.spec_from_file_location('review_gate', {str(HOOK)!r})\n"
+            "gate = importlib.util.module_from_spec(spec)\n"
+            "spec.loader.exec_module(gate)\n"
+            f"gate.GH_TIMEOUT = {self.GH_TIMEOUT}\n"
+            "gate.main()\n"
+        )
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(repo)})
         t = time.monotonic()
-        reason = denied(env.run(command, repo))
-        assert time.monotonic() - t < 8
+        proc = subprocess.run(
+            [sys.executable, "-c", driver], input=payload, capture_output=True, text=True, env=env.env(), timeout=30
+        )
+        elapsed = time.monotonic() - t
+        reason = denied(proc)
+        assert elapsed < 8
+        if os.name != "nt":  # on Windows the gh.cmd shim answers, so nothing hangs
+            assert elapsed >= self.GH_TIMEOUT  # waited out the hanging gh once, then finished
         assert reason
         assert len(env.gh_calls()) == 1
 
