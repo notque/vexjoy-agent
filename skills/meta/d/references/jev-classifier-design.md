@@ -101,7 +101,7 @@ One batched evaluation of 11 Nouls. State: the request, plus project facts
 | Group | Nouls | Used for |
 |---|---|---|
 | Signals | `tests_requested`, `research_needed`, `comprehensive_review`, `local_only`, `objective_loop_worthy` | `SIGNAL_SKILLS` in `jev-route.py` and the complexity derivation |
-| Domain | `programming`, `frontend`, `kubernetes`, `testing`, `building-with-jev`, `research` | Attach the domain skill when the score is 0.6 or higher |
+| Domain | `programming`, `frontend`, `kubernetes`, `testing`, `decisions`, `research` | Attach the domain skill when the score is 0.6 or higher |
 
 `_noul` accepts a score only inside 0 to 1 and treats anything else as
 missing. A Jev failure or a malformed answer sets `error`, leaves the evidence

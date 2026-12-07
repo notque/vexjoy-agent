@@ -139,7 +139,7 @@ The text model writes one value. It never picks actions or judges progress.
 
 ## Screenshots and Box
 
-When DOM text cannot identify the target (canvas, charts, icon-only controls, text in images), take a `screenshot`, ask a Box question for the target plus a "visible?" Noul, and click the box center. Keep deterministic verifiers as the veto. Load `references/jev-images.md` for the pattern and code; API and limits: [images.md](../../meta/building-with-jev/references/images.md).
+When DOM text cannot identify the target (canvas, charts, icon-only controls, text in images), take a `screenshot`, ask a Box question for the target plus a "visible?" Noul, and click the box center. Keep deterministic verifiers as the veto. Load `references/jev-images.md` for the pattern and code; API and limits: [images.md](../../meta/decisions/references/images.md).
 
 ## Phase 1: OBSERVE
 
@@ -192,7 +192,7 @@ Plus `actions` (`e2:fill`, `e3:sel:ca`, `scroll_down`, `wait`), `page_key`, `gua
 
 ## Long tasks: checkpoint search
 
-The loop above picks every step with Jev. For tasks longer than a few steps, use checkpoint search: an LLM or the caller sets subgoals, and Jev beam-searches between them (`../../meta/building-with-jev/references/composition-patterns.md`, Checkpoint search; `scripts/jev_search.py`). Branching needs a way back to a kept state (re-navigate to the checkpoint URL and replay); count that cost. The agent loop does not run checkpoint search yet. Adopt it only after this eval:
+The loop above picks every step with Jev. For tasks longer than a few steps, use checkpoint search: an LLM or the caller sets subgoals, and Jev beam-searches between them (`../../meta/decisions/references/composition-patterns.md`, Checkpoint search; `scripts/jev_search.py`). Branching needs a way back to a kept state (re-navigate to the checkpoint URL and replay); count that cost. The agent loop does not run checkpoint search yet. Adopt it only after this eval:
 
 | Arm | Planner | Step picker |
 |---|---|---|

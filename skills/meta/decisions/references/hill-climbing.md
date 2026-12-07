@@ -10,7 +10,7 @@ Source: https://docs.typesafe.ai/confidence.md and the primitive pages.
   gives 1.0; the more evenly the mass spreads, the lower it goes. For a
   three-option Choice it is `(3 × largest probability − 1) / 2`. A Score's
   confidence is ordinal (spread across distant levels lowers it more), so
-  that formula does not apply there. Formulas: the `building-with-jev` skill's
+  that formula does not apply there. Formulas: the `decisions` skill's
   `references/primitives.md`.
 - It is **not** "how much Jev believes the answer", "how trustworthy the
   score is", or "how likely the answer is correct". Confidence 1.0 can still be
@@ -88,7 +88,7 @@ matter of quality or taste ("look like Fire Pro", "feel like a real GM",
      at 1/10. (2026-10-08: Jev preferred our untextured heads to ones the
      owner rated 9/10, because it only ever ranked them against our own
      text descriptions.)
-   - How to send images, Box, limits and cost: the `building-with-jev`
+   - How to send images, Box, limits and cost: the `decisions`
      skill's `references/images.md`.
 9. **The owner's eyes recalibrate the map.** When the owner disagrees with
    Jev, write the owner's observation into the matching ladder level as a

@@ -1,6 +1,6 @@
 # Grill a visual goal with images
 
-When the plan or artifact has a visual goal ("looks like the reference", "reads clearly on mobile", "feels like a real broadcast"), put pictures in the state. A description of the output lets Jev judge the description, not the output. Shared API, limits, token cost, and routing: [images.md](../../building-with-jev/references/images.md). Image judgments are for steering and review. They are never the only gate.
+When the plan or artifact has a visual goal ("looks like the reference", "reads clearly on mobile", "feels like a real broadcast"), put pictures in the state. A description of the output lets Jev judge the description, not the output. Shared API, limits, token cost, and routing: [images.md](../../decisions/references/images.md). Image judgments are for steering and review. They are never the only gate.
 
 ## Require these in the state
 

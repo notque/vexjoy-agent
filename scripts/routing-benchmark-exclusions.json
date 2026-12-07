@@ -4,7 +4,7 @@
     "exclusions": {
         "architecture-deepening": "Architecture judgment route; no stable deterministic trigger contract.",
         "auto-dream": "Scheduled lifecycle component, not a direct user-intent route.",
-        "building-with-jev": "Build-procedure skill loaded when writing a Jev program; no stable deterministic trigger contract.",
+        "decisions": "Build-procedure skill loaded when writing a Jev program; no stable deterministic trigger contract.",
         "business-ops": "Broad umbrella skill; benchmark it through its narrower business skills rather than one trigger.",
         "cli-design": "Semantic design route; no stable deterministic trigger contract.",
         "d": "Meta-router that classifies via Jev API, not a routing target.",

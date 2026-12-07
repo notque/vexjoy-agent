@@ -1,6 +1,6 @@
 ---
-name: building-with-jev
-description: "Write, compose, integrate, and improve programs that call Jev, TypeSafe's System One judgment model."
+name: decisions
+description: "Write, compose, integrate, and improve programs that ask decision questions (Noul, Choice, Score) of Jev or Gemini's Decisions API."
 user-invocable: false  # default -- router-dispatched, not user-typed
 routing:
   triggers:
@@ -10,6 +10,8 @@ routing:
     - choice question
     - score question
     - system one
+    - decisions api
+    - gemini decisions
     - write a jev question
     - jev answers wrong
     - low confidence
@@ -35,7 +37,7 @@ allowed-tools:
   - Grep
 ---
 
-# Building with Jev
+# Decisions (Jev or Gemini)
 
 Jev reads one `state`, answers every question in the request independently and in parallel, and returns a probability distribution over answers you defined. A head cannot read another head's answer: parallel heads share evidence, not reasoning. For one state, maximize independent heads that can change a decision or action, subject to their token cost and the 64,000-token request budget; omit noise heads. Code owns control flow, arithmetic, policy, and every serial dependency; Jev owns the snap judgment. It does not reason in steps, count, do arithmetic, or generate text. Use this skill to design the questions, fit the state, compose answers in code, wire the call into a hook or script, and fix a call that answers wrong.
 
@@ -48,6 +50,7 @@ Prefer direct judgments over supplied evidence. Bounded action selection is vali
 | Signal | Load These Files | Why |
 |---|---|---|
 | request or response shape, instruction objects, criteria objects, reading `score`/`probabilities`/`confidence` | `references/primitives.md` | Full API shape and answer semantics |
+| Gemini, Google Decisions API, `gemini-decision-1`, `DECISIONS_PROVIDER`, provider-generic decisions, second opinion across providers | `references/providers.md` | Pick Jev or Gemini, what the translation changes, how answers and limits differ |
 | writing or rewriting instructions, criteria, levels, options, examples | `references/question-design.md` | Question rules with before/after pairs |
 | `max_tokens_exceeded`, large inputs, batching, truncation, untrusted text in state | `references/state-and-budget.md` | Fitting stages, batching, bounds, adversarial state |
 | any production Jev call: request size, run budget, parallelism, retries, caching, logging, failure diagnosis | `skills/shared-patterns/jev-production-lessons.md` | The concrete rules and checklist; read before shipping |

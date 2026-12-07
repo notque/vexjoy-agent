@@ -1,7 +1,7 @@
 # Hill-climbing a local model
 
 Load before any fine-tune whose goal is quality or taste: a writing voice, a
-domain assistant, a classifier we run ourselves. Read the `building-with-jev`
+domain assistant, a classifier we run ourselves. Read the `decisions`
 skill's `references/hill-climbing.md` first; this page applies that method to
 training runs. Task-specific rules live beside it (`references/voice-lora.md`
 for writing voices).

@@ -1,4 +1,13 @@
-"""Selectable Jev transport for /d.
+"""Selectable Jev transport for /d, and the provider switch for the decisions layer.
+
+Provider: ``DECISIONS_PROVIDER`` (``auto`` default, ``jev``, ``gemini``; see
+``decisions.py``) picks who answers ``evaluate``/``evaluate_packed``. With
+``gemini``, the request goes to Google's Decisions API through
+``decisions_gemini`` and the answer carries ``_meta.is_jev = False``. A Gemini
+failure raises ``JevTransportError`` like any Jev failure. The generic
+abstraction rejected on 2026-10-30 (see below) was superseded by the owner on
+2026-12-07: "make sure our jev stuff becomes generic as "decisions" and you can
+use gemini or jev".
 
 ``JEV_TRANSPORT`` accepts ``auto`` (default), ``vercel``, or ``direct``.
 Auto selects Vercel AI Gateway when its key is configured; otherwise it
@@ -38,7 +47,15 @@ except ImportError:  # install.sh installs python-dotenv; exported vars still wo
 # key in that file stays out of this process and out of any child it starts.
 # JEV_KEY_ONLY is a non-secret switch read by jev_router_common.typesafe_available;
 # cron and standalone runs document setting it in ~/.env.
-ENV_FILE_KEYS = ("JEV_TRANSPORT", "AI_GATEWAY_API_KEY", "TYPESAFE_API_KEY", "JEV_ALT_MODEL_API_KEY", "JEV_KEY_ONLY")
+ENV_FILE_KEYS = (
+    "JEV_TRANSPORT",
+    "AI_GATEWAY_API_KEY",
+    "TYPESAFE_API_KEY",
+    "JEV_ALT_MODEL_API_KEY",
+    "JEV_KEY_ONLY",
+    "DECISIONS_PROVIDER",
+    "DECISIONS_GEMINI_API_KEY",
+)
 
 
 def _load_env_file_keys() -> None:
@@ -129,8 +146,10 @@ def select() -> tuple[str | None, str]:
 
 
 def available() -> tuple[bool, str]:
-    transport, reason = select()
-    return transport is not None, reason
+    """Whether ``evaluate`` can answer: the Jev transport, or Gemini when ``DECISIONS_PROVIDER=gemini``."""
+    import decisions  # lazy: decisions imports this module
+
+    return decisions.available()
 
 
 def evaluate(
@@ -157,6 +176,32 @@ def evaluate(
 
 
 def _evaluate(
+    state: Any,
+    questions: dict[str, Any],
+    *,
+    timeout: float,
+    limit: int,
+    images: dict[str, jev_images.JevImage] | None = None,
+) -> dict[str, Any]:
+    import decisions  # lazy: decisions imports this module
+
+    provider, reason = decisions.select_provider()
+    if provider is None:
+        raise JevTransportError(reason, source="unavailable")
+    if provider == decisions.GEMINI:
+        try:
+            return decisions.decisions_gemini.evaluate(state, questions, timeout=timeout, images=images)
+        except decisions.decisions_gemini.GeminiDecisionsError as exc:
+            source = exc.source if exc.source == IMAGES_UNSUPPORTED else f"gemini:{exc.source}"
+            raise JevTransportError(str(exc), source=source) from exc
+        except jev_router_common.RunBudgetExceeded as exc:
+            raise JevTransportError(str(exc), source=RUN_BUDGET) from exc
+        except Exception as exc:  # callers catch only JevTransportError
+            raise JevTransportError(f"{type(exc).__name__}: {str(exc)[:200]}", source="gemini:error") from exc
+    return _evaluate_jev(state, questions, timeout=timeout, limit=limit, images=images)
+
+
+def _evaluate_jev(
     state: Any,
     questions: dict[str, Any],
     *,
@@ -366,7 +411,7 @@ def evaluate_with_fallback(
     """
     try:
         result = evaluate_packed(state, questions, timeout=timeout, images=images)
-        result.setdefault("_meta", {})["is_jev"] = True
+        result.setdefault("_meta", {}).setdefault("is_jev", True)
         return result
     except JevTransportError as exc:
         if _budget_refused(exc):
@@ -419,7 +464,7 @@ def evaluate_second_opinion(
     _reject_images_for_alt_model(state, questions, images)
     try:
         jev_result = evaluate_packed(state, questions, timeout=timeout, images=images)
-        jev_result.setdefault("_meta", {})["is_jev"] = True
+        jev_result.setdefault("_meta", {}).setdefault("is_jev", True)
     except JevTransportError as exc:
         if _budget_refused(exc):
             # The run budget is a stop, not an outage: never send a second-opinion call either.
