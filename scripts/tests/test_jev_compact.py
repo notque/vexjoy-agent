@@ -424,8 +424,8 @@ class TestCompactPipeline:
         drops = {"t1", "t2", "t3", "t4"}
 
         with (
-            patch.object(jev_compact.jev_router_common, "typesafe_available", return_value=(True, "ok")),
-            patch.object(jev_compact.jev_router_common, "validated_call_jev", side_effect=self._fake_jev(drops)),
+            patch.object(jev_compact.jev_transport, "available", return_value=(True, "ok")),
+            patch.object(jev_compact, "_call_decisions", side_effect=self._fake_jev(drops)),
             patch.dict(os.environ, {"TYPESAFE_API_KEY": "test-key"}),
         ):
             result = jev_compact.compact(messages, preserve_recent=4)
@@ -442,7 +442,7 @@ class TestCompactPipeline:
 
     def test_unavailable_returns_original(self):
         messages = _transcript_with_calls(5)
-        with patch.object(jev_compact.jev_router_common, "typesafe_available", return_value=(False, "no key")):
+        with patch.object(jev_compact.jev_transport, "available", return_value=(False, "no key")):
             result = jev_compact.compact(messages)
 
         assert result["messages"] is messages
@@ -450,7 +450,7 @@ class TestCompactPipeline:
 
     def test_dry_run(self):
         messages = _transcript_with_calls(8)
-        with patch.object(jev_compact.jev_router_common, "typesafe_available", return_value=(True, "ok")):
+        with patch.object(jev_compact.jev_transport, "available", return_value=(True, "ok")):
             result = jev_compact.compact(messages, dry_run=True)
 
         assert result["stats"].get("dry_run") is True
@@ -465,8 +465,8 @@ class TestCompactPipeline:
             return {"answers": {}, "usage": {"input_tokens": 10, "output_tokens": 5}}, 10.0
 
         with (
-            patch.object(jev_compact.jev_router_common, "typesafe_available", return_value=(True, "ok")),
-            patch.object(jev_compact.jev_router_common, "validated_call_jev", side_effect=mock_empty),
+            patch.object(jev_compact.jev_transport, "available", return_value=(True, "ok")),
+            patch.object(jev_compact, "_call_decisions", side_effect=mock_empty),
             patch.dict(os.environ, {"TYPESAFE_API_KEY": "test-key"}),
         ):
             result = jev_compact.compact(messages)
@@ -486,8 +486,8 @@ class TestCompactPipeline:
             return {"answers": {q: {"noul": bad} for q in payload["questions"]}}, 10.0
 
         with (
-            patch.object(jev_compact.jev_router_common, "typesafe_available", return_value=(True, "ok")),
-            patch.object(jev_compact.jev_router_common, "validated_call_jev", side_effect=mock_bad),
+            patch.object(jev_compact.jev_transport, "available", return_value=(True, "ok")),
+            patch.object(jev_compact, "_call_decisions", side_effect=mock_bad),
             patch.dict(os.environ, {"TYPESAFE_API_KEY": "test-key"}),
         ):
             result = jev_compact.compact(messages, preserve_recent=2)
@@ -507,8 +507,8 @@ class TestCompactPipeline:
             return {"answers": answers}, 10.0
 
         with (
-            patch.object(jev_compact.jev_router_common, "typesafe_available", return_value=(True, "ok")),
-            patch.object(jev_compact.jev_router_common, "validated_call_jev", side_effect=mock_call),
+            patch.object(jev_compact.jev_transport, "available", return_value=(True, "ok")),
+            patch.object(jev_compact, "_call_decisions", side_effect=mock_call),
             patch.object(jev_compact, "batch_calls", lambda cands, _tokens: [[c] for c in cands]),
             patch.dict(os.environ, {"TYPESAFE_API_KEY": "test-key"}),
         ):

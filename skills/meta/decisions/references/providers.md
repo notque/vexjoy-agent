@@ -1,6 +1,6 @@
 # Decisions providers: Jev or Gemini
 
-Owner, 2026-12-07: "make sure our jev stuff becomes generic as "decisions" and you can use gemini or jev".
+Owner, 2026-12-07: "make sure our jev stuff becomes generic as "decisions" and you can use gemini or jev"; "when it's working i want the d skill and building with decisions and all of it to default to gemini decisions".
 
 Two services answer the same Noul, Choice, and Score questions: TypeSafe's Jev and Google's Gemini Decisions API (`gemini-decision-1`). Write questions in the Jev shape this skill teaches. `scripts/decisions.py` sends them to either service and returns the Jev response shape.
 
@@ -8,13 +8,14 @@ Two services answer the same Noul, Choice, and Score questions: TypeSafe's Jev a
 
 | `DECISIONS_PROVIDER` | Answers | Key |
 |---|---|---|
-| `auto` (default) | Jev only; never Gemini, so a Gemini key set for other tools sends nothing | `AI_GATEWAY_API_KEY` or `TYPESAFE_API_KEY` |
+| `auto` (default) | Gemini when its key is set, else Jev; Box questions always go to Jev | Gemini key, then Jev keys |
 | `jev` | Jev through `jev_transport` (Gateway or direct) | `AI_GATEWAY_API_KEY` or `TYPESAFE_API_KEY` |
 | `gemini` | Gemini through `scripts/decisions_gemini.py` | `DECISIONS_GEMINI_API_KEY`, else `GEMINI_API_KEY`, else `GOOGLE_API_KEY` |
 
 - New code: call `decisions.evaluate_packed(state, questions, timeout=..., provider=None)`. It raises `decisions.DecisionsError` with `provider` and `source` set.
 - Existing code: `jev_transport.evaluate`, `evaluate_packed`, and `available` honor `DECISIONS_PROVIDER` too, so a caller switches with the env var alone. A Gemini failure raises `JevTransportError` with source `gemini:<class>`.
-- Jev-only: scripts that call the API directly (`call_jev`, `validated_call_jev`, `jev_vercel.evaluate`), images, and Box questions.
+- Jev-only: Box questions, `jev-size-probe.py` (it measures Jev itself), and the `jev-browser-*` scripts, which still call the Jev API directly. `/d` routing (`jev-route.py`), `jev-compact.py`, `jev_harness`, `grill-jev`, `taste-judge`, and `jev-design` follow the provider.
+- `JevImage` objects and `{img:name}` placeholders work on Gemini too: each image is sent as a block labelled `image_1`, `image_2`, ..., and references in state and questions are rewritten to that label.
 - An explicit provider never falls back to the other one. Read `_meta.provider` and `_meta.is_jev` before reporting an answer as Jev's.
 - Check the choice: `python3 scripts/decisions.py [--provider gemini]` prints the provider and the reason. Add `--live` to send one fixed toy request (no repo content) and print the answers.
 - Cross-check: `decisions.second_opinion(state, questions, timeout=...)` asks both and returns `{"jev": ..., "gemini": ...}`, never merged.

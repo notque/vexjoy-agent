@@ -41,6 +41,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 import jev_redact
 import jev_router_common
+import jev_transport
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -864,6 +865,13 @@ def _truncate_result(block: dict, head_chars: int) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _call_decisions(payload: dict, api_key: object, timeout: float) -> tuple[dict, float]:
+    """Ask the selected decisions provider (Gemini or Jev, ``DECISIONS_PROVIDER``); return ``(data, latency_ms)``."""
+    started = time.monotonic()
+    data = jev_transport.evaluate_packed(payload["state"], payload["questions"], timeout=timeout)
+    return data, (time.monotonic() - started) * 1000.0
+
+
 def compact(
     messages: list[dict],
     *,
@@ -883,7 +891,7 @@ def compact(
     t0 = time.monotonic()
 
     # Check Jev availability
-    available, reason = jev_router_common.typesafe_available()
+    available, reason = jev_transport.available()
     if not available:
         return {
             "messages": messages,
@@ -895,7 +903,7 @@ def compact(
             },
         }
 
-    api_key = os.environ.get("TYPESAFE_API_KEY", "").strip()
+    api_key = None  # the decisions transport reads its own keys
 
     # Step 1: Collect tool calls
     calls = collect_tool_calls(messages, preserve_recent)
@@ -1002,7 +1010,7 @@ def compact(
             "questions": all_questions,
         }
 
-        data, latency = jev_router_common.validated_call_jev(payload, api_key, timeout)
+        data, latency = _call_decisions(payload, api_key, timeout)
         # Keep only answers to questions this batch asked: a reply must not
         # overwrite the answer to another batch's call.
         batch_answers = {k: v for k, v in data.get("answers", {}).items() if k in all_questions}

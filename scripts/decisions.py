@@ -8,16 +8,17 @@ argument):
 
 | value | provider |
 |---|---|
-| ``auto`` (default) | Jev; Gemini only when picked by name |
+| ``auto`` (default) | Gemini when its key is set, else Jev; Box questions always go to Jev |
 | ``jev`` | TypeSafe Jev through ``jev_transport`` (Gateway or direct) |
 | ``gemini`` | Google's Decisions API through ``decisions_gemini`` |
 
 Requests and responses use the Jev shape on both providers (``state``,
 ``questions``; ``answers``, ``_meta``). ``_meta.provider`` names who answered
 and ``_meta.is_jev`` is ``False`` for Gemini. A failed provider is never
-retried on the other one: an explicit pick fails closed. ``auto`` never picks
-Gemini, so a ``GEMINI_API_KEY`` set for other tools (image generation) does
-not silently send states to Gemini's free tier.
+retried on the other one: an explicit pick fails closed.
+
+Owner, 2026-12-07: "when it's working i want the d skill and building with
+decisions and all of it to default to gemini decisions".
 
 Video, audio, PDF, and images: pass ``media=[Media("clip.mp4", "kick_take3")]``
 and name the label in the question text. Gemini only; Jev raises
@@ -62,8 +63,11 @@ class DecisionsError(RuntimeError):
         self.telemetry = telemetry
 
 
-def select_provider(provider: str | None = None) -> tuple[str | None, str]:
-    """Return ``(provider, reason)``; provider is None when nothing usable is configured."""
+def select_provider(provider: str | None = None, questions: dict[str, Any] | None = None) -> tuple[str | None, str]:
+    """Return ``(provider, reason)``; provider is None when nothing usable is configured.
+
+    ``questions`` lets ``auto`` send Box questions (Jev only) to Jev.
+    """
     raw = (provider if provider is not None else os.environ.get("DECISIONS_PROVIDER", "auto")).strip().lower()
     requested = _ALIASES.get(raw)
     if requested is None:
@@ -72,11 +76,16 @@ def select_provider(provider: str | None = None) -> tuple[str | None, str]:
         gem_ok, gem_reason = decisions_gemini.available()
         return (GEMINI, gem_reason) if gem_ok else (None, f"provider gemini: {gem_reason}")
     transport, jev_reason = jev_transport.select()
+    if requested == JEV:
+        return (JEV, jev_reason) if transport is not None else (None, f"provider jev: {jev_reason}")
+    needs_jev = bool(questions) and jev_transport.jev_images.has_box(questions)
+    gem_ok, gem_reason = decisions_gemini.available()
+    if gem_ok and not needs_jev:
+        return GEMINI, f"auto selected gemini ({gem_reason})"
     if transport is not None:
-        return JEV, jev_reason if requested == JEV else f"auto selected jev ({jev_reason})"
-    return None, f"provider jev: {jev_reason}" + (
-        "" if requested == JEV else "; set DECISIONS_PROVIDER=gemini for Gemini"
-    )
+        why = "Box questions need jev" if needs_jev else gem_reason
+        return JEV, f"auto selected jev ({why}; {jev_reason})"
+    return None, f"no decisions provider configured: gemini: {gem_reason}; jev: {jev_reason}"
 
 
 def available(provider: str | None = None) -> tuple[bool, str]:
@@ -94,7 +103,7 @@ def _run(
     packed: bool,
     media: list[Media] | None = None,
 ) -> dict[str, Any]:
-    chosen, reason = select_provider(provider)
+    chosen, reason = select_provider(provider, questions)
     if chosen is None:
         raise DecisionsError(reason, provider=None, source="unavailable")
     if media and chosen != GEMINI:

@@ -1,7 +1,8 @@
 """Selectable Jev transport for /d, and the provider switch for the decisions layer.
 
-Provider: ``DECISIONS_PROVIDER`` (``auto`` default, ``jev``, ``gemini``; see
-``decisions.py``) picks who answers ``evaluate``/``evaluate_packed``. With
+Provider: ``DECISIONS_PROVIDER`` (``auto`` default: Gemini when its key is set,
+else Jev; or ``jev``, ``gemini``; see ``decisions.py``) picks who answers
+``evaluate``/``evaluate_packed``. With
 ``gemini``, the request goes to Google's Decisions API through
 ``decisions_gemini`` and the answer carries ``_meta.is_jev = False``. A Gemini
 failure raises ``JevTransportError`` like any Jev failure. The generic
@@ -185,7 +186,7 @@ def _evaluate(
 ) -> dict[str, Any]:
     import decisions  # lazy: decisions imports this module
 
-    provider, reason = decisions.select_provider()
+    provider, reason = decisions.select_provider(None, questions)
     if provider is None:
         raise JevTransportError(reason, source="unavailable")
     if provider == decisions.GEMINI:

@@ -248,16 +248,38 @@ def test_evaluate_403_fails_fast_without_key_in_message(monkeypatch):
     assert len(opener.requests) == 1
 
 
-def test_evaluate_refuses_images_and_missing_key(monkeypatch):
+def test_evaluate_refuses_box_and_missing_key(monkeypatch):
     with pytest.raises(dg.GeminiDecisionsError) as err:
         dg.evaluate("s", {"q": {"type": "noul", "instructions": "x?"}}, timeout=5)
     assert err.value.source == dg.UNAVAILABLE
     monkeypatch.setenv("GEMINI_API_KEY", "k")
-    img = jev_images.JevImage.__new__(jev_images.JevImage)
-    monkeypatch.setattr(dg.jev_images, "contains_images", lambda *_a: True)
     with pytest.raises(dg.GeminiDecisionsError) as err:
-        dg.evaluate({"pic": img}, {"q": {"type": "noul", "instructions": "x?"}}, timeout=5)
+        dg.evaluate("s", {"b": {"type": "box", "instructions": "where?"}}, timeout=5)
     assert err.value.source == dg.IMAGES_UNSUPPORTED
+
+
+def test_jev_images_become_labelled_image_blocks(monkeypatch, tmp_path):
+    from PIL import Image
+
+    path = tmp_path / "shot.png"
+    Image.new("RGB", (400, 300), "red").save(path)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    opener = _install_opener(monkeypatch, [{"answers": {"q": {"type": "noul", "noul": 0.7}}}])
+    shot = jev_images.JevImage(path)
+    out = dg.evaluate(
+        {"screen": shot, "note": "title screen"},
+        {"q": {"type": "noul", "instructions": "Is {img:shot} readable?"}},
+        timeout=5,
+        images={"shot": shot},
+    )
+    body = json.loads(opener.requests[0].data)
+    text, label, image = body["input"][0], body["input"][1], body["input"][2]
+    assert '"screen": "image_1"' in text["text"]
+    assert label["text"] == "\n\n[image_1] (image):\n"
+    assert image["type"] == "image" and image["mime_type"].startswith("image/") and image["data"]
+    assert body["questions"]["q"]["instructions"] == "Is image_1 readable?"
+    assert len(body["input"]) == 3
+    assert out["answers"]["q"]["noul"] == 0.7
 
 
 def test_evaluate_respects_run_budget(monkeypatch):
@@ -272,23 +294,32 @@ def test_evaluate_respects_run_budget(monkeypatch):
 # --- provider selection ------------------------------------------------------
 
 
-def test_auto_never_picks_gemini(monkeypatch):
-    """A GEMINI_API_KEY set for other tools must not opt callers into Gemini's free tier."""
-    monkeypatch.setenv("GEMINI_API_KEY", "k")
-    chosen, reason = decisions.select_provider()
-    assert chosen is None and "DECISIONS_PROVIDER=gemini" in reason
+def test_auto_prefers_gemini_then_jev(monkeypatch):
+    assert decisions.select_provider()[0] is None
     monkeypatch.setenv("TYPESAFE_API_KEY", "t")
     assert decisions.select_provider()[0] == "jev"
-    monkeypatch.setenv("DECISIONS_PROVIDER", "gemini")
+    monkeypatch.setenv("DECISIONS_GEMINI_API_KEY", "k")
     assert decisions.select_provider()[0] == "gemini"
     assert decisions.select_provider("jev")[0] == "jev"
+    monkeypatch.setenv("DECISIONS_PROVIDER", "jev")
+    assert decisions.select_provider()[0] == "jev"
+
+
+def test_auto_sends_box_questions_to_jev(monkeypatch):
+    monkeypatch.setenv("DECISIONS_GEMINI_API_KEY", "k")
+    box = {"b": {"type": "box", "instructions": "where?"}}
+    assert decisions.select_provider(None, box)[0] is None
+    monkeypatch.setenv("TYPESAFE_API_KEY", "t")
+    chosen, reason = decisions.select_provider(None, box)
+    assert chosen == "jev" and "Box" in reason
 
 
 def test_jev_transport_available_follows_provider(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "k")
     assert jev_transport.available()[0] is False
-    monkeypatch.setenv("DECISIONS_PROVIDER", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
     assert jev_transport.available()[0] is True
+    monkeypatch.setenv("DECISIONS_PROVIDER", "jev")
+    assert jev_transport.available()[0] is False
 
 
 def test_explicit_provider_without_key_fails_closed(monkeypatch):

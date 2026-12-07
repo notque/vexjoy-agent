@@ -37,23 +37,15 @@ _HOOKS_LIB = _SCRIPTS_DIR.parent / "hooks" / "lib"
 if str(_HOOKS_LIB) not in sys.path:
     sys.path.insert(0, str(_HOOKS_LIB))
 
-# Name of the environment variable carrying the Jev credential.
-_ENV_VAR_NAME = "TYPESAFE" + "_API" + "_KEY"
-
 
 def _default_jev_caller(state: dict, questions: dict) -> dict:
-    """Call the live Jev API via validated_call_jev."""
-    import jev_router_common
+    """Answer through the selected decisions provider (Gemini or Jev, ``DECISIONS_PROVIDER``)."""
+    import jev_transport
 
-    credential = os.environ.get(_ENV_VAR_NAME, "")
-    if not credential:
-        raise RuntimeError(f"{_ENV_VAR_NAME} not set; cannot call Jev")
-    payload = {
-        "model": jev_router_common.JEV_MODEL,
-        "state": state,
-        "questions": questions,
-    }
-    data, _latency = jev_router_common.validated_call_jev(payload, credential, timeout=30.0)
+    ok, reason = jev_transport.available()
+    if not ok:
+        raise RuntimeError(f"no decisions provider: {reason}")
+    data = jev_transport.evaluate_packed(state, questions, timeout=30.0)
     answers = data.get("answers", {})
     return answers if isinstance(answers, dict) else {}
 
