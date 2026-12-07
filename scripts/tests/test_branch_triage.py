@@ -307,6 +307,37 @@ def test_one_fate_per_name():
     assert t_local.verdict == t_remote.verdict == "keep"
 
 
+def test_amended_twin_with_other_patch_is_unmerged(repo):
+    """Same author time and subject but a different patch (amend) is not on main."""
+    branch(repo, "am", "a.txt", "branch version\n", "feat am")
+    commit(repo, "z.txt", "z\n", "main diverges")
+    commit(repo, "a.txt", "main version\n", "feat am")  # same OLD author time and subject
+    git(repo, "push", "-q", "origin", "main")
+    assert classes(repo)["am"] == "UNMERGED"
+
+
+def test_screen_delete_needs_low_value_noul(repo):
+    branch(repo, "s1", "s.txt", "s\n", "scratch")
+    data = bt.gather(bt.Git(repo), recent_days=3, now=NOW)
+
+    def ev(state, questions):
+        out = fake_eval(lambda _k, _s: "no_value")(state, questions)
+        for qid in questions:
+            if qid.endswith("__value"):
+                out["answers"][qid] = {"noul": 0.6}
+        return out
+
+    calls = []
+
+    def spy(state, questions):
+        calls.append(len(questions))
+        return ev(state, questions)
+
+    res = bt.Judge(data["main"], max_run_tokens=50_000, timeout=1, evaluate=spy).run(data["tips"])
+    (r,) = res.values()
+    assert "veto" in r["screen"] and calls == [3, 4]  # vetoed screen delete went on to the detail pass
+
+
 def test_rewritten_history_twins(repo):
     """A branch whose commits sit on main under new SHAs is MERGED; extra commits stay UNMERGED evidence."""
     git(repo, "checkout", "-q", "-b", "rw", "main")

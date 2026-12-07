@@ -56,6 +56,7 @@ REMOTE = "origin"
 PROTECTED_PATTERNS = ("backup*", "keep*")
 RECENT_DAYS = 3
 TOP_P_MIN = 0.6
+SCREEN_VALUE_MAX = 0.5  # a screen delete stands only when the value Noul is below this
 VALUE_VETO = 0.7  # detail Noul "main lacks wanted work" above this turns a delete into unsure
 DELETE_ANSWERS = ("superseded", "no_value")
 OPTIONS = ("superseded", "no_value", "salvage", "unsure")
@@ -320,25 +321,87 @@ def raw_changes(git: Git, mb: str, sha: str) -> list[tuple[str, str, list[str]]]
     return out
 
 
-def main_commit_keys(git: Git, base: str) -> set[tuple[str, str]]:
-    """(author time, subject) of every commit on the default branch; cached per run."""
+def main_commit_keys(git: Git, base: str) -> dict[tuple[str, str], str]:
+    """(author time, subject) -> SHA for every commit on the default branch; cached per run."""
     cache = git.__dict__.setdefault("_main_keys", {})
     if base not in cache:
-        raw = git.out("log", "--format=%at%x00%s", base)
-        cache[base] = {tuple(line.split("\0", 1)) for line in raw.splitlines() if "\0" in line}
+        raw = git.out("log", "--format=%H%x00%at%x00%s", base)
+        keys: dict[tuple[str, str], str] = {}
+        for line in raw.splitlines():
+            if line.count("\0") == 2:
+                h, at, subj = line.split("\0", 2)
+                keys.setdefault((at, subj), h)
+        cache[base] = keys
     return cache[base]
+
+
+def patch_ids(git: Git, shas: list[str]) -> dict[str, str]:
+    """SHA -> ``git patch-id --stable`` (empty for merges and empty commits); two git calls per batch, cached."""
+    cache = git.__dict__.setdefault("_patch_ids", {})
+    todo = sorted({s for s in shas if s not in cache})
+    if todo:
+        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}
+        log = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(git.repo),
+                "log",
+                "--no-walk=unsorted",
+                "--stdin",
+                "-p",
+                "--no-merges",
+                "--no-color",
+                "--no-ext-diff",
+                "--format=commit %H",
+            ],
+            input="\n".join(todo).encode(),
+            capture_output=True,
+            timeout=1800,
+            env=env,
+        )
+        pid = subprocess.run(
+            ["git", "-C", str(git.repo), "patch-id", "--stable"],
+            input=log.stdout,
+            capture_output=True,
+            timeout=1800,
+            env=env,
+        )
+        if log.returncode != 0 or pid.returncode != 0:
+            raise TriageError("git patch-id failed")
+        for line in pid.stdout.decode(errors="replace").splitlines():
+            parts = line.split()
+            if len(parts) == 2:
+                cache[parts[1]] = parts[0]
+        for sha in todo:
+            cache.setdefault(sha, "")
+    return {sha: cache[sha] for sha in shas}
 
 
 def commits_ahead(git: Git, base: str, sha: str) -> tuple[list[list[str]], list[list[str]]]:
     """(all commits in base..sha, the ones with no twin on main). Rows: sha, author time, date, subject.
 
-    A twin has the same author time and subject: it survives a history rewrite (filter-repo, scrub,
-    rebase) that gives the same change a new SHA.
+    A twin has the same author time and subject, so it survives a history rewrite (filter-repo, scrub,
+    rebase) that gives the same change a new SHA. ``git commit --amend`` keeps both, so a non-merge
+    twin must also have the same ``git patch-id --stable``; a twin whose patch differs is unique.
     """
-    raw = git.out("log", "--format=%H%x00%at%x00%as%x00%s", f"{base}..{sha}")
-    rows = [line.split("\0", 3) for line in raw.splitlines() if line.count("\0") == 3]
+    raw = git.out("log", "--format=%H%x00%at%x00%as%x00%P%x00%s", f"{base}..{sha}")
+    rows, merges = [], set()
+    for line in raw.splitlines():
+        if line.count("\0") != 4:
+            continue
+        h, at, day, parents, subj = line.split("\0", 4)
+        if len(parents.split()) > 1:
+            merges.add(h)
+        rows.append([h, at, day, subj])
     keys = main_commit_keys(git, base)
-    return rows, [r for r in rows if (r[1], r[3]) not in keys]
+    twins = {r[0]: keys[(r[1], r[3])] for r in rows if (r[1], r[3]) in keys and r[0] not in merges}
+    pids = patch_ids(git, [*twins, *twins.values()]) if twins else {}
+    unique = []
+    for r in rows:
+        if (r[1], r[3]) not in keys or (r[0] in twins and pids[r[0]] != pids[twins[r[0]]]):
+            unique.append(r)
+    return rows, unique
 
 
 def classify_merged(git: Git, sha: str, base: str, base_tree: str, merged_heads: dict[str, int]) -> str | None:
@@ -348,7 +411,7 @@ def classify_merged(git: Git, sha: str, base: str, base_tree: str, merged_heads:
         return f"tip is the head of merged PR #{merged_heads[sha]}"
     rows, unique = commits_ahead(git, base, sha)
     if rows and not unique:
-        return "every commit ahead is on main under a new SHA (same author time and subject; rewritten history)"
+        return "every commit ahead is on main under a new SHA (same author time, subject, and patch; rewritten history)"
     proc = git.run("merge-tree", "--write-tree", base, sha, check=False)
     if proc.returncode == 0 and proc.stdout.split("\n", 1)[0].strip() == base_tree:
         return "merging it into the default branch changes nothing"
@@ -724,13 +787,22 @@ class Judge:
                     continue
                 answers = resp.get("answers") or {}
                 verdict, rec = combine(answers.get(f"{key}__fwd"), answers.get(f"{key}__rev"))
+                value = (answers.get(f"{key}__value") or {}).get("noul")
+                rec["nouls"] = {"main_lacks_wanted_work": value}
+                if verdict in DELETE_ANSWERS and not (isinstance(value, (int, float)) and value < SCREEN_VALUE_MAX):
+                    verdict = "unsure"  # a screen delete needs the value Noul to agree; the detail pass decides
+                    rec["veto"] = f"value Noul {value} not below {SCREEN_VALUE_MAX}"
                 results[sha] = {"judgment": verdict, "screen": rec, "provider": resp.get("provider")}
             batch_state.clear()
             batch_q.clear()
 
         for key, sha in keys.items():
             bundle = bundle_for(tips[sha], SCREEN_DIFF_CHARS, SCREEN_FILES_CAP)
-            qs = {f"{key}__fwd": choice_q(key, False), f"{key}__rev": choice_q(key, True)}
+            qs = {
+                f"{key}__fwd": choice_q(key, False),
+                f"{key}__rev": choice_q(key, True),
+                f"{key}__value": noul_qs(key)[f"{key}__value"],
+            }
             trial = {"main": self.main, "branches": {**batch_state, key: bundle}}
             if batch_q and estimate_tokens({"state": trial, "questions": {**batch_q, **qs}}) > TARGET_REQUEST_TOKENS:
                 flush()
