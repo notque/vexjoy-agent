@@ -102,8 +102,7 @@ network request while testing.
 - Work on the branch you are given. One commit. Message: one lowercase
   past-tense line (e.g. `deferred the jev http stack to first use so the
   prompt hook stops paying ~100ms on every prompt`), blank line,
-  `Verified-By: tests`, then
-  `Claude-Session: `.
+  `Verified-By: tests`.
 - Do not push, open a PR, or merge.
 
 ## Steps
