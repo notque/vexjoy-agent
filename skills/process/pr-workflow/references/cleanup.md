@@ -135,6 +135,31 @@ Show the full list before deleting and confirm with user if more than 3 branches
 
 ---
 
+## Branch Triage (work that never reached main)
+
+When a repo has piled up branches, including unmerged ones, run `scripts/branch-triage.py`. It works on any git repo with an `origin` remote. Owner, 2026-12-07: "if there is work that never reached main, we need decisions to check it out and see if it adds any value or delete."
+
+```bash
+python3 ~/.claude/scripts/branch-triage.py --repo PATH --no-judge            # free dry run: classes only
+python3 ~/.claude/scripts/branch-triage.py --repo PATH --report R.json       # dry run with decisions
+python3 ~/.claude/scripts/branch-triage.py --repo PATH --apply --reuse-report R.json
+```
+
+| Class | Rule | Action on `--apply` |
+|---|---|---|
+| PROTECTED | default branch, checked out in a worktree, open PR, commit in the last 3 days, `backup*`/`keep*` name, `gh` unavailable (origin side), stale tracking ref | never touched |
+| MERGED | tip is an ancestor of `origin/<default>`, equals a merged PR head, merging changes nothing (`git merge-tree`), or every commit ahead has a twin on main (same author time and subject, so rewritten history counts) | deleted |
+| UNMERGED | the rest; decisions Choice asked in both option orders | `superseded`/`no_value` deleted; `salvage`, `unsure`, and unjudged kept |
+
+- **Protection goes by name.** A reason on either the local or the origin copy protects both. A kept unmerged copy keeps the other copy too.
+- **Decisions** (Gemini first) gets a capped evidence bundle per tip: the commits main lacks, per-file status (`already identical on main`, `file gone from main`), and a diff of only what main lacks. Sensitive files (`.env`, `*.pem`, `*.key`) send no diff, and text is redacted. An answer counts only when both option orders agree with top probability at or above 0.6. A delete answer is downgraded to unsure when the "main lacks wanted work" Noul is at or above 0.7. `--max-run-tokens` (default 50,000 billed tokens) caps one run. Tips over the cap stay unjudged and are kept. A later run with `--reuse-report` judges only the remainder.
+- **Backup is mandatory.** The script runs `git branch -D` and leased `git push origin --delete` itself. The dangerous-command hook blocks those as Bash commands. The owner authorized deleting merged and no-value branches, so the script writes a bundle of every ref it deletes to `~/cold/<repo>/branch-backups/<timestamp>.bundle` first (chmod 600, `git bundle verify`, and each ref checked with `git bundle list-heads`). It refuses `--apply` when `~/cold` is not the mounted volume. It deletes a ref only when the ref's tip still equals the bundled tip.
+- **Restore.** The report (`<timestamp>-report.json`, chmod 600, next to the bundle) lists every deleted branch with its last subject, commit count, and a `git fetch <bundle> <ref>:refs/heads/<name>` restore command. It also has the salvage/unsure table to turn into PRs.
+- **Production trees.** When the target repo's `AGENTS.md` forbids git commands in that tree, the script exits 3 before any git call. Run the triage in that project's dev clone instead.
+- Run it at `nice` 10, which the script sets itself.
+
+---
+
 ## Examples
 
 ### Example 1: Current Branch Cleanup

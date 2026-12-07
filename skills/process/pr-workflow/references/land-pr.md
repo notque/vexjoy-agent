@@ -127,8 +127,10 @@ If the lease fails, fetch, inspect the new commits, and redo from Step 3.
 **Goal**: Merge the PR through GitHub so the PR record stays intact.
 
 ```bash
-gh pr merge "$PR" --squash    # or --rebase per repo convention
+gh pr merge "$PR" --squash --delete-branch    # or --rebase per repo convention
 ```
+
+`--delete-branch` removes the head branch on the remote (when it lives in this repo) and locally, so merged branches do not pile up. Remove any worktree on the branch first; a checked-out branch blocks the delete.
 
 Merge only — `gh pr close` discards the contribution and breaks the MERGED end-state contract.
 

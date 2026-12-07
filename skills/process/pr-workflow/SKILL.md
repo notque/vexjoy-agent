@@ -119,7 +119,7 @@ Before calling a PR verified, confirm the checks ran on more than zero tests or 
 | Full end-to-end PR | "submit PR", "full PR", "open PR" | `references/pipeline.md` |
 | Fix PR review comments | "fix PR comments", "address review", "pr-fix" | `references/fix.md` |
 | Check PR/branch status | "pr status", "branch status", "check CI" | `references/status.md` |
-| Clean up merged branches | "clean up branches", "delete merged branch" | `references/cleanup.md` |
+| Clean up merged branches, triage unmerged ones | "clean up branches", "delete merged branch", "branch triage" | `references/cleanup.md` |
 | Process reviewer feedback | "process PR feedback", "address reviews" | `references/feedback.md` |
 | Mine review patterns | "mine PRs", "tribal knowledge" | `references/miner.md` |
 | Generate/validate branch name | "name branch", "branch convention" | `references/branch-name.md` |
@@ -206,6 +206,8 @@ To find unverified commits: `git log --grep='^Verified-By: none'`.
 ### Worktree Inventory
 
 Before removing branches or worktrees in cleanup mode, run `python3 ~/.claude/scripts/worktree-inventory.py` for a read-only classification of dirty, unpushed, merged, and missing worktrees.
+
+For a repo with many stale or unmerged branches, run `python3 ~/.claude/scripts/branch-triage.py --repo PATH` (dry run by default). It deletes merged and decisions-rated worthless branches after a backup bundle, and keeps real unshipped work for revival as PRs (`references/cleanup.md`, "Branch Triage").
 
 ### Authorization Tiers
 
