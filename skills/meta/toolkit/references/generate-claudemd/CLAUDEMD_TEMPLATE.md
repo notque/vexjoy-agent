@@ -1,6 +1,6 @@
-# CLAUDE.md Template
+# AGENTS.md Template
 
-This template defines the structure for generated CLAUDE.md files. Fill each section from actual repo analysis — never leave placeholders.
+This template defines the structure for generated AGENTS.md files. Fill each section from actual repo analysis — never leave placeholders.
 
 ## Principles
 
@@ -16,9 +16,9 @@ This template defines the structure for generated CLAUDE.md files. Fill each sec
 ### Section 1: Project Overview (always include)
 
 ```markdown
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code when working with code in this repository.
+This file provides guidance to AI coding agents (Claude Code, Codex, Antigravity) when working with code in this repository.
 
 ## Project Overview
 
@@ -160,6 +160,6 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 - Generic language advice ("use meaningful variable names")
 - IDE setup instructions (user-specific)
-- CI/CD pipeline details (that's for CI config, not CLAUDE.md)
+- CI/CD pipeline details (that's for CI config, not AGENTS.md)
 - Full API documentation (that belongs in docs/)
 - Dependency installation beyond the basics (that's README territory)

@@ -148,7 +148,7 @@ The orchestrator loads this playbook and pastes the relevant category checklists
 | Inconsistent naming (mixed camelCase/snake_case in same layer) | Two+ examples from the same package/module |
 | Missing type annotations on public interfaces | The function signature + the language's annotation convention |
 | Complex build/run steps not scripted | The manual steps required + absence of script |
-| Missing CLAUDE.md or stale project conventions | The convention + evidence it no longer matches code |
+| Missing `AGENTS.md`, a `CLAUDE.md` not yet merged into `AGENTS.md`, or stale project conventions | The convention + evidence it no longer matches code |
 
 **Severity guide**: Setup instructions that fail = HIGH. Naming inconsistency = MEDIUM. Missing optional annotations = LOW.
 

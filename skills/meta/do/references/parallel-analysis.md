@@ -33,7 +33,7 @@ ls skills/{target_name}/SKILL.md
 
 **Step 3: Validate source material**
 
-Read and follow repository CLAUDE.md before proceeding. Then assess the source:
+Read and follow repository AGENTS.md before proceeding. Then assess the source:
 
 ```markdown
 ## Source Material Assessment

@@ -8,7 +8,7 @@ Transform a feature idea into a structured design document through collaborative
 
 **Goal**: Initialize feature state, load context, and prepare the workspace.
 
-1. Read and follow the repository's CLAUDE.md before any design work begins -- design decisions must align with existing project conventions.
+1. Read and follow the repository's AGENTS.md before any design work begins -- design decisions must align with existing project conventions.
 
 2. Create a feature branch via worktree. Never work on main -- design artifacts on main block other contributors and bypass review.
    ```bash

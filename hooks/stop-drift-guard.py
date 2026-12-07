@@ -20,7 +20,7 @@ Relevance gate (diff file paths -> which check to run):
   - a component file ADDED/REMOVED under
     hooks/|skills/|agents/|scripts/, OR a
     count-claim doc touched (README.md,
-    CLAUDE.md, docs/**)                        -> validate-doc-counts.py --json
+    AGENTS.md, docs/**)                        -> validate-doc-counts.py --json
   - skills/** or agents/** frontmatter changed -> check-routing-drift.py
 
 Only checks whose component class actually changed run, and a check surfaces
@@ -114,7 +114,7 @@ PLUGIN_INSTALL = "validate-plugin-install"
 _COMPONENT_ROOTS = ("hooks/", "skills/", "agents/", "scripts/")
 
 # Count-claim docs: touching any of these can stale a "N agents/skills/..." claim.
-_COUNT_CLAIM_DOCS = ("README.md", "CLAUDE.md")
+_COUNT_CLAIM_DOCS = ("README.md", "AGENTS.md")
 _COUNT_CLAIM_DIRS = ("docs/",)
 
 

@@ -35,7 +35,7 @@ Scan the working directory for common scaffold naming patterns before closing a 
 find . -name "test_*.py" -not -path "*/tests/*" -not -path "*/__tests__/*"
 find . -name "*_test.sh" -not -path "*/test/*"
 find . -name "debug_*.py" -o -name "temp_*.py" -o -name "check_*.py"
-find . -name "validate_*.sh" -newer CLAUDE.md  # files created this session
+find . -name "validate_*.sh" -newer AGENTS.md  # files created this session
 ```
 
 **Why**: Without active cleanup, repos accumulate orphan scripts that break `grep` searches and confuse future agents reading the codebase.
@@ -149,8 +149,8 @@ export function sendEmail(to: string, body: string): void {
 ## Detection Commands Reference
 
 ```bash
-# Files newer than CLAUDE.md (created this session)
-find . -newer CLAUDE.md \( -name "*.py" -o -name "*.sh" -o -name "*.ts" \) \
+# Files newer than AGENTS.md (created this session)
+find . -newer AGENTS.md \( -name "*.py" -o -name "*.sh" -o -name "*.ts" \) \
   | grep -v __pycache__ | grep -v node_modules
 
 # Common scaffold naming patterns (outside framework dirs)

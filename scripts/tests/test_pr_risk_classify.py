@@ -38,6 +38,7 @@ _spec.loader.exec_module(prc)
         ("scripts/sync-to-user-claude.py", "high"),
         (".claude/settings.json", "high"),
         (".claude/settings.local.json", "high"),
+        ("AGENTS.md", "high"),
         ("CLAUDE.md", "high"),
         # LOW paths
         ("docs/PHILOSOPHY.md", "low"),
@@ -57,10 +58,11 @@ def test_classify_path(path, expected):
     assert prc.classify_path(path) == expected
 
 
-def test_root_markdown_is_high_only_for_claude_md():
-    """Root CLAUDE.md is high; other root .md files are medium (not low)."""
+def test_root_markdown_is_high_only_for_instruction_files():
+    """Root AGENTS.md and legacy CLAUDE.md are high; other root .md files are medium (not low)."""
+    assert prc.classify_path("AGENTS.md") == "high"
     assert prc.classify_path("CLAUDE.md") == "high"
-    # Root markdown that is not CLAUDE.md: _ROOT_MD match prevents LOW.
+    # Root markdown that is not an instruction file: _ROOT_MD match prevents LOW.
     assert prc.classify_path("README.md") == "medium"
     assert prc.classify_path("CONTRIBUTING.md") == "medium"
 

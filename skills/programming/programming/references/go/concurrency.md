@@ -9,7 +9,7 @@ Guide implementation of correct, leak-free concurrent Go code using goroutines, 
 
 **Goal**: Determine whether concurrency is justified before adding complexity.
 
-Read and follow the repository's CLAUDE.md before writing any concurrent code, because project-specific conventions (naming, package structure, error handling) override general patterns.
+Read and follow the repository's AGENTS.md before writing any concurrent code, because project-specific conventions (naming, package structure, error handling) override general patterns.
 
 Before writing concurrent code, answer these questions:
 

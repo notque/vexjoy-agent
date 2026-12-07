@@ -185,12 +185,12 @@ def test_apply_gives_profiles_the_repo_env_and_attribution(world: Env) -> None:
     assert res.code == 0, res.err
     merged = json.loads((cfg / "settings.json").read_text())
     assert merged["env"] == {"USER_SET": "mine", "OTHER": "x", "REPO_FLAG": "1"}
-    assert merged["attribution"] == {"commit": "", "pr": ""}
+    assert merged["attribution"] is False
     assert merged["theme"] == "dark"
-    assert json.loads((kept / "settings.json").read_text())["attribution"] == {"commit": "custom", "pr": ""}
+    assert json.loads((kept / "settings.json").read_text())["attribution"] is False  # owner: never any attribution
     base_settings = json.loads(base.read_text())
-    for key in ("env", "attribution"):
-        assert merged[key].keys() >= base_settings[key].keys(), key
+    assert merged["env"].keys() >= base_settings["env"].keys()
+    assert merged["attribution"] == base_settings["attribution"]
     assert any(line.startswith("account max1:") and "attribution +1" in line for line in res.out), res.out
     again = world.run("apply", "--target", "claude")
     assert again.code == 0, again.err
@@ -231,7 +231,7 @@ def test_uninstall_keeps_profile_env_and_attribution(world: Env) -> None:
     assert world.run("uninstall", "--target", "claude").code == 0
     data = json.loads((cfg / "settings.json").read_text())
     assert data["env"] == {"REPO_FLAG": "1"}
-    assert data["attribution"] == {"commit": "", "pr": ""}
+    assert data["attribution"] is False
 
 
 def test_registry_honors_custom_home_and_sanitizes_profile_names(tmp_path: Path) -> None:

@@ -7,10 +7,7 @@
     "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",
     "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL": "1h"
   },
-  "attribution": {
-    "commit": "",
-    "pr": ""
-  },
+  "attribution": false,
   "hooks": {
     "SessionStart": [
       {
@@ -452,7 +449,7 @@
             "description": "Advisory: re-wake the session when this session's changes introduce toolkit drift (hook smoke-test, doc-count, or routing-manifest drift) so it can be fixed before CI",
             "timeout": 20,
             "asyncRewake": true,
-            "rewakeMessage": "Toolkit drift guard found drift in this session's changes — fix the drift below (or acknowledge it), then continue with the user's original request or continue waiting for their reply. This is supplementary, not a replacement for your previous response:",
+            "rewakeMessage": "Toolkit drift guard found drift in this session's changes \u2014 fix the drift below (or acknowledge it), then continue with the user's original request or continue waiting for their reply. This is supplementary, not a replacement for your previous response:",
             "rewakeSummary": "Toolkit drift guard found drift to review"
           }
         ]

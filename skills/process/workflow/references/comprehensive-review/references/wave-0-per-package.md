@@ -61,7 +61,7 @@ MCP TOOL DISCOVERY (do this FIRST, before reading package files):
   * Use resolve-library-id + query-docs for unfamiliar library APIs in this package
 
 INSTRUCTIONS:
-1. Read the CLAUDE.md file(s) in this repository first
+1. Read the AGENTS.md file(s) in this repository first
 2. Run MCP TOOL DISCOVERY steps above
 3. Read EVERY file in this package directory: [package path]/
 4. Understand the package's purpose, internal APIs, and relationships

@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -84,7 +86,17 @@ jobs:
       - run: python scripts/validate-references.py --check-skill-paths
       # Report-only: skill reference files nothing names (always exits 0 without --strict).
       - run: python scripts/validate-references.py --report-skill-orphans
-      # CLAUDE.md imports AGENTS.md, command frontmatter, plugin manifest parity.
+      # No claude.ai links or Claude attribution in commits, added lines, or PR text (owner: "never. ever.").
+      - name: No claude links or attribution
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_TEXT: "${{ github.event.pull_request.title }}\n${{ github.event.pull_request.body }}"
+        run: |
+          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA" 2>/dev/null; then
+            python scripts/check-claude-links.py --range "$BASE_SHA..HEAD"
+          fi
+          printf '%s' "$PR_TEXT" | python scripts/check-claude-links.py --text-file -
+      # AGENTS.md only (no CLAUDE.md), command frontmatter, plugin manifest parity.
       - run: python scripts/validate-entrypoints.py
       - run: python scripts/check-agy-skill-budget.py
       - run: python scripts/validate-doc-counts.py

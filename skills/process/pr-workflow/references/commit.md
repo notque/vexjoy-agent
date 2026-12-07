@@ -16,9 +16,9 @@ Create validated, compliant git commits through a 4-phase gate pattern: VALIDATE
 
 **Goal**: Confirm the environment is safe for committing.
 
-Four steps cover working-tree state, sensitive-file scan, CLAUDE.md rule load, and branch-state check. See `${CLAUDE_SKILL_DIR}/references/commit-examples.md` (Phase 1: Full Validate Steps) for the complete commands, patterns, rationale, and failure behavior for each step.
+Four steps cover working-tree state, sensitive-file scan, AGENTS.md rule load, and branch-state check. See `${CLAUDE_SKILL_DIR}/references/commit-examples.md` (Phase 1: Full Validate Steps) for the complete commands, patterns, rationale, and failure behavior for each step.
 
-**Gate**: All checks pass. No sensitive files, no merge/rebase state, CLAUDE.md loaded, branch confirmed.
+**Gate**: All checks pass. No sensitive files, no merge/rebase state, AGENTS.md loaded, branch confirmed.
 
 ### Phase 2: STAGE
 

@@ -189,7 +189,7 @@ Implement condition-based polling and retry patterns with bounded timeouts.
 
 ### Shared rules
 
-- Read CLAUDE.md and search for existing wait/retry patterns first.
+- Read AGENTS.md and search for existing wait/retry patterns first.
 - Every loop needs a mandatory timeout. No infinite waits.
 - Use `time.monotonic()` for elapsed time, never `time.time()`.
 - Minimum poll interval: 10ms in-process, 100ms external services.

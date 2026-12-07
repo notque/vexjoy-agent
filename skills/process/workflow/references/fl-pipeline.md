@@ -6,7 +6,7 @@ End-to-end feature lifecycle pipeline that coordinates all five phases (design, 
 
 This pipeline orchestrates the full feature lifecycle by invoking phases in sequence: DESIGN, PLAN, IMPLEMENT, VALIDATE, RELEASE, RECORD. Each phase must pass its gate before the next begins (enforced because skipping design or plan steps causes rework, and testing without validation creates merged bugs).
 
-**Before starting**: Read and follow your repository's CLAUDE.md because it contains essential context and conventions.
+**Before starting**: Read and follow your repository's AGENTS.md because it contains essential context and conventions.
 
 **Scope**: Use for end-to-end feature work only. For single-phase work (e.g., "just validate this feature"), load the individual phase reference instead.
 

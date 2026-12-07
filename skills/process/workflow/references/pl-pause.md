@@ -14,7 +14,7 @@ Skipping either file breaks half the use case: without the JSON, resume cannot d
 
 **Goal**: Collect all state needed for the handoff.
 
-Steps (read CLAUDE.md, identify project root via `git rev-parse`, collect git state — branch, uncommitted files, diff stats, recent commits, scan modified files for false completions using placeholder markers `TODO|FIXME|PLACEHOLDER|TBD|XXX|HACK|stub|not yet implemented`, read `task_plan.md` if present, read `.adr-session.json` if present): `pl-pause-gather-steps.md`.
+Steps (read AGENTS.md, identify project root via `git rev-parse`, collect git state — branch, uncommitted files, diff stats, recent commits, scan modified files for false completions using placeholder markers `TODO|FIXME|PLACEHOLDER|TBD|XXX|HACK|stub|not yet implemented`, read `task_plan.md` if present, read `.adr-session.json` if present): `pl-pause-gather-steps.md`.
 
 Rationale for false-completion scan: placeholder markers indicate work that looks done but is not — this is the most dangerous handoff failure mode.
 

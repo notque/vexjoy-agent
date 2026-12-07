@@ -102,7 +102,7 @@ claims must cite evidence.
 
 4-phase exploration producing an evidence-backed onboarding report. Read-only.
 
-Read any `.claude/CLAUDE.md` or `CLAUDE.md` in the repo root first. Skip
+Read `AGENTS.md` in the repo root first, plus any legacy `CLAUDE.md` or `.claude/CLAUDE.md`. Skip
 sensitive files (`.env`, `*.pem`, `*.key`, credentials) silently.
 
 ### Phase 1: DETECT

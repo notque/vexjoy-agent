@@ -6,7 +6,7 @@ Merge the validated feature to main branch via PR, optionally tag a release, and
 
 ### Phase 0: PRIME
 
-1. Read and follow the repository CLAUDE.md before any other action. Repository-level conventions override defaults here.
+1. Read and follow the repository AGENTS.md before any other action. Repository-level conventions override defaults here.
 
 2. Verify feature state is `release` and `validate` is completed. All state operations go through the state script -- never manipulate state files directly:
    ```bash

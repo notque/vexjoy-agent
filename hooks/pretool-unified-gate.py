@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# hook-version: 1.2.1
+# hook-version: 1.3.0
 """
 PreToolUse Hook: Unified Gate (ADR-068)
 
@@ -20,7 +20,8 @@ Consolidates 5 PreToolUse gate hooks into a single entry point:
                                   (python http.server binds 0.0.0.0 by default; php -S, vite --host, etc.)
                                   Supersedes the narrow, dormant prevent-homedir-server.py.
 
-Attribution blocking removed: use settings.json {"attribution": {"commit": "", "pr": ""}} instead.
+7. claude-link-gate          — Bash: blocks commits, tags and gh writes that carry a claude.ai link or
+                              Claude attribution; settings.json {"attribution": false} stops Claude Code adding them.
 Each check preserves its original stderr prefix and bypass mechanism.
 Exit 0 always. Blocks emit JSON permissionDecision:deny to stdout. Entire main() wrapped in try/except to fail OPEN;
 a crash is recorded with hook_error() so it shows in hook-errors.jsonl.
@@ -960,7 +961,7 @@ _SENSITIVE_PATTERNS: list[tuple[re.Pattern[str], str, str]] = [
     # THIS gate's dangerous/sensitive checks — writing one IS the disarm act, and
     # no agent flow legitimately writes them (owner-authored config only).
     (_rx(r"/\.guard-(?:whitelist|patterns)$", re.IGNORECASE), "guard-config", ".guard-* guard config"),
-    # Credential stores the home CLAUDE.md names but the list above missed
+    # Credential stores the home AGENTS.md names but the list above missed
     # (audit S4). Each holds a live credential in plaintext.
     (_rx(r"/\.git-credentials$", re.IGNORECASE), "credentials", ".git-credentials"),
     (_rx(r"/\.netrc$", re.IGNORECASE), "credentials", ".netrc"),
@@ -1444,7 +1445,7 @@ _JS_DEV_SERVERS = frozenset(
         "remix",
         "svelte-kit",
         "vue-cli-service",
-        # `serve` (the npm static-file server). The home CLAUDE.md names
+        # `serve` (the npm static-file server). The home AGENTS.md names
         # `npx serve -l tcp://0.0.0.0` as forbidden by default, but the command
         # was not recognized as a server at all, so it was ALLOWED (audit S3).
         "serve",
@@ -1891,6 +1892,44 @@ def check_git_submission(command: str) -> None:
             )
 
 
+_CLAUDE_LINK_BYPASS_ENV = "CLAUDE_LINK_GATE_BYPASS"
+# Commands that publish text: commits, tags, notes, and gh writes to PRs, issues, releases, the API.
+_PUBLISHING_COMMAND = _rx(
+    r"(?:\bgit\b[^|;&\n]*\b(?:commit|tag|notes|merge)\b|\bgh\s+(?:pr|issue)\s+(?:create|edit|comment|review|merge|close)\b|\bgh\s+release\s+(?:create|edit)\b|\bgh\s+api\b[^|;&\n]*(?:\s-[fF]\s|\s--field\b|\s--raw-field\b|\s-X\s*(?:POST|PATCH|PUT)\b|--method\s+(?:POST|PATCH|PUT)\b))"
+)
+_CLAUDE_LINK = _rx(
+    r"(?i)(?:[\w-]+\.)?claude\.ai/\S|claude-session:|co-authored-by:\s*claude\b|generated with \[?claude code"
+)
+_BODY_FILE_FLAG = _rx(r"(?:--body-file|--file|-F)(?:\s+|=)(?:@)?(\"[^\"]+\"|'[^']+'|[^\s;&|]+)")
+
+
+def check_claude_links(command: str) -> None:
+    """Block publishing a claude.ai link or Claude attribution (owner, 2026-12-07: "never. ever.").
+
+    Checks the command text and any --body-file / -F file it names. Bypass: CLAUDE_LINK_GATE_BYPASS=1,
+    only when the owner says so.
+    """
+    if os.environ.get(_CLAUDE_LINK_BYPASS_ENV) == "1":
+        return
+    if not _PUBLISHING_COMMAND.search(command):
+        return
+    texts = [command]
+    for m in _BODY_FILE_FLAG.finditer(command):
+        path = m.group(1).strip("\"'")
+        if path and path != "-":
+            try:
+                texts.append(Path(os.path.expanduser(path)).read_text(encoding="utf-8", errors="replace")[:1_000_000])
+            except OSError:
+                pass
+    if any(_CLAUDE_LINK.search(t) for t in texts):
+        msg = (
+            "[claude-link-gate] BLOCKED: this would publish a claude.ai link or Claude attribution "
+            "(Claude-Session, Co-Authored-By: Claude, Generated with Claude Code). Owner, 2026-12-07: "
+            '"never. ever." Remove it from the message, body, or file and retry.'
+        )
+        _block(msg, tool_name="Bash")
+
+
 # Safe-path advice appended to a block message, keyed by the check description.
 _DANGEROUS_SAFE_PATH_HINTS = {
     "git branch -D (force-deletes a branch)": (
@@ -2104,7 +2143,7 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
     """Flag access to sensitive files unless bypassed or excepted.
 
     Write/Edit (deny=True, default): hard block. Creating or changing a
-    credential file is the act CLAUDE.md's secret rules exist to stop, and
+    credential file is the act AGENTS.md's secret rules exist to stop, and
     this file already denies equivalent-risk write-adjacent acts (chmod
     loosening a key, git-add staging one). Deny keeps Write/Edit consistent.
 
@@ -2131,7 +2170,7 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
                     f"[sensitive-file-guard] Path: {file_path}\n"
                     f"[sensitive-file-guard] Pattern: {description}\n"
                     f"[sensitive-file-guard] Reading credential files needs owner approval "
-                    f"(OWNER-APPROVED-SECRET-READ) per CLAUDE.md. Not blocked — flagged for review."
+                    f"(OWNER-APPROVED-SECRET-READ) per AGENTS.md. Not blocked — flagged for review."
                 )
                 print(advisory, file=sys.stderr)
                 try:
@@ -2157,10 +2196,10 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
                 # the guard as the first response to a block — and this file
                 # already made the opposite choice for the guard-integrity and
                 # sysadmin denies, whose messages withhold the same hint.
-                f"[sensitive-file-guard] Writing a credential file needs explicit owner approval per CLAUDE.md.",
+                f"[sensitive-file-guard] Writing a credential file needs explicit owner approval per AGENTS.md.",
                 reason=(
                     f"Write to sensitive file blocked ({category}: {description}). Path: {file_path}. "
-                    f"Creating or changing a credential file needs explicit owner approval per CLAUDE.md."
+                    f"Creating or changing a credential file needs explicit owner approval per AGENTS.md."
                 ),
             )
 
@@ -2182,7 +2221,7 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
 
 # Verbs that duplicate or mutate a file → deny on a sensitive path in any
 # argument position (source OR destination: copying a secret out is the
-# exfiltration shape the home CLAUDE.md forbids).
+# exfiltration shape the home AGENTS.md forbids).
 _SENSITIVE_COPY_VERBS = frozenset({"cp", "mv", "scp", "rsync", "install", "tee", "dd", "rclone"})
 
 # Verbs that only display a file → warn.
@@ -2280,7 +2319,7 @@ def check_sensitive_bash(command: str) -> None:
                         reason=(
                             f"Shell command writes or copies a sensitive file ({category}: {description}). "
                             f"Path: {path}. Duplicating or overwriting a credential file needs explicit owner "
-                            f"approval per CLAUDE.md."
+                            f"approval per AGENTS.md."
                         ),
                     )
             for path in warn_paths:
@@ -2292,7 +2331,7 @@ def check_sensitive_bash(command: str) -> None:
                         f"[sensitive-file-guard] Path: {path}\n"
                         f"[sensitive-file-guard] Pattern: {description}\n"
                         f"[sensitive-file-guard] Reading credential files needs owner approval "
-                        f"(OWNER-APPROVED-SECRET-READ) per CLAUDE.md. Not blocked — flagged for review.",
+                        f"(OWNER-APPROVED-SECRET-READ) per AGENTS.md. Not blocked — flagged for review.",
                         file=sys.stderr,
                     )
 
@@ -3917,6 +3956,7 @@ def main() -> None:
                 return
             check_gitignore_bypass(command)
             check_git_submission(command)
+            check_claude_links(command)
             check_dangerous_command(command)
             check_public_dev_server(command)
             check_sysadmin_security(command)

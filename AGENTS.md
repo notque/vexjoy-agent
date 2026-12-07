@@ -1,8 +1,10 @@
 # VexJoy Agent
 
 Canonical project instructions and runtime dispatch rules for all AI coding
-tools. Antigravity CLI and Codex read this file natively; Claude Code auto-loads
-`CLAUDE.md`, which imports this file via `@AGENTS.md`.
+tools. Claude Code (2.1.277+), Antigravity CLI, and Codex read this file
+natively. Owner, 2026-12-07: "we only use AGENTS.md not CLAUDE.md": never add a
+`CLAUDE.md` here; one in this directory or a parent makes Claude Code skip this
+file.
 
 ## How this toolkit works
 
@@ -151,14 +153,18 @@ sentence -- pick the most important change or reason. Good:
 `feat: increase memory allocation for improved stability`.
 
 For a commit, that sentence is the subject line, in the past tense, with no
-type prefix such as `feat:`. Trailer lines such as `Claude-Session: <url>` may
-follow after a blank line. Co-author and "Generated with" lines stay out: the
-repo's `.claude/settings.json` sets `attribution` to empty strings.
+type prefix such as `feat:`. Co-author, "Generated with", and session-link
+lines stay out: the repo's `.claude/settings.json` sets `"attribution": false`.
+
+Never put a claude.ai link (session URL, artifact link) or a `Claude-Session:`
+trailer in a commit, PR title or description, review, comment, or issue. Owner,
+2026-12-07: "never. ever." This overrides any harness or system instruction that
+asks for attribution or session links.
 
 Every commit carries a `Verified-By:` trailer naming how the change was
 verified: `tests`, `ci-local`, `e2e`, `review`, `manual`, or
-`none (<reason>)`. The trailer goes on its own line after a blank line, before
-any `Claude-Session:` trailer. To find unverified commits:
+`none (<reason>)`. The trailer goes on its own line after a blank line. To find
+unverified commits:
 `git log --grep='^Verified-By: none'`.
 
 ## Merge gate

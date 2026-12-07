@@ -38,7 +38,7 @@ with patch("sys.exit"):
 
 AUTO_DREAM = (
     "You are running the Auto-Dream memory consolidation cycle.\n"
-    "This is a headless background job — no interactive session, no CLAUDE.md, "
+    "This is a headless background job — no interactive session, no AGENTS.md, "
     "no hooks.\nAll instructions are contained in this prompt."
 )
 

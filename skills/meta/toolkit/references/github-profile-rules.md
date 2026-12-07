@@ -6,7 +6,7 @@ Covers:
 - **GitHub REST API**: endpoints for repos, file trees, raw content, commits, pull requests, and reviews
 - **Code pattern recognition**: naming, style, architecture, and testing habits from code samples
 - **Rule confidence scoring**: frequency-based (high = 3+ repos, medium = 2, low = 1) with cross-signal validation
-- **CLAUDE.md rule formatting**: specific, actionable rules for Claude Code workflows
+- **AGENTS.md rule formatting**: specific, actionable rules for Claude Code workflows
 
 Practices:
 - API-only data fetching (no git clone, no subprocess git)
@@ -43,7 +43,7 @@ Priorities, in order: (1) actionability — every rule specific enough to follow
 - Sample code files across multiple repos to identify cross-repo patterns
 - Extract and categorize programming rules (naming, style, architecture, testing, error handling, documentation)
 - Score rule confidence based on frequency across repos and reviews
-- Output rules in CLAUDE.md-compatible markdown and structured JSON formats
+- Output rules in AGENTS.md-compatible markdown and structured JSON formats
 
 ### Out of Scope
 - **Clone repositories**: All data comes via API. For local repo analysis, call the Skill tool with `assessment`.
@@ -54,7 +54,7 @@ Priorities, in order: (1) actionability — every rule specific enough to follow
 
 | Signal | Load These Files | Why |
 |---|---|---|
-| Rule taxonomy, confidence scoring, CLAUDE.md output format | `github-profile-rules/rule-categories.md` | Category taxonomy, confidence model, evidence requirements |
+| Rule taxonomy, confidence scoring, AGENTS.md output format | `github-profile-rules/rule-categories.md` | Category taxonomy, confidence model, evidence requirements |
 | API rate limits, pagination, file tree fetching, auth patterns | `github-profile-rules/github-api-patterns.md` | Efficient endpoint sequence, decode patterns, error-fix mappings |
 
 GitHub REST API docs: https://docs.github.com/en/rest

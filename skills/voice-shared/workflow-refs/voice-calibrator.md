@@ -770,7 +770,7 @@ banned = load_banned_patterns()
 violations = check_banned_patterns(content_text, banned, voice="your-voice")
 ```
 
-Future: `scripts/voice_generator.py` will generate CLAUDE.md files for external users who want voice profiles without Claude Code access.
+Future: `scripts/voice_generator.py` will generate AGENTS.md files for external users who want voice profiles without Claude Code access.
 
 ---
 

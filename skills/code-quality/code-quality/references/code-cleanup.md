@@ -27,7 +27,7 @@ Scan repositories for 9 categories of technical debt (TODOs, unused imports, dea
 **Goal**: Determine what to scan and verify tooling is available.
 
 **Step 1: Read project context**
-- Check for CLAUDE.md, .gitignore, pyproject.toml, go.mod, package.json -- read and follow any repository CLAUDE.md before doing anything else, since it may contain project-specific exclusions or conventions that override defaults
+- Check for AGENTS.md, .gitignore, pyproject.toml, go.mod, package.json -- read and follow any repository AGENTS.md before doing anything else, since it may contain project-specific exclusions or conventions that override defaults
 - Identify primary languages and project structure
 
 **Step 2: Determine scan scope**

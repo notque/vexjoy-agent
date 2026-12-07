@@ -157,7 +157,7 @@ feat: add git commit flow skill
 
 Implements phase-gated commit workflow with:
 - Sensitive file detection using regex patterns
-- CLAUDE.md compliance enforcement
+- AGENTS.md compliance enforcement
 - Conventional commit message validation
 - Smart file staging with grouping
 
@@ -188,7 +188,7 @@ Footers provide metadata about the commit.
 - **Co-authors**: `Co-authored-by: Name <email@example.com>`
 - **Signed-off**: `Signed-off-by: Name <email@example.com>`
 
-**IMPORTANT: Repository CLAUDE.md Restrictions**
+**IMPORTANT: Repository AGENTS.md Restrictions**
 
 This repository PROHIBITS attribution footers:
 - ❌ `Generated with Claude Code`
@@ -372,7 +372,7 @@ Before committing, verify:
 - [ ] Subject does NOT end with period
 - [ ] Body is separated from subject by blank line
 - [ ] Body lines are wrapped at 72 characters
-- [ ] NO banned patterns (check CLAUDE.md)
+- [ ] NO banned patterns (check AGENTS.md)
 - [ ] Describes WHAT changed and WHY
 
 ## Advanced: Conventional Commits with Semver
@@ -428,4 +428,4 @@ skill: pr-workflow commit
 - [Conventional Commits Specification](https://www.conventionalcommits.org/)
 - [Angular Commit Guidelines](https://github.com/angular/angular/blob/master/CONTRIBUTING.md#commit)
 - [Semantic Versioning](https://semver.org/)
-- Repository CLAUDE.md (for project-specific rules)
+- Repository AGENTS.md (for project-specific rules)

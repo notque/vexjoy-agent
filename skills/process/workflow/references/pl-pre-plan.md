@@ -10,7 +10,7 @@ The cost of a wrong assumption compounds: a silently wrong assumption at the pla
 
 **Goal**: Load context, detect mode, identify the work to be clarified.
 
-1. **Read repository CLAUDE.md** and follow its requirements throughout execution. This happens before any other work.
+1. **Read repository AGENTS.md** and follow its requirements throughout execution. This happens before any other work.
 
 2. **Load prior context**: Check for existing artifacts that contain decisions:
    - `.feature/state/design/` — design documents from feature-lifecycle design phase

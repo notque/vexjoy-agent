@@ -40,9 +40,9 @@ See **Preflight Checklist** below for the full check table, bash script, and not
 
 **Goal**: Analyze working tree and stage appropriate changes.
 
-**Step 1: Read and follow CLAUDE.md**
+**Step 1: Read and follow AGENTS.md**
 
-Before staging, read the repository's CLAUDE.md for commit and branch rules. These rules override defaults because each repo has its own conventions for branch naming, commit format, and file organization.
+Before staging, read the repository's AGENTS.md for commit and branch rules. These rules override defaults because each repo has its own conventions for branch naming, commit format, and file organization.
 
 **Step 2: Inspect changes**
 
@@ -123,7 +123,7 @@ EOF
 )"
 ```
 
-Follow CLAUDE.md rules for commit messages. Never add "Generated with Claude Code", "Co-Authored-By: Claude", or similar attribution lines because they add noise and violate most project commit conventions.
+Follow AGENTS.md rules for commit messages. Never add "Generated with Claude Code", "Co-Authored-By: Claude", or similar attribution lines because they add noise and violate most project commit conventions.
 
 **Protected-org repos**: Follow applicable organization requirements. Existing user authorization covers the requested commit, push, and PR creation; ask only when an action is not covered or an explicit repository rule requires separate approval.
 

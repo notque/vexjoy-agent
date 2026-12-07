@@ -33,7 +33,7 @@ AFK mode is set to "always" (CLAUDE_AFK_MODE), so work as if the user may not be
 Work proactively. Complete multi-step tasks without asking for confirmation.
 If you can determine the next logical step, take it.
 Produce concise task-completion summaries when finishing long-running work.
-Actions that CLAUDE.md reserves for owner approval still need that approval.
+Actions that AGENTS.md reserves for owner approval still need that approval.
 </afk-mode>
 ```
 

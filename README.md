@@ -7,7 +7,7 @@
 AI coding CLIs fail in three predictable ways when left on autopilot: they ignore passive skill catalogs, cut verification corners when they feel confident, and quietly rewrite what you asked for. VexJoy Agent fixes all three with a front-door router (`/do`), an optional intent-verification gate (`/d`), reusable domain skills, and hard safety hooks.
 
 <!-- Counts here must match the Four Layers table. Both count active components. Verify both: python3 scripts/validate-doc-counts.py -->
-45 skills, 26 pipelines, 48 hooks, 175 scripts. Works across Claude Code (`/do`), Antigravity CLI (`/do`), Codex (`$do`), Factory (`/do`), Reasonix (`/do`), and Hermes. Essays behind the toolkit live at [vexjoy.com](https://vexjoy.com).
+45 skills, 26 pipelines, 48 hooks, 176 scripts. Works across Claude Code (`/do`), Antigravity CLI (`/do`), Codex (`$do`), Factory (`/do`), Reasonix (`/do`), and Hermes. Essays behind the toolkit live at [vexjoy.com](https://vexjoy.com).
 
 ---
 
@@ -68,7 +68,7 @@ Replaces generated compaction summaries with Jev-judged verbatim pruning after c
 claude --system-prompt "."
 ```
 
-Strips Claude Code's default tool-use prompt so the toolkit's skills, hooks, and `CLAUDE.md` supply the guidance. Trade-off: you also drop Claude Code's built-in prompt updates and rely only on this toolkit's instructions and [gates](docs/start-here.md#gates-in-every-repo).
+Strips Claude Code's default tool-use prompt so the toolkit's skills, hooks, and `AGENTS.md` supply the guidance. Trade-off: you also drop Claude Code's built-in prompt updates and rely only on this toolkit's instructions and [gates](docs/start-here.md#gates-in-every-repo).
 
 </details>
 
@@ -211,7 +211,7 @@ VexJoy separates **hard hooks** (code that blocks an action with a non-zero exit
 
 ## Supported CLIs
 
-`AGENTS.md` is the single canonical rule file: Antigravity CLI and Codex read it natively, and Claude Code imports it through `CLAUDE.md` (`@AGENTS.md`).
+`AGENTS.md` is the single canonical rule file, and Claude Code, Antigravity CLI, and Codex all read it natively. The repo has no `CLAUDE.md`: one would make Claude Code skip `AGENTS.md`, and `scripts/validate-entrypoints.py` rejects it.
 
 | Tier | CLI | Entry point | Support level |
 |---|---|---|---|
@@ -264,7 +264,7 @@ A game built by Claude Code using these skills and pipelines:
 | Agents | 0 | Retired (plans/009): their domain knowledge moved into skill references. Private overlay agents still install from overlays. |
 | Skills | 45 | Domain knowledge and methodology for recurring work: idiom tables, failure mode catalogs, error-to-fix mappings. |
 | Hooks | 48 | Lifecycle checks, context injection, and telemetry. |
-| Scripts | 175 | Repeatable validation, orchestration, and plumbing. |
+| Scripts | 176 | Repeatable validation, orchestration, and plumbing. |
 
 Counts reflect active components on disk: agents with a frontmatter `name`, skills not retired with `promoted_to`, hook files registered in `.claude/settings.json`, and Python scripts in `scripts/`.
 

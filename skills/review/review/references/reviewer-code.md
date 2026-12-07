@@ -8,7 +8,7 @@ Load this reference when you run as a code-quality review worker: conventions, n
 
 ### Phase 1: Read and Understand
 
-1. Read and follow the repository CLAUDE.md before any review because CLAUDE.md contains project-specific constraints that override generic review rules, and missing them causes false positives.
+1. Read and follow the repository AGENTS.md before any review because AGENTS.md contains project-specific constraints that override generic review rules, and missing them causes false positives.
 2. Read the target files completely. Trace imports, callsites, and data flow for each public function.
 
 **STOP. Do not treat having read the code as having verified its behavior.** Reading is not testing. You have seen the syntax; you have not confirmed the semantics. Proceed to Phase 2 with the assumption that what you read may not do what it appears to do.
@@ -78,7 +78,7 @@ These rules are yours to follow. The worker runs as `general-purpose` with every
 
 | Signal | Load These Files | Why |
 |---|---|---|
-| Convention compliance, style, CLAUDE.md | `reviewer-code/code-quality.md` | "code quality", "style review", "convention check" |
+| Convention compliance, style, AGENTS.md | `reviewer-code/code-quality.md` | "code quality", "style review", "convention check" |
 | Simplify code for clarity | `reviewer-code/simplifier.md` | "simplify", "reduce complexity", "readability" |
 | Language-specific idioms (Go/Python/TS) | `reviewer-code/language-specialist.md` | "language idioms", "modern stdlib", "Go/Python patterns" |
 | Naming conventions, casing drift | `reviewer-code/naming.md` | "naming consistency", "acronym casing", "convention drift" |

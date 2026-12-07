@@ -114,8 +114,7 @@ installed `~/.claude`; `hooks/gate/rules.go` skip rules and `pins.json`.
 - Work on the branch you are given. One commit at the end. Message style: one
   lowercase past-tense line, e.g. `added a bytecode-cached hook launcher so
   hooks stop recompiling from source on every call`, then a blank line,
-  `Verified-By: tests`, then
-  `Claude-Session: `.
+  `Verified-By: tests`.
 - Do not push, open a PR, or merge.
 
 ## Steps

@@ -76,7 +76,7 @@ automatically deletable. The authoring gate still rejects new ones.
 Before you judge a candidate, read the complete test and its production owner:
 entry point, callers, callees, sibling implementations, overlapping tests, CI
 wiring in `.github/workflows/`, and relevant `git log`. Read the root and any
-scoped `CLAUDE.md` first. When the test claims dependency-backed behavior,
+scoped `AGENTS.md` first. When the test claims dependency-backed behavior,
 inspect the dependency source or types directly.
 
 ## Discovery

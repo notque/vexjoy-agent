@@ -31,7 +31,7 @@ These are the files in `commands/`:
 | `/pr-review` | Comprehensive PR review, recording reusable findings to learning.db |
 | `/retro` | Routing and review telemetry from learning.db: route health, route stats, errors, evidence, review false positives |
 | `/reddit-moderate` | Reddit moderation: modqueue, classification, actions |
-| `/generate-claudemd` | Generate project-specific CLAUDE.md from repo analysis |
+| `/generate-claudemd` | Generate project-specific AGENTS.md from repo analysis |
 | `/github-notifications` | Triage GitHub notifications: fetch, classify, report |
 | `/create-pipeline` | Create a new pipeline from a task description |
 | `/system-upgrade` | Systematic upgrade of agents, skills, hooks |

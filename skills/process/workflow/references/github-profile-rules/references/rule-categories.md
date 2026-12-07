@@ -137,7 +137,7 @@ Patterns in version control and development workflow.
 
 ## Rule Output Format
 
-### CLAUDE.md Entry
+### AGENTS.md Entry
 ```markdown
 ## [Category]: [Rule Name]
 

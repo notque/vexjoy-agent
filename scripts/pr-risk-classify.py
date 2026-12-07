@@ -36,6 +36,7 @@ _HIGH_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"^scripts/sync-"),
     re.compile(r"^\.claude/settings\.json$"),
     re.compile(r"^\.claude/settings\.local\.json$"),
+    re.compile(r"^AGENTS\.md$"),
     re.compile(r"^CLAUDE\.md$"),
 ]
 

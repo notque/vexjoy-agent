@@ -31,7 +31,6 @@ def _plugin(root: Path, name: str = "demo", version: str = "1.0.0", market_versi
 def _good_repo(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     _write(root, "AGENTS.md", "# Rules\n")
-    _write(root, "CLAUDE.md", "# Claude Code\n\n@AGENTS.md\n")
     _write(root, "commands/do.md", '---\ndescription: "Route a request."\n---\n\n# /do\n')
     _plugin(root)
     return root
@@ -51,12 +50,13 @@ def test_good_repo_passes(tmp_path: Path) -> None:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_claude_md_without_agents_import_fails(tmp_path: Path) -> None:
+def test_any_claude_md_fails(tmp_path: Path) -> None:
+    """Owner rule: AGENTS.md only; even an import-only CLAUDE.md makes Claude Code skip AGENTS.md."""
     root = _good_repo(tmp_path)
-    _write(root, "CLAUDE.md", "# Claude Code\n\nRules live in AGENTS.md.\n\n```\n@AGENTS.md\n```\n")
+    _write(root, "CLAUDE.md", "@AGENTS.md\n")
     result = _run(root)
     assert result.returncode == 1, result.stdout + result.stderr
-    assert "CLAUDE.md: no `@AGENTS.md` import line" in result.stdout
+    assert "CLAUDE.md: present" in result.stdout
 
 
 def test_missing_agents_md_fails(tmp_path: Path) -> None:
@@ -65,15 +65,14 @@ def test_missing_agents_md_fails(tmp_path: Path) -> None:
     result = _run(root)
     assert result.returncode == 1, result.stdout + result.stderr
     assert "AGENTS.md: missing or empty" in result.stdout
-    assert "import `@AGENTS.md` does not resolve" in result.stdout
 
 
 def test_unresolved_import_line_fails(tmp_path: Path) -> None:
     root = _good_repo(tmp_path)
-    _write(root, "CLAUDE.md", "@AGENTS.md\n@docs/gone.md\n")
+    _write(root, "GEMINI.md", "@AGENTS.md\n@docs/gone.md\n")
     result = _run(root)
     assert result.returncode == 1, result.stdout + result.stderr
-    assert "CLAUDE.md:2: import `@docs/gone.md`" in result.stdout
+    assert "GEMINI.md:2: import `@docs/gone.md`" in result.stdout
 
 
 def test_gemini_md_must_import_agents_when_present(tmp_path: Path) -> None:

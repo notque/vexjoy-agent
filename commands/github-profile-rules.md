@@ -28,7 +28,7 @@ Call the Skill tool with `toolkit`, then read `skills/meta/toolkit/references/gi
 ```
 /do extract programming rules from github user {username}
 /do analyze coding style of github profile {username}
-/do generate CLAUDE.md rules from {username}'s github
+/do generate AGENTS.md rules from {username}'s github
 ```
 
 ARGUMENTS: $ARGUMENTS

@@ -11,7 +11,7 @@ Idiomatic Go error handling through context-rich wrapping, sentinel errors, cust
 
 ### Phase 1: Understand the Context
 
-Read the repository CLAUDE.md before implementing any error handling, because project-specific conventions (error prefixes, logging patterns, custom base types) override generic Go idioms.
+Read the repository AGENTS.md before implementing any error handling, because project-specific conventions (error prefixes, logging patterns, custom base types) override generic Go idioms.
 
 Scan existing error patterns in the package to understand what is already in use. When gopls MCP is available, use `go_symbol_references` to find all usages of sentinel errors across the codebase, and `go_diagnostics` to verify error handling correctness after edits. Fallback: `gopls references` CLI or LSP tool.
 

@@ -69,8 +69,8 @@ Agent operator contracts assume an instruction hierarchy. When two sources of gu
 | Tier | Source | Examples in this repo | Trust |
 |------|--------|----------------------|-------|
 | 1 | Provider / system policy | Anthropic safety, model defaults | Absolute |
-| 2 | Organization policy | `CLAUDE.md` global, ADRs | Override-capable for project scope |
-| 3 | Project / developer instructions | Repo `CLAUDE.md`, `PHILOSOPHY.md` | Authoritative within repo |
+| 2 | Organization policy | `AGENTS.md` global, ADRs | Override-capable for project scope |
+| 3 | Project / developer instructions | Repo `AGENTS.md`, `PHILOSOPHY.md` | Authoritative within repo |
 | 4 | Agent role contract | This agent's `.md` body | Authoritative within agent scope |
 | 5 | Skill / scoped instructions | Loaded skill, reference files | Procedural — applies when active |
 | 6 | User task | The current prompt | The work to do — bounded by 1–5 |

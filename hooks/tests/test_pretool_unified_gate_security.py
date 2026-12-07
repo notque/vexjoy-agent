@@ -506,7 +506,7 @@ class TestCompoundCommandToken:
 #
 # 3. `serve` was not a known server and `-l` was not a bind flag, so
 #    `npx serve -l tcp://0.0.0.0:3000` — named forbidden by the home
-#    CLAUDE.md — was allowed.
+#    AGENTS.md — was allowed.
 # ---------------------------------------------------------------------------
 
 NEWLINE_SUPPRESSION_CASES = [
@@ -769,7 +769,7 @@ NEW_SENSITIVE_PATTERN_CASES = [
 
 
 class TestNewSensitivePatterns:
-    """Credential stores the home CLAUDE.md names that the list previously missed."""
+    """Credential stores the home AGENTS.md names that the list previously missed."""
 
     @pytest.mark.parametrize(("case_id", "path"), NEW_SENSITIVE_PATTERN_CASES)
     def test_write_denied(self, case_id, path):

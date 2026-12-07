@@ -133,23 +133,23 @@ This dimension only applies when multiple plans exist for the same feature. Chec
 
 If not applicable (single plan), mark as PASS with note "single plan -- no cross-plan conflicts possible."
 
-## Dimension 9: CLAUDE.md Compliance
+## Dimension 9: AGENTS.md Compliance
 **Severity**: Blocker
 **Check**: Plan doesn't violate repository rules.
 
-Cross-reference the plan against CLAUDE.md rules loaded in Phase 1 (because repository rules enforce architecture and safety patterns). Common violations:
+Cross-reference the plan against AGENTS.md rules loaded in Phase 1 (because repository rules enforce architecture and safety patterns). Common violations:
 
 | Rule Category | What to Check |
 |---------------|--------------|
 | Branch policy | Plan doesn't commit directly to main/master |
-| Test requirements | Plan includes test tasks if CLAUDE.md requires them |
+| Test requirements | Plan includes test tasks if AGENTS.md requires them |
 | Code style | Plan references correct formatters/linters |
-| Forbidden patterns | Plan doesn't use patterns CLAUDE.md prohibits |
+| Forbidden patterns | Plan doesn't use patterns AGENTS.md prohibits |
 | Required tools | Plan uses repo-mandated tools (e.g., specific test runners) |
 
-A plan that violates a CLAUDE.md rule is a blocker finding.
+A plan that violates an AGENTS.md rule is a blocker finding.
 
-If no CLAUDE.md was found in Phase 1, mark as PASS with note "no CLAUDE.md found."
+If no AGENTS.md was found in Phase 1, mark as PASS with note "no AGENTS.md found."
 
 ## Dimension 10: Achievability
 **Severity**: Warning

@@ -43,7 +43,7 @@ Replace vague targets with measurable ones. These are non-negotiable:
 
 ## Workflow
 
-1. **Scope**: read the repository CLAUDE.md, find the test framework (or pick one), list the modules to test.
+1. **Scope**: read the repository AGENTS.md, find the test framework (or pick one), list the modules to test.
 2. **Write tests**: assert a specific return value, state change, or side effect that fails for a wrong implementation. `expect(result).toBeDefined()` alone verifies nothing. Apply the numeric anchors.
 3. **Stop and verify**: run the runner (pytest, vitest, go test) and keep the real output. Confirm new tests fail with the implementation removed or stubbed (`return null`). If you can't check that, say why under GAPS.
 4. **Coverage**: run with branch reporting. Require 80% lines and branches. If branch coverage trails line coverage by more than 10 points, add tests for the missed conditionals.

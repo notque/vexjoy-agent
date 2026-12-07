@@ -5,9 +5,9 @@ Run `make check` as the single source of truth for Go code quality, parse the ou
 
 ## Instructions
 
-### Step 1: Read Repository CLAUDE.md
+### Step 1: Read Repository AGENTS.md
 
-Read and follow the repository's CLAUDE.md before doing anything else. It may contain project-specific quality requirements or overrides.
+Read and follow the repository's AGENTS.md before doing anything else. It may contain project-specific quality requirements or overrides.
 
 ### Step 2: Validate Repository Context
 

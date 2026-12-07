@@ -96,7 +96,7 @@ git diff --name-only HEAD
 git diff --cached --name-only --diff-filter=ACM
 ```
 
-**Step 2: Read repository CLAUDE.md** to load project conventions the reviewer
+**Step 2: Read repository AGENTS.md** to load project conventions the reviewer
 must respect (e.g. secrets-handling rules, allowed patterns).
 
 **Gate**: Changed files listed. When the list is empty, report "no changes to

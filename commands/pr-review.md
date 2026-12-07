@@ -277,7 +277,7 @@ Only record findings that are specific enough to be actionable guidance for futu
 
 **type-design-analyzer**: Analyzes type encapsulation, reviews invariant expression, rates type design quality (4 dimensions, 1-10 each).
 
-**code-reviewer**: Checks CLAUDE.md compliance, detects bugs and issues, reviews general code quality.
+**code-reviewer**: Checks AGENTS.md compliance, detects bugs and issues, reviews general code quality.
 
 **code-simplifier**: Simplifies complex code, improves clarity and readability, applies project standards, preserves functionality.
 

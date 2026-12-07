@@ -209,4 +209,4 @@ This pattern is referenced by:
 - `skills/voice-shared/workflow-refs/voice-pipeline.md` - Full orchestration
 - `skills/voice-{name}/SKILL.md` - Individual voice skills
 - `skills/workflow/references/research-to-article.md` - Article pipeline
-- `CLAUDE.md` - Repository default behavior
+- `AGENTS.md` - Repository default behavior

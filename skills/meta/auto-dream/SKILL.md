@@ -35,7 +35,7 @@ Background memory consolidation cycle. Scans memory files, finds stale, duplicat
 
 When invoked interactively (not via cron), read `skills/meta/auto-dream/dream-prompt.md` and execute its phases directly. The prompt is self-contained -- it describes the full cycle including safety constraints, file paths, and output formats.
 
-For cron invocation: the dream prompt is passed directly to `claude -p` and runs as a standalone headless session with no CLAUDE.md, no hooks, no project context. All instructions are embedded in the prompt.
+For cron invocation: the dream prompt is passed directly to `claude -p` and runs as a standalone headless session with no AGENTS.md, no hooks, no project context. All instructions are embedded in the prompt.
 
 ## Phases
 

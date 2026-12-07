@@ -17,7 +17,7 @@ Domains:
 
 ### UNDERSTAND
 
-- Read and follow the repository CLAUDE.md first; project conventions override these defaults.
+- Read and follow the repository AGENTS.md first; project conventions override these defaults.
 - Check injected retro-knowledge for react-native-patterns, mobile-performance, and animation learnings.
 - Confirm Expo managed vs bare React Native.
 - Confirm whether React Compiler is enabled (it changes memoization advice).

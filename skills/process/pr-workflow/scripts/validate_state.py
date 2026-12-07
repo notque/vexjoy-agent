@@ -5,7 +5,7 @@ Git working tree state validation script.
 Validates:
 - Working tree state (merge, rebase, detached HEAD)
 - Sensitive file patterns
-- CLAUDE.md parsing and rule extraction
+- AGENTS.md (or legacy CLAUDE.md) parsing and rule extraction
 - Branch state analysis
 """
 
@@ -218,41 +218,43 @@ def validate_sensitive_files(staged_only: bool = False) -> Dict[str, Any]:
 
 def find_claude_md() -> Optional[Path]:
     """
-    Find CLAUDE.md file.
+    Find the instruction file that holds commit rules.
+
+    AGENTS.md is the canonical file; a legacy CLAUDE.md is still read when no
+    AGENTS.md sits at the same level. The name is kept for callers.
 
     Search order:
-    1. Current directory
-    2. Git repository root
-    3. ~/.claude/CLAUDE.md
+    1. Current directory (AGENTS.md, then CLAUDE.md)
+    2. Git repository root (AGENTS.md, then CLAUDE.md)
+    3. ~/.claude (AGENTS.md, then CLAUDE.md)
 
     Returns:
-        Path to CLAUDE.md or None
+        Path to the instruction file or None
     """
-    # Check current directory
-    if Path("CLAUDE.md").exists():
-        return Path("CLAUDE.md")
+    names = ("AGENTS.md", "CLAUDE.md")
+    dirs = [Path(".")]
 
-    # Check git repository root
     exit_code, git_root, _ = run_git_command(["rev-parse", "--show-toplevel"], check=False)
-    if exit_code == 0:
-        repo_claude = Path(git_root.strip()) / "CLAUDE.md"
-        if repo_claude.exists():
-            return repo_claude
+    if exit_code == 0 and git_root.strip():
+        dirs.append(Path(git_root.strip()))
 
-    # Check global CLAUDE.md
-    global_claude = Path.home() / ".claude" / "CLAUDE.md"
-    if global_claude.exists():
-        return global_claude
+    dirs.append(Path.home() / ".claude")
+
+    for directory in dirs:
+        for name in names:
+            candidate = directory / name
+            if candidate.exists():
+                return Path(name) if directory == Path(".") else candidate
 
     return None
 
 
 def parse_claude_md(claude_md_path: Path) -> Dict[str, Any]:
     """
-    Parse CLAUDE.md file to extract commit message rules.
+    Parse the instruction file (AGENTS.md or CLAUDE.md) to extract commit message rules.
 
     Args:
-        claude_md_path: Path to CLAUDE.md
+        claude_md_path: Path to AGENTS.md or CLAUDE.md
 
     Returns:
         {
@@ -315,10 +317,10 @@ def parse_claude_md(claude_md_path: Path) -> Dict[str, Any]:
 
 def validate_claude_md() -> Dict[str, Any]:
     """
-    Load and parse CLAUDE.md.
+    Load and parse AGENTS.md (or a legacy CLAUDE.md).
 
     Returns:
-        CLAUDE.md parsing result
+        Instruction-file parsing result
     """
     claude_md_path = find_claude_md()
     return parse_claude_md(claude_md_path)
@@ -434,8 +436,8 @@ def format_validation_report(results: Dict[str, Any]) -> str:
         lines.append("  ✓ No sensitive files detected")
     lines.append("")
 
-    # CLAUDE.md
-    lines.append("CLAUDE.md Compliance:")
+    # Instruction file (AGENTS.md or legacy CLAUDE.md)
+    lines.append("AGENTS.md Compliance:")
     lines.append("-" * 60)
     cm = results["claude_md"]
     if cm["claude_md_found"]:
@@ -443,7 +445,7 @@ def format_validation_report(results: Dict[str, Any]) -> str:
         lines.append(f"  ✓ Banned patterns loaded: {len(cm['banned_patterns'])} patterns")
         lines.append(f"  ✓ Conventional commits: {'required' if cm['conventional_commits_required'] else 'optional'}")
     else:
-        lines.append("  ⚠ CLAUDE.md not found - using defaults")
+        lines.append("  ⚠ AGENTS.md (or CLAUDE.md) not found - using defaults")
         lines.append(f"  ✓ Default banned patterns: {len(cm['banned_patterns'])} patterns")
     lines.append("")
 

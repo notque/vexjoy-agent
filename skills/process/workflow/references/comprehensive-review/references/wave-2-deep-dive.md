@@ -50,7 +50,7 @@ MCP TOOL DISCOVERY (do this FIRST, before any file reads):
   * Use resolve-library-id + query-docs to verify library API usage in flagged code
 
 INSTRUCTIONS:
-1. Read the CLAUDE.md file(s) in this repository first
+1. Read the AGENTS.md file(s) in this repository first
 2. Run MCP TOOL DISCOVERY steps above
 3. Review the Wave 0 per-package context for package-level issues already found
 4. Review the Wave 1 cross-cutting context for foundation issues already found

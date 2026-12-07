@@ -7,7 +7,7 @@ Detect and remediate the 7 core Go failure modes: premature interface abstractio
 
 ### Phase 1: Prepare
 
-Read and follow the repository's CLAUDE.md before reviewing any code. Identify which files are under review and restrict all analysis to those files -- do not flag patterns in files outside the review scope.
+Read and follow the repository's AGENTS.md before reviewing any code. Identify which files are under review and restrict all analysis to those files -- do not flag patterns in files outside the review scope.
 
 If the user requests a full codebase scan or historical git analysis, enable those modes explicitly. Otherwise, stay within the files presented.
 

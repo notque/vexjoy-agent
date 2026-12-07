@@ -6,7 +6,7 @@ Execute the implementation plan by dispatching tasks to domain agents wave by wa
 
 ### Phase 0: PRIME
 
-1. Read and follow the repository CLAUDE.md before any implementation work begins.
+1. Read and follow the repository AGENTS.md before any implementation work begins.
 
 2. Verify feature state -- a plan must exist before implementation can start:
    ```bash

@@ -6,7 +6,7 @@
 This skill produces evidence-based constructive critique through 5 specialized HackerNews commenter personas: Skeptical Senior, Well-Actually Pedant, Enthusiastic Newcomer, Contrarian Provocateur, and Pragmatic Builder. The workflow spawns these personas in parallel, validates all claims against actual files and lines, and synthesizes findings into an improvement-focused report.
 
 **Key constraints baked into the workflow:**
-- CLAUDE.md must be read and followed before analysis begins
+- AGENTS.md must be read and followed before analysis begins
 - Read-only mode (no Write, Edit, destructive Bash) is mandatory — enforced through the Read-Only Inspection rules in this skill's `SKILL.md`
 - Every claim must reference specific file:line locations and be validated against actual evidence before appearing in the final report
 - All 5 personas must complete before validation begins — no partial analysis

@@ -292,7 +292,7 @@ If the delta is positive, the upgrade is complete. If the delta is zero or negat
 
 ### Error: "agent-evaluation skill unavailable or errors out"
 Cause: The `agent-evaluation` skill has a dependency issue or the target file is malformed.
-Solution: Read the target file manually and apply the scoring rubric from the CLAUDE.md quality gates section (Structure 20pts, Operator Context 15pts, Error Handling 15pts, Reference Files 10pts, Validation Scripts 10pts, Content Depth 30pts). Produce a manual score. Note it as manually derived in the report.
+Solution: Read the target file manually and apply the scoring rubric from the AGENTS.md quality gates section (Structure 20pts, Operator Context 15pts, Error Handling 15pts, Reference Files 10pts, Validation Scripts 10pts, Content Depth 30pts). Produce a manual score. Note it as manually derived in the report.
 
 ### Error: "No routing telemetry found for this agent"
 Cause: The agent has carried no routed dispatches, or telemetry is not populated in this environment.

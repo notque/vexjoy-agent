@@ -165,7 +165,7 @@ Solution:
 
 This skill is built on five hardcoded constraints that must always apply:
 
-1. **CLAUDE.md Compliance**: Read and follow repository CLAUDE.md before answering any question
+1. **AGENTS.md Compliance**: Read and follow repository AGENTS.md before answering any question
 2. **Accuracy Over Speed**: Get counts and listings from `scripts/list-capabilities.py` (deterministic, INDEX-backed); read the actual SKILL.md and agent file for any deeper detail. Describe components from these sources, not from memory.
 3. **Show Real Examples**: Reference actual skill names, commands, and file paths from this repository
 4. **No Fabrication**: If a skill or agent does not exist, say so rather than inventing capabilities

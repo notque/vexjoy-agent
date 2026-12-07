@@ -6,7 +6,7 @@ Transform a design document into a wave-ordered implementation plan with tasks a
 
 ### Phase 0: PRIME
 
-1. Read and follow the repository CLAUDE.md before any other work.
+1. Read and follow the repository AGENTS.md before any other work.
 
 2. Check feature state:
    ```bash

@@ -26,7 +26,7 @@ routing:
 
 ## Overview
 
-This pipeline extracts programming rules from a GitHub user's public profile by analyzing repositories, code files, commit messages, and PR reviews via the GitHub API. It produces confidence-scored rules formatted for CLAUDE.md-compatible markdown or JSON output. All data fetching is API-only (no git clone). Domain rules (rule taxonomy, confidence model, API patterns) live in `~/.claude/skills/toolkit/references/github-profile-rules.md`; load it before Phase 1 and give its path to every dispatched worker. Every extracted rule must have evidence from at least one repo or PR review, scored by confidence: high (3+ repos or 2+ repos + review signal), medium (2 repos), low (1 repo).
+This pipeline extracts programming rules from a GitHub user's public profile by analyzing repositories, code files, commit messages, and PR reviews via the GitHub API. It produces confidence-scored rules formatted for AGENTS.md-compatible markdown or JSON output. All data fetching is API-only (no git clone). Domain rules (rule taxonomy, confidence model, API patterns) live in `~/.claude/skills/toolkit/references/github-profile-rules.md`; load it before Phase 1 and give its path to every dispatched worker. Every extracted rule must have evidence from at least one repo or PR review, scored by confidence: high (3+ repos or 2+ repos + review signal), medium (2 repos), low (1 repo).
 
 ---
 
@@ -158,9 +158,9 @@ python3 ~/.claude/scripts/rules-compiler.py compile \
 
 ### Phase 5: GENERATE
 
-**Goal**: Format compiled patterns as CLAUDE.md-compatible rule entries with evidence.
+**Goal**: Format compiled patterns as AGENTS.md-compatible rule entries with evidence.
 
-**Step 1**: For each rule, generate a CLAUDE.md entry following this format:
+**Step 1**: For each rule, generate an AGENTS.md entry following this format:
 ```markdown
 ## [Category]: [Rule Name]
 
@@ -196,7 +196,7 @@ python3 ~/.claude/scripts/rules-compiler.py compile \
 }
 ```
 
-**Gate**: CLAUDE.md entries generated. JSON output generated. Both formats contain the same rules. Proceed to Phase 6.
+**Gate**: AGENTS.md entries generated. JSON output generated. Both formats contain the same rules. Proceed to Phase 6.
 
 ---
 
@@ -242,7 +242,7 @@ mkdir -p rules/{username}
 - Header: "Programming Rules for {username}"
 - Generation metadata: date, repos analyzed, files sampled, reviews mined
 - Rules grouped by category, ordered by confidence
-- Each rule in CLAUDE.md-compatible format
+- Each rule in AGENTS.md-compatible format
 
 **Step 3**: Write `rules/{username}/rules.json` with:
 - Full structured output including confidence scores, evidence, and metadata
