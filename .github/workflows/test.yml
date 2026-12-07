@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same PR cancels the older run; main and nightly runs always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -98,24 +103,43 @@ jobs:
       # adr/native-fast-path-portable-floor.md Stages 0-1.
       - run: python scripts/validate-workflow-conformance.py
 
-  test:
+  test-shard:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.10", "3.12"]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements.lock
       - run: pip install -r requirements.lock pytest==9.0.3 pytest-xdist==3.8.0 numpy==2.2.6
       # INDEX.json is generated (untracked); tests that read the real index need it.
       - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
       # Fast tier: the default marker filter in pyproject.toml skips
       # slow+integration and performance tests; test-full runs them.
       # --dist loadfile keeps each file on one worker (module fixtures, shared
-      # tmp state inside a file).
+      # tmp state inside a file). PYTEST_SHARD splits files across the 4 shards
+      # by measured time (conftest.py, .github/test-durations.json).
       - run: python -m pytest --tb=short -q -n auto --dist loadfile
+        env:
+          PYTEST_SHARD: ${{ matrix.shard }}/4
+
+  # Keeps the "test (3.10)" and "test (3.12)" check names. Fails, never skips,
+  # when any shard fails, so a required check cannot pass on a skipped job.
+  test:
+    if: always()
+    needs: test-shard
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - run: test "${{ needs.test-shard.result }}" = "success"
 
   test-full:
     # Full tier: every marker (-m "" clears the default filter), so the
@@ -174,23 +198,33 @@ jobs:
       # corpus, and drift. It regenerates the untracked INDEX.json files.
       - run: python scripts/router-self-audit.py
 
-  test-windows:
+  test-windows-shard:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.lock
       - run: pip install -r requirements.lock pytest==9.0.3 pytest-xdist==3.8.0 numpy==2.2.6
       - run: |
           python scripts/generate-skill-index.py
           python scripts/generate-agent-index.py
-      - run: python scripts/validate-references.py --check-size
-      - run: python scripts/validate-doc-counts.py
-      - run: python scripts/validate-doc-links.py --scope toolkit
-      - run: python scripts/validate-references.py --check-skill-paths
-      - run: python scripts/validate-entrypoints.py
-      - run: >
+      - if: matrix.shard == 1
+        run: |
+          python scripts/validate-references.py --check-size
+          python scripts/validate-doc-counts.py
+          python scripts/validate-doc-links.py --scope toolkit
+          python scripts/validate-references.py --check-skill-paths
+          python scripts/validate-entrypoints.py
+      - env:
+          PYTEST_SHARD: ${{ matrix.shard }}/2
+        run: >
           python -m pytest --tb=short -q -n auto --dist loadfile
           hooks/tests/test_pretool_unified_gate.py
           hooks/tests/test_pretool_private_name_leak_gate.py
@@ -224,6 +258,14 @@ jobs:
           scripts/tests/test_routing_manifest_pipelines.py
           scripts/tests/test_routing_manifest_triggers.py
           scripts/tests/test_validate_entrypoints.py
+
+  # Keeps the "test-windows" check name; fails, never skips, when a shard fails.
+  test-windows:
+    if: always()
+    needs: test-windows-shard
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test-windows-shard.result }}" = "success"
 
   hook-health:
     runs-on: ubuntu-latest

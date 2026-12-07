@@ -167,11 +167,11 @@ def test_workflow_strict_gates_mypy_and_windows_expansion() -> None:
     assert all("add-companion-skills.py" not in cmd for cmd in lint_cmds)
 
     data = yaml.safe_load(_WORKFLOW.read_text(encoding="utf-8"))
-    win_runs = "\n".join(s.get("run", "") for s in data["jobs"]["test-windows"]["steps"] if isinstance(s, dict))
+    win_runs = "\n".join(s.get("run", "") for s in data["jobs"]["test-windows-shard"]["steps"] if isinstance(s, dict))
     for expected in (
         "hooks/tests/test_routing_locking.py",
         "scripts/tests/test_vexinstall_lock.py",
         "scripts/tests/test_vexinstall_script_pin.py",
         "scripts/tests/test_vexinstall_rollback.py",
     ):
-        assert expected in win_runs, f"missing from test-windows: {expected}"
+        assert expected in win_runs, f"missing from test-windows-shard: {expected}"

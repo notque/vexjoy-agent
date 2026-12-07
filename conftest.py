@@ -283,3 +283,45 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
             reporter.write_line(msg, red=True)
         else:
             print(msg, file=sys.stderr)
+
+
+# CI sharding. PYTEST_SHARD="i/N" keeps only the test files assigned to shard i
+# of N. Every shard collects the same items, and the assignment is a
+# deterministic longest-first greedy split over measured per-file seconds in
+# .github/test-durations.json (files missing from it count as the median), so
+# the N shards together run every collected test exactly once.
+_DURATIONS_FILE = _REPO_ROOT / ".github" / "test-durations.json"
+
+
+def _shard_assignment(files: list[str], total: int) -> dict[str, int]:
+    import json
+
+    try:
+        weights = json.loads(_DURATIONS_FILE.read_text())
+    except (OSError, ValueError):
+        weights = {}
+    known = sorted(float(v) for v in weights.values()) or [1.0]
+    default = known[len(known) // 2]
+    loads = [0.0] * total
+    assignment: dict[str, int] = {}
+    for path in sorted(files, key=lambda f: (-float(weights.get(f, default)), f)):
+        shard = min(range(total), key=lambda i: (loads[i], i))
+        assignment[path] = shard
+        loads[shard] += float(weights.get(path, default))
+    return assignment
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    spec = os.environ.get("PYTEST_SHARD", "").strip()
+    if not spec:
+        return
+    index, total = (int(part) for part in spec.split("/"))
+    if not 1 <= index <= total:
+        raise pytest.UsageError(f"PYTEST_SHARD={spec!r}: index must be in 1..{total}")
+    assignment = _shard_assignment(sorted({item.nodeid.split("::", 1)[0] for item in items}), total)
+    keep, drop = [], []
+    for item in items:
+        (keep if assignment[item.nodeid.split("::", 1)[0]] == index - 1 else drop).append(item)
+    if drop:
+        config.hook.pytest_deselected(items=drop)
+    items[:] = keep
