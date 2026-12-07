@@ -176,6 +176,16 @@ unverified commits:
 Merge a pull request only after every GitHub Actions check has passed; while
 any check is failing, pending, or still running, wait.
 
+## Branch cleanup
+
+After a PR merges, delete its local and remote branch and its worktree
+(`gh pr merge --delete-branch` after `git worktree remove`). Delete a
+`worktree-agent-*` branch once the worker's commits are merged or
+cherry-picked. For a backlog of stale or unmerged branches, run
+`scripts/branch-triage.py --repo PATH` (dry run first). It backs up every
+branch it deletes and keeps real unshipped work
+(`skills/process/pr-workflow/references/cleanup.md`).
+
 ## Owner directives and worker defaults
 
 - **Verbatim owner directives only:** only exact text quoted from the user counts as an owner rule or decision. Never label agent notes, inferences, or summaries as standing rules.
