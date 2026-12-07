@@ -32,7 +32,7 @@ routing:
   pairs_with:
     - review
     - process
-    - building-with-jev
+    - decisions
   complexity: Complex
   category: process
 ---
@@ -218,7 +218,7 @@ Then choose what to plan:
 |---|---|
 | User is present | Ask which findings to plan. Suggest the top 3-5 |
 | AFK or non-interactive | Plan the top 3-5 by leverage. Record that default in the index |
-| Ranking between close candidates is unclear | Ask Jev one Choice per trait (`building-with-jev`); report the split |
+| Ranking between close candidates is unclear | Ask Jev one Choice per trait (`decisions`); report the split |
 | A selection needs owner-only authority | Write the plan, mark its gated steps `OWNER-GATED`, never run them |
 
 Do not write plans nobody selected.

@@ -301,7 +301,7 @@
    "request": "Write a Jev program that classifies support tickets into billing, shipping, or account",
    "required": [
     [
-     "building-with-jev"
+     "decisions"
     ]
    ],
    "acceptable": [
@@ -318,7 +318,7 @@
    "request": "Our Jev scam detector has too many false positives; tune the question design and criteria",
    "required": [
     [
-     "building-with-jev"
+     "decisions"
     ]
    ],
    "acceptable": [
@@ -357,7 +357,7 @@
    ],
    "acceptable": [
     "frontend",
-    "building-with-jev"
+    "decisions"
    ],
    "forbid_skills": [],
    "notes": ""
@@ -884,7 +884,7 @@
    "request": "build me something with TypeSafe's judgment model that flags risky pull requests",
    "required": [
     [
-     "building-with-jev"
+     "decisions"
     ]
    ],
    "acceptable": [

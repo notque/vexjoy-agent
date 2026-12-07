@@ -1,6 +1,6 @@
 # Router attachment eval
 
-Measures whether `/d` and `/do` attach the right skills to a request: `programming` for Go work, `frontend` for UI work, `testing` when tests are part of the deliverable, `building-with-jev` for Jev programs, and so on.
+Measures whether `/d` and `/do` attach the right skills to a request: `programming` for Go work, `frontend` for UI work, `testing` when tests are part of the deliverable, `decisions` for Jev programs, and so on.
 
 ## Files
 

@@ -5,8 +5,8 @@ user-invocable: true
 routing:
   triggers: ["jev design", "design with jev", "shadcn component plan", "choose shadcn components", "shadcn ui design", "component style recipe", "which shadcn component", "shadcn theme recipe", "pick shadcn components", "design a shadcn screen"]
   category: frontend
-  not_for: "general frontend or non-shadcn UI work (use frontend), writing Jev programs (use building-with-jev)"
-  pairs_with: [frontend, building-with-jev]
+  not_for: "general frontend or non-shadcn UI work (use frontend), writing Jev programs (use decisions)"
+  pairs_with: [frontend, decisions]
 ---
 
 # Jev design

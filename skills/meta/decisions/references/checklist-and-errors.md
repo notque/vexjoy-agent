@@ -1,6 +1,6 @@
 # Jev Ship Checklist and Error Handling
 
-Pre-ship checklist and failure recovery reference for `building-with-jev`.
+Pre-ship checklist and failure recovery reference for `decisions`.
 
 ## Checklist
 

@@ -120,7 +120,7 @@ game UI, and run `scripts/game-ui-check.py` before you report.
 You drive the work and make the calls you are sure of; say why in the report.
 Jev is the map you check when you are unsure: a design, scope, or trade-off
 call, cutting anything, or whether work is ready to report or ship. Load
-`building-with-jev` (`skills/meta/building-with-jev/references/jev-loop-mechanics.md`)
+`decisions` (`skills/meta/decisions/references/jev-loop-mechanics.md`)
 for the loop steps, answer-reading rules, and `evaluate_packed` mechanics; run
 `grill-jev` when requested or when a plan leaves you unsure.
 

@@ -30,9 +30,9 @@ routing:
     - challenge design
     - find holes
     - find gaps in plan
-  not_for: "Writing new Jev programs (use building-with-jev). Routing requests (use do). Code review for quality/style (use review). Security scanning (use security). This skill runs a broad interrogation battery against a supplied artifact — it does not build Jev programs."
+  not_for: "Writing new Jev programs (use decisions). Routing requests (use do). Code review for quality/style (use review). Security scanning (use security). This skill runs a broad interrogation battery against a supplied artifact — it does not build Jev programs."
   pairs_with:
-    - building-with-jev
+    - decisions
     - review
   complexity: Complex
   category: meta
@@ -116,7 +116,7 @@ Generate questions covering these nine areas, weighted by what the artifact cont
 
 ## Visual goals
 
-When the plan or artifact has a visual goal, require a rendered candidate and a reference image in the state instead of a description. If either is missing, that is the first finding. Load `references/visual-plans.md` for the state, the question set, and the code. Judge screenshots with `scripts/grill-jev.py --image` (below). Other visual batteries go through `jev_transport.evaluate`. API and limits: [images.md](../building-with-jev/references/images.md).
+When the plan or artifact has a visual goal, require a rendered candidate and a reference image in the state instead of a description. If either is missing, that is the first finding. Load `references/visual-plans.md` for the state, the question set, and the code. Judge screenshots with `scripts/grill-jev.py --image` (below). Other visual batteries go through `jev_transport.evaluate`. API and limits: [images.md](../decisions/references/images.md).
 
 ## Images and screenshots
 
@@ -146,7 +146,7 @@ Each question picks its images in `--questions-file`. Both forms are optional an
 - A question with neither gets every image. If its request would pass about 24,000 tokens, it is not sent: it shows under UNANSWERED (exit 2) with the fix, add `"images"`. Without `--questions-file` and with 2+ images, the fallback battery is sent once per image (ids `id@name`) and the cost is printed on stderr.
 - Literal `{img:x}` in `--file`, `--text`, or `--context` is sent as plain text. If a batch fails, earlier answers are still reported and the rest show under UNANSWERED.
 - Requests are packed by tokens (`jev_limits.IMAGE_REQUEST_TARGET_TOKENS`); questions with the same image set share requests. Each request carries only the images its questions use, so an image is billed once per request that carries it. Overlapping sets are not merged. Few images per question keeps cost down.
-- Ask one defect kind per question (see `building-with-jev/references/images.md`). Pair image judgments with measured numbers.
+- Ask one defect kind per question (see `decisions/references/images.md`). Pair image judgments with measured numbers.
 
 ## Plans that call Jev or another metered API
 
@@ -163,7 +163,7 @@ A plan can be complete, feasible, and safe and still fail in production because 
 `scripts/grill-jev.py` calls `jev_transport.evaluate` directly and deliberately
 stays Jev-only: when a tiny probe also fails, Jev is down and the run stops
 (see "How it works," step 3). It does not call `evaluate_with_fallback` or
-`evaluate_second_opinion` (`building-with-jev`, "Fallback and second-opinion
+`evaluate_second_opinion` (`decisions`, "Fallback and second-opinion
 modes") — a 50-question interrogation battery answered by the alt model
 instead of Jev is a different, unvalidated review quality, not a drop-in
 substitute. If a caller wants a second or different opinion on one specific
@@ -173,7 +173,7 @@ labeled and separate from Jev's, never folded into the grill-jev findings list.
 
 ## Plans that use Jev's judgments
 
-A plan whose steps call Jev can fail on the questions rather than the volume. Grill it on the model's known edges (`skills/meta/building-with-jev/references/question-design.md`, Known model edges), as Noul or Choice questions with named evidence:
+A plan whose steps call Jev can fail on the questions rather than the volume. Grill it on the model's known edges (`skills/meta/decisions/references/question-design.md`, Known model edges), as Noul or Choice questions with named evidence:
 
 - Does any Jev question ask for counting, arithmetic, date order, or a magnitude read from a `score`? Code should.
 - Is any question a compound of several judgments, or a "which one" asked as a Noul per candidate? Split it, or use a Choice with `none`.

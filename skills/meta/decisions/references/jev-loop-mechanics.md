@@ -6,7 +6,7 @@ Reference for using Jev as a decision and quality map during development.
 
 1. **Fix the destination.** Write a Score ladder: 3-5 levels, each with a `summary` and observable `signals` (counts, sizes, latencies, what a user sees), instead of adjectives. Score the current state as the baseline.
 2. **Find the structural cause first.** Ask a Choice over approaches before tuning parameters.
-3. **Describe output, rather than code.** Put measured observations in the state: text as shown, p95 from a timed run. For a visual goal, send the rendered output as an image with the measured pixels beside it; describing pixels in text is the fallback (`skills/meta/building-with-jev/references/images.md`). A state of settings or intent gets intent judged.
+3. **Describe output, rather than code.** Put measured observations in the state: text as shown, p95 from a timed run. For a visual goal, send the rendered output as an image with the measured pixels beside it; describing pixels in text is the fallback (`skills/meta/decisions/references/images.md`). A state of settings or intent gets intent judged.
 4. **Add a reference:** a known-good example or the last kept version, described like the candidate. For a visual goal, send it as an image too. Without one, Jev scores against its memory.
 5. **Pair each judgment with a measured number.** If they disagree, stop and find out why. Drop a metric that agrees only by chance.
 6. **Judge before/after** on one state, with the keep bar set first. Default: `better` >= 0.7, `worse` < 0.4, every measured guard intact. Keep or revert, and log both.
@@ -16,7 +16,7 @@ Reference for using Jev as a decision and quality map during development.
 
 ## Read answers honestly
 
-- A Noul in 0.4-0.6, or a split Choice or Score, is unsettled. Report the split, then split the question, sharpen criteria, or add evidence. If it stays split after one sharpening, escalate the decision to a stronger model instead of looping (`building-with-jev`, Escalate when Jev is unsure).
+- A Noul in 0.4-0.6, or a split Choice or Score, is unsettled. Report the split, then split the question, sharpen criteria, or add evidence. If it stays split after one sharpening, escalate the decision to a stronger model instead of looping (`decisions`, Escalate when Jev is unsure).
 - Re-ask only after the state or the question set changes, and record the change.
 - Before a deploy, merge, migration, or deletion, require every `ready`, `gap`, and `worse` answer to be decisive.
 - `confidence` measures distribution shape, rather than correctness. Treat owner approval as separate from any Jev answer.
