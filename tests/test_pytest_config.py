@@ -71,3 +71,23 @@ def test_ci_pytest_runs_pass_their_own_worker_count():
     runs = [line.strip() for line in _workflow().splitlines() if "python -m pytest" in line]
     assert runs
     assert all(" -n " in run for run in runs), runs
+
+
+def test_shard_assignment_covers_every_file_once_and_balances() -> None:
+    """PYTEST_SHARD splits must partition the files: none lost, none run twice."""
+    import json
+
+    import conftest
+
+    weights = json.loads(conftest._DURATIONS_FILE.read_text())
+    files = sorted(weights) + ["tests/test_unmeasured_new_file.py"]
+    for total in (1, 2, 4, 8):
+        assignment = conftest._shard_assignment(files, total)
+        assert sorted(assignment) == files
+        assert set(assignment.values()) <= set(range(total))
+        loads = [0.0] * total
+        for f, shard in assignment.items():
+            loads[shard] += float(weights.get(f, 0.0))
+        if total > 1:
+            assert max(loads) - min(loads) <= max(weights.values()), loads
+    assert conftest._shard_assignment(files, 4) == conftest._shard_assignment(list(reversed(files)), 4)

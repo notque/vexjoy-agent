@@ -554,7 +554,7 @@ def test_run_refuses_non_empty_output_and_dry_run_starts_nothing(
 
 def test_executor_timeout_kills_the_whole_process_group(tmp_path: Path, harness: ModuleType) -> None:
     command = ["sh", "-c", "sleep 30 & echo started; sleep 30"]
-    execution = harness._execute(command, tmp_path, dict(os.environ), 1)
+    execution = harness._execute(command, tmp_path, dict(os.environ), 0.5)
     assert execution.timed_out is True and execution.returncode == 124
     assert execution.stdout == "started\n"
 

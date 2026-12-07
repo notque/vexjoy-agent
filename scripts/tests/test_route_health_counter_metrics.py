@@ -18,6 +18,7 @@ Run with: python3 -m pytest scripts/tests/test_route_health_counter_metrics.py -
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -40,7 +41,14 @@ def db_env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(ldb, "_initialized", False, raising=False)
     ldb.init_db()
-    return {"db_dir": db_dir, "ldb": ldb, "env_dir": str(db_dir)}
+    # Hold one connection open while the test seeds: each seed helper opens and
+    # closes its own connection, and closing the last one checkpoints the WAL
+    # (an fsync per row). Readers, the route-health subprocess included, still
+    # see every committed row through the WAL.
+    keeper = sqlite3.connect(ldb.get_db_path())
+    keeper.execute("SELECT count(*) FROM sqlite_master").fetchone()
+    yield {"db_dir": db_dir, "ldb": ldb, "env_dir": str(db_dir)}
+    keeper.close()
 
 
 def _seed_dispatches(ldb, agent: str, n: int, skill: str = "quick") -> None:
