@@ -22,9 +22,11 @@ Differences from Jev the translation handles:
   Noul has none). Choice and Score keep it, but Gemini defines it as the
   probability the top answer is correct, so ``_meta.confidence_semantics``
   says so. Do not reuse a ``confidence`` threshold tuned on Jev.
-- Media (video, image, audio, PDF) goes in through ``media=[decisions_media.Media(...)]``,
-  not through ``JevImage`` placeholders; questions name media by label. Box
-  questions and ``JevImage`` objects are refused, never dropped silently.
+- Media (video, image, audio, PDF) goes in through ``media=[decisions_media.Media(...)]``;
+  questions name media by label. ``JevImage`` objects and ``{img:name}``
+  placeholders also work: each image becomes an inline image block labelled
+  ``image_1``, ``image_2``, ... and every reference to it in state and
+  questions is rewritten to that label. Box questions are refused (Jev only).
 
 Every answer carries ``_meta.provider = "gemini"`` and ``_meta.is_jev = False``.
 Redaction, the run-token budget, and telemetry are the same ones Jev uses.
@@ -397,6 +399,33 @@ def _post(body: dict[str, Any], timeout: float) -> dict[str, Any]:
     raise last or GeminiDecisionsError("no attempt made", source=HTTP_ERROR)
 
 
+def _bind_jev_images(
+    state: Any, questions: dict[str, Any], images: dict[str, Any] | None
+) -> tuple[Any, dict[str, Any], list[dict[str, Any]]]:
+    """Swap ``JevImage`` objects and ``{img:name}`` placeholders for ``image_N`` labels plus inline image blocks."""
+    import base64
+
+    bound = jev_images.bind_images(state, questions, images)
+    labels = {ref: f"image_{i}" for i, ref in enumerate(bound.assets, 1)}
+
+    def relabel(node: Any) -> Any:
+        if isinstance(node, str):
+            for ref, label in labels.items():
+                node = node.replace(ref, label)
+            return node
+        if isinstance(node, dict):
+            return {k: relabel(v) for k, v in node.items()}
+        if isinstance(node, list):
+            return [relabel(v) for v in node]
+        return node
+
+    blocks: list[dict[str, Any]] = []
+    for ref, img in bound.assets.items():
+        blocks.append({"type": "text", "text": f"\n\n[{labels[ref]}] (image):\n"})
+        blocks.append({"type": "image", "mime_type": img.mime, "data": base64.b64encode(img.data).decode()})
+    return relabel(bound.state), relabel(bound.questions), blocks
+
+
 def evaluate(
     state: Any,
     questions: dict[str, Any],
@@ -406,13 +435,15 @@ def evaluate(
     media: list[decisions_media.Media] | None = None,
 ) -> dict[str, Any]:
     """Answer Jev-shaped ``questions`` about ``state`` (plus any ``media``) with Gemini; return a Jev-shaped response."""
-    if jev_images.contains_images(state, questions, images) or jev_images.has_box(questions):
-        raise GeminiDecisionsError(
-            "Gemini takes images as media=[decisions_media.Media(path, label)], not JevImage; "
-            "Box questions need the Jev provider",
-            source=IMAGES_UNSUPPORTED,
-        )
+    if jev_images.has_box(questions):
+        raise GeminiDecisionsError("Box questions need the Jev provider", source=IMAGES_UNSUPPORTED)
     media = list(media or [])
+    image_blocks: list[dict[str, Any]] = []
+    if jev_images.contains_images(state, questions, images):
+        try:
+            state, questions, image_blocks = _bind_jev_images(state, questions, images)
+        except jev_images.JevImageError as exc:
+            raise GeminiDecisionsError(str(exc), source=UNSUPPORTED) from None
     ok, reason = available()
     if not ok:
         raise GeminiDecisionsError(reason, source=UNAVAILABLE)
@@ -421,6 +452,7 @@ def evaluate(
         print(f"[jev-redact] {n_redacted} value(s) redacted before Gemini send", file=sys.stderr)
     body, wire_to_key = build_request(safe["state"], safe["questions"])
     tokens = jev_limits.request_tokens(safe["state"], safe["questions"])["total"]
+    tokens += decisions_media.IMAGE_TOKENS * (len(image_blocks) // 2)
     try:
         tokens += sum(decisions_media.estimate_tokens(m) for m in media)
     except decisions_media.MediaError as exc:
@@ -435,11 +467,13 @@ def evaluate(
     started = time.monotonic()
     uploaded: list[str] = []
     try:
-        if media:
-            media_blocks, uploaded = decisions_media.blocks(
-                media, api_key=_api_key(), base_url=_base_url(), opener=_opener(), timeout=timeout
-            )
-            body["input"] = [{"type": "text", "text": body["input"]}, *media_blocks]
+        if media or image_blocks:
+            media_blocks: list[dict[str, Any]] = []
+            if media:
+                media_blocks, uploaded = decisions_media.blocks(
+                    media, api_key=_api_key(), base_url=_base_url(), opener=_opener(), timeout=timeout
+                )
+            body["input"] = [{"type": "text", "text": body["input"]}, *image_blocks, *media_blocks]
         levels = {w: len(q["criteria"]) for w, q in body["questions"].items() if q["type"] == "score"}
         result = normalize_response(_post(body, timeout), wire_to_key, levels)
     except (GeminiDecisionsError, decisions_media.MediaError, ValueError, TypeError, KeyError) as exc:
