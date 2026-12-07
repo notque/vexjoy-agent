@@ -50,6 +50,7 @@ from pathlib import Path
 _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
+import decisions
 import jev_router_common
 from lib import jev_untrusted
 
@@ -481,7 +482,7 @@ def parse_response(data: dict, request: dict) -> dict:
 
 def decide(request: dict, *, timeout: float = DEFAULT_TIMEOUT) -> dict:
     """Run one Jev decision cycle. Returns a structured result dict."""
-    available, reason = jev_router_common.typesafe_available()
+    available, reason = decisions.available()
     if not available:
         return {
             "operation": "BLOCKED",
@@ -496,11 +497,11 @@ def decide(request: dict, *, timeout: float = DEFAULT_TIMEOUT) -> dict:
             "latency_ms": 0,
         }
 
-    api_key = os.environ.get("TYPESAFE_API_KEY", "").strip()
     payload = build_payload(request)
 
     try:
-        data, latency_ms = jev_router_common.validated_call_jev(payload, api_key, timeout)
+        # Gemini first, Jev second: the decisions layer picks the provider and validates the reply.
+        data, latency_ms = decisions.call(payload, timeout)
     except Exception as exc:
         return {
             "operation": "BLOCKED",
@@ -517,6 +518,7 @@ def decide(request: dict, *, timeout: float = DEFAULT_TIMEOUT) -> dict:
 
     result = parse_response(data, request)
     result["source"] = "jev"
+    result["provider"] = decisions.answered_by(data)
     result["latency_ms"] = round(latency_ms, 1)
     result["usage"] = data.get("usage", {})
     result["model"] = data.get("model", "")

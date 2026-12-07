@@ -174,3 +174,24 @@ def test_retired_agents_missing_on_disk_are_filtered_from_load_index_items(tmp_p
     resolved = merge.load_resolved_items("agents", "claude", repo_root=repo, home=tmp_path / "empty-home")
     assert "python-general-engineer" not in resolved
     assert "custom-overlay" in resolved
+
+
+def test_retired_skills_missing_on_disk_are_filtered_from_load_index_items(tmp_path, merge):
+    skills_dir = tmp_path / "repo" / "skills"
+    (skills_dir / "meta" / "decisions").mkdir(parents=True)
+    (skills_dir / "meta" / "decisions" / "SKILL.md").write_text("stub\n", encoding="utf-8")
+    tracked = _write_indexes(
+        skills_dir,
+        {"skills": {"decisions": {"file": "skills/meta/decisions/SKILL.md"}}},
+        {
+            "skills": {
+                "grill-jev": {"file": "skills/meta/grill-jev/SKILL.md"},
+                "jev-design": {"file": "skills/frontend/jev-design/SKILL.md"},
+                "browser-jev-automation": {"file": "skills/infrastructure/browser-jev-automation/SKILL.md"},
+                "ghost-non-retired": {"file": "skills/x/ghost/SKILL.md"},
+            }
+        },
+    )
+    items = merge.load_index_items(tracked, "INDEX.local.json", "skills")
+    assert "decisions" in items and "ghost-non-retired" in items
+    assert not {"grill-jev", "jev-design", "browser-jev-automation"} & set(items)

@@ -1,7 +1,7 @@
 ---
 name: decisions
-description: "Write, compose, integrate, and improve programs that ask decision questions (Noul, Choice, Score) of Jev or Gemini's Decisions API."
-user-invocable: false  # default -- router-dispatched, not user-typed
+description: "Ask decision questions (Noul, Choice, Score) of Gemini Decisions first or Jev second: build and fix decision programs, grill plans and specs, pick shadcn designs, and drive the browser harness."
+user-invocable: true
 routing:
   triggers:
     - jev
@@ -21,9 +21,45 @@ routing:
     - dissolve skill
     - replace llm with jev
     - three tiers
-  not_for: "Running the browser harness end to end (use browser-jev-automation) or routing a request (use do). This skill is for designing and fixing the Jev calls inside a program, and for dissolving skills into Jev programs."
-  pairs_with:
+    # Folded in 2026-12-07: grill-jev (references/grill.md), jev-design (references/design.md),
+    # browser-jev-automation (references/browser-automation.md). Old names stay as triggers.
+    - grill
+    - grill this
+    - grill the plan
+    - grill-jev
+    - grill jev
+    - grill-decisions
+    - interrogate
+    - jev interrogation
+    - 50 questions
+    - stress test plan
+    - stress test spec
+    - validate plan
+    - validate spec
+    - sanity check plan
+    - find holes
+    - find gaps in plan
+    - jev design
+    - jev-design
+    - design with jev
+    - decisions design
+    - design review with decisions
+    - shadcn component plan
+    - choose shadcn components
+    - pick shadcn components
+    - which shadcn component
+    - shadcn theme recipe
+    - browser jev
+    - jev browser
     - browser-jev-automation
+    - browser automation with decisions
+    - browser automation
+    - browser use
+    - web scraping with jev
+    - automated browsing
+  not_for: "Routing a request (use do), general frontend or non-shadcn UI work (use frontend), Playwright E2E suites (use testing), code review for style (use review). This skill designs and fixes decisions calls (Gemini or Jev) inside a program, dissolves skills into decision programs, grills plans with decision batteries, plans shadcn screens, and drives the decisions browser harness."
+  pairs_with:
+    - frontend
     - toolkit
     - do
   complexity: Complex
@@ -37,7 +73,11 @@ allowed-tools:
   - Grep
 ---
 
-# Decisions (Jev or Gemini)
+# Decisions (Gemini first, Jev second)
+
+Owner, 2026-12-07: "i want everythign default gemini first". Every decisions call goes through `scripts/decisions.py` (or `jev_transport.evaluate`/`evaluate_packed`, which follow it): Gemini Decisions first, Jev second. `DECISIONS_PROVIDER=auto` (default) asks Gemini when its key is set, else Jev; Box questions always go to Jev. In `auto` only, a Gemini provider failure (breaker open, 401/402/403 such as a spend cap, network error, 429 or 5xx after retries) is retried once on Jev and marked `_meta.fallback_from = "gemini"`. An explicit `gemini` or `jev` never falls back. Read `_meta.provider` before you report who answered. Details: `references/providers.md`.
+
+The question method below was learned on Jev and applies to both providers; where a fact is Jev-only (transports, rate limits, Box), it says so.
 
 Jev reads one `state`, answers every question in the request independently and in parallel, and returns a probability distribution over answers you defined. A head cannot read another head's answer: parallel heads share evidence, not reasoning. For one state, maximize independent heads that can change a decision or action, subject to their token cost and the 64,000-token request budget; omit noise heads. Code owns control flow, arithmetic, policy, and every serial dependency; Jev owns the snap judgment. It does not reason in steps, count, do arithmetic, or generate text. Use this skill to design the questions, fit the state, compose answers in code, wire the call into a hook or script, and fix a call that answers wrong.
 
@@ -50,7 +90,10 @@ Prefer direct judgments over supplied evidence. Bounded action selection is vali
 | Signal | Load These Files | Why |
 |---|---|---|
 | request or response shape, instruction objects, criteria objects, reading `score`/`probabilities`/`confidence` | `references/primitives.md` | Full API shape and answer semantics |
-| Gemini, Google Decisions API, `gemini-decision-1`, `DECISIONS_PROVIDER`, provider-generic decisions, second opinion across providers | `references/providers.md` | Pick Jev or Gemini, what the translation changes, how answers and limits differ |
+| grill, grill-jev, interrogate or stress test a plan, spec, design, or code artifact with up to 50 questions | `references/grill.md` (battery guide `references/grill-question-battery.md`, visual goals `references/grill-visual-plans.md`) | The grill workflow and `scripts/grill-decisions.py` |
+| jev-design, design a React screen from the shadcn/ui catalog, pick components and a style recipe | `references/design.md` (`design-brief-writing.md`, `design-visual-review.md`, `design-images.md`, `design-decision-card.md`) | Brief, pick with `scripts/design_plan.py`, build, review |
+| browser jev, browser automation, drive a page, fill a form, verify a goal in a browser | `references/browser-automation.md` (screenshots and Box: `references/browser-images.md`) | The decisions browser harness (`jev-browser-*.py`); Box is Jev-only |
+| Gemini, Google Decisions API, `gemini-decision-1`, `DECISIONS_PROVIDER`, Gemini-first fallback to Jev, second opinion across providers | `references/providers.md` | Gemini first, Jev second; the auto-mode fallback; what the translation changes; how answers and limits differ |
 | writing or rewriting instructions, criteria, levels, options, examples | `references/question-design.md` | Question rules with before/after pairs |
 | `max_tokens_exceeded`, large inputs, batching, truncation, untrusted text in state | `references/state-and-budget.md` | Fitting stages, batching, bounds, adversarial state |
 | any production Jev call: request size, run budget, parallelism, retries, caching, logging, failure diagnosis | `skills/shared-patterns/jev-production-lessons.md` | The concrete rules and checklist; read before shipping |
@@ -86,7 +129,7 @@ The TypeSafe docs are the source of truth for the API, SDKs, models, limits, and
 
 ## Transports
 
-A program reaches Jev through one of two transports. Use Vercel AI Gateway (`JEV_TRANSPORT=vercel`); the direct API is for measurement only. Benchmark and price on the transport production uses; their latencies and error codes differ.
+Gemini has one transport (`scripts/decisions_gemini.py`, `references/providers.md`). A program reaches Jev through one of two transports. Use Vercel AI Gateway (`JEV_TRANSPORT=vercel`); the direct API is for measurement only. Benchmark and price on the transport production uses; their latencies and error codes differ.
 
 | Transport | How | Errors to back off on | Notes |
 |---|---|---|---|
@@ -97,7 +140,7 @@ Both transports share the same account-level rate limits. A direct-API probe tha
 
 ## Fallback and second-opinion modes
 
-Plain `evaluate`/`evaluate_packed` raises `JevTransportError` with no alt model. Opt into `jev_transport.evaluate_with_fallback(...)` or `jev_transport.evaluate_second_opinion(...)` only when needed; load `references/build-and-escalation.md` for return shapes, provenance rules, and constraints.
+Plain `evaluate`/`evaluate_packed` answers Gemini first and, in `auto` mode only, retries once on Jev after a Gemini provider failure (`references/providers.md`). When that fails too, it raises `JevTransportError` (`DecisionsError` from `decisions.py`) with no alt model. Opt into `jev_transport.evaluate_with_fallback(...)` or `jev_transport.evaluate_second_opinion(...)` only when needed; load `references/build-and-escalation.md` for return shapes, provenance rules, and constraints.
 
 ## The three tiers
 
@@ -160,7 +203,7 @@ When the goal is visual (a render, a screenshot, a frame, a reference picture), 
 - **Box** (`"type": "box"`) returns where a target is, as `top`, `bottom`, `left`, `right` fractions of the image. It always returns a box, so ask a Noul "is it visible?" beside it and read `confidence`.
 - One trait per question, as for text. Add a separate "anything worse?" Noul.
 - Each use of an image bills its tokens again (about 1 per 390 px). Put a shared image in state, not in every question.
-- Skills with their own image section: `jev-design` (review renders), `browser-jev-automation` (locate with Box), `grill-jev` (visual plans).
+- Workflows with their own image section: `references/design-images.md` (review renders), `references/browser-images.md` (locate with Box, Jev-only), `references/grill-visual-plans.md` (visual plans).
 
 ## Question rules
 

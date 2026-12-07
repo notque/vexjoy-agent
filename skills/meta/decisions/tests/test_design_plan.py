@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parents[1] / "scripts/plan.py"
-SPEC = importlib.util.spec_from_file_location("jev_design_plan", SCRIPT)
+SCRIPT = Path(__file__).parents[1] / "scripts/design_plan.py"
+SPEC = importlib.util.spec_from_file_location("decisions_design_plan", SCRIPT)
 planner = importlib.util.module_from_spec(SPEC)
 assert SPEC and SPEC.loader
 SPEC.loader.exec_module(planner)
@@ -319,7 +319,7 @@ def test_cli_storage_failure_abstains(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(
         "sys.argv",
         [
-            "plan.py",
+            "design_plan.py",
             "--input",
             str(source),
             "--output",
@@ -340,7 +340,7 @@ def test_cli_replaces_stale_plan_with_abstention_and_baseline(tmp_path, monkeypa
     output.write_text('{"stale": true}')
     monkeypatch.setattr(
         "sys.argv",
-        ["plan.py", "--input", str(source), "--output", str(output), "--receipt", str(receipt)],
+        ["design_plan.py", "--input", str(source), "--output", str(output), "--receipt", str(receipt)],
     )
     assert planner.main() == 2
     written = json.loads(output.read_text())
@@ -355,10 +355,20 @@ def test_cli_writes_css_when_selected(tmp_path, monkeypatch):
     monkeypatch.setattr(planner, "plan", lambda value, **kw: real(value, send=fake(), available=ready, **kw))
     monkeypatch.setattr(
         "sys.argv",
-        ["plan.py", "--input", str(source), "--output", str(output), "--receipt", str(receipt), "--css", str(css)],
+        [
+            "design_plan.py",
+            "--input",
+            str(source),
+            "--output",
+            str(output),
+            "--receipt",
+            str(receipt),
+            "--css",
+            str(css),
+        ],
     )
     assert planner.main() == 0
-    assert css.read_text().startswith("/* jev-design recipe technical-console")
+    assert css.read_text().startswith("/* decisions-design recipe technical-console")
 
 
 def test_cli_output_failure_never_leaves_selected_receipt(tmp_path, monkeypatch):
@@ -376,7 +386,7 @@ def test_cli_output_failure_never_leaves_selected_receipt(tmp_path, monkeypatch)
     monkeypatch.setattr(planner, "_write_json", fail_output)
     monkeypatch.setattr(
         "sys.argv",
-        ["plan.py", "--input", str(source), "--output", str(output), "--receipt", str(receipt)],
+        ["design_plan.py", "--input", str(source), "--output", str(output), "--receipt", str(receipt)],
     )
     assert planner.main() == 2
     assert json.loads(receipt.read_text())["reason"] == "storage_error"
@@ -397,7 +407,7 @@ def test_cli_receipt_failure_replaces_selected_output_with_abstention(tmp_path, 
     monkeypatch.setattr(planner, "_write_json", fail_receipt)
     monkeypatch.setattr(
         "sys.argv",
-        ["plan.py", "--input", str(source), "--output", str(output), "--receipt", str(receipt)],
+        ["design_plan.py", "--input", str(source), "--output", str(output), "--receipt", str(receipt)],
     )
     assert planner.main() == 2
     assert json.loads(output.read_text())["reason"] == "storage_error"
@@ -408,7 +418,7 @@ def test_cli_rejects_same_output_and_receipt_path(tmp_path, monkeypatch):
     source.write_text(json.dumps(request()))
     monkeypatch.setattr(
         "sys.argv",
-        ["plan.py", "--input", str(source), "--output", str(shared), "--receipt", str(shared)],
+        ["design_plan.py", "--input", str(source), "--output", str(shared), "--receipt", str(shared)],
     )
     assert planner.main() == 2
     assert not shared.exists()
@@ -425,8 +435,8 @@ def _json_blocks(text):
 
 def test_documented_briefs_and_mappings_use_catalog_names():
     skill = planner.SKILL_DIR
-    briefs = _json_blocks((skill / "SKILL.md").read_text()) + _json_blocks(
-        (skill / "references/brief-writing.md").read_text()
+    briefs = _json_blocks((skill / "references/design.md").read_text()) + _json_blocks(
+        (skill / "references/design-brief-writing.md").read_text()
     )
     assert len(briefs) == 2
     traits = {t for s in CATALOG["styles"] for t in s["traits"]}
@@ -434,7 +444,7 @@ def test_documented_briefs_and_mappings_use_catalog_names():
         _, candidates, _, _ = planner.build_requests(brief, CATALOG)
         assert all(candidates.values()), candidates
         assert set(brief["style_traits"]) <= traits
-    table = (skill / "references/brief-writing.md").read_text().split("## Mapping")[1].split("## Worked")[0]
+    table = (skill / "references/design-brief-writing.md").read_text().split("## Mapping")[1].split("## Worked")[0]
     rows = [line for line in table.splitlines() if line.startswith('| "')]
     assert len(rows) >= 10
     for line in rows:

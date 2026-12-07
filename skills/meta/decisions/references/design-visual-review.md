@@ -14,7 +14,7 @@ Toggle dark mode by adding the `dark` class to `<html>`, or by emulating `prefer
 
 ## Ask Jev about the screenshots
 
-After the screenshots exist, send them to Jev as images (one Noul per trait) rather than describing them: see [jev-images.md](jev-images.md). Run the checklist below either way.
+After the screenshots exist, send them to Jev as images (one Noul per trait) rather than describing them: see [design-images.md](design-images.md). Run the checklist below either way.
 
 ## Checklist
 

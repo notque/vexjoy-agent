@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
-"""Grill-Jev: context-specific Jev interrogation against any artifact.
+"""Grill-decisions: context-specific decision-question interrogation against any artifact.
 
-Evaluates a question battery supplied by the LLM running the skill through Jev.
-Static question-battery.md is available as a fallback.
+Evaluates a question battery supplied by the LLM running the skill through the
+decisions layer: Gemini Decisions first, Jev second (``DECISIONS_PROVIDER``;
+see ``decisions.py``). Static question-battery.md is available as a fallback.
 
 Usage:
-    python3 scripts/grill-jev.py --file task_plan.md --mode plan
-    python3 scripts/grill-jev.py --text "..." --mode plan
-    python3 scripts/grill-jev.py --file design.md --questions-file /tmp/questions.json
-    python3 scripts/grill-jev.py --images-dir shots/ --questions-file /tmp/questions.json
-    python3 scripts/grill-jev.py --image home=home.png --image cpu.png --text "dashboard review"
+    python3 scripts/grill-decisions.py --file task_plan.md --mode plan
+    python3 scripts/grill-decisions.py --text "..." --mode plan
+    python3 scripts/grill-decisions.py --file design.md --questions-file /tmp/questions.json
+    python3 scripts/grill-decisions.py --images-dir shots/ --questions-file /tmp/questions.json
+    python3 scripts/grill-decisions.py --image home=home.png --image cpu.png --text "dashboard review"
 
-Images (--image, --images-dir) force the direct Jev API and need TYPESAFE_API_KEY.
+Images (--image, --images-dir) need Gemini Decisions or the direct Jev API (TYPESAFE_API_KEY);
+the Vercel gateway cannot carry them, so a Jev call with images always uses the direct API.
 
 Exit codes:
     0 — no high-signal findings or all below threshold
     1 — one or more high-signal findings at or above threshold
-    2 — Jev outage, invalid input, or a question left unanswered after splitting
+    2 — provider outage, invalid input, or a question left unanswered after splitting
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+import decisions
 import jev_images
 import jev_limits
 import jev_router_common
@@ -501,6 +504,9 @@ _BATCH_FATAL = frozenset(
         jev_transport.INVALID_IMAGE,
         jev_transport.RUN_BUDGET,
         "unavailable",
+        # Gemini failures arrive as gemini:<class>; these two are fatal there too.
+        "gemini:" + jev_transport.REQUEST_TOO_LARGE,
+        "gemini:unavailable",
     }
 )
 
@@ -561,7 +567,7 @@ def _run_battery(
             failures["total"] += 1
             if failures["total"] >= MAX_FAILED_CALLS:
                 raise jev_transport.JevTransportError(
-                    f"stopped after {failures['total']} failed Jev calls; last: {exc}", source=TOO_MANY_FAILURES
+                    f"stopped after {failures['total']} failed decisions calls; last: {exc}", source=TOO_MANY_FAILURES
                 ) from exc
             if len(batch_qs) > 1:
                 ids = list(batch_qs)
@@ -703,7 +709,7 @@ def _fallback_per_image(questions: dict[str, Any], names: list[str]) -> dict[str
 
 
 def _wire_question(question: dict[str, Any]) -> dict[str, Any]:
-    """The question as Jev sees it: without the grill-jev-only ``images`` field."""
+    """The question as Jev sees it: without the grill-decisions-only ``images`` field."""
     return {k: v for k, v in question.items() if k != IMAGES_KEY}
 
 
@@ -784,7 +790,7 @@ def _print_report(
 ) -> int:
     """Print findings report. Returns exit code (0=clean, 1=findings, 2=unanswered questions)."""
     source_label = "questions file" if generated else "static fallback"
-    print(f"\nGRILL-JEV FINDINGS — mode: {mode} — {len(questions)} questions ({source_label})")
+    print(f"\nGRILL-DECISIONS FINDINGS — mode: {mode} — {len(questions)} questions ({source_label})")
     print("=" * 60)
 
     high_signal: list[tuple[str, dict[str, Any], str]] = []
@@ -850,7 +856,9 @@ def _print_report(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Grill-Jev: context-specific Jev interrogation battery")
+    parser = argparse.ArgumentParser(
+        description="Grill-decisions: context-specific interrogation battery (Gemini Decisions first, Jev second)"
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--file", help="Path to artifact file to evaluate")
     group.add_argument("--text", help="Artifact text to evaluate")
@@ -863,7 +871,7 @@ def main() -> None:
     parser.add_argument(
         "--questions-file",
         metavar="PATH",
-        help="JSON battery authored by the LLM executing the Grill-Jev skill",
+        help="JSON battery authored by the LLM executing the grill-decisions skill",
     )
     parser.add_argument(
         "--threshold",
@@ -875,7 +883,7 @@ def main() -> None:
         "--timeout",
         type=float,
         default=30.0,
-        help="Jev request timeout in seconds per batch (default: 30)",
+        help="Decisions request timeout in seconds per batch (default: 30)",
     )
     parser.add_argument(
         "--context",
@@ -887,7 +895,7 @@ def main() -> None:
         default=[],
         metavar="[NAME=]PATH",
         help="Image to judge; repeat for more. NAME= sets the name (default: file stem) that questions "
-        "use as {img:NAME} or in an 'images' list. Forces the direct Jev API (needs TYPESAFE_API_KEY)",
+        "use as {img:NAME} or in an 'images' list. Needs Gemini Decisions or the direct Jev API (TYPESAFE_API_KEY)",
     )
     parser.add_argument(
         "--images-dir",
@@ -904,16 +912,19 @@ def main() -> None:
 
     images: dict[str, jev_images.JevImage] = {}
     if args.image or args.images_dir:
-        if not os.environ.get("TYPESAFE_API_KEY", "").strip():
+        has_direct = bool(os.environ.get("TYPESAFE_API_KEY", "").strip())
+        if decisions.select_provider()[0] != decisions.GEMINI and not has_direct:
             print(
-                "error: images need the direct Jev API: set TYPESAFE_API_KEY (the Vercel gateway cannot carry images)",
+                "error: images need Gemini Decisions (DECISIONS_GEMINI_API_KEY) or the direct Jev API "
+                "(TYPESAFE_API_KEY); the Vercel gateway cannot carry images",
                 file=sys.stderr,
             )
             sys.exit(2)
-        requested = os.environ.get("JEV_TRANSPORT", "").strip().lower()
-        if jev_transport._ALIASES.get(requested) == jev_transport.VERCEL:
-            print(f"warning: JEV_TRANSPORT={requested} ignored: images need the direct Jev API", file=sys.stderr)
-        os.environ["JEV_TRANSPORT"] = "direct"  # never Vercel, including the outage probe
+        if has_direct:
+            requested = os.environ.get("JEV_TRANSPORT", "").strip().lower()
+            if jev_transport._ALIASES.get(requested) == jev_transport.VERCEL:
+                print(f"warning: JEV_TRANSPORT={requested} ignored: images need the direct Jev API", file=sys.stderr)
+            os.environ["JEV_TRANSPORT"] = "direct"  # Jev side (and the fallback) never uses Vercel for images
         try:
             paths = _parse_image_specs(args.image, args.images_dir)
             images = {name: jev_images.JevImage(path) for name, path in paths.items()}
@@ -981,7 +992,7 @@ def main() -> None:
         print(f"error: {exc}", file=sys.stderr)
         sys.exit(2)
     except jev_transport.JevTransportError as exc:
-        print(f"error: Jev transport failed: {exc}", file=sys.stderr)
+        print(f"error: decisions transport failed: {exc}", file=sys.stderr)
         partial = getattr(exc, "partial_answers", None)
         if not partial:
             sys.exit(2)

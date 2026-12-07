@@ -8,8 +8,8 @@ import pytest
 
 
 def _load_module():
-    path = Path(__file__).resolve().parents[1] / "grill-jev.py"
-    spec = importlib.util.spec_from_file_location("grill_jev", path)
+    path = Path(__file__).resolve().parents[1] / "grill-decisions.py"
+    spec = importlib.util.spec_from_file_location("grill_decisions", path)
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -322,7 +322,7 @@ def test_json_mode_exits_1_on_high_signal_findings_and_0_when_clean(monkeypatch,
 
     monkeypatch.setattr(grill.jev_transport, "available", lambda: (True, "ok"))
     monkeypatch.setattr(grill.jev_transport, "evaluate", lambda _s, _q, **_kw: {"answers": {"risk_1": {"noul": 0.95}}})
-    monkeypatch.setattr(sys, "argv", ["grill-jev.py", "--text", "plan", "--questions-file", str(qfile), "--json"])
+    monkeypatch.setattr(sys, "argv", ["grill-decisions.py", "--text", "plan", "--questions-file", str(qfile), "--json"])
     with pytest.raises(SystemExit) as exc_info:
         grill.main()
     assert exc_info.value.code == 1

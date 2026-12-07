@@ -1,9 +1,10 @@
-"""grill-jev image flags: parsing, key check, direct transport, batching, per-question references."""
+"""grill-decisions image flags: parsing, key check, direct transport, batching, per-question references."""
 
 from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,7 @@ from PIL import Image
 
 
 def _load_module() -> Any:
-    spec = importlib.util.spec_from_file_location("grill_jev_images_under_test", SCRIPTS / "grill-jev.py")
+    spec = importlib.util.spec_from_file_location("grill_decisions_images_under_test", SCRIPTS / "grill-decisions.py")
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -45,7 +46,13 @@ def _noul(text: str, **extra: Any) -> dict[str, Any]:
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("JEV_TRANSPORT", "AI_GATEWAY_API_KEY", "TYPESAFE_API_KEY"):
+    for name in (
+        "JEV_TRANSPORT",
+        "AI_GATEWAY_API_KEY",
+        "TYPESAFE_API_KEY",
+        "DECISIONS_GEMINI_API_KEY",
+        "GEMINI_API_KEY",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -100,7 +107,7 @@ def test_bad_image_inputs_raise_value_error(tmp_path: Path, case: str) -> None:
 
 
 def _run_main(monkeypatch: pytest.MonkeyPatch, argv: list[str]) -> int:
-    monkeypatch.setattr(sys, "argv", ["grill-jev.py", *argv])
+    monkeypatch.setattr(sys, "argv", ["grill-decisions.py", *argv])
     with pytest.raises(SystemExit) as exc:
         grill.main()
     return int(exc.value.code)
@@ -466,3 +473,32 @@ def test_text_only_main_sends_the_same_payload_and_leaves_transport_alone(
     assert all(images is None for _, _, images in sent)
     assert set().union(*(q for _, q, _ in sent)) == set(grill.FALLBACK_QUESTIONS)
     assert grill.os.environ["JEV_TRANSPORT"] == "vercel"
+
+
+def test_images_go_to_gemini_first_with_only_a_gemini_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gemini first: a Gemini key alone grills images; the direct Jev API is never needed or touched."""
+    import decisions_gemini
+
+    shot = _png(tmp_path / "shot.png")
+    monkeypatch.setenv("DECISIONS_GEMINI_API_KEY", "k")
+    calls: list[dict[str, Any]] = []
+
+    def fake_gemini(state: Any, questions: dict[str, Any], *, timeout: float, images: Any = None, media: Any = None):
+        calls.append({"state": state, "images": images})
+        return {"answers": {qid: _answer_for(q) for qid, q in questions.items()}, "_meta": {"provider": "gemini"}}
+
+    monkeypatch.setattr(decisions_gemini, "evaluate", fake_gemini)
+    monkeypatch.setattr(jev_transport, "_direct_one", lambda *_a, **_k: pytest.fail("Jev must not be called"))
+
+    code = _run_main(
+        monkeypatch, ["--image", f"shot={shot}", "--questions-file", _battery(tmp_path, {"q": _noul("ok?")})]
+    )
+
+    assert code == 0
+    assert len(calls) == 1 and set(calls[0]["images"]) == {"shot"}
+    assert "JEV_TRANSPORT" not in os.environ
+
+
+def test_gemini_fatal_sources_stop_the_batch() -> None:
+    assert "gemini:request_too_large" in grill._BATCH_FATAL
+    assert "gemini:unavailable" in grill._BATCH_FATAL

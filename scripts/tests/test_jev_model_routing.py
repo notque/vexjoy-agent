@@ -546,3 +546,22 @@ class TestClassifyTurnAndCLI:
         out = json.loads(capsys.readouterr().out)
         assert out["status"] == "ok"
         assert out["recommendation"]["recommended_policy"] == "low-risk"
+
+
+def test_classify_turn_runs_on_a_gemini_key_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gemini first: no Jev key, a Gemini key; the receipt names the Gemini transport."""
+    monkeypatch.setenv("DECISIONS_GEMINI_API_KEY", "k")
+    monkeypatch.setattr(jev_transport, "select", lambda: (None, "no Jev key"))
+
+    def fake_eval(_state: Any, questions: dict[str, Any], *, timeout: float) -> dict[str, Any]:
+        return {
+            "answers": _valid_answers(has_previous=False),
+            "model": "gemini-decision-1",
+            "_meta": {"provider": "gemini", "transport": "gemini-decisions-api"},
+        }
+
+    monkeypatch.setattr(jev_transport, "evaluate_packed", fake_eval)
+    res = mr.classify_turn("Fix crash in parser", persist=False)
+    assert res["available"] is True and res["status"] == "ok", res
+    assert res["source"] == "gemini-decisions-api"
+    assert res["model"] == "gemini-decision-1"

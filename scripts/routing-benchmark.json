@@ -1101,7 +1101,7 @@
     {
       "request": "use jev browser automation to fill the signup form on my local dev site and submit it",
       "expected_agent": null,
-      "expected_skill": "browser-jev-automation",
+      "expected_skill": "decisions",
       "category": "infrastructure",
       "routing_tier": "candidate",
       "notes": "Jev-driven browser automation against a local site: Jev picks actions, programs execute."

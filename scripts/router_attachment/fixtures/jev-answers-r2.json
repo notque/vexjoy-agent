@@ -475,7 +475,7 @@
   "jev-grill-01": {
    "source": "jev",
    "agent": "reviewer-perspectives",
-   "skill": "grill-jev",
+   "skill": "decisions",
    "pipeline": null,
    "stack": [],
    "signals": {
@@ -495,16 +495,16 @@
    },
    "agents": [],
    "pre_route_hint": {
-    "skill": "grill-jev",
+    "skill": "decisions",
     "pipeline": null,
-    "reasoning": "matched triggers ['grill', 'grill this'] for grill-jev"
+    "reasoning": "matched triggers ['grill', 'grill this'] for decisions"
    },
    "fallback": false
   },
   "jev-ui-01": {
    "source": "jev",
    "agent": "ui-design-engineer",
-   "skill": "jev-design",
+   "skill": "decisions",
    "pipeline": null,
    "stack": [],
    "signals": {

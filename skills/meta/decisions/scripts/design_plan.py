@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Create a bounded advisory shadcn component and style plan with Jev.
+"""Create a bounded advisory shadcn component and style plan with a decisions model.
 
 Code filters the catalog by capability, packs small requests, and checks their
-size before sending. Jev picks one component per requirement and one style
-recipe. Code validates the answers, applies the fitness gate, and emits install
-commands and paste-ready CSS variables.
+size before sending. The decisions model (Gemini Decisions first, Jev second)
+picks one component per requirement and one style recipe. Code validates the
+answers, applies the fitness gate, and emits install commands and paste-ready
+CSS variables.
 """
 
 from __future__ import annotations
@@ -26,8 +27,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 import jev_limits
 import jev_transport
 
-CATALOG_FILE = "references/catalog-v2.json"
-MODEL, RUBRIC, POLICY = "typesafe-ai/jev", "jev-design-rubric-v2", "jev-design-policy-v2"
+CATALOG_FILE = "references/design-catalog-v2.json"
+# Rubric and policy IDs are versioned data, kept from the skill's jev-design name. The model is whoever the
+# decisions layer picks (Gemini Decisions first, Jev second); each attempt records its provider and served model.
+MODEL, RUBRIC, POLICY = "decisions", "jev-design-rubric-v2", "jev-design-policy-v2"
 MIN_FITNESS = 0.62
 MAX_BRIEF = 1_500  # characters; the brief rides in every request
 MAX_REQUIREMENTS, MAX_CANDIDATES, MAX_STYLES = 8, 6, 10
@@ -338,7 +341,7 @@ def recipe_css(style: dict[str, Any], catalog: dict[str, Any]) -> str:
     variables = recipe_variables(style, catalog)
     fonts = style["fonts"]
     serif = any(word in fonts["heading"] for word in ("Newsreader", "Garamond", "Serif", "Fraunces"))
-    lines = [f"/* jev-design recipe {style['id']} ({catalog['version']}) */", "@theme inline {"]
+    lines = [f"/* decisions-design recipe {style['id']} ({catalog['version']}) */", "@theme inline {"]
     lines.append(f"  --font-sans: {_font_stack(fonts['body'], 'ui-sans-serif, system-ui, sans-serif')};")
     lines.append(
         f"  --font-heading: {_font_stack(fonts['heading'], 'ui-serif, Georgia, serif' if serif else 'ui-sans-serif, system-ui, sans-serif')};"
@@ -406,6 +409,12 @@ def _default_send(state: dict[str, Any], questions: dict[str, Any], timeout: flo
     return jev_transport.evaluate_packed(state, questions, timeout=timeout)
 
 
+def _provider(data: Any) -> str | None:
+    meta = data.get("_meta") if isinstance(data, dict) else None
+    provider = meta.get("provider") if isinstance(meta, dict) else None
+    return provider if isinstance(provider, str) else None
+
+
 def _retries(data: Any) -> int:
     meta = data.get("_meta") if isinstance(data, dict) else None
     retry = meta.get("retry") if isinstance(meta, dict) else None
@@ -416,7 +425,7 @@ def _retries(data: Any) -> int:
 def _log_run(result: dict[str, Any]) -> None:
     run = result.get("run") or {}
     line = {
-        "event": "jev-design-run",
+        "event": "decisions-design-run",
         "status": result["status"],
         "reason": result.get("reason"),
         "requests": run.get("requests"),
@@ -483,7 +492,11 @@ def plan(
                 return result
         ok, why = available()
         if not ok:
-            result.update(reason="jev_unavailable", failure=why, next_action="Configure Jev or use the baseline.")
+            result.update(
+                reason="jev_unavailable",
+                failure=why,
+                next_action="Configure Gemini Decisions or Jev, or use the baseline.",
+            )
             return result
         responses = _send_all(requests, send, timeout)
         answers: dict[str, Any] = {}
@@ -496,6 +509,7 @@ def plan(
             result["attempts"].append(
                 {
                     "payload_hash": _hash(req),
+                    "provider": _provider(data),
                     "served_model": data.get("model") if isinstance(data, dict) else None,
                     "usage": data.get("usage") if isinstance(data, dict) else None,
                     "retries": _retries(data),

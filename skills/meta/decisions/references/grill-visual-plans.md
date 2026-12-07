@@ -1,6 +1,6 @@
 # Grill a visual goal with images
 
-When the plan or artifact has a visual goal ("looks like the reference", "reads clearly on mobile", "feels like a real broadcast"), put pictures in the state. A description of the output lets Jev judge the description, not the output. Shared API, limits, token cost, and routing: [images.md](../../decisions/references/images.md). Image judgments are for steering and review. They are never the only gate.
+When the plan or artifact has a visual goal ("looks like the reference", "reads clearly on mobile", "feels like a real broadcast"), put pictures in the state. A description of the output lets the decisions model (Gemini Decisions or Jev) judge the description, not the output. Shared API, limits, token cost, and routing: [images.md](images.md). Image judgments are for steering and review. They are never the only gate.
 
 ## Require these in the state
 
@@ -13,9 +13,9 @@ When the plan or artifact has a visual goal ("looks like the reference", "reads 
 
 If the artifact has no rendered candidate or no reference, that is the first finding. Report it as a gap and stop asking visual questions until both exist.
 
-## Screenshots: `grill-jev.py --image`; custom batteries: `jev_transport`
+## Screenshots: `grill-decisions.py --image`; custom batteries: `jev_transport`
 
-`scripts/grill-jev.py --image/--images-dir` judges screenshots with a question battery (see SKILL.md, Images and screenshots). For a candidate-versus-reference battery with custom state, write the questions yourself and call `jev_transport.evaluate`. Keep the images in `state` so the request bills them once.
+`scripts/grill-decisions.py --image/--images-dir` judges screenshots with a question battery (see `grill.md`, Images and screenshots). For a candidate-versus-reference battery with custom state, write the questions yourself and call `jev_transport.evaluate` (it follows the decisions provider: Gemini first, Jev second). Keep the images in `state` so the request bills them once.
 
 ```python
 from jev_images import JevImage

@@ -447,11 +447,7 @@ def _persist_eval_outcome(
 
 
 def _default_model_for(source: str) -> str | None:
-    if source == jev_transport.VERCEL:
-        return "typesafe-ai/jev-1.14.0"
-    if source == jev_transport.DIRECT:
-        return jev_router_common.JEV_MODEL
-    return None
+    return jev_transport.default_model_for(source)
 
 
 def _finish_receipt(
@@ -549,7 +545,7 @@ def evaluate_turn(
             **common_meta,
         )
 
-    transport, transport_reason = jev_transport.select()
+    transport, transport_reason = jev_transport.select_source()
     source = transport or "unavailable"
     if transport is None:
         return _finish_receipt(
@@ -601,6 +597,7 @@ def evaluate_turn(
         )
 
     latency_ms = round((time.monotonic() - started) * 1000, 2)
+    source = jev_transport.answered_source(data, source)
     meta = data.get("_meta") if isinstance(data, dict) else None
     usage = data.get("usage") if isinstance(data, dict) else None
     retry_meta = meta.get("retry") if isinstance(meta, dict) else None

@@ -335,7 +335,7 @@
    "request": "Grill this migration plan with Jev before we start: docs/plan.md",
    "required": [
     [
-     "grill-jev"
+     "decisions"
     ]
    ],
    "acceptable": [
@@ -352,12 +352,11 @@
    "request": "Use Jev to pick shadcn components and a style recipe for a new admin dashboard",
    "required": [
     [
-     "jev-design"
+     "decisions"
     ]
    ],
    "acceptable": [
-    "frontend",
-    "decisions"
+    "frontend"
    ],
    "forbid_skills": [],
    "notes": ""

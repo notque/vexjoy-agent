@@ -4,8 +4,10 @@ Provider: ``DECISIONS_PROVIDER`` (``auto`` default: Gemini when its key is set,
 else Jev; or ``jev``, ``gemini``; see ``decisions.py``) picks who answers
 ``evaluate``/``evaluate_packed``. With
 ``gemini``, the request goes to Google's Decisions API through
-``decisions_gemini`` and the answer carries ``_meta.is_jev = False``. A Gemini
-failure raises ``JevTransportError`` like any Jev failure. The generic
+``decisions_gemini`` and the answer carries ``_meta.is_jev = False``. In
+``auto`` mode a Gemini provider failure is retried once on Jev
+(``decisions.gemini_first``; ``_meta.fallback_from = "gemini"``). A Gemini
+failure with no fallback raises ``JevTransportError`` like any Jev failure. The generic
 abstraction rejected on 2026-10-30 (see below) was superseded by the owner on
 2026-12-07: "make sure our jev stuff becomes generic as "decisions" and you can
 use gemini or jev".
@@ -77,6 +79,7 @@ _load_env_file_keys()
 
 VERCEL = "vercel-ai-gateway"
 DIRECT = "typesafe-jev-api"
+GEMINI_TRANSPORT = "gemini-decisions-api"  # decisions_gemini.TRANSPORT
 _ALIASES = {
     "auto": "auto",
     "vercel": VERCEL,
@@ -146,6 +149,37 @@ def select() -> tuple[str | None, str]:
     return None, "neither AI_GATEWAY_API_KEY nor TYPESAFE_API_KEY is set"
 
 
+def select_source(questions: dict[str, Any] | None = None) -> tuple[str | None, str]:
+    """Like ``select`` but for whoever ``evaluate`` will ask: ``gemini-decisions-api`` or a Jev transport.
+
+    Gemini first, Jev second (``DECISIONS_PROVIDER``). Receipts label ``source`` with this, then
+    with ``answered_source`` after the call, since an auto-mode fallback answers on Jev.
+    """
+    import decisions  # lazy: decisions imports this module
+
+    return decisions.transport_label(None, questions)
+
+
+def answered_source(data: Any, default: str) -> str:
+    """The transport named in a response's ``_meta.transport``, else ``default``."""
+    meta = data.get("_meta") if isinstance(data, dict) else None
+    transport = meta.get("transport") if isinstance(meta, dict) else None
+    return transport if isinstance(transport, str) and transport else default
+
+
+def default_model_for(source: str | None) -> str | None:
+    """The model a transport label answers with, for receipts that lack ``model``."""
+    if source == VERCEL:
+        return "typesafe-ai/jev-1.14.0"
+    if source == DIRECT:
+        return jev_router_common.JEV_MODEL
+    if source == GEMINI_TRANSPORT:
+        import decisions_gemini
+
+        return decisions_gemini.model()
+    return None
+
+
 def available() -> tuple[bool, str]:
     """Whether ``evaluate`` can answer: the Jev transport, or Gemini when ``DECISIONS_PROVIDER=gemini``."""
     import decisions  # lazy: decisions imports this module
@@ -191,10 +225,19 @@ def _evaluate(
         raise JevTransportError(reason, source="unavailable")
     if provider == decisions.GEMINI:
         try:
-            return decisions.decisions_gemini.evaluate(state, questions, timeout=timeout, images=images)
+            return decisions.gemini_first(
+                state,
+                questions,
+                timeout=timeout,
+                limit=limit,
+                images=images,
+                auto=decisions.requested_provider() == decisions.AUTO,
+            )
         except decisions.decisions_gemini.GeminiDecisionsError as exc:
             source = exc.source if exc.source == IMAGES_UNSUPPORTED else f"gemini:{exc.source}"
             raise JevTransportError(str(exc), source=source) from exc
+        except JevTransportError:
+            raise  # the Jev fallback failed too; source fallback_failed
         except jev_router_common.RunBudgetExceeded as exc:
             raise JevTransportError(str(exc), source=RUN_BUDGET) from exc
         except Exception as exc:  # callers catch only JevTransportError

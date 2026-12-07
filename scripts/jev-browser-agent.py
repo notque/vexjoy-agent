@@ -270,9 +270,10 @@ def jev_pick_text(
     """Ask Jev which goal candidate belongs in this field. NONE defers to the LLM tier."""
     if not candidates:
         return None, "no-candidates"
+    import decisions
     import jev_router_common
 
-    available, _ = jev_router_common.typesafe_available()
+    available, _ = decisions.available()
     if not available:
         return None, "jev-unavailable"
     criteria = {f"c{i}": {"value": c} for i, c in enumerate(candidates, 1)}
@@ -293,7 +294,7 @@ def jev_pick_text(
         },
     }
     try:
-        data, _ = jev_router_common.validated_call_jev(payload, os.environ.get("TYPESAFE_API_KEY", "").strip(), timeout)
+        data, _ = decisions.call(payload, timeout)
     except Exception as exc:
         return None, f"jev-error: {type(exc).__name__}"
     ans = data.get("answers", {}).get("value", {})
@@ -311,9 +312,10 @@ def jev_pick_secret(
     Labels are the operator's names (e.g. "password"), never values."""
     if not labels:
         return None, "no-secrets"
+    import decisions
     import jev_router_common
 
-    available, _ = jev_router_common.typesafe_available()
+    available, _ = decisions.available()
     if not available:
         return None, "jev-unavailable"
     criteria = {lab: {"secret": f"the value configured as '{lab}'"} for lab in labels}
@@ -334,7 +336,7 @@ def jev_pick_secret(
         },
     }
     try:
-        data, _ = jev_router_common.validated_call_jev(payload, os.environ.get("TYPESAFE_API_KEY", "").strip(), timeout)
+        data, _ = decisions.call(payload, timeout)
     except Exception as exc:
         return None, f"jev-error: {type(exc).__name__}"
     ans = data.get("answers", {}).get("secret", {})
@@ -556,9 +558,9 @@ def preflight(
     if not _host_allowed(url, allow_hosts or set(), allow_remote):
         return {}, "remote URL refused; pass --allow-host HOST or --allow-remote", headers
     if require_jev:
-        import jev_router_common
+        import decisions
 
-        available, reason = jev_router_common.typesafe_available()
+        available, reason = decisions.available()
         if not available:
             return {}, f"Jev unavailable: {reason}", headers
     if secret_specs and allow_remote:
@@ -747,9 +749,10 @@ def run(
             init_snap = init_obs["result"]
             if not pure_replay:
                 try:
+                    import decisions
                     import jev_router_common
 
-                    avail, _ = jev_router_common.typesafe_available()
+                    avail, _ = decisions.available()
                     if avail:
                         classify_payload = {
                             "model": jev_router_common.JEV_MODEL,
@@ -778,10 +781,7 @@ def run(
                                 },
                             },
                         }
-                        api_key = os.environ.get("TYPESAFE_API_KEY", "").strip()
-                        classify_data, classify_lat = jev_router_common.validated_call_jev(
-                            classify_payload, api_key, 8.0
-                        )
+                        classify_data, classify_lat = decisions.call(classify_payload, 8.0)
                         requests += 1
                         u = classify_data.get("usage") or {}
                         for k, v in u.items():

@@ -455,3 +455,38 @@ def test_persist_false_skips_receipt_and_db_writes(monkeypatch: pytest.MonkeyPat
     assert unavail_res["aligned"] is False
     assert receipt_calls == []
     assert db_calls == []
+
+
+def test_gemini_key_alone_answers_and_labels_the_receipt(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Gemini first: a Gemini key with no Jev key is available, and the receipt names Gemini."""
+    monkeypatch.setenv("DECISIONS_GEMINI_API_KEY", "k")
+    answers = {key: {"noul": 0.9} for key in align.build_payload("r", "i", _route())["questions"]}
+    monkeypatch.setattr(
+        align.jev_transport,
+        "evaluate",
+        lambda *_a, **_k: {
+            "answers": answers,
+            "model": "gemini-decision-1",
+            "_meta": {"provider": "gemini", "transport": "gemini-decisions-api"},
+        },
+    )
+    result = align.evaluate_alignment("r", _route(), "i", persist=False)
+    assert result["available"] is True
+    assert result["source"] == "gemini-decisions-api"
+    assert result["model"] == "gemini-decision-1"
+
+
+def test_fallback_answer_is_labelled_with_the_jev_transport(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DECISIONS_GEMINI_API_KEY", "k")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "t")
+    answers = {key: {"noul": 0.9} for key in align.build_payload("r", "i", _route())["questions"]}
+    monkeypatch.setattr(
+        align.jev_transport,
+        "evaluate",
+        lambda *_a, **_k: {
+            "answers": answers,
+            "_meta": {"provider": "jev", "transport": "typesafe-jev-api", "fallback_from": "gemini"},
+        },
+    )
+    result = align.evaluate_alignment("r", _route(), "i", persist=False)
+    assert result["source"] == "typesafe-jev-api"

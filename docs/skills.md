@@ -16,7 +16,7 @@ Skills are invoked via `/do [request]` (routed automatically) or directly as `/s
 Regenerate: `python3 scripts/generate-skills-doc.py`.
 CI check: `python3 scripts/generate-skills-doc.py --check`.
 
-45 routed skills.
+42 routed skills.
 
 ---
 
@@ -79,7 +79,6 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | Skill | Description | Invoke |
 |-------|-------------|--------|
 | `frontend` | Frontend: UI design, distinctive visual styles, HTML artifacts, Three.js 3D, TypeScript/React/Next.js apps, e-commerce, portfolios, React Native, web performance. | `/frontend` |
-| `jev-design` | Design React interfaces from the full shadcn/ui catalog: the agent writes a brief, Jev picks components and a style recipe, then the agent implements, renders, and checks the result. | `/jev-design` |
 
 ---
 
@@ -96,7 +95,6 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `browser-jev-automation` | Jev-driven browser automation: Jev picks operations, programs execute, a text model writes field values only when Jev cannot pick one from the goal. |  |
 | `deploy` | Deploy and infrastructure: web deploy, cron, package install, shell configuration. | `/deploy` |
 | `kubernetes` | Kubernetes and infrastructure operations: cluster debugging, security and RBAC, manifests and Helm charts, Ansible, Prometheus/Grafana, Perses, Ope... |  |
 
@@ -118,11 +116,10 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | `auto-dream` | Background memory consolidation — overnight review, merge, and injection payload for memory files. | `/auto-dream` |
 | `codex` | Run benchmark-selected GPT-5.6 work through the Codex CLI. |  |
 | `d` | Router that runs the work in the main loop: picks skill, pipeline, and stack with /do's rules; Jev checks intent and attaches skills. | `/d` |
-| `decisions` | Write, compose, integrate, and improve programs that ask decision questions (Noul, Choice, Score) of Jev or Gemini's Decisions API. |  |
+| `decisions` | Ask decision questions (Noul, Choice, Score) of Gemini Decisions first or Jev second: build and fix decision programs, grill plans and specs, pick shadcn designs, and drive the browser harness. | `/decisions` |
 | `do` | Classify user requests and route to the correct skill, pipeline, and stack. | `/do` |
 | `docs-sync-checker` | Detect documentation drift against filesystem state. |  |
 | `google-ultra` | Spend Google AI Ultra benefits: Gemini text tasks (second opinions, web search, reading files, images, video) on the signed-in CLI quota, GPU jobs ... |  |
-| `grill-jev` | Interrogate a plan, spec, design, or code artifact with up to 50 context-specific Jev questions across all primitive shapes to surface hidden problems before they ship. | `/grill-jev` |
 | `toolkit` | Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, apply Claude updates and retros, and generate AGENTS.md. | `/toolkit` |
 | `workflow-help` | Interactive guide to this toolkit: agents, skills, routing, and execution patterns. | `/workflow-help` |
 

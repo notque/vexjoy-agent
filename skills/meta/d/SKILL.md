@@ -177,7 +177,9 @@ Use `ROUTE` as validated. `complexity` `null` → `medium` (a one-line fix →
 
 ### Phase 4: ENHANCE
 
-`stack` = `ROUTE.attach` in order, plus `anti-rationalization-core`. Copy the
+`stack` = `ROUTE.attach` in order, plus `anti-rationalization-core` and
+`decisions` (always on, every route; `build-dispatch.py` adds `decisions` and
+its short block when missing). Copy the
 names exactly; `build-dispatch.py` rejects names absent from
 `skills/INDEX.json`.
 
@@ -211,7 +213,7 @@ python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_FILE"
 ```
 {"router": "d", "execution": "main", "provider": "<anthropic|openai|google|antigravity|other>",
  "skill": "<ROUTE.skill>", "pipeline": "<ROUTE.pipeline; omit when null>",
- "complexity": "<ROUTE.complexity>", "stack": ["<ROUTE.attach, in order>", "anti-rationalization-core"],
+ "complexity": "<ROUTE.complexity>", "stack": ["<ROUTE.attach, in order>", "anti-rationalization-core", "decisions"],
  "prompt_presets": ["<ROUTE.prompt_presets; omit when empty>"],
  "task_spec": {"request_verbatim": "<user message, unchanged>", "intent": "<PROPOSED_INTENT>",
                "constraints": "<rules, limits, authorization>", "gaps": "<open alignment issues>",
@@ -266,18 +268,18 @@ Before you report done, run the closing step build-dispatch printed: one
 and report its verdict. Unit tests passing is not the verdict: both blocking
 bugs in PR #1156 passed 8,038 tests and fell to an install-then-upgrade run.
 
-### Post-execute: GRILL-JEV
+### Post-execute: GRILL-DECISIONS
 
 When the work produced a plan, spec, or design (`task_plan.md`, a spec file, or
 a reply with numbered phases or steps), run before declaring done:
 
 ```bash
-python3 "$SDIR/grill-jev.py" --file <artifact> --mode plan
+python3 "$SDIR/grill-decisions.py" --file <artifact> --mode plan
 ```
 
 Exit 1: show the findings and ask whether to address them. Exit 0: note
-"grill-jev: clean". Skip for code-only output (use `--mode code`), pure
-research answers, and when grill-jev was the request.
+"decisions grill: clean". Skip for code-only output (use `--mode code`), pure
+research answers, and when a grill was the request.
 
 ---
 

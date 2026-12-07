@@ -110,10 +110,12 @@ INVALID_RESPONSE = "invalid_response"
 class GeminiDecisionsError(RuntimeError):
     """A Gemini Decisions call failed. ``source`` names the failure class; no key or body text is included."""
 
-    def __init__(self, message: str, *, source: str, status: int | None = None) -> None:
+    def __init__(self, message: str, *, source: str, status: int | None = None, breaker: bool = False) -> None:
         super().__init__(message)
         self.source = source
         self.status = status
+        # True when the breaker refused the call unsent (Gemini refused a recent one).
+        self.breaker = breaker
 
 
 # DECISIONS_GEMINI_API_KEY comes first: the Gemini CLI ignores it, so it can stay set while
@@ -854,6 +856,7 @@ def evaluate(
             f"HTTP {breaker} (breaker): Gemini refused a recent call; not sending for JEV_BREAKER_TTL_S",
             source=HTTP_ERROR,
             status=breaker,
+            breaker=True,
         )
 
     for part in parts:
