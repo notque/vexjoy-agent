@@ -116,9 +116,9 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 |-------|-------------|--------|
 | `accounts` | Manage multiple isolated Claude Code accounts (CLAUDE_CONFIG_DIR profiles): add, list, check, launch, and install shell aliases. | `/accounts` |
 | `auto-dream` | Background memory consolidation — overnight review, merge, and injection payload for memory files. | `/auto-dream` |
-| `building-with-jev` | Write, compose, integrate, and improve programs that call Jev, TypeSafe's System One judgment model. |  |
 | `codex` | Run benchmark-selected GPT-5.6 work through the Codex CLI. |  |
 | `d` | Router that runs the work in the main loop: picks skill, pipeline, and stack with /do's rules; Jev checks intent and attaches skills. | `/d` |
+| `decisions` | Write, compose, integrate, and improve programs that ask decision questions (Noul, Choice, Score) of Jev or Gemini's Decisions API. |  |
 | `do` | Classify user requests and route to the correct skill, pipeline, and stack. | `/do` |
 | `docs-sync-checker` | Detect documentation drift against filesystem state. |  |
 | `google-ultra` | Spend Google AI Ultra benefits: Gemini text tasks (second opinions, web search, reading files, images, video) on the signed-in CLI quota, GPU jobs ... |  |

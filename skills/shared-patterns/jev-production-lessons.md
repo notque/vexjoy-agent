@@ -24,7 +24,7 @@ Concrete rules for sending Jev requests in production. Numbers marked "example" 
 - [ ] Any eval is priced and paced per rule 7 before it runs.
 - [ ] Multi-step loops send a bounded ledger (goal, checkpoint, facts, dead ends), not raw history, since the request cap forces compression.
 
-Used by `building-with-jev`, `grill-jev`, `browser-jev-automation`, `jev-design`, and `d`.
+Used by `decisions`, `grill-jev`, `browser-jev-automation`, `jev-design`, and `d`.
 
 ## Limits
 

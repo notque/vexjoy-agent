@@ -340,7 +340,7 @@ def run_predictions(
     for i, row in enumerate(rows):
         try:
             # Program first: a deterministic policy decides every unit it is sure of;
-            # Jev receives only the residual. (building-with-jev, pipeline `policy` stage)
+            # Jev receives only the residual. (decisions, pipeline `policy` stage)
             if policy is not None:
                 pred, sure = policy(row, ctx)
                 if sure:

@@ -175,7 +175,7 @@ DOMAIN_NOUL_INSTRUCTIONS = {
         "test, a regression test, coverage). False when tests are not mentioned and the request only builds or "
         "explains something."
     ),
-    "building-with-jev": (
+    "decisions": (
         "True when the work writes, changes, tunes, or evaluates a program that calls Jev, TypeSafe's judgment "
         "model, including its questions and criteria."
     ),

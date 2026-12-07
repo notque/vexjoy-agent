@@ -20,7 +20,7 @@
     "frontend": 0.05,
     "kubernetes": 0.09,
     "testing": 0.14,
-    "building-with-jev": 0.04,
+    "decisions": 0.04,
     "research": 0.11
    },
    "agents": [],
@@ -45,7 +45,7 @@
     "frontend": 0.04,
     "kubernetes": 0.05,
     "testing": 0.97,
-    "building-with-jev": 0.07,
+    "decisions": 0.07,
     "research": 0.14
    },
    "agents": [],
@@ -70,7 +70,7 @@
     "frontend": 0.04,
     "kubernetes": 0.04,
     "testing": 0.98,
-    "building-with-jev": 0.05,
+    "decisions": 0.05,
     "research": 0.09
    },
    "agents": [],
@@ -95,7 +95,7 @@
     "frontend": 0.04,
     "kubernetes": 0.07,
     "testing": 0.31,
-    "building-with-jev": 0.08,
+    "decisions": 0.08,
     "research": 0.13
    },
    "agents": [],
@@ -120,7 +120,7 @@
     "frontend": 0.06,
     "kubernetes": 0.09,
     "testing": 0.12,
-    "building-with-jev": 0.06,
+    "decisions": 0.06,
     "research": 0.1
    },
    "agents": [],
@@ -149,7 +149,7 @@
     "frontend": 0.04,
     "kubernetes": 0.09,
     "testing": 0.1,
-    "building-with-jev": 0.05,
+    "decisions": 0.05,
     "research": 0.1
    },
    "agents": [],
@@ -178,7 +178,7 @@
     "frontend": 0.06,
     "kubernetes": 0.06,
     "testing": 0.22,
-    "building-with-jev": 0.09,
+    "decisions": 0.09,
     "research": 0.23
    },
    "agents": [],
@@ -203,7 +203,7 @@
     "frontend": 0.04,
     "kubernetes": 0.03,
     "testing": 0.98,
-    "building-with-jev": 0.06,
+    "decisions": 0.06,
     "research": 0.09
    },
    "agents": [],
@@ -228,7 +228,7 @@
     "frontend": 0.06,
     "kubernetes": 0.07,
     "testing": 0.12,
-    "building-with-jev": 0.42,
+    "decisions": 0.42,
     "research": 0.13
    },
    "agents": [],
@@ -257,7 +257,7 @@
     "frontend": 0.03,
     "kubernetes": 0.02,
     "testing": 0.09,
-    "building-with-jev": 0.04,
+    "decisions": 0.04,
     "research": 0.11
    },
    "agents": [],
@@ -282,7 +282,7 @@
     "frontend": 0.91,
     "kubernetes": 0.02,
     "testing": 0.09,
-    "building-with-jev": 0.06,
+    "decisions": 0.06,
     "research": 0.16
    },
    "agents": [],
@@ -307,7 +307,7 @@
     "frontend": 0.06,
     "kubernetes": 0.04,
     "testing": 0.1,
-    "building-with-jev": 0.05,
+    "decisions": 0.05,
     "research": 0.16
    },
    "agents": [],
@@ -332,7 +332,7 @@
     "frontend": 0.96,
     "kubernetes": 0.05,
     "testing": 0.06,
-    "building-with-jev": 0.12,
+    "decisions": 0.12,
     "research": 0.35
    },
    "agents": [],
@@ -357,7 +357,7 @@
     "frontend": 0.25,
     "kubernetes": 0.03,
     "testing": 0.19,
-    "building-with-jev": 0.11,
+    "decisions": 0.11,
     "research": 0.26
    },
    "agents": [],
@@ -382,7 +382,7 @@
     "frontend": 0.92,
     "kubernetes": 0.03,
     "testing": 0.17,
-    "building-with-jev": 0.11,
+    "decisions": 0.11,
     "research": 0.22
    },
    "agents": [],
@@ -407,7 +407,7 @@
     "frontend": 0.23,
     "kubernetes": 0.03,
     "testing": 0.98,
-    "building-with-jev": 0.06,
+    "decisions": 0.06,
     "research": 0.12
    },
    "agents": [],
@@ -417,7 +417,7 @@
   "jev-write-01": {
    "source": "jev",
    "agent": null,
-   "skill": "building-with-jev",
+   "skill": "decisions",
    "pipeline": null,
    "stack": [],
    "signals": {
@@ -432,21 +432,21 @@
     "frontend": 0.14,
     "kubernetes": 0.08,
     "testing": 0.1,
-    "building-with-jev": 0.66,
+    "decisions": 0.66,
     "research": 0.28
    },
    "agents": [],
    "pre_route_hint": {
-    "skill": "building-with-jev",
+    "skill": "decisions",
     "pipeline": null,
-    "reasoning": "matched triggers ['jev'] for building-with-jev"
+    "reasoning": "matched triggers ['jev'] for decisions"
    },
    "fallback": false
   },
   "jev-tune-01": {
    "source": "jev",
    "agent": "python-general-engineer",
-   "skill": "building-with-jev",
+   "skill": "decisions",
    "pipeline": "agent-upgrade",
    "stack": [],
    "signals": {
@@ -461,14 +461,14 @@
     "frontend": 0.32,
     "kubernetes": 0.11,
     "testing": 0.14,
-    "building-with-jev": 0.77,
+    "decisions": 0.77,
     "research": 0.43
    },
    "agents": [],
    "pre_route_hint": {
-    "skill": "building-with-jev",
+    "skill": "decisions",
     "pipeline": null,
-    "reasoning": "matched triggers ['jev'] for building-with-jev"
+    "reasoning": "matched triggers ['jev'] for decisions"
    },
    "fallback": false
   },
@@ -490,7 +490,7 @@
     "frontend": 0.15,
     "kubernetes": 0.3,
     "testing": 0.1,
-    "building-with-jev": 0.25,
+    "decisions": 0.25,
     "research": 0.3
    },
    "agents": [],
@@ -519,14 +519,14 @@
     "frontend": 0.91,
     "kubernetes": 0.07,
     "testing": 0.07,
-    "building-with-jev": 0.4,
+    "decisions": 0.4,
     "research": 0.57
    },
    "agents": [],
    "pre_route_hint": {
-    "skill": "building-with-jev",
+    "skill": "decisions",
     "pipeline": null,
-    "reasoning": "matched triggers ['jev'] for building-with-jev"
+    "reasoning": "matched triggers ['jev'] for decisions"
    },
    "fallback": false
   },
@@ -548,7 +548,7 @@
     "frontend": 0.12,
     "kubernetes": 0.19,
     "testing": 0.12,
-    "building-with-jev": 0.14,
+    "decisions": 0.14,
     "research": 0.18
    },
    "agents": [],
@@ -577,7 +577,7 @@
     "frontend": 0.11,
     "kubernetes": 0.42,
     "testing": 0.21,
-    "building-with-jev": 0.19,
+    "decisions": 0.19,
     "research": 0.29
    },
    "agents": [],
@@ -602,7 +602,7 @@
     "frontend": 0.08,
     "kubernetes": 0.16,
     "testing": 0.07,
-    "building-with-jev": 0.09,
+    "decisions": 0.09,
     "research": 0.17
    },
    "agents": [],
@@ -631,7 +631,7 @@
     "frontend": 0.06,
     "kubernetes": 0.1,
     "testing": 0.12,
-    "building-with-jev": 0.08,
+    "decisions": 0.08,
     "research": 0.4
    },
    "agents": [],
@@ -660,7 +660,7 @@
     "frontend": 0.12,
     "kubernetes": 0.04,
     "testing": 0.06,
-    "building-with-jev": 0.06,
+    "decisions": 0.06,
     "research": 0.22
    },
    "agents": [],
@@ -685,7 +685,7 @@
     "frontend": 0.12,
     "kubernetes": 0.18,
     "testing": 0.21,
-    "building-with-jev": 0.17,
+    "decisions": 0.17,
     "research": 0.17
    },
    "agents": [],
@@ -722,7 +722,7 @@
     "frontend": 0.08,
     "kubernetes": 0.09,
     "testing": 0.08,
-    "building-with-jev": 0.11,
+    "decisions": 0.11,
     "research": 0.82
    },
    "agents": [],
@@ -751,7 +751,7 @@
     "frontend": 0.17,
     "kubernetes": 0.21,
     "testing": 0.11,
-    "building-with-jev": 0.22,
+    "decisions": 0.22,
     "research": 0.68
    },
    "agents": [],
@@ -780,7 +780,7 @@
     "frontend": 0.04,
     "kubernetes": 0.9,
     "testing": 0.09,
-    "building-with-jev": 0.08,
+    "decisions": 0.08,
     "research": 0.21
    },
    "agents": [],
@@ -805,7 +805,7 @@
     "frontend": 0.04,
     "kubernetes": 0.92,
     "testing": 0.08,
-    "building-with-jev": 0.05,
+    "decisions": 0.05,
     "research": 0.16
    },
    "agents": [],
@@ -830,7 +830,7 @@
     "frontend": 0.05,
     "kubernetes": 0.87,
     "testing": 0.1,
-    "building-with-jev": 0.07,
+    "decisions": 0.07,
     "research": 0.29
    },
    "agents": [],
@@ -855,7 +855,7 @@
     "frontend": 0.05,
     "kubernetes": 0.03,
     "testing": 0.08,
-    "building-with-jev": 0.07,
+    "decisions": 0.07,
     "research": 0.21
    },
    "agents": [],
@@ -880,7 +880,7 @@
     "frontend": 0.03,
     "kubernetes": 0.04,
     "testing": 0.14,
-    "building-with-jev": 0.05,
+    "decisions": 0.05,
     "research": 0.24
    },
    "agents": [],
@@ -909,7 +909,7 @@
     "frontend": 0.13,
     "kubernetes": 0.08,
     "testing": 0.16,
-    "building-with-jev": 0.05,
+    "decisions": 0.05,
     "research": 0.18
    },
    "agents": [],
@@ -934,7 +934,7 @@
     "frontend": 0.04,
     "kubernetes": 0.87,
     "testing": 0.13,
-    "building-with-jev": 0.04,
+    "decisions": 0.04,
     "research": 0.21
    },
    "agents": [],
@@ -959,7 +959,7 @@
     "frontend": 0.05,
     "kubernetes": 0.04,
     "testing": 0.97,
-    "building-with-jev": 0.05,
+    "decisions": 0.05,
     "research": 0.09
    },
    "agents": [],
@@ -984,7 +984,7 @@
     "frontend": 0.07,
     "kubernetes": 0.12,
     "testing": 0.23,
-    "building-with-jev": 0.09,
+    "decisions": 0.09,
     "research": 0.24
    },
    "agents": [],
@@ -1009,7 +1009,7 @@
     "frontend": 0.35,
     "kubernetes": 0.36,
     "testing": 0.15,
-    "building-with-jev": 0.17,
+    "decisions": 0.17,
     "research": 0.36
    },
    "agents": [],
@@ -1046,7 +1046,7 @@
     "frontend": 0.1,
     "kubernetes": 0.31,
     "testing": 0.15,
-    "building-with-jev": 0.17,
+    "decisions": 0.17,
     "research": 0.51
    },
    "agents": [],
@@ -1071,7 +1071,7 @@
     "frontend": 0.04,
     "kubernetes": 0.04,
     "testing": 0.97,
-    "building-with-jev": 0.06,
+    "decisions": 0.06,
     "research": 0.14
    },
    "agents": [],
@@ -1096,7 +1096,7 @@
     "frontend": 0.12,
     "kubernetes": 0.15,
     "testing": 0.08,
-    "building-with-jev": 0.19,
+    "decisions": 0.19,
     "research": 0.22
    },
    "agents": [],
@@ -1121,7 +1121,7 @@
     "frontend": 0.04,
     "kubernetes": 0.09,
     "testing": 0.24,
-    "building-with-jev": 0.07,
+    "decisions": 0.07,
     "research": 0.2
    },
    "agents": [],
@@ -1146,7 +1146,7 @@
     "frontend": 0.05,
     "kubernetes": 0.04,
     "testing": 0.07,
-    "building-with-jev": 0.07,
+    "decisions": 0.07,
     "research": 0.16
    },
    "agents": [],
@@ -1175,7 +1175,7 @@
     "frontend": 0.05,
     "kubernetes": 0.05,
     "testing": 0.96,
-    "building-with-jev": 0.09,
+    "decisions": 0.09,
     "research": 0.15
    },
    "agents": [],
@@ -1206,7 +1206,7 @@
     "frontend": 0.14,
     "kubernetes": 0.18,
     "testing": 0.15,
-    "building-with-jev": 0.13,
+    "decisions": 0.13,
     "research": 0.18
    },
    "agents": [],
@@ -1231,7 +1231,7 @@
     "frontend": 0.1,
     "kubernetes": 0.08,
     "testing": 0.08,
-    "building-with-jev": 0.09,
+    "decisions": 0.09,
     "research": 0.34
    },
    "agents": [],
@@ -1256,7 +1256,7 @@
     "frontend": 0.93,
     "kubernetes": 0.06,
     "testing": 0.06,
-    "building-with-jev": 0.17,
+    "decisions": 0.17,
     "research": 0.39
    },
    "agents": [],
@@ -1281,7 +1281,7 @@
     "frontend": 0.82,
     "kubernetes": 0.02,
     "testing": 0.09,
-    "building-with-jev": 0.06,
+    "decisions": 0.06,
     "research": 0.19
    },
    "agents": [],
@@ -1291,7 +1291,7 @@
   "ood-jev-01": {
    "source": "jev",
    "agent": null,
-   "skill": "building-with-jev",
+   "skill": "decisions",
    "pipeline": null,
    "stack": [],
    "signals": {
@@ -1306,14 +1306,14 @@
     "frontend": 0.11,
     "kubernetes": 0.2,
     "testing": 0.2,
-    "building-with-jev": 0.6,
+    "decisions": 0.6,
     "research": 0.35
    },
    "agents": [],
    "pre_route_hint": {
-    "skill": "building-with-jev",
+    "skill": "decisions",
     "pipeline": null,
-    "reasoning": "matched triggers ['typesafe'] for building-with-jev"
+    "reasoning": "matched triggers ['typesafe'] for decisions"
    },
    "fallback": false
   },
@@ -1335,7 +1335,7 @@
     "frontend": 0.21,
     "kubernetes": 0.2,
     "testing": 0.1,
-    "building-with-jev": 0.18,
+    "decisions": 0.18,
     "research": 0.36
    },
    "agents": [],
@@ -1360,7 +1360,7 @@
     "frontend": 0.16,
     "kubernetes": 0.61,
     "testing": 0.18,
-    "building-with-jev": 0.15,
+    "decisions": 0.15,
     "research": 0.36
    },
    "agents": [],
@@ -1385,7 +1385,7 @@
     "frontend": 0.04,
     "kubernetes": 0.07,
     "testing": 0.09,
-    "building-with-jev": 0.1,
+    "decisions": 0.1,
     "research": 0.14
    },
    "agents": [],
@@ -1410,7 +1410,7 @@
     "frontend": 0.09,
     "kubernetes": 0.08,
     "testing": 0.06,
-    "building-with-jev": 0.1,
+    "decisions": 0.1,
     "research": 0.88
    },
    "agents": [],
@@ -1435,7 +1435,7 @@
     "frontend": 0.05,
     "kubernetes": 0.05,
     "testing": 0.97,
-    "building-with-jev": 0.07,
+    "decisions": 0.07,
     "research": 0.18
    },
    "agents": [],
@@ -1460,7 +1460,7 @@
     "frontend": 0.18,
     "kubernetes": 0.19,
     "testing": 0.08,
-    "building-with-jev": 0.11,
+    "decisions": 0.11,
     "research": 0.28
    },
    "agents": [],

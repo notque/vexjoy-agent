@@ -1,6 +1,6 @@
 # Jev Build Procedure, Fallback Modes, and Escalation
 
-Deep reference for `building-with-jev`. Load when building a Jev system end to end, configuring fallback/second-opinion modes, escalating uncertain answers, or dissolving a skill.
+Deep reference for `decisions`. Load when building a Jev system end to end, configuring fallback/second-opinion modes, escalating uncertain answers, or dissolving a skill.
 
 ## Fallback and second-opinion modes
 

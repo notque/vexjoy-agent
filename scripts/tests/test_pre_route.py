@@ -152,7 +152,7 @@ class TestSpecifiedRoutes:
             ("run ruff check on src", "code-quality"),
             ("create skill for parsing", "toolkit"),
             ("explain workflow routing", "workflow-help"),
-            ("write a jev question for this", "building-with-jev"),
+            ("write a jev question for this", "decisions"),
             ("grill the plan before coding", "grill-jev"),
             ("make game levels", "game-dev"),
             ("cut a trailer for my game", "game-trailer"),
