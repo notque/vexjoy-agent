@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# hook-version: 1.5.0
+# hook-version: 1.5.1
 """
 PreToolUse:Bash Hook: Private Name Leak Gate
 
@@ -317,21 +317,61 @@ def _bypass_requested(command: str) -> str | None:
     return None
 
 
-def _extract_effective_cwd(command: str, default_cwd: str | None) -> str | None:
-    """Extract the effective working directory from a command string.
+# Read only literal filesystem paths and a single preceding PowerShell binding.
+# The rest of the shell language belongs to the shell, not this scope check.
+_PATH_ATOM = r"""(?:"[\w .:/\\-]+"|'[\w .:/\\-]+'|[\w.:/\\-]+)"""
+_SCOPE_ARG = rf"(?:{_PATH_ATOM}|\$[A-Za-z_]\w*)"
+_SEPARATOR = r"[ \t]*(?:&&|;|\r?\n)\s*"
+_PS_BINDING = re.compile(rf"^\$(\w+)\s*=\s*({_PATH_ATOM}){_SEPARATOR}")
+_CHANGE_DIR = re.compile(rf"^(?:cd|Set-Location|Push-Location|sl)\s+({_SCOPE_ARG}){_SEPARATOR}", re.I)
+_GIT_DIR = re.compile(rf"^git\s+-C\s+({_SCOPE_ARG})\s+(?=commit\b|push\b)")
+# A quoted message can contain literal separators. A second shell operation
+# cannot be scoped by the directory of the first.
+_SIMPLE_ARGS = re.compile(r"""(?:[^\s'";&|()$`<>\\]|'[^'\r\n]*'|"[^"$`\\\r\n]*"|[ \t])*""")
 
-    Detects `cd <path> && ...` / `cd <path> ; ...` and `git -C <path>`.
-    Same convention as pretool-branch-safety.
-    """
-    m = re.match(r'cd\s+(?:"([^"]+)"|(\S+))\s*(?:&&|;)', command.lstrip())
-    if m:
-        p = (m.group(1) or m.group(2) or "").strip()
-        if p:
-            return p
-    m = re.search(r'\bgit\s+-C\s+(?:"([^"]+)"|(\S+))', command)
-    if m:
-        return normalize_bash_path(m.group(1) or m.group(2))
-    return default_cwd
+
+def _extract_effective_cwd(command: str, default_cwd: str | None) -> str | None:
+    """Resolve simple, leading directory changes for one gated operation."""
+    command = command.strip()
+    binding = _PS_BINDING.match(command)
+    if binding:
+        command = command[binding.end() :]
+    location = _CHANGE_DIR.match(command)
+    if location:
+        command = command[location.end() :]
+    git_dir = _GIT_DIR.match(command)
+    gated = _CMD_RE.match(command)
+    if not gated or not (location or git_dir):
+        return default_cwd
+
+    if not git_dir and not re.match(r"^(?:git\s+(?:commit|push)\b|gh\s+pr\s+)", command):
+        return default_cwd
+
+    cwd = default_cwd
+    for match in (location, git_dir):
+        if match is None:
+            continue
+        value = match.group(1)
+        if value.startswith("$"):
+            if not binding or value[1:].casefold() != binding.group(1).casefold():
+                return default_cwd
+            value = binding.group(2)
+        value = value.strip("\"'")
+        if value.startswith("-"):
+            return default_cwd
+        path = Path(normalize_bash_path(value))
+        if not path.is_absolute():
+            if not cwd:
+                return default_cwd
+            path = Path(cwd) / path
+        if not path.is_dir():
+            return default_cwd
+        cwd = str(path)
+    if not _SIMPLE_ARGS.fullmatch(command[gated.end() :]):
+        # Ambiguous command lists must retain the starting toolkit scope.
+        if _find_toolkit_root(default_cwd) or not _find_toolkit_root(cwd):
+            return default_cwd
+    return cwd
 
 
 def _find_toolkit_root(cwd: str | None) -> Path | None:
@@ -339,6 +379,8 @@ def _find_toolkit_root(cwd: str | None) -> Path | None:
 
     Same toolkit-shape convention as pretool-adr-creation-gate. Returns None
     when cwd is not inside a toolkit repo — the gate stays dormant there.
+    Skips user-level agent config dirs (`~/.claude`, `~/.gemini`, `~/.agents`)
+    unless they are themselves a git repository.
     """
     if not cwd:
         return None
@@ -346,10 +388,13 @@ def _find_toolkit_root(cwd: str | None) -> Path | None:
         candidate = Path(cwd).resolve()
     except OSError:
         return None
+    home = Path.home().resolve()
+    runtime_dirs = {home / name for name in (".claude", ".gemini", ".agents")}
     for _ in range(8):
         try:
             if (candidate / "agents").is_dir() and (candidate / "skills").is_dir():
-                return candidate
+                if candidate not in runtime_dirs or (candidate / ".git").exists():
+                    return candidate
         except OSError:
             return None
         parent = candidate.parent

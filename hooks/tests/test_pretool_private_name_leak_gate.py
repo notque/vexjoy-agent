@@ -589,6 +589,66 @@ class TestRunGitEnv:
 # ---------------------------------------------------------------------------
 
 
+class TestPowerShellAndConfigDirScoping:
+    def test_powershell_var_git_dash_c_resolves_non_toolkit_repo(self, private_dir, toolkit_repo, tmp_path):
+        other = tmp_path / SYNTH
+        other.mkdir()
+        cmd = f"$r = '{other}'; git -C $r commit -m 'update {SYNTH}'"
+        code, _, _, _ = _run_main(_event(cmd, toolkit_repo))
+        assert code == 0
+
+    def test_powershell_single_quoted_git_dash_c_resolves_non_toolkit_repo(self, private_dir, toolkit_repo, tmp_path):
+        other = tmp_path / SYNTH
+        other.mkdir()
+        cmd = f"git -C '{other}' commit -m 'update {SYNTH}'"
+        code, _, _, _ = _run_main(_event(cmd, toolkit_repo))
+        assert code == 0
+
+    def test_powershell_set_location_with_var_picks_target_repo(self, private_dir, toolkit_repo, tmp_path):
+        other = tmp_path / SYNTH
+        other.mkdir()
+        cmd = f"$r = '{other}'; Set-Location $r; git commit -m 'update {SYNTH}'"
+        code, _, _, _ = _run_main(_event(cmd, toolkit_repo))
+        assert code == 0
+
+    def test_powershell_var_pointing_to_toolkit_still_blocks(self, private_dir, toolkit_repo, tmp_path):
+        other = tmp_path / "outside"
+        other.mkdir()
+        cmd = f"$r = '{toolkit_repo}'; git -C $r commit -m 'leak {SYNTH}'"
+        code, parsed, _, _ = _run_main(_event(cmd, other))
+        assert code == 2
+        assert SYNTH_REDACTED in parsed["hookSpecificOutput"]["permissionDecisionReason"]
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "git commit -m 'update {name}'; Set-Location '{other}'",
+            "git commit -m 'mention git -C {other} and {name}'",
+            "$r = '{other}'; git -C $r status; git commit -m 'update {name}'",
+            "git -C '{other}' status && git commit -m 'update {name}'",
+        ],
+    )
+    def test_unrelated_paths_do_not_change_commit_scope(self, private_dir, toolkit_repo, tmp_path, command):
+        cmd = command.format(other=tmp_path, name=SYNTH)
+        code, _, _, _ = _run_main(_event(cmd, toolkit_repo))
+        assert code == 2
+
+    def test_relative_literal_uses_event_directory(self, toolkit_repo, tmp_path):
+        relative = f"../{toolkit_repo.name}"
+        command = f"git -C '{relative}' commit -m 'a message; with punctuation'"
+        assert Path(mod._extract_effective_cwd(command, str(toolkit_repo))).resolve() == toolkit_repo
+
+    def test_user_config_dir_without_git_is_not_treated_as_toolkit(self, private_dir, tmp_path, monkeypatch):
+        fake_home = tmp_path / "fakehome"
+        cfg = fake_home / ".claude"
+        (cfg / "agents").mkdir(parents=True)
+        (cfg / "skills").mkdir()
+        monkeypatch.setattr(mod.Path, "home", classmethod(lambda _cls: fake_home))
+        assert mod._find_toolkit_root(str(cfg)) is None
+        (cfg / ".git").mkdir()
+        assert mod._find_toolkit_root(str(cfg)) == cfg
+
+
 class TestPerformance:
     @pytest.mark.performance
     def test_full_scan_under_budget(self, private_dir, toolkit_repo):
