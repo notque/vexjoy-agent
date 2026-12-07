@@ -265,7 +265,7 @@ def test_apply_settings_adds_attribution_once_and_keeps_user_value(world: Env) -
     spath.write_text(json.dumps({"theme": "dark"}))
     res = world.run("apply", "--target", "claude")
     assert res.code == 0, res.err
-    assert json.loads(spath.read_text())["attribution"] == {"commit": "", "pr": ""}
+    assert json.loads(spath.read_text())["attribution"] is False
     spath.write_text(json.dumps({**json.loads(spath.read_text()), "attribution": {"commit": "mine", "pr": ""}}))
     assert world.run("apply", "--target", "claude").code == 0
     assert json.loads(spath.read_text())["attribution"] == {"commit": "mine", "pr": ""}
@@ -273,15 +273,25 @@ def test_apply_settings_adds_attribution_once_and_keeps_user_value(world: Env) -
 
 def test_merge_attribution_adds_only_when_absent() -> None:
     settings: dict = {}
-    assert sm.merge_attribution(settings, {"commit": "", "pr": ""})
-    assert settings == {"attribution": {"commit": "", "pr": ""}}
+    assert sm.merge_attribution(settings, False)
+    assert settings == {"attribution": False}
     assert not sm.merge_attribution(settings, {"commit": "x", "pr": "x"})
     assert not sm.merge_attribution({}, None)
+    custom = {"attribution": {"commit": "mine", "pr": ""}}
+    assert not sm.merge_attribution(custom, False)
+    assert custom == {"attribution": {"commit": "mine", "pr": ""}}
 
 
-def test_repo_settings_ship_empty_attribution() -> None:
+def test_merge_attribution_replaces_superseded_default_that_left_session_link_on() -> None:
+    old = {"attribution": {"commit": "", "pr": ""}}
+    assert sm.merge_attribution(old, False)
+    assert old == {"attribution": False}
+
+
+def test_repo_settings_turn_attribution_off() -> None:
+    """Owner, 2026-12-07: no claude.ai links ever; `false` also drops the session URL."""
     root = Path(__file__).resolve().parents[2]
-    assert sm.desired_attribution_from_repo(root) == {"commit": "", "pr": ""}
+    assert sm.desired_attribution_from_repo(root) is False
 
 
 def test_read_settings_rejects_non_dict_root(tmp_path: Path) -> None:

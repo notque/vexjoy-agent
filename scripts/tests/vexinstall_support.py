@@ -104,7 +104,7 @@ def make_repo(path: Path, *, bulk: bool = False) -> Path:
     _w(path / "scripts" / "reasonix-hooks-allowlist.txt", "# comment\nUserPromptSubmit:h1.py\n")
     _w(path / "scripts" / "agy-hooks-allowlist.txt", "SessionStart:h1.py failure=open\nStop:h2.py failure=open\n")
     settings = {
-        "attribution": {"commit": "", "pr": ""},
+        "attribution": False,
         "hooks": {
             "SessionStart": [
                 {

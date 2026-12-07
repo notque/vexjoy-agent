@@ -347,22 +347,33 @@ def merge_env(settings: dict, desired_env: dict[str, str]) -> list[str]:
     return added
 
 
-def desired_attribution_from_repo(source_root: Path) -> dict | None:
-    """The ``attribution`` key of repo ``.claude/settings.json``, or None when it has none."""
+# Values this installer shipped before that left Claude Code's session link on
+# (attribution.sessionUrl defaults to true). An install replaces them with the
+# repo value; any other user value is kept.
+SUPERSEDED_ATTRIBUTION = ({"commit": "", "pr": ""},)
+
+
+def desired_attribution_from_repo(source_root: Path) -> dict | bool | None:
+    """The ``attribution`` key of repo ``.claude/settings.json`` (an object or ``false``), or None when it has none."""
     path = source_root / ".claude" / "settings.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
     value = data.get("attribution")
-    return value if isinstance(value, dict) else None
+    return value if isinstance(value, (dict, bool)) else None
 
 
-def merge_attribution(settings: dict, desired: dict | None) -> bool:
-    """Add the repo ``attribution`` key when *settings* has none; never overwrite a user value."""
-    if desired is None or "attribution" in settings:
+def merge_attribution(settings: dict, desired: dict | bool | None) -> bool:
+    """Add the repo ``attribution`` key when absent or still a superseded installer default; keep user values."""
+    if desired is None:
         return False
-    settings["attribution"] = dict(desired)
+    current = settings.get("attribution")
+    if "attribution" in settings and current not in SUPERSEDED_ATTRIBUTION:
+        return False
+    if current == desired:
+        return False
+    settings["attribution"] = dict(desired) if isinstance(desired, dict) else desired
     return True
 
 

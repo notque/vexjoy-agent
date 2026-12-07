@@ -4,10 +4,11 @@
 Stdlib only. Reads repo files; runs nothing.
 
 Checks:
-  1. Entry parity. AGENTS.md exists and is non-empty (Codex and Antigravity read it
-     natively). CLAUDE.md exists and imports it with an `@AGENTS.md` line. Every
-     `@path` import line in CLAUDE.md or GEMINI.md resolves. GEMINI.md, when present,
-     also imports `@AGENTS.md`, so every runtime loads one rule set.
+  1. Entry parity. AGENTS.md exists and is non-empty (Claude Code 2.1.277+, Codex,
+     and Antigravity read it natively). CLAUDE.md must not exist (owner, 2026-12-07:
+     "we only use AGENTS.md not CLAUDE.md"; a CLAUDE.md makes Claude Code skip
+     AGENTS.md). GEMINI.md, when present, imports `@AGENTS.md` and every `@path`
+     import in it resolves, so every runtime loads one rule set.
   2. Commands. Every commands/*.md opens with a `---` frontmatter block holding a
      non-empty `description:`.
   3. Plugins. Every plugins/<dir>/.claude-plugin/plugin.json is a JSON object whose
@@ -71,7 +72,12 @@ def check_entrypoints(root: Path) -> list[str]:
     agents = root / "AGENTS.md"
     if not exists_exact(root, "AGENTS.md") or not agents.read_text(encoding="utf-8").strip():
         failures.append("AGENTS.md: missing or empty (the shared rule set every runtime loads)")
-    importers = [("CLAUDE.md", True), ("GEMINI.md", False)]
+    if exists_exact(root, "CLAUDE.md"):
+        failures.append(
+            "CLAUDE.md: present; instructions live only in AGENTS.md (owner rule), "
+            "and a CLAUDE.md makes Claude Code skip AGENTS.md: merge it into AGENTS.md and delete it"
+        )
+    importers = [("GEMINI.md", False)]
     for name, required in importers:
         path = root / name
         if not exists_exact(root, name):
