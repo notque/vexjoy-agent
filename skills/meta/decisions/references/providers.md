@@ -69,7 +69,28 @@ result = evaluate_packed(
 - Cost: video is about 300 tokens per second at default resolution and about 100 at `low`, plus 32 per second for audio (1 frame per second). A 60-second clip at `low` is about 8k tokens, $0.0008 on the paid tier. The run budget counts this estimate; `usage` holds the real count.
 - Media bytes are not redacted. Never send recordings or screenshots that show secrets, terminals, or personal data.
 - Jev refuses `media=` (source `media_unsupported`); for images on Jev, use `JevImage`.
-- Command line: `python3 scripts/decisions.py --provider gemini --media take3=renders/take3.mp4 --resolution low --noul "Does the robe pass through the arm in take3?" --score "How natural is the cloth?|stiff|ok|natural"`.
+- Command line: `python3 scripts/decisions.py --provider gemini --media take3=renders/take3.mp4 --resolution high --noul "Does the robe pass through the arm in take3?" --score "How natural is the cloth?|stiff|ok|natural"`.
+- **Video resolution rule (measured 2026-12-07):** `low` and `medium` video resolutions are **bit-for-bit identical** on Google's backend (`1,013` tokens on a 5.9 s 1080p clip) and **miss fine surface/texture defects** (`0.205` vs `0.852` on a known-blotchy close-up). Always use **`resolution="high"`** (`~2.17×` tokens, same ~2.8 s wall time) for close-up visual/material QA; reserve `low` only for coarse macro motion checks.
+
+## Gemini vs Jev: When to use each (measured 2026-12-07)
+
+Measured live across 36 uncached head-to-head calls (`JEV_CACHE_TTL_S=0`, 18 per provider on identical `JevImage` + text payloads) plus 26 dedicated `gemini-decision-1` video/image calibration calls:
+
+| Workload | Pick | Why (measured) |
+|---|---|---|
+| **Video QA (MP4/MOV/WebM)** | **Gemini** (`resolution="high"`) | Only Gemini accepts video (`Jev` raises `media_unsupported`). Single-call batching of 40+ defect Nouls bills the video once (~3–10 s) with `0.000000` batch-order or repeat drift. |
+| **Fast text/diff/PR readiness gates** | **Gemini** | 2.8× faster than Jev via Vercel Gateway (`228 ms` vs `647 ms` median), `0.000000` uncached variance, 100% accuracy on clean vs broken PR payloads. |
+| **Single-image defect batteries** | **Gemini** | 3.3× fewer input tokens (`~1.3k` vs `~4.5k`/image), `0.0000` choice-permutation & batch-neighborhood drift, and 2.2× stronger immunity to adversarial text in `state` (`0.017` vs `0.270` drift on a known-clean image). |
+| **Two-image pairwise A/B visual comparisons** | **Jev** (or swapped 3-way `Choice` on Gemini) | **Critical finding:** Gemini exhibits strong `image_A` slot bias when comparing two images side by side (`P(A)=0.924` when clean is in A, but **failed** swapped `A=worse, B=better` to `tie=0.490`). Jev nailed **3/3** with near-perfect symmetry (`0.97` / `1.00` / `0.88` on identical control) and was 1.8× faster on direct images (`559 ms` vs `1,022 ms`). |
+| **Box localization** | **Jev** | Jev-only (`jev_box.py`). |
+| **Exact tolerances (cm, mm, px, deg, FPS, luminance)** | **Deterministic code / probes** | Neither Gemini nor Jev can certify exact spatial, physics, or render-budget tolerances; keep them as semantic/visual judges paired with deterministic gates. |
+
+### Query-design & state rules learned from calibration
+
+1. **Keep visual QA `state` blind and minimal (`{"clip": "id"}`):** Editorial claims in `state` heavily steer `gemini-decision-1` — an optimistic `"VERIFIED CLEAN"` note cut a real defect Noul nearly in half (`0.852 → 0.444`, flipping it below `0.50`), a false-negative `"CRITICAL"` note crashed broad `Score` heads by `-1.23`, and even benign defect-named numeric keys (`dry_mud_baseline=0`, `scuff_cap=0.30`) dragged `models_score` down `-0.43`. Keep visual QA `state` free of editorial notes and defect-named telemetry; enforce numeric facts in code.
+2. **Pack all questions for one video/image into one request — zero contamination:** On `gemini-decision-1`, Choice option permutations (3 orderings), question placement (solo vs first vs last in harsh-10 vs praise-10 batches), and 3× uncached repeats all produced **exact `0.000000` drift**.
+3. **Prefer symmetric 3-way `Choice` (`image_A` / `image_B` / `tie`) over directional pairwise Nouls:** Directional pairwise Nouls (`"Is image_B clearly cleaner than image_A?"`) stayed stuck in the `0.22–0.30` noise band on dense contact sheets, whereas symmetric 3-way `Choice` separated cleanly. On Gemini, always run **both A/B orders** and average probabilities (or route 2-image A/B to Jev).
+4. **Never feed self-written pass summaries as the only evidence:** Summary-fed batteries echo optimistic framing; hand raw videos, raw screenshots, and raw failure counts to blind batteries.
 
 ## What the translation changes
 
@@ -136,6 +157,6 @@ Ask every question about one state in one call. Gemini bills the input once per 
 ## Gemini setup and errors
 
 - Endpoint: `POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`. Docs: [Gemini Decisions API guide](https://aistudio.google.com/docs/decisions-api).
-- Put the AI Studio key in `~/.env` as `DECISIONS_GEMINI_API_KEY`. The Gemini CLI ignores that name, so `GEMINI_API_KEY` can stay unset and the CLI keeps its Google login. Create keys on the [AI Studio API keys page](https://aistudio.google.com/apikey). `403 PERMISSION_DENIED` (reason `ACCESS_DENIED`) on every Gemini endpoint, even `GET /v1beta/models`, is what a reached **spend cap** returns (seen 2026-12-07; the docs say 402, which we never got). Raise the cap in AI Studio above this month's spend; the 403 lasted over an hour after the raise before calls succeeded. Other causes with the same error: a project-level block or an unpaid billing account. Check the key's project and billing status on that page.
+- Put the AI Studio key in `~/.env` as `DECISIONS_GEMINI_API_KEY`. The Gemini CLI ignores that name, so `GEMINI_API_KEY` can stay unset and the CLI keeps its Google login. On Windows, long-lived shells may not inherit newly added User env vars — load `[Environment]::GetEnvironmentVariable('DECISIONS_GEMINI_API_KEY', 'User')` (or `winreg` `HKCU\Environment`) when `os.environ` is unset. Create keys on the [AI Studio API keys page](https://aistudio.google.com/apikey). `403 PERMISSION_DENIED` (reason `ACCESS_DENIED`) on every Gemini endpoint, even `GET /v1beta/models`, is what a reached **spend cap** returns (seen 2026-12-07; the docs say 402, which we never got). Raise the cap in AI Studio above this month's spend; the 403 lasted over an hour after the raise before calls succeeded. Other causes with the same error: a project-level block or an unpaid billing account. Check the key's project and billing status on that page.
 - Billing: the key's Cloud project links to a Cloud Billing account. Google Developer Program credits apply only to a paid Gemini key, and a prepay account needs a balance above $0 first.
 - Retries: see "Layers shared with Jev". Any other status fails fast. Safety blocks come back as 400.
