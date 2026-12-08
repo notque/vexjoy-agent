@@ -101,30 +101,63 @@ matter of quality or taste ("look like Fire Pro", "feel like a real GM",
 **One round, in order:**
 1. Produce the output for the kept version and the candidate (render, run, time).
 2. Measure both the same way and write the observations into one state, with
-   the references and the owner's notes.
-3. Send one request:
-   - `level`: Score on the ladder, asked for each version;
-   - `better`: Noul "candidate reads better than kept", for each trait and group;
-   - `worse`: Noul "anything got worse or blocks";
-   - `next`: Choice of the next gap to work, from the open gaps.
-4. Default keep bar, unless the task sets a stricter one: `better` ≥ 0.7 on
-   the target trait, `worse` < 0.4, and no measured guard broken. A Noul in
-   0.4–0.6 is not an answer; sharpen the question or the evidence and ask again.
-5. Keep or revert, log the JSON, and work on `next`. Stop when the target
+   the references and the owner's notes. Describe what the user sees, never
+   what you changed: no "what changed", diff, or expected-improvement text in a
+   comparison state. A flattering note made a real regression read 0.68
+   `better` on a subtle change; on obvious changes it did nothing (0.03 to 0.17).
+   `scripts/visual_compare.py` refuses such keys.
+3. Ask the comparison as four requests: both image orders, with the roles as
+   given (forward) and with the roles swapped (the candidate shown as the kept
+   version). Each carries only `better` (per trait and group) and `worse`. Add an
+   identical-image control (kept against kept, both orders) for the noise floor
+   of this screen and provider.
+4. Score the ladder in separate requests, one version per request. A ladder
+   asked inside a comparison moved with image order (+0.71 against -0.25 for the
+   same pair), and a target screen dropped 0.2 to 0.8 when a broken screen sat
+   beside it. Alone, the same screen held within 0.08 over three asks.
+5. Decide with the keep rule below, then ask `next` (Choice of the next gap) on
+   the kept version.
+6. Keep or revert, log the JSON, and work on `next`. Stop when the target
    level is reached, or after two rounds with no kept step; then report the
    blocker instead of tuning further.
 
-Minimal question set:
+**Keep rule (visual before/after).** Measured on Gemini, 2026-12-07 (n=12
+identical pairs, 5 real pairs, 4 orders each); re-measure with
+`scripts/judge_calibration.py` after a model or provider change.
+
+| Verdict | Condition | Seen on |
+|---|---|---|
+| keep | forward mean ≥ 0.60, forward minus swapped ≥ 0.35, forward `worse` ≤ floor + 0.15, no measured guard broken | a layout change: forward 0.85 to 0.94, swapped 0.02 to 0.07 |
+| revert | swapped minus forward ≥ 0.35, or forward `worse` ≥ floor + 0.30 | the same fixes run backwards: 0.03 to 0.09 forward |
+| undetectable | forward and swapped both within 0.10 of the identical-image floor and within 0.15 of each other | a spacing change: 0.30 to 0.34 every way, any wording |
+| undecided | anything else | a text-wrap fix: forward 0.71 and 0.28 by image order, swapped 0.17 |
+
+- The identical-image floor is not 0. On Gemini, `better` read 0.26 to 0.40 and
+  `worse` 0.25 to 0.39 with the same picture on both sides, so the old fixed bar
+  (`worse` < 0.4) sat on the noise. Bars are relative to the floor.
+- **Undetectable is a finding, not a failure.** The judge cannot see the change
+  at this crop and resolution. Stop asking it: decide from the measured guard
+  and the owner's eye, or crop to the changed region and ask once more.
+- **Undecided with a large order swing** (forward differs by more than 0.3
+  between the two orders) is position bias. Crop to the region, or decide from
+  the measurement. Never keep on the favourable order alone.
+- A change can clear 0.70 in one order and miss in the other (0.84 and 0.67 on
+  an obvious fix): always ask both orders.
+- `scripts/visual_compare.py --kept K.png --cand C.png --trait "..." --context ctx.json`
+  runs this whole step (hash guard, neutral-state guard, floor, four asks, solo
+  ladders, verdict) in 8 requests, about 12k input tokens on Gemini at medium
+  resolution. Pass `--floor B,W` to reuse a measured floor for the same screen.
+
+Minimal question set (the comparison request; ladders go in their own requests):
 ```python
 LADDER = [{"summary": "...", "signals": ["observable", "..."]}, ...]  # 3-5 levels
-q = {
-  "level_kept": {"type": "score", "instructions": "Where does the KEPT version sit?", "criteria": LADDER},
-  "level_cand": {"type": "score", "instructions": "Where does the CANDIDATE sit?", "criteria": LADDER},
-  "better_face": {"type": "noul", "instructions": "True when the candidate's faces read better than kept at game size. False when same or worse."},
-  "worse": {"type": "noul", "instructions": "True when anything in the candidate got worse or would block shipping. False otherwise."},
-  "next": {"type": "choice", "instructions": "Which open gap should the next round work on?", "criteria": {"gap_a": "...", "gap_b": "..."}},
+compare_q = {
+  "better_face": {"type": "noul", "instructions": "True when version B (the candidate) reads better than version A (the kept version) on faces at game size. False when same or worse."},
+  "worse": {"type": "noul", "instructions": "True when anything in version B (the candidate) got worse or would block shipping. False otherwise."},
 }
-jev_transport.evaluate_packed(state, q, timeout=90)
+ladder_q = {"level": {"type": "score", "instructions": "Where does this version sit?", "criteria": LADDER}}
+next_q = {"next": {"type": "choice", "instructions": "Which open gap should the next round work on?", "criteria": {"gap_a": "...", "gap_b": "..."}}}
+decisions.evaluate_packed(state, compare_q, timeout=90)  # x4: both orders, roles as given and swapped
 ```
 
 

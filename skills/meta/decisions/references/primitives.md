@@ -93,6 +93,12 @@ Reading `confidence`:
 
 Two measures from the same `probabilities` often work better for a Choice: the top probability `p_max` (set its threshold per question, since 0.5 is weak among two options and strong among ten) and the top-to-second ratio `p_max / p_second` (a clear win over the runner-up; many decisions come down to two candidates). Try them beside `confidence` on labeled data. Margin predicts argmax stability better than top p: on synthetic nav Choices (2026-10-16, n=50) a margin of 2 or more kept the pick under reversed option order 29 of 29 times, and under 2 only 10 of 21; a fixed top-p bar misfires as N grows. Sum the probability of equivalent options first. `scripts/jev_choice.py` has `choice_margin(probabilities, classes)`, a per-arity bar (`margin_min_for`: 1.5 for two options, 2.0 otherwise), and a consequence-gated `should_escalate`. Margin 2.0 on a binary is p_max 0.667, which many valid picks miss. The CLAUDE.md formula `(3 * p_max - 1) / 2` is the Choice formula for three options, not the Score formula.
 
+**Near ties between candidates** (Gemini, 2026-12-07, feed-page Choices):
+- Two equally good pages read 0.48 to 0.62 over 4 orders and label sets; a good page against an off-topic or stale one read 0.99 or more every time. A two-option pick inside 0.35 to 0.65 is a tie: report it as a tie, not a win.
+- Ask a per-option Score beside the Choice and compare them. On real three-way variant picks the Choice took option A in 9 of 12 asks at 0.41 to 0.67 while the per-page Score ranked option C highest in 7 of 12. Disagreement means no real preference.
+- Swap labels and option order between asks. A first-label lean of up to +0.1 showed on `A`/`B` labels, and Gemini breaks exact ties toward the alphabetically first key (`references/providers.md`).
+- Stable picks stay stable: one planning Choice read 0.80 to 0.88 for the same option across 3 option orders and 2 label schemes (named keys and letters), and its mirrored Noul pair read 0.81 to 0.88 and 0.11 to 0.17.
+
 ## Independence and invariants
 
 Every answer is constrained to the options you supplied; code never parses prose. Every answer is independent: adding or removing a question does not change the others. Jev is consistent: similar inputs give similar outputs, so a labeled set stays meaningful across runs.

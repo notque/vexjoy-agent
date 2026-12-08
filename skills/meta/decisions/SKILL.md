@@ -204,6 +204,8 @@ When the goal is visual (a render, a screenshot, a frame, a reference picture), 
 - One trait per question, as for text. Add a separate "anything worse?" Noul.
 - Each use of an image bills its tokens again (about 1 per 390 px). Put a shared image in state, not in every question.
 - Workflows with their own image section: `references/design-images.md` (review renders), `references/browser-images.md` (locate with Box, Jev-only), `references/grill-visual-plans.md` (visual plans).
+- **Visual before/after:** run `scripts/visual_compare.py`. It refuses identical tiles and change notes, measures the identical-image floor, asks both image orders with the roles as given and swapped, scores each version alone, and returns `keep`, `revert`, `undetectable`, or `undecided` (`references/hill-climbing.md`, "Keep rule"). The judge cannot see spacing-only changes: decide those from measurements.
+- **Calibrate before trusting a number:** `scripts/judge_calibration.py plant` makes planted-defect screens and `run` measures the floor, direction, detection, and stability on your own screens (`references/images.md`, "Judge calibration"). Validate each new question on a known positive and negative before reporting it.
 
 ## Question rules
 

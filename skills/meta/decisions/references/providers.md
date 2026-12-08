@@ -89,6 +89,7 @@ result = evaluate_packed(
 - Score: `score` uses 0-based level numbers, like Jev (checked live 2026-12-07: `legend` keys `0`..`n-1`). The rebase code stays as a guard.
 - Choice ties go to the alphabetically first option key on Gemini.
 - Gemini questions are independent and cannot see each other, as on Jev.
+- Image comparisons (2026-12-07, real phone screenshots, `references/images.md`, "Judge calibration"): Gemini's identical-image floor for `better` and `worse` is about 0.31, against 0.11 to 0.35 for Jev depending on the images. Gemini's `worse` stayed near its floor on real improvements (0.21); Jev's read 0.43 to 0.68, which blocks good fixes at a fixed 0.4 bar. Jev was more sensitive to planted cut-off labels and empty panels; Gemini had fewer false flags. Gemini cost about a third of Jev's input tokens per image request. Use Gemini for keep/revert and Jev as a second opinion on defect detection.
 
 ## Limits and cost (docs read 2026-12-07)
 

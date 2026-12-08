@@ -84,6 +84,19 @@ A broad "is something broken here" Noul over-flags: on 4 clean synthetic pages w
 
 A literal, single-condition image Noul works. "Is the bottom cut off?" on labeled crops: clean 0.03 to 0.05, cropped 0.99, 10 of 10 (the pixel measure was also 10 of 10); 58 real 1200x630 cards all read 0.02 to 0.05 with the edge measure at 0; 2.4 to 4.6k tokens per card. Scope: crop-style cutoffs only. Pair it with the pixel edge measure.
 
+**Per-kind Nouls on Gemini** (`gemini-decision-1`, 2026-12-07; 4 real 360 px phone screens, each clean, with one planted defect, and "wiped": the lower screen cleared with no defect; one image per request; `judge_calibration.py plant` makes these variants):
+
+| Question | Planted | Clean | Read it as |
+|---|---|---|---|
+| overlap (letters collide) | 0.89 to 0.97 | 0.10 to 0.31 | Trust it. Negation-consistent: `overlap` + `no_overlap` summed 0.82 to 1.04 |
+| empty panel | 0.77 to 0.90 | 0.14 (wiped screen 0.44) | Trust with a DOM fact; a sparse screen half-fires |
+| cut off label | 0.40 to 0.57 | 0.21 | Weak: measure clipping in code. An overlap plant also raised it to 0.70, so the firing kind does not name the defect |
+| text too small to read (5.5 px) | 0.29 to 0.60 | 0.10 | Weak: measure font sizes in code, as for Jev |
+
+At 0.5: 11 of 16 planted hits, 0 of 16 false flags on clean screens. Jev on two of the same screens was more sensitive (cut off 0.89 to 0.93, empty 0.97, small 0.51 to 0.66) and flagged more clean ones (`cramped` 0.59, a looser overlap wording 0.51).
+
+**Validate every question on known answers before you report its result.** A question that reads low on every screen in a review may be blind, not right. Build a positive and a negative control (a screen known to have the property, and the same screen without it) and ask the question on both first. On Gemini, "the top of the screen shows a chart before any table or prose" passed (chart tops 0.80 to 0.84, prose tops 0.04 to 0.15). "Green or red is used for something other than a rise or fall" failed: red decorative labels 0.31 to 0.38, the same labels recoloured grey 0.23 to 0.38, gains drawn in red 0.36. An earlier review had reported 0.95 from that question. "Every rank names its population" leaned right but never passed 0.5 (bare ranks 0.05 to 0.14, named ranks 0.42 to 0.46). Colour semantics and label text are code checks: sample computed colours against the element's meaning, and match rank text against a pattern such as `of [\d,]+`.
+
 ## Contact grids
 
 To check many tiles (product photos, avatars), draw one image with a visible number on every tile and a legend in state (`grid` has 24 numbered tiles, 6 columns, each should show X). On a synthetic 24-tile grid with 8 planted defects:
@@ -180,8 +193,30 @@ On an image goal, put the anchor images into the Score ladder levels ("reads lik
 
 Before every image before/after:
 
-- Hash-diff kept against candidate (`hashlib.sha1` of each file or tile) and prove the pixels changed. A render path at resolution 2 ignored the edits (0 of 16 tiles changed), and Jev would have judged identical images.
-- Include a byte-identical control pair (same sha1 as kept) in the batch as a free noise check: `better` and `worse` read 0.11 to 0.17 on identical images, which is the noise floor for that question.
+- Hash-diff kept against candidate (`hashlib.sha1` of each file or tile) and prove the pixels changed. A render path at resolution 2 ignored the edits (0 of 16 tiles changed), and Jev would have judged identical images. Hash the tile you send, not the page: a calibration "subtle pair" was byte-identical on the sent tile because the change sat on the next tile down.
+- Include a byte-identical control pair (same sha1 as kept) in the batch as a free noise check. The floor depends on the provider and the screen: Jev read 0.11 to 0.17 on its 2026-10 renders and 0.20 to 0.35 on 2026-12 phone screenshots; Gemini read `better` 0.26 to 0.40 and `worse` 0.25 to 0.39 (n=14). Set bars relative to the floor you measured.
+- Run the comparison with `scripts/visual_compare.py` (four-way asks, floor, solo ladders, verdict; `references/hill-climbing.md`, "Keep rule").
+
+### Judge calibration
+
+Measured on Gemini (`gemini-decision-1`), 2026-12-07, on real 360 px phone screenshots of a browser game; Jev cross-check on a subset. Rerun `scripts/judge_calibration.py run --config cal.json --out-dir DIR` on your own screens after any model or provider change and compare.
+
+| Measure | Gemini | Jev (subset) |
+|---|---|---|
+| Identical images, `better` / `worse` | 0.31 / 0.31 (n=12) | 0.23 / 0.32 (n=4) |
+| 2 px scroll shift, `better` | 0.33 (reads as same) | not run |
+| Obvious fix, forward / swapped `better` | 0.83 / 0.06, order swing ≤ 0.17 | 0.82 / 0.15 |
+| Obvious fix, `worse` forward | 0.21 | 0.43 to 0.68: too high to gate on |
+| Layout change (buttons regrouped) | 0.85 to 0.94 / 0.02 to 0.07 | not run |
+| Spacing change | 0.30 to 0.34 / 0.30 to 0.34: invisible | 0.53 / 0.31 |
+| Text no longer truncated | 0.71 and 0.28 by order / 0.17: position bias | not run |
+| Trait wording vs "overall polish" on subtle pairs | no difference (0.51 vs 0.50; 0.32 vs 0.34) | not run |
+| Single-image ladder, 3 repeats | range 0.08 mean, 0.14 max | not run |
+| Ladder inside a pair request, identical pair | gap -0.18 to +0.07 | gap -0.82 to +0.51 |
+| Input tokens, one 720x1280 image / a pair | ~1.45k / ~1.9k | ~2.4k / ~5.9k |
+| Resolution low / medium / high (2 screens, single image) | same answers; 1.19k / 1.45k / 2.02k tokens | not run |
+
+Resolution is provisional: two screens, single-image Nouls only, not tested on before/after pairs. Keep capturing sharp (above); pick `low` only after your own calibration agrees.
 - Check that the measured number is the visual cause Jev named, by looking, before the round. An eye-window luma gain of +4 and +7 did not register as better (0.19 to 0.32) and both rounds were reverted: the number agreed with Jev only by accident, and the real cause was the eye pixels.
 
 Validate each anchor before you score against it (data present, not an error page, a validity Noul; an empty capture read 0.50, real pages 0.96 to 0.98), and rate anchors with a Score in the same image form as candidates (provisional: real table crops 2.26 to 2.60, an empty capture 0.60). A ladder saturates at the top: to rank two good candidates, add a level above the reference or use a pairwise Compare in both orders.
