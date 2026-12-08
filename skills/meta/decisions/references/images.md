@@ -196,6 +196,7 @@ Before every image before/after:
 - Hash-diff kept against candidate (`hashlib.sha1` of each file or tile) and prove the pixels changed. A render path at resolution 2 ignored the edits (0 of 16 tiles changed), and Jev would have judged identical images. Hash the tile you send, not the page: a calibration "subtle pair" was byte-identical on the sent tile because the change sat on the next tile down.
 - Include a byte-identical control pair (same sha1 as kept) in the batch as a free noise check. The floor depends on the provider and the screen: Jev read 0.11 to 0.17 on its 2026-10 renders and 0.20 to 0.35 on 2026-12 phone screenshots; Gemini read `better` 0.26 to 0.40 and `worse` 0.25 to 0.39 (n=14). Set bars relative to the floor you measured.
 - Run the comparison with `scripts/visual_compare.py` (four-way asks, floor, solo ladders, verdict; `references/hill-climbing.md`, "Keep rule").
+- **Provider & query shape on dense 3D contact sheets (measured 2026-12-07):** Prefer **Jev (`jev-1.14.0`)** for two-image pairwise A/B comparisons (3/3 symmetric accuracy `0.97 / 1.00 / 0.88` and 1.8× faster on direct images), because `gemini-decision-1` shows strong `image_A` slot bias on side-by-side pairs. Use a **symmetric 3-way `Choice`** (`image_A` / `image_B` / `tie`) rather than a directional pairwise Noul (`"Is B cleaner than A?"`, which stayed flat at `0.22–0.30`). Keep visual QA `state` **blind and minimal** (no editorial QA claims or defect-named keys) and always run swapped A/B orders on pairwise checks.
 
 ### Judge calibration
 
@@ -216,7 +217,7 @@ Measured on Gemini (`gemini-decision-1`), 2026-12-07, on real 360 px phone scree
 | Input tokens, one 720x1280 image / a pair | ~1.45k / ~1.9k | ~2.4k / ~5.9k |
 | Resolution low / medium / high (2 screens, single image) | same answers; 1.19k / 1.45k / 2.02k tokens | not run |
 
-Resolution is provisional: two screens, single-image Nouls only, not tested on before/after pairs. Keep capturing sharp (above); pick `low` only after your own calibration agrees.
+Resolution is provisional on still screens (above); on **video**, `low` and `medium` are bit-identical (`1,013` tok) and miss fine texture/surface defects (`0.205`), while `high` (`2,201` tok) catches them (`0.852`) — see `references/providers.md`. Keep capturing sharp (above); pick `low` only after your own calibration agrees.
 - Check that the measured number is the visual cause Jev named, by looking, before the round. An eye-window luma gain of +4 and +7 did not register as better (0.19 to 0.32) and both rounds were reverted: the number agreed with Jev only by accident, and the real cause was the eye pixels.
 
 Validate each anchor before you score against it (data present, not an error page, a validity Noul; an empty capture read 0.50, real pages 0.96 to 0.98), and rate anchors with a Score in the same image form as candidates (provisional: real table crops 2.26 to 2.60, an empty capture 0.60). A ladder saturates at the top: to rank two good candidates, add a level above the reference or use a pairwise Compare in both orders.
