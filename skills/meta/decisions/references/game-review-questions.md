@@ -8,6 +8,9 @@ Ask many specific questions per screen, action, flow, and session to find how to
 - Every Choice: ask in reversed order too on a sample; report margins (2-option bar 1.5, else 2.0).
 - Anything code can measure (links, counts, sizes, timings, overlaps) is a code check, not a Jev question.
 - Put the requester's words verbatim in state, and the players' expectations.
+- Before reporting any question's result across screens, ask it on one known positive and one known negative screen (`references/images.md`, "Validate every question"). A question that reads low everywhere may be blind. Validated on Gemini: "top of screen shows a chart before prose" (0.80 to 0.84 against 0.04 to 0.15). Failed: colour meaning (red and green used for rise and fall only) and "every rank names its population": make both code checks.
+- Before/after pairs (section B) go through `scripts/visual_compare.py`: four-way asks plus the identical-image floor (`references/hill-climbing.md`, "Keep rule"). Spacing-only changes read at the floor; decide those from measurements.
+- Ask Score ladders one screen per request: a screen scored beside a broken one dropped 0.2 to 0.8.
 
 ## A. Per screen (screenshot)
 Clarity and guidance

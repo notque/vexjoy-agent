@@ -37,6 +37,11 @@ Pre-ship checklist and failure recovery reference for `decisions`.
 - [ ] Verify every script imports cleanly, exits 0 on `--help`, and returns valid JSON (`source != "error"`) on representative live input.
 - [ ] Ensure grading hooks read the richest available text (task-notification result) and grounding hooks read verifiable evidence.
 - [ ] Validate on a small representative sample before running full datasets, and inspect the cost report after every multi-call run.
+- [ ] Ask every new judgment question on a known positive and a known negative first; drop or replace a question that reads the same on both (`references/images.md`, "Validate every question").
+- [ ] Keep change descriptions, diffs, and expected outcomes out of any comparison state; describe what the user sees.
+- [ ] Judge a visual before/after with the four-way asks and the identical-image floor (`scripts/visual_compare.py`); never on one image order.
+- [ ] Ask Score ladders one version per request, with no other version's image in it.
+- [ ] Price image runs before sending (about 1.5k Gemini or 2.4k Jev input tokens per 720x1280 image) and rerun `scripts/judge_calibration.py` after a model or provider change.
 
 ## Error handling
 
