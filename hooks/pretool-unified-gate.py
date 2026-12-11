@@ -719,6 +719,83 @@ def _persistent_git_alias_payload(
     return payload
 
 
+_LANDED_BASE_REFS = (
+    "refs/remotes/origin/HEAD",
+    "refs/remotes/origin/main",
+    "refs/remotes/origin/master",
+    "refs/heads/main",
+    "refs/heads/master",
+)
+_BAD_BRANCH_CHARS = frozenset(" ~^:?*[\\")
+
+
+def _branch_landed(name: str, cwd: str | None) -> bool:
+    """Return True when local branch `name` has all its work on the default branch.
+
+    Merged: the branch tip is an ancestor of the base. Squash-merged: the stable
+    patch-id of the branch's combined diff since the merge base matches a commit on
+    the base. Local git only, bounded by timeouts; any doubt or error returns False,
+    so the force-delete stays blocked.
+    """
+    import subprocess  # lazy: see _LAZY_MODULES
+
+    if not name or name.startswith("-") or any(c in _BAD_BRANCH_CHARS for c in name):
+        return False
+
+    def git(*argv: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", *argv],
+            cwd=cwd or None,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=3,
+            check=False,
+        )
+
+    try:
+        ref = f"refs/heads/{name}"
+        if git("rev-parse", "--verify", "--quiet", ref).returncode != 0:
+            return False
+        base = next((c for c in _LANDED_BASE_REFS if git("rev-parse", "--verify", "--quiet", c).returncode == 0), None)
+        if base is None:
+            return False
+        if git("merge-base", "--is-ancestor", ref, base).returncode == 0:
+            return True
+        merge_base = git("merge-base", base, ref).stdout.strip()
+        if not merge_base:
+            return False
+        if git("diff", "--quiet", merge_base, ref).returncode == 0:
+            return True  # the branch adds nothing beyond the merge base
+        branch_diff = git("diff", merge_base, ref).stdout
+        base_log = git("log", "-p", "--no-merges", "--max-count=500", f"{merge_base}..{base}").stdout
+        if not branch_diff or not base_log:
+            return False
+        branch_ids = _patch_ids(branch_diff, cwd)
+        return bool(branch_ids) and branch_ids <= _patch_ids(base_log, cwd)
+    except (subprocess.TimeoutExpired, OSError):
+        return False
+
+
+def _patch_ids(patch_text: str, cwd: str | None) -> set[str]:
+    """Stable patch-ids for a diff or `git log -p` stream (read-only, writes no objects)."""
+    import subprocess  # lazy: see _LAZY_MODULES
+
+    out = subprocess.run(
+        ["git", "patch-id", "--stable"],
+        cwd=cwd or None,
+        input=patch_text,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=3,
+        check=False,
+    ).stdout
+    return {line.split()[0] for line in out.splitlines() if line.strip()}
+
+
 def _destructive_git_operation(
     command: str,
     _depth: int = 0,
@@ -821,7 +898,19 @@ def _destructive_git_operation(
             has_delete = "--delete" in option_args or "d" in short_flags
             has_force = "--force" in option_args or "f" in short_flags
             if "D" in short_flags or (has_delete and has_force):
-                return "git branch -D (force-deletes a branch)"
+                # Owner, 2026-12-10: "you have to be able to delete branches that are merged."
+                # Allow the force-delete only when every named local branch has its work on
+                # the default branch (merged or squash-merged); anything else stays blocked.
+                names = [a for a in option_args if not a.startswith("-")]
+                if "--" in args:
+                    names += args[args.index("--") + 1 :]
+                remote = "r" in short_flags or "--remotes" in option_args
+                if remote or not names or not all(_branch_landed(n, segment_cwd) for n in names):
+                    return "git branch -D (force-deletes a branch)"
+                print(
+                    f"[dangerous-command] AUDIT: allowed force-delete of landed branch(es): {', '.join(names)[:200]}",
+                    file=sys.stderr,
+                )
 
         if subcommand == "config":
             alias_at = next((i for i, arg in enumerate(args) if arg.lower().startswith("alias.")), None)
@@ -1933,9 +2022,10 @@ def check_claude_links(command: str) -> None:
 # Safe-path advice appended to a block message, keyed by the check description.
 _DANGEROUS_SAFE_PATH_HINTS = {
     "git branch -D (force-deletes a branch)": (
-        "Safe path: use `git branch -d <name>` for a merged branch. For a squash-merged "
-        "branch (which -d refuses), confirm it with `gh pr list --state merged --head <name>`, "
-        "then ask the owner before force-deleting."
+        "Force-delete is allowed automatically when the branch's work is already on the "
+        "default branch (merged or squash-merged); this branch has work that is not, or it "
+        "could not be verified. Use `git branch -d <name>` for a merged branch, check "
+        "`gh pr list --state merged --head <name>`, and ask the owner before discarding unmerged work."
     ),
 }
 
