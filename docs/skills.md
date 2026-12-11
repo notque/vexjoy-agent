@@ -163,4 +163,4 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 |-------|-------------|--------|
 | `integration-checker` | Verify cross-component wiring and data flow. |  |
 | `review` | Code review with findings: single-file, multi-reviewer, persona critiques, full-repo audit, and PR diff review. | `/review` |
-| `security` | Security: review git changes for vulnerabilities, threat-model a system's attack surface, audit supply-chain risks. | `/security` |
+| `security` | Security: review git changes for vulnerabilities, audit a whole codebase with unit reviewers and an independent second check, draft a repo threat m... | `/security` |
