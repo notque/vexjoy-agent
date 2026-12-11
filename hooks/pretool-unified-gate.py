@@ -732,9 +732,9 @@ _BAD_BRANCH_CHARS = frozenset(" ~^:?*[\\")
 def _branch_landed(name: str, cwd: str | None) -> bool:
     """Return True when local branch `name` has all its work on the default branch.
 
-    Merged: the branch tip is an ancestor of the base. Squash-merged: the branch's
-    combined diff since the merge base matches a commit on the base (`git cherry`
-    patch-id). Local git only, bounded by timeouts; any doubt or error returns False,
+    Merged: the branch tip is an ancestor of the base. Squash-merged: the stable
+    patch-id of the branch's combined diff since the merge base matches a commit on
+    the base. Local git only, bounded by timeouts; any doubt or error returns False,
     so the force-delete stays blocked.
     """
     import subprocess  # lazy: see _LAZY_MODULES
@@ -768,13 +768,32 @@ def _branch_landed(name: str, cwd: str | None) -> bool:
             return False
         if git("diff", "--quiet", merge_base, ref).returncode == 0:
             return True  # the branch adds nothing beyond the merge base
-        probe = git("commit-tree", f"{ref}^{{tree}}", "-p", merge_base, "-m", "landed-check").stdout.strip()
-        if not probe:
+        branch_diff = git("diff", merge_base, ref).stdout
+        base_log = git("log", "-p", "--no-merges", "--max-count=500", f"{merge_base}..{base}").stdout
+        if not branch_diff or not base_log:
             return False
-        lines = [ln for ln in git("cherry", base, probe).stdout.splitlines() if ln.strip()]
-        return bool(lines) and all(ln.startswith("-") for ln in lines)
+        branch_ids = _patch_ids(branch_diff, cwd)
+        return bool(branch_ids) and branch_ids <= _patch_ids(base_log, cwd)
     except (subprocess.TimeoutExpired, OSError):
         return False
+
+
+def _patch_ids(patch_text: str, cwd: str | None) -> set[str]:
+    """Stable patch-ids for a diff or `git log -p` stream (read-only, writes no objects)."""
+    import subprocess  # lazy: see _LAZY_MODULES
+
+    out = subprocess.run(
+        ["git", "patch-id", "--stable"],
+        cwd=cwd or None,
+        input=patch_text,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=3,
+        check=False,
+    ).stdout
+    return {line.split()[0] for line in out.splitlines() if line.strip()}
 
 
 def _destructive_git_operation(
