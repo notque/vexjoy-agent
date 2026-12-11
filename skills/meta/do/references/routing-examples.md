@@ -17,6 +17,12 @@ Match what the user means, not isolated words:
 | "commit these files" / "merge the PR" | `pr-workflow` | Genuine version-control operation |
 | "commit to a decision" / "merge ideas in your head" | Not `pr-workflow` | Metaphorical phrasing |
 | "send my commits to the server" | `pr-workflow` | Plain phrasing for git push |
+| "review this PR for security" / "check my changes for vulnerabilities" | `security` | Diff review mode: scanner, reviewer, second check of CRITICAL/HIGH |
+| "security audit this codebase" / "pen test this repo" / "full security review" | `security` | Audit mode (`references/audit.md`): unit reviewers fanned out by the skill, not by `/do` `workers` |
+| "write a threat model file for this repo" | `security` | Repo threat model draft (`references/repo-threat-model.md`) |
+| "threat model our hooks and skills" / "generate a deny list" | `security` | Toolkit threat model (`references/threat-model.md`) |
+| "is this OAuth callback safe?" | `security` | Guidance mode: answer from the references, write no audit files |
+| "review my changes" (no security word) | Not `security` | General review; `security` needs a security intent |
 
 ### PIPELINE-SELECTION Examples
 

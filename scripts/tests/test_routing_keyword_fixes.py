@@ -103,6 +103,22 @@ def test_security_review_phrasings_stay_on_security(entries, request_text: str) 
     assert result["skill"] == "security"
 
 
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "security audit this codebase",
+        "pen test this repo",
+        "run a pentest on the api",
+        "write a threat model file for this repo",
+        "do a full security review of the codebase",
+    ],
+)
+def test_security_audit_and_threat_model_phrasings_route_to_security(entries, request_text: str) -> None:
+    result = pre_route.route(request_text, entries=entries)
+    assert result["matched"] is True
+    assert result["skill"] == "security"
+
+
 # ---------------------------------------------------------------- ship it
 
 
