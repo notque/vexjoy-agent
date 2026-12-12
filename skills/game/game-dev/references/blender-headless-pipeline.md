@@ -2,7 +2,7 @@
 
 Load when a game asset pipeline builds, bakes or previews models with Blender from scripts.
 
-For new rigid geometry made from dimensions, profiles, cuts, or repeated parts, start with [Forma](forma.md). Bring the exported GLB into Blender for custom pivots, texture baking, curated topology, or animation. When the requested deliverable is an editable Blender modifier stack or Geometry Nodes graph, author it directly in Blender so the user can edit those operations.
+For new or revised rigid geometry made from dimensions, profiles, cuts, or repeated parts, start with [Sculta (formerly Forma)](forma.md). Set base or hinge pivots, weighted normals and simple UVs in Sculta. Bring the GLB into Blender for hand-authored UVs, texture baking, curated topology or animation. When the requested deliverable is an editable Blender modifier stack or Geometry Nodes graph, author it directly in Blender so the user can edit those operations.
 
 ## Run it headless
 - `blender -b --factory-startup -P script.py -- <args>`: background mode, no user prefs or add-ons leaking in,
