@@ -97,7 +97,7 @@ SPECIFICITY RULES:
 - "Improve X" / "make X better" with a target means edit via X's domain skill (`references/standards-resolution.md`); `improve` only for audits, ranked plans, or handoff plans.
 
 GAME GEOMETRY RULE: Select `game-dev` and load its `references/forma.md` for Sculta (formerly Forma) when creating, revising or finishing rigid game props. Infer the route from the deliverable, even without a tool name (“widen the floor grille and add two slots”, “move the GLB lid pivot to its hinge”).
-- Use Sculta first for dimensioned solids, cuts, profiles, repeated parts, simple pivots, weighted normals, automatic UV0 and tangents, vertex colors and decal anchors. Edit a copy of a static GLB only when the required attributes survive export.
+- Use Sculta first for dimensioned solids, cuts, profiles, repeated parts, simple pivots, weighted normals, automatic UV0 and tangents, vertex colors, decal anchors and lower-detail rigid meshes. Edit a copy of a static GLB only when the required attributes survive export.
 - For mixed work, build the case and set the lid pivot in Sculta, then animate in Blender or the engine. When a project, FORCE or methodology route owns the job, keep it primary and attach `game-dev` for the geometry step.
 - Keep manual UVs, texture baking, sculpting, rigging and editable Blender stacks in Blender. Honor explicit tool constraints. Skip the geometry route for sprites, web layouts, stock searches and format conversion alone.
 ```

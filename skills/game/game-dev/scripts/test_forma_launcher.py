@@ -11,7 +11,7 @@ from pathlib import Path
 
 LAUNCHER = Path(__file__).with_name("forma.mjs")
 NODE = shutil.which("node")
-CACHE_NAME = "sculta-ab4ce566e700"
+CACHE_NAME = "sculta-837361a985f4"
 
 
 @unittest.skipUnless(NODE, "requires Node.js")
@@ -76,6 +76,7 @@ class TestFormaLauncher(unittest.TestCase):
                 )
                 report = json.loads(result.stdout)
                 self.assertTrue(report["ok"])
+                self.assertIs(report["boolean_approximate"], False)
                 self.assertEqual(report["lint"]["findings"], [])
                 glb = (self.root / "plate.glb").read_bytes()
                 self.assertEqual(glb[:4], b"glTF")
@@ -87,3 +88,42 @@ class TestFormaLauncher(unittest.TestCase):
                 attributes = scene["meshes"][node["mesh"]]["primitives"][0]["attributes"]
                 self.assertTrue({"NORMAL", "TANGENT", "TEXCOORD_0", "COLOR_0"} <= attributes.keys())
                 self.assertEqual(scene["asset"]["extras"]["sculta_decals"][0]["name"], "badge")
+
+    @unittest.skipUnless(os.getenv("SCULTA_HOME"), "requires pinned Sculta")
+    def test_strict_export_rejects_a_shifted_boolean_tool(self):
+        self.env["SCULTA_HOME"] = os.environ["SCULTA_HOME"]
+        # Near-coincident faces from Sculta's boolean_nudge_policy regression.
+        result = subprocess.run(
+            [NODE, str(LAUNCHER), "eval", "--strict", "--json", "--out", "bad.glb"],
+            input="p=box(2,2,2)|add(box(1,1,1)|rot(0,0,0.0000001),at=(1.499999,1,1.5))",
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("SCULTA_BOOLEAN_APPROXIMATE", json.loads(result.stdout)["error"])
+        self.assertFalse((self.root / "bad.glb").exists())
+
+    @unittest.skipUnless(os.getenv("SCULTA_HOME"), "requires pinned Sculta")
+    def test_simplified_thin_pipe_keeps_vertex_colors(self):
+        self.env["SCULTA_HOME"] = os.environ["SCULTA_HOME"]
+        result = subprocess.run(
+            [NODE, str(LAUNCHER), "eval", "--strict", "--json", "--out", "low.glb"],
+            input="base=pipe(1,0.99,1,segs=24)|vcolor(low=(1,0,0),high=(0,0,1))\nlow=base|decimate(0.5)",
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        report = json.loads(result.stdout)
+        parts = report["parts"]
+        self.assertTrue(parts["low"]["watertight"])
+        self.assertLess(parts["low"]["tris"], parts["base"]["tris"])
+        self.assertTrue(any("--scene" in warning for warning in report["warnings"]))
+        glb = (self.root / "low.glb").read_bytes()
+        size = struct.unpack_from("<I", glb, 12)[0]
+        scene = json.loads(glb[20 : 20 + size])
+        self.assertIn("COLOR_0", scene["meshes"][0]["primitives"][0]["attributes"])
