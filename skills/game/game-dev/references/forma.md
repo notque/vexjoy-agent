@@ -1,58 +1,64 @@
-# Forma for static game geometry
+# Sculta (formerly Forma) for rigid game assets
 
-Use Forma first when authoring rigid hard-surface props from profiles, dimensions, repeated holes, or clearances. Good candidates include vent covers, mounting brackets, machine housings, modular rails, and collision proxies. Keep the recipe so a change in slot count or panel width regenerates the asset. For an explicit stock asset request, use [asset sources](asset-sources.md). Use [Blender](blender-headless-pipeline.md) for organic sculpting, custom UVs, texture baking, authored pivots, and rigging.
+Start here for dimensioned solids, profiles, repeated details, proxies and supported edits to static meshes. Use the project's source recipe when available. A hinged case needs separate named parts with a pivot on the hinge. Sculta can author those parts and their pivots. Animate the hinge in the engine or [Blender](blender-headless-pipeline.md). Use Blender for sculpting, curated topology, hand-painted UV layouts, texture baking, cloth and rigs. For ready-made assets see [asset sources](asset-sources.md).
 
 ## Detect, install and verify
 
-From the **game project's root**, run the launcher from the same `game-dev` skill directory as this reference. It looks for the pinned project cache, a matching project npm package and a matching global npm installation on PATH. It verifies the JavaScript entry points and WASM. When missing, it fetches Git revision `91b530c3827dd2c85edc5704e29312062acdf361` into `.tools/forma-91b530c3827d` and runs its CLI. Subsequent builds reuse these files offline. The launcher does not change the project's npm dependencies or require global installation.
-
-**PowerShell, installed Codex skill**
+Run the launcher from the **game project root**. The stable filename keeps existing scripts working. Use this PowerShell command for Codex.
 
 ```powershell
 $formaRunner = Join-Path $HOME '.codex/skills/game-dev/scripts/forma.mjs'
 node "$formaRunner" spec
 ```
 
-**macOS/Linux, installed Codex skill**
+For macOS or Linux use the installed skill path in your shell.
 
 ```sh
 formaRunner="$HOME/.codex/skills/game-dev/scripts/forma.mjs"
 node "$formaRunner" spec
 ```
 
-For Claude use its installed `~/.claude/skills/game-dev/scripts/forma.mjs`. From a toolkit source checkout use the absolute path to `skills/game/game-dev/scripts/forma.mjs` in that checkout, keeping the game project as the working directory. A successful probe prints `Forma-Pipe` and the available operations. Use the same launcher for every command below.
+For Claude use `~/.claude/skills/game-dev/scripts/forma.mjs`. From source use the absolute path to `skills/game/game-dev/scripts/forma.mjs`. Expect `Sculta-Pipe`. Run every build through that launcher.
 
-| Resource | Requirement |
-| --- | --- |
-| Runtime | Node.js 18+ with built-in WebAssembly. Git and GitHub access are used only to obtain a missing copy. A compatible existing checkout or unpacked package also works offline: set `FORMA_HOME` to its root. An invalid override reports an error. |
-| Disk and CPU | The pinned WASM is 922,361 bytes. A shallow project checkout occupied 14.3 MB of file data on Windows, including Git metadata. Allow extra space for output meshes and images. Generation and studio preview run on CPU. |
-| Memory | On Windows with Node 22.17.1 the 198-triangle plate below used about 58 MiB peak process memory including Node, WASM, a GLB and a 512-pixel PNG. Complex booleans, larger meshes and larger renders need more. The pinned kernel defaults to 200,000 faces per part and 4,096 statements per script. Split oversized assemblies into parts. |
-| Optional tools | Rust/Cargo builds the native CLI for projects that already maintain a native toolchain. Blender is required for `.blend` conversion (set `BLENDER_BIN` to the executable if necessary), rigging and baking. GPU, Blender, a paid service, API credentials, an MCP server and an HTTP worker are unnecessary for a strict GLB/PNG build. |
+- Install Node.js 18+ with WebAssembly. The launcher checks the project cache, project npm package and global npm installation on PATH. It verifies the JS entry points and WASM because several builds share the `sculta-3d` 0.4.6 version string.
+- On a miss, Git fetches [the tested revision](https://github.com/wrong-nebula/sculta/tree/ab4ce566e70030c4bc5c538d2bee62ac70473282) into `.tools/sculta-ab4ce566e700`. Keep this cache out of version control. Subsequent builds run offline. To use a verified checkout or unpacked package, set `SCULTA_HOME` to its root. The legacy `FORMA_HOME` alias accepts the same Sculta build. Clear stale overrides before provisioning. Preserve an incompatible cache and point the override at a verified copy.
+- Generation and preview run on CPU. The WASM is 1,752,806 bytes. The cache used about 22 MiB including Git metadata on Windows. Allow extra disk for outputs and more RAM for complex booleans and large renders. Split large assemblies. Local GLB and PNG generation needs no GPU, API key or Blender install.
+- If Node is unavailable, use a native build from the same revision (`cargo build --locked --release -p sculta-cli`, then `sculta spec`). If neither path works, report the missing prerequisite and use Blender when it can meet the deliverable. The optional `.blend` bridge requires Blender, located via `BLENDER_BIN` if needed.
 
-If Git or network access is unavailable, reuse the tested checkout through `FORMA_HOME`. If Node is unavailable and the project has the pinned native `forma` binary, run `forma spec` and use the same `eval` flags. A project-native build uses `cargo build --locked --release -p forma-cli` in the pinned checkout. If neither runtime is available, report the missing dependency and use the project's Blender modeling route when it can deliver the asset. An incompatible occupied cache directory is preserved so the user can inspect it.
+## Build and check a prop
 
-## Build a plate
+Save this as `plate.sculta`. Keep established `.forma` filenames where callers expect them. Use millimetres here, Z up. GLB converts to metres and Y up.
 
-Save this recipe as `plate.forma`. It makes an 80 × 40 × 4 mm mounting plate with two 6 mm holes on 50 mm centers.
-
-```forma
+```sculta
 units("mm")
 width = 80
 _hole = cyl(3, 12, segs=16)
-plate = box(width, 40, 4) | bevel(vertical, 2, segs=3)
+plate = box(width, 40, 4)
   | cut(_hole, at=[(-25,0,0),(25,0,0)])
-  | align_z0(0)
-  | mat("steel", color=(0.3, 0.38, 0.45), metallic=0.8, roughness=0.4)
+  | bevel(seam, 0.5, segs=3)
+  | smooth(angle=45, weighted=true)
+  | unwrap()
+  | vcolor(color=(0.5,0.6,0.7))
+  | decal_anchor("badge", size=(20,8), at=(0,0,2), normal=top)
+  | pivot((-width/2,0,0))
 ```
 
 ```sh
-node "$formaRunner" eval --strict --json --out plate.glb --render plate.png plate.forma
+node "$formaRunner" eval --scene --strict --critique --json --out plate.glb --render plate.png plate.sculta
 ```
 
-Check the command's exit status and the JSON diagnostics for a watertight mesh, zero non-manifold edges, two through-openings (genus 2), and bounds of 80 × 40 × 4 mm. Review the four-view PNG and import the GLB in the target engine. Check triangle count, scale, orientation, pivot, material, and silhouette. Forma uses Z-up coordinates and exports glTF in meters with Y up. Keep collider assignment, lightmap UVs, animation, and LOD setup in the downstream asset pipeline.
+1. Require success and inspect the JSON and critique findings. Check `WT=ok`, `NM=0`, genus 2, 80 × 40 × 4 mm and two 6 mm bores on 50 mm centres. The seam bevel rounds the cut edges. Review the four-view PNG and triangle budget.
+2. Keep each visible part named. Prefix temporary cutters with `_`. Use `--scene` for both the complete GLB and the complete preview. Omitting it selects the last modified part. Check `clearance(a,b)` for intended contact, gaps and intersections. Test moving parts across their travel in the engine.
+3. Inspect the imported asset at gameplay distance. Verify axes, scale, shading, slots and pivot by rotating the plate about its left edge. Keep the recipe and revision beside the build instructions. Rebuild one size variant and check the same invariants.
 
-## Assemblies and interactive edits
+## Finish only what the asset needs
 
-Name each visible part and pass `--scene` when exporting a multipart GLB. Prefix temporary cutters with `_`. The pinned Node CLI renders its accompanying PNG from the last part. For a complete assembly preview, run `node "$formaRunner" mcp` as a stdio MCP server and call `export` with `scene: true` and a PNG output path. Use `eval` to change geometry, `inspect` to check it, and `tx` to undo or roll back an experiment. The CLI alone supports repeatable builds.
+- Place `pivot("base")` or `pivot((x,y,z))` last. Explicit pivots can cost mesh sharing. Use `inst` for repeated identical parts and verify the exported mesh count. Use `rand(i, seed)` for reproducible variation.
+- Use weighted smoothing on bevels and `unwrap()` for simple UV0 with tangents. Check `TEXCOORD_0`, `TANGENT` and `NORMAL` in the GLB. For spun metal see `spec --topic uv` for radial tangents. Check that the target material reads `COLOR_0` when using vertex colours.
+- A decal anchor exports a projection frame in `asset.extras.sculta_decals`. The importer or engine must apply the actual decal. See `spec --topic scene`. Keep lightmap UVs, collision bindings, sockets and final LOD setup in the downstream pipeline.
 
-Use the pinned [Forma authoring reference](https://github.com/wrong-nebula/forma/blob/91b530c3827dd2c85edc5704e29312062acdf361/SKILL.md) for selectors, queries, transforms, and exports. Keep finished textured or skinned assets in their original authoring pipeline because importing them into Forma can discard their authored data.
+## Edit an existing static GLB
+
+Work on a copy. For one static mesh use `node "$formaRunner" mcp --root .` and call `eval` with `part = load("input.glb")`, then `inspect` and `export` to a new path. Use `tx` to roll back experiments. The Node MCP server preloads literal file paths. In the JS API use `session.insertAsset("input.glb", bytes)` before `load`. Use native `load_scene("assembly.glb")` with scene export for separate named visual parts. Check node names and world placement. Handle lower LODs and collision nodes separately.
+
+Compare UV0, embedded base-colour and emissive PNG/JPEG images and sampler settings before and after each edit. A simple round trip can retain them. Topology edits can invalidate mapping. Preserve original source scenes for external textures, additional UV sets, baked maps, skinning and animation. Rebind or rebake in the source pipeline when necessary.

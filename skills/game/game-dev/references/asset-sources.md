@@ -1,6 +1,6 @@
 # Free 3D Asset Sources
 
-Use these sources for a ready-made asset. To author a rigid prop from dimensions, use [Forma](forma.md). Choose an available format your engine imports and record each asset’s license.
+Use these sources for a ready-made asset. To author a rigid prop from dimensions, use [Sculta (formerly Forma)](forma.md). Choose an available format your engine imports and record each asset’s license.
 
 **Order of preference**:
 1. Sketchfab — largest library, best quality, requires `SKETCHFAB_TOKEN` for download

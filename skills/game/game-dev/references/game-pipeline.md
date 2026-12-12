@@ -18,7 +18,7 @@ This skill orchestrates the full game development lifecycle: SCAFFOLD → ASSETS
 | `references/promo-video.md` | `promo-video.md` | DEPLOY |
 | `references/deploy.md` | `deploy.md` | DEPLOY |
 | `references/capacitor-ios.md` | `capacitor-ios.md` | DEPLOY |
-| Static hard-surface prop, modular kit, measured variant, Forma | `forma.md` | Author rigid geometry locally |
+| Static hard-surface prop, modular kit, measured variant, Sculta or Forma | `forma.md` | Author rigid geometry locally |
 | Organic model, rig, animation, stock asset | `game-asset-generator.md` | Choose the character or sourcing workflow |
 | "environment", "gaussian splat", "world labs" | `game-asset-generator.md`, `worldlabs.md` | Environment generation |
 | "sprite", "pixel art", "tile", "palette quantize" | `game-asset-generator.md`, `pixel-art-sprites.md` | 2D sprite / pixel art |
@@ -279,7 +279,7 @@ grep -r 'src="/' dist/ && echo "WARN: absolute paths" || echo "OK"
 | `references/deploy.md` | DEPLOY | GitHub Pages, Vercel, static hosting, pre-deploy checklist |
 | `references/capacitor-ios.md` | DEPLOY | Capacitor 5+ iOS: SPM setup, asset contracts, touch controls, debugging |
 | `references/game-asset-generator.md` | ASSETS | Game asset generation: 3D models, environments, sprites, textures, free sources |
-| `references/forma.md` | ASSETS | Parametric rigid meshes, strict geometry checks, and GLB export |
+| `references/forma.md` | ASSETS | Sculta rigid meshes, pivots, shading, fit checks and GLB export |
 | `references/worldlabs.md` | ASSETS | World Labs Marble API: SPZ generation, SplatMesh renderer, Y-flip |
 | `references/fal-ai-image.md` | ASSETS | fal.ai: model endpoints, queue API, cost tracking, chroma-key |
 | `references/asset-sources.md` | ASSETS | Sketchfab, Poly Haven, Poly.pizza search and download |

@@ -1,6 +1,6 @@
 ---
 name: game-dev
-description: "Game development including Forma hard-surface modeling, asset pipelines, game design, Phaser, Unity CLI and builds, vanilla JS frontend, GM mode, and match booking."
+description: "Game development with Sculta (formerly Forma) for rigid props and static GLB edits, asset pipelines, game design, Phaser, Unity CLI and builds, vanilla JS frontend, GM mode, and match booking."
 user-invocable: true
 allowed-tools:
   - Read
@@ -16,6 +16,10 @@ routing:
   triggers:
     - game design
     - modular hard-surface kit
+    - sculta
+    - forma
+    - hinge pivot
+    - decal anchor
     - game design audit
     - game improvement
     - follow our game rules
@@ -27,7 +31,6 @@ routing:
     - game balance
     - game economy
     - make game
-    - forma
     - parametric game prop
     - solid modeling and CSG
     - profile extrusion and pipe sweeps
@@ -202,7 +205,8 @@ Route by asset type:
 
 | Asset | Reference |
 |-------|-----------|
-| Author static hard-surface props or modular kits, apply CSG cuts, extrude or sweep profiles, assemble named parts, preview geometry, or simplify a newly generated mesh | `references/forma.md` |
+| Create or revise rigid props, modular kits and static GLB parts. Use Sculta for CSG cuts, extrusions, sweeps, assembly previews, simplification, pivots, weighted normals, automatic UV0 and tangents, vertex colors and decal anchors | `references/forma.md` |
+| Author UV seams or lightmaps, bake texture maps, or edit an existing Blender modifier stack | `references/blender-headless-pipeline.md` |
 | Sculpt, rig, animate, bake, or export an existing character | `references/blender-character-rigging.md` + `references/blender-headless-pipeline.md` |
 | Find an existing 3D model or determine the asset workflow | `references/game-asset-generator.md` |
 | Sprite, pixel art, tile | Load Sprite mode below |
@@ -340,7 +344,7 @@ Load when the task needs detailed patterns, catalogs, or specifications.
 |--------|-----------|
 | Full phase steps, entry detection, engine handoffs | `references/game-pipeline.md` |
 | Game asset generator | `references/game-asset-generator.md` |
-| Forma for local procedural hard-surface props and modular geometry | `references/forma.md` |
+| Sculta (formerly Forma) for rigid game props, static GLB edits and finishing | `references/forma.md` |
 | Fal.ai image generation | `references/fal-ai-image.md` |
 | WorldLabs environments | `references/worldlabs.md` |
 | Asset sources catalog | `references/asset-sources.md` |
