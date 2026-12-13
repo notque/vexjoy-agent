@@ -96,6 +96,8 @@ SPECIFICITY RULES:
 - `skill` is one string, never an array.
 - "Improve X" / "make X better" with a target means edit via X's domain skill (`references/standards-resolution.md`); `improve` only for audits, ranked plans, or handoff plans.
 
+GAME RUNTIME RULE: For playable game builds or changes to gameplay, scene hot reload, in-game editing, live inspection, touch controls, adaptive quality or multiplayer rooms, select or attach `game-dev` and load `references/live-game.md`. Keep project routes primary. Require a step-by-step plan and explicit approval before major core rewrites. Skip for asset-only jobs and non-game reloads.
+
 GAME GEOMETRY RULE: Select `game-dev` and load its `references/forma.md` for Sculta (formerly Forma) when creating, revising or finishing rigid game props. Infer the route from the deliverable, even without a tool name (“widen the floor grille and add two slots”, “move the GLB lid pivot to its hinge”).
 - Use Sculta first for dimensioned solids, cuts, profiles, repeated parts, part and group pivots, transparent previews of modeled props, weighted normals, automatic UV0 and tangents, vertex colors, decal anchors and lower-detail rigid meshes. Edit a copy of a static GLB only when the required attributes survive export.
 - For game motion ("animate this gate", "rig a folding chair", "simulate a cape"), select `game-dev` and load `references/bonedry.md`. Use BoneDry for animated GLB mechanisms, procedural rigs, authored IK and supported XPBD cloth previews. Start from named Sculta parts or an existing compatible GLB. Skip BoneDry for static pivots or runtime-only gameplay logic.

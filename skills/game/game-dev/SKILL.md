@@ -15,6 +15,7 @@ routing:
   not_for: "non-game frontend (use frontend), non-game backend (use workflow)"
   triggers:
     - game design
+    - game hot reload
     - modular hard-surface kit
     - sculta
     - forma
@@ -49,6 +50,12 @@ routing:
     - named rigid parts and assembly previews
     - simplify generated prop mesh
     - game pipeline
+    - hot reload game scenes
+    - in-game editor
+    - multiplayer rooms
+    - game runtime inspection
+    - game quality scaling
+    - mobile game controls
     - game audio
     - deploy game
     - phaser
@@ -132,6 +139,10 @@ Every game screen follows `skills/shared-patterns/console-game-ui.md`: it must p
 ## Core rule: interaction feel
 
 Every screen, control, and key moment applies `skills/shared-patterns/interaction-feel.md` (coyote time, hitstop, impact frame, perceived latency, optimistic UI, graceful degradation, progressive disclosure, information scent). Game feel and UI feel are the same craft: build them in, don't bolt them on.
+
+## Live game development
+
+For playable prototypes, gameplay changes, scene editing, runtime debugging, controls, performance or multiplayer, load [Live game development](references/live-game.md) before implementation. Start with one playable room and patchable entity state. Preserve the live session between small tested changes. Present a step-by-step plan and wait for approval before major core rewrites. Skip runtime setup for standalone asset work.
 
 ## Mode Selection
 
