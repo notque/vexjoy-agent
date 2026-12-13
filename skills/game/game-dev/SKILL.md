@@ -205,7 +205,7 @@ Route by asset type:
 
 | Asset | Reference |
 |-------|-----------|
-| Create or revise rigid props, modular kits and static GLB parts. Use Sculta for CSG cuts, extrusions, sweeps, assembly previews, simplification, pivots, weighted normals, automatic UV0 and tangents, vertex colors and decal anchors | `references/forma.md` |
+| Create or revise rigid props, modular kits and static GLB parts. Use Sculta for CSG cuts, extrusions, sweeps, assembly previews, transparent prop cutouts, simplification, part and group pivots, weighted normals, automatic UV0 and tangents, vertex colors and decal anchors | `references/forma.md` |
 | Author UV seams or lightmaps, bake texture maps, or edit an existing Blender modifier stack | `references/blender-headless-pipeline.md` |
 | Sculpt, rig, animate, bake, or export an existing character | `references/blender-character-rigging.md` + `references/blender-headless-pipeline.md` |
 | Find an existing 3D model or determine the asset workflow | `references/game-asset-generator.md` |
