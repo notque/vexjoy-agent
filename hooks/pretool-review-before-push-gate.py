@@ -25,9 +25,10 @@ are denied in repos that are not mine. A record matches one SHA in one repo
 
 The whole run has a 6 s budget (hook timeout is 10 s); running out denies.
 
-Bypass: REVIEW_PUSH_GATE_BYPASS=1 in the Claude Code process environment
-(set when launching the session; a `VAR=1 git push` prefix in a command does
-not reach this hook). Each bypass is logged to
+Bypass: REVIEW_PUSH_GATE_BYPASS=1 from the session env, as an inline prefix
+on every gated command (`REVIEW_PUSH_GATE_BYPASS=1 git push ...`), or as a
+session grant (`scripts/hook-bypass.py grant REVIEW_PUSH_GATE_BYPASS`); see
+`lib/bypass.py`. Each bypass is logged to
 ~/.claude/state/review-gate/bypass.log.
 
 Always exits 0; the deny goes out as JSON permissionDecision on stdout. A
@@ -65,6 +66,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 import review_record
+from bypass import bypass_hint, bypass_source, gated_by_regex, inline_bypass_check
 from stdin_timeout import read_stdin
 
 _BYPASS_ENV = "REVIEW_PUSH_GATE_BYPASS"
@@ -954,6 +956,10 @@ def deny_message(inv: Invocation, v: Verdict) -> str:
 
 
 def _deny(reason: str, command: str) -> None:
+    reason += "\n" + bypass_hint(_BYPASS_ENV, bash=True)
+    why_not = inline_bypass_check(command, _BYPASS_ENV, gated_by_regex(_GATED_RE))[1]
+    if why_not:
+        reason += "\n" + why_not
     print(
         json.dumps(
             {
@@ -982,8 +988,13 @@ def _deny(reason: str, command: str) -> None:
         pass
 
 
-def _log_bypass(cwd: str | None, command: str) -> None:
-    line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "cwd": cwd, "command": command[:300]})
+def _bypass_via(data: dict, command: str) -> str | None:
+    """Return "env", "inline" or "grant" when the bypass applies, else None."""
+    return bypass_source(_BYPASS_ENV, command, gated_by_regex(_GATED_RE), session_id=data.get("session_id"))
+
+
+def _log_bypass(cwd: str | None, command: str, via: str = "env") -> None:
+    line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "cwd": cwd, "via": via, "command": command[:300]})
     try:
         path = Path.home() / ".claude" / "state" / "review-gate" / "bypass.log"
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -991,7 +1002,7 @@ def _log_bypass(cwd: str | None, command: str) -> None:
             fh.write(line + "\n")
     except OSError:
         pass
-    print(f"[{HOOK}] BYPASSED via {_BYPASS_ENV}=1 (logged): {command[:120]}", file=sys.stderr)
+    print(f"[{HOOK}] BYPASSED via {_BYPASS_ENV}=1 ({via}, logged): {command[:120]}", file=sys.stderr)
 
 
 def main() -> None:
@@ -1017,8 +1028,9 @@ def main() -> None:
         # Shell text shlex cannot split that still names a gated action: fail closed.
         if not re.search(r"\bgit\b.*\bpush\b|\bgh\b.*\bpr\s+(create|edit)\b", command, re.S):
             return
-        if os.environ.get(_BYPASS_ENV) == "1":
-            _log_bypass(cwd, command)
+        via = _bypass_via(data, command)
+        if via:
+            _log_bypass(cwd, command, via)
             return
         _deny(
             f"[{HOOK}] could not parse this command (unbalanced quotes?) and it looks like a push or PR. "
@@ -1030,8 +1042,9 @@ def main() -> None:
         return
     _GATED["command"] = command
 
-    if os.environ.get(_BYPASS_ENV) == "1":
-        _log_bypass(cwd, command)
+    via = _bypass_via(data, command)
+    if via:
+        _log_bypass(cwd, command, via)
         return
 
     for inv in invocations:

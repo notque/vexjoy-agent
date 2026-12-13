@@ -6,6 +6,13 @@ A hook bypass is a variable such as ``BRANCH_SAFETY_BYPASS=1``. It counts when:
 |---|---|---|
 | Session env | ``BRANCH_SAFETY_BYPASS=1 claude`` | Every call in the session |
 | Inline prefix | ``BRANCH_SAFETY_BYPASS=1 git commit -m x`` | Only the shell segment it prefixes |
+| Session grant | ``python3 ~/.claude/scripts/hook-bypass.py grant PLAN_GATE_BYPASS`` | This session, 10 minutes by default |
+
+The inline prefix needs a Bash command to ride on. Hooks that gate Edit,
+Write, Agent or Stop have none, so the grant gives every hook the same
+no-restart override: ``scripts/hook-bypass.py`` writes
+``~/.claude/state/hook-bypass/<session id>/<NAME>.json`` with an expiry, and
+only hook calls from that session (the event's ``session_id``) honor it.
 
 The inline form needs no restart. It counts only as a leading assignment word
 of a shell segment (after optional ``env``, ``then``, ``do`` or other
@@ -21,14 +28,19 @@ the current task (``/home/feedgen/AGENTS.md``, "Hook Contract").
 
 from __future__ import annotations
 
+import json
 import os
 import re
-import shlex
+import time
 from collections.abc import Callable
+from pathlib import Path
 
 _ASSIGN_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.DOTALL)
 _SEPARATORS = {";", "&", "&&", "|", "||", "|&", "(", ")", "\n", ";;"}
 _LEADING_KEYWORDS = {"then", "do", "else", "elif", "if", "while", "until", "!", "{", "time"}
+_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]*_(?:BYPASS|SKIP|DISABLE)$")
+_SESSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$")
+GRANT_MAX_MINUTES = 60
 _GIT_OPTS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
 _HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
@@ -54,6 +66,8 @@ def split_segments(command: str) -> list[list[str]] | None:
 
     Returns None when the command cannot be tokenized (fail closed).
     """
+    import shlex  # lazy: hooks import this module on fast paths that never parse
+
     command = strip_heredocs(command)
     try:
         lex = shlex.shlex(command, posix=True, punctuation_chars=";&|()\n")
@@ -154,14 +168,64 @@ def inline_bypass(command: str, env_name: str, gated: Callable[[list[str]], bool
     return inline_bypass_check(command, env_name, gated)[0]
 
 
+def grant_dir() -> Path:
+    """Directory holding session grants; override with VEXJOY_BYPASS_GRANT_DIR (tests)."""
+    override = os.environ.get("VEXJOY_BYPASS_GRANT_DIR")
+    return Path(override) if override else Path.home() / ".claude" / "state" / "hook-bypass"
+
+
+def valid_name(name: str) -> bool:
+    return bool(_NAME_RE.match(name or ""))
+
+
+def valid_session(session_id: object) -> bool:
+    return isinstance(session_id, str) and bool(_SESSION_RE.match(session_id))
+
+
+def grant_path(session_id: str, env_name: str) -> Path | None:
+    if not (valid_session(session_id) and valid_name(env_name)):
+        return None
+    return grant_dir() / session_id / f"{env_name}.json"
+
+
+def grant_expiry(session_id: str | None, env_name: str) -> float | None:
+    """Return the grant's expiry (epoch seconds) when it is live, else None."""
+    path = grant_path(session_id if isinstance(session_id, str) else "", env_name)
+    if path is None:
+        return None
+    try:
+        expires = float(json.loads(path.read_text(encoding="utf-8")).get("expires", 0))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    now = time.time()
+    if now < expires <= now + GRANT_MAX_MINUTES * 60 + 5:
+        return expires
+    return None
+
+
 def bypass_source(
     env_name: str,
     command: str | None = None,
     gated: Callable[[list[str]], bool] | None = None,
+    session_id: str | None = None,
 ) -> str | None:
-    """Return "env", "inline" or None for the bypass named ``env_name``."""
+    """Return "env", "inline", "grant" or None for the bypass named ``env_name``.
+
+    Pass the Bash ``command`` (with the hook's ``gated`` predicate) where the
+    hook sees one, and the event's ``session_id`` always.
+    """
     if os.environ.get(env_name) == "1":
         return "env"
     if command and inline_bypass(command, env_name, gated):
         return "inline"
+    if isinstance(session_id, str) and session_id and grant_expiry(session_id, env_name) is not None:
+        return "grant"
     return None
+
+
+def bypass_hint(env_name: str, bash: bool) -> str:
+    """One deny-message line naming the no-restart override (owner's call only)."""
+    grant = f"`python3 ~/.claude/scripts/hook-bypass.py grant {env_name}`"
+    if bash:
+        return f"Owner-approved override, no restart: prefix the command with `{env_name}=1`, or run {grant}."
+    return f"Owner-approved override, no restart: run {grant} (this session, 10 minutes)."

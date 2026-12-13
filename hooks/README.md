@@ -69,17 +69,33 @@ SESSION_CONTEXT_BYPASS=1 claude
 
 The default name is the hook filename in upper case, with `-` replaced by `_`, plus `_BYPASS`: `hooks/session-context.py` reads `SESSION_CONTEXT_BYPASS`. Older hooks keep their own names, such as `BRANCH_SAFETY_BYPASS`, `PLAN_GATE_BYPASS`, `VEXJOY_DRIFT_GUARD_DISABLE`, and `VEXJOY_SECURITY_REVIEW_SKIP`. Find the exact name with `grep -n "_BYPASS\|_DISABLE\|_SKIP" hooks/<hook>.py`. Set `CLAUDE_HOOKS_DEBUG=1` to print a line to stderr when a bypass fires.
 
-### Inline bypass (no restart)
+### Three sources, no restart
 
-A hook that gates Bash commands also accepts its bypass as a prefix on the gated command itself, so an agent the owner told to bypass does not need a restart:
+Every blocking hook reads its bypass through `bypass_source()` in [`lib/bypass.py`](lib/bypass.py), so each one accepts the same three sources:
+
+| Source | Example | Scope | Hooks |
+|---|---|---|---|
+| Session env | `BRANCH_SAFETY_BYPASS=1 claude` | Every call in the session; needs a restart to change | All |
+| Inline prefix | `BRANCH_SAFETY_BYPASS=1 git commit -m x` | Only the shell segment it prefixes | Hooks that gate Bash |
+| Session grant | `python3 scripts/hook-bypass.py grant PLAN_GATE_BYPASS` | This session, 10 minutes by default, 60 at most | All |
+
+The inline prefix counts only as a leading assignment of a shell segment, and only for that segment: `X=1 git commit -m a && git commit -m b` is not bypassed, because the second commit has no prefix. The name inside a quoted string, an `echo`, or an `export` does not count.
+
+Hooks that gate Edit, Write, Agent, or Stop see no Bash command, so the grant is their no-restart path. Run it from the agent's Bash tool:
 
 ```bash
-VEXJOY_SECURITY_REVIEW_SKIP=1 git commit -m "..."
+python3 scripts/hook-bypass.py grant PLAN_GATE_BYPASS --minutes 10
+python3 scripts/hook-bypass.py list
+python3 scripts/hook-bypass.py revoke PLAN_GATE_BYPASS
 ```
 
-The prefix counts only as a leading assignment of a shell segment, and only for that segment: `X=1 git commit -m a && git commit -m b` is not bypassed, because the second commit has no prefix. The name inside a quoted string, an `echo` or an `export` does not count. Hooks check both sources through `bypass_source()` in [`lib/bypass.py`](lib/bypass.py). Only the owner authorizes a bypass (`/home/feedgen/AGENTS.md`, "Hook Contract").
+A grant is a file at `~/.claude/state/hook-bypass/<session id>/<NAME>.json` (mode 600) holding an expiry. It covers only the session that made it: the script reads `CLAUDE_CODE_SESSION_ID`, and a hook honors the grant only when the event's `session_id` matches. It is not single-use, because a hook checks before it knows whether it would block. Every grant and revoke is appended to `audit.log` in the same directory. Every deny message names the override for its hook.
 
-A new hook must follow the same pattern: a module constant `_BYPASS_ENV = "<HOOK_NAME>_BYPASS"`, checked with `os.environ.get(_BYPASS_ENV) == "1"` at the top of `main()`. [`tests/test_every_hook_has_bypass.py`](tests/test_every_hook_has_bypass.py) fails when any `hooks/*.py` lacks one.
+Bypasses are owner-only: an agent uses one only when the owner says so for the current task, and reports which one it used (`/home/feedgen/AGENTS.md`, "Hook Contract").
+
+Non-blocking hooks (context injectors, recorders) stay env-only. `pretool-unified-gate.py` is not converted yet.
+
+A new hook must follow the same pattern: a module constant `_BYPASS_ENV = "<HOOK_NAME>_BYPASS"`, checked with `os.environ.get(_BYPASS_ENV) == "1"` at the top of `main()`. A new blocking hook also calls `bypass_source(_BYPASS_ENV, ..., session_id=event.get("session_id"))` after it parses the event and appends `bypass_hint()` to its deny reason. [`tests/test_every_hook_has_bypass.py`](tests/test_every_hook_has_bypass.py) fails when any `hooks/*.py` lacks a bypass, or when a listed blocking hook skips `bypass_source()`.
 
 ## Development
 

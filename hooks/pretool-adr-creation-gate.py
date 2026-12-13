@@ -30,7 +30,7 @@ Allow-through conditions:
 - Target file already exists on disk (update, not creation)
 - Target path matches _ADR_PATH_ALLOWLIST (producer-allowlisted skills like writing)
 - ADR exists in centralized or project-root location
-- ADR_CREATION_GATE_BYPASS=1 env var
+- ADR_CREATION_GATE_BYPASS=1 (session env or session grant; lib/bypass.py)
 """
 
 import sys  # vexjoy-pyguard
@@ -61,6 +61,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source
 from git_cmd import is_private_or_runtime_skill_path
 from hook_utils import deny_tool_use, hook_error, record_governance
 from stdin_timeout import read_stdin
@@ -236,10 +237,22 @@ def main() -> None:
     # tool_name filter removed — matcher "Write" in settings.json prevents
     # this hook from spawning for non-Write tools.
 
-    # Bypass env var.
-    if os.environ.get(_BYPASS_ENV) == "1":
+    # Bypass: session env or a session grant.
+    via = bypass_source(_BYPASS_ENV, session_id=event.get("session_id"))
+    if via:
         if debug:
-            print(f"[adr-creation-gate] Bypassed via {_BYPASS_ENV}=1", file=sys.stderr)
+            print(f"[adr-creation-gate] Bypassed via {_BYPASS_ENV}=1 ({via})", file=sys.stderr)
+        if via != "env":
+            record_governance(
+                "hook_bypass",
+                hook_name="pretool-adr-creation-gate",
+                tool_name="Write",
+                hook_phase="pre",
+                severity="medium",
+                blocked=False,
+                event=event,
+                sub_rule=via,
+            )
         sys.exit(0)
 
     tool_input = event.get("tool_input", {})
@@ -311,7 +324,7 @@ def main() -> None:
         "PreToolUse",
         f"Create ADR at {centralized_hint} (or adr/{component_name}.md in project root) "
         "before creating this new component. [fix-with-skill] process\n"
-        "Call the Skill tool with `process`.",
+        "Call the Skill tool with `process`.\n" + bypass_hint(_BYPASS_ENV, bash=False),
     )
     sys.exit(0)
 

@@ -40,7 +40,9 @@ Correctness properties (this is security-adjacent self-improvement infra):
 
 Kill switch:
   - VEXJOY_DRIFT_GUARD_DISABLE=1  disables the hook entirely (and ONLY "1";
-    "0" / anything else does not disable).
+    "0" / anything else does not disable). A session grant
+    (`scripts/hook-bypass.py grant VEXJOY_DRIFT_GUARD_DISABLE`) does the same
+    for one session without a restart.
 
 The hook owns no detection logic of its own — it delegates to the three existing
 scripts (scripts/smoke-test-hooks.py, scripts/validate-doc-counts.py,
@@ -85,6 +87,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source
 from hook_utils import (
     DiffDedup,
     async_rewake,
@@ -551,6 +554,7 @@ def handle_stop(event: dict) -> None:
     lines.append(
         "\nThis is advisory — fix the drift above (or acknowledge it), then continue with the user's original request."
     )
+    lines.append(bypass_hint(_DISABLE_ENV, bash=False))
     message = "\n".join(lines) + "\n"
 
     # Deferred, not rewoken: a rewake is a full-context generation the model
@@ -578,6 +582,13 @@ def main() -> None:
     except (json.JSONDecodeError, ValueError):
         sys.exit(0)
     if not isinstance(event, dict):
+        sys.exit(0)
+
+    # Session grant (env exits above; a Stop event has no command to prefix).
+    via = bypass_source(_DISABLE_ENV, session_id=event.get("session_id"))
+    if via:
+        if os.environ.get("CLAUDE_HOOKS_DEBUG"):
+            print(f"[stop-drift-guard] Disabled via {_DISABLE_ENV}=1 ({via})", file=sys.stderr)
         sys.exit(0)
 
     if event.get("hook_event_name") == "Stop":

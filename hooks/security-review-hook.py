@@ -46,6 +46,8 @@ Bypass / kill switches:
                                     itself (no restart): `VEXJOY_SECURITY_REVIEW_SKIP=1 git commit`.
                                     Either way the hook records a security_bypass governance event.
 - VEXJOY_SECURITY_REVIEW_DISABLE=1  disables the hook entirely (both events).
+- Both also accept a session grant, no restart:
+  `python3 scripts/hook-bypass.py grant VEXJOY_SECURITY_REVIEW_SKIP` (lib/bypass.py).
 
 Fail-open: any internal error allows the commit and prints a warning to stderr.
 A crashed hook never blocks a tool and never stalls a session. A scanner that
@@ -81,7 +83,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
-from bypass import bypass_source, gated_by_regex, inline_bypass_check
+from bypass import bypass_hint, bypass_source, gated_by_regex, inline_bypass_check
 from git_cmd import GIT_COMMIT_RE, extract_commit_cwds, normalize_bash_path
 from hook_utils import (
     context_output,
@@ -245,7 +247,7 @@ def handle_pre_tool_use(event: dict) -> None:
     # works, and so does a prefix on the commit itself, so an agent the owner
     # told to skip needs no restart.
     gated = gated_by_regex(_GIT_COMMIT_RE)
-    skip_via = bypass_source(_SKIP_ENV, command, gated)
+    skip_via = bypass_source(_SKIP_ENV, command, gated, session_id=event.get("session_id"))
     if skip_via:
         if os.environ.get("CLAUDE_HOOKS_DEBUG"):
             print(f"[security-review] Bypassed via {_SKIP_ENV}=1 ({skip_via})", file=sys.stderr)
@@ -309,8 +311,7 @@ def handle_pre_tool_use(event: dict) -> None:
         f"{critical_total} critical, {high_total} high finding(s) "
         f"in staged files.\n"
         f"{_format_findings(blocking)}\n"
-        f"Fix the findings. To override deliberately (owner's call), prefix the commit itself: "
-        f"`{_SKIP_ENV}=1 git commit ...`; no restart needed."
+        f"Fix the findings.\n" + bypass_hint(_SKIP_ENV, bash=True)
     )
     why_not = inline_bypass_check(command, _SKIP_ENV, gated)[1]
     if why_not:
@@ -432,6 +433,13 @@ def main() -> None:
     except (json.JSONDecodeError, ValueError):
         sys.exit(0)
     if not isinstance(event, dict):
+        sys.exit(0)
+
+    # Session grant for the full kill switch (env exits above).
+    disable_via = bypass_source(_DISABLE_ENV, session_id=event.get("session_id"))
+    if disable_via:
+        if os.environ.get("CLAUDE_HOOKS_DEBUG"):
+            print(f"[security-review] Disabled via {_DISABLE_ENV}=1 ({disable_via})", file=sys.stderr)
         sys.exit(0)
 
     hook_event_name = event.get("hook_event_name", "")
