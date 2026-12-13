@@ -38,10 +38,10 @@ apply_update = _MOD.apply_update
 
 # A realistic config drawn from the ADR context.
 REALISTIC_CONFIG = """\
-[projects."/home/feedgen/vexjoy-agent"]
+[projects."/home/user/vexjoy-agent"]
 trust_level = "trusted"
 
-[projects."/home/feedgen/road-to-aew"]
+[projects."/home/user/road-to-aew"]
 trust_level = "trusted"
 
 [plugins."github@openai-curated"]
@@ -236,7 +236,7 @@ class TestApplyUpdate:
         result = apply_update(REALISTIC_CONFIG)
         assert REALISTIC_CONFIG in result
         parsed = tomllib.loads(result)
-        assert parsed["projects"]["/home/feedgen/vexjoy-agent"]["trust_level"] == "trusted"
+        assert parsed["projects"]["/home/user/vexjoy-agent"]["trust_level"] == "trusted"
         assert parsed["plugins"]["github@openai-curated"]["enabled"] is True
         assert parsed["notice"]["hide_rate_limit_model_nudge"] is True
         assert parsed["features"]["hooks"] is True
@@ -394,7 +394,7 @@ class TestCLI:
         result = _run(["--config", str(cfg), "--no-backup"])
         assert result.returncode == 0
         parsed = tomllib.loads(cfg.read_text())
-        assert parsed["projects"]["/home/feedgen/road-to-aew"]["trust_level"] == "trusted"
+        assert parsed["projects"]["/home/user/road-to-aew"]["trust_level"] == "trusted"
         assert parsed["plugins"]["github@openai-curated"]["enabled"] is True
         assert parsed["notice"]["hide_rate_limit_model_nudge"] is True
         assert parsed["features"]["hooks"] is True

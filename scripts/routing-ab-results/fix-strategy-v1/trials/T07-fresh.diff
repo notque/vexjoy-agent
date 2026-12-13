@@ -1,5 +1,5 @@
---- /tmp/claude-1000/-home-feedgen-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T07/src.orig	2026-07-04 20:19:46.759901832 -0700
-+++ /tmp/claude-1000/-home-feedgen-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T07/src/csv_writer.py	2026-07-04 20:20:49.863353211 -0700
+--- /tmp/claude-1000/-home-user-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T07/src.orig	2026-07-04 20:19:46.759901832 -0700
++++ /tmp/claude-1000/-home-user-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T07/src/csv_writer.py	2026-07-04 20:20:49.863353211 -0700
 @@ -1,4 +1,4 @@
 -"""CSV export utility. Bug: header row is written on every call, not just the first."""
 +"""CSV export utility."""

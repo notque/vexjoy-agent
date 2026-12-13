@@ -562,6 +562,9 @@ fi
 if [ "$TAKEOVER" = true ]; then
     vexinstall prune --unowned --confirm --target "$TARGET" --run-id "$RUN_ID" || true
 fi
+# Record this machine's GitHub account (gh api user, else git config github.user) in
+# ~/.claude/vexjoy/config.json; the review-before-push gate and the router read it.
+vexinstall gh-account || true
 install_deps
 if [ "$TARGET" = all ] || [ "$TARGET" = claude ]; then
     install_no_agent_summary

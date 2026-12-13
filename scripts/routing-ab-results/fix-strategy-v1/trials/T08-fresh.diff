@@ -1,5 +1,5 @@
---- /tmp/claude-1000/-home-feedgen-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T08/src.orig	2026-07-04 20:19:46.795902660 -0700
-+++ /tmp/claude-1000/-home-feedgen-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T08/src/merge_sorted.py	2026-07-04 20:20:48.085312334 -0700
+--- /tmp/claude-1000/-home-user-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T08/src.orig	2026-07-04 20:19:46.795902660 -0700
++++ /tmp/claude-1000/-home-user-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T08/src/merge_sorted.py	2026-07-04 20:20:48.085312334 -0700
 @@ -1,4 +1,4 @@
 -"""Merge two sorted lists. Bug: does not drain remainder of the longer list."""
 +"""Merge two sorted lists."""

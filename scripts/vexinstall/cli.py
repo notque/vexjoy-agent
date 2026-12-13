@@ -19,6 +19,7 @@ from .apply import (
 from .common import MODES, TARGET_NAMES, ExitCode
 from .context import Options, Result
 from .doctor import run_doctor
+from .ghaccount import run_gh_account
 from .migrate import run_migrate_overlays
 from .repair import run_repair
 from .rollback import RUN_ID_RE
@@ -35,6 +36,7 @@ COMMANDS = (
     "restore-settings",
     "rollback",
     "migrate-overlays",
+    "gh-account",
 )
 
 
@@ -124,6 +126,8 @@ def dispatch(opts: Options) -> Result:
         return run_rollback(opts)
     if cmd == "migrate-overlays":
         return run_migrate_overlays(opts)
+    if cmd == "gh-account":
+        return run_gh_account(opts)
     return Result(code=int(ExitCode.USAGE), err=[f"unknown command {cmd}"])
 
 

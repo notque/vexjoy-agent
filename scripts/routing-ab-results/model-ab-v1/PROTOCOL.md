@@ -308,8 +308,8 @@ fixes) until a replication run.
 Abort conditions live at the end; check them at every gate.
 
 **Step 0 — freeze & pre-flight.**
-- `pwd`; `git -C /home/feedgen/vexjoy-agent status --short` must be clean.
-- `BASE_SHA=$(git -C /home/feedgen/vexjoy-agent rev-parse main)` → record in
+- `pwd`; `git -C /home/user/vexjoy-agent status --short` must be clean.
+- `BASE_SHA=$(git -C /home/user/vexjoy-agent rev-parse main)` → record in
   `/tmp/model-ab-v1/assignments.json`.
 - Write `TASK.md` (§2, verbatim) and this PROTOCOL.md to `/tmp/model-ab-v1/`.
 - Three coin flips now, before any dispatch: arm→worktree assignment
@@ -320,8 +320,8 @@ Abort conditions live at the end; check them at every gate.
 
 **Step 1 — worktrees.**
 ```sh
-git -C /home/feedgen/vexjoy-agent worktree add -b fix/sync-runtime-index-merge /tmp/wt-syncfix-1 main
-git -C /home/feedgen/vexjoy-agent worktree add -b fix/sync-runtime-index-overlay /tmp/wt-syncfix-2 main
+git -C /home/user/vexjoy-agent worktree add -b fix/sync-runtime-index-merge /tmp/wt-syncfix-1 main
+git -C /home/user/vexjoy-agent worktree add -b fix/sync-runtime-index-overlay /tmp/wt-syncfix-2 main
 ```
 (Names are ordinary fix names; arm assignment per coin flip. The sync hook's
 own worktree guard keeps these from touching ~/.claude.)
@@ -384,8 +384,8 @@ no experiment mention. CI and review proceed normally; merge on merit.
 
 **Step 10 — cleanup.** After merge:
 ```sh
-git -C /home/feedgen/vexjoy-agent worktree remove --force /tmp/wt-syncfix-1 /tmp/wt-syncfix-2
-git -C /home/feedgen/vexjoy-agent branch -D <loser-branch>
+git -C /home/user/vexjoy-agent worktree remove --force /tmp/wt-syncfix-1 /tmp/wt-syncfix-2
+git -C /home/user/vexjoy-agent branch -D <loser-branch>
 ```
 Loser branch was never pushed; nothing remote to delete.
 

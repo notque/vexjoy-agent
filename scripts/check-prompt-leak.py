@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail when a tracked file carries a quoted chat prompt or a personal authority word.
+"""Fail when a tracked file carries a quoted chat prompt, a personal authority word, or a personal account.
 
 This is an open-source toolkit. Repo files state rules plainly: they never
 quote a person's chat prompts, never attribute a rule to a named or dated
@@ -14,6 +14,10 @@ Checks per line of every tracked text file (``git ls-files``):
    the line is scanned again, so a bad use beside an allowed one still fails.
 2. A dated attribution quote: ``YYYY-MM-DD: "..."`` or ``(YYYY-MM-DD, "...``.
 3. A ``verbatim:`` or ``verbatim,`` lead-in followed by a quote or a date.
+4. A hardcoded personal account or home path: the maintainer's GitHub login
+   anywhere except the project's own repo slug (``<login>/vexjoy-agent``), and
+   the maintainer's home dir (``/home/<login-on-the-dev-box>``). The user's
+   own account is a per-install setting (``hooks/lib/gh_account.py``).
 
 In the comments below, ``<W>`` stands for the scanned word.
 
@@ -67,6 +71,14 @@ PATH_ALLOW_RES = [
     (".claude-plugin/marketplace.json", re.compile(rf"^\s*\"{_W}\"\s*:\s*\{{\s*$")),
 ]
 
+# Personal identifiers, assembled so this file does not match its own scan.
+_LOGIN = "not" + "que"
+_HOME_USER = "feed" + "gen"
+LOGIN_RE = re.compile(rf"(?<![A-Za-z0-9]){_LOGIN}(?![A-Za-z0-9])", re.IGNORECASE)
+# The project's own repo slug: the one allowed use of the login.
+PROJECT_SLUG_RE = re.compile(rf"(?<![A-Za-z0-9]){_LOGIN}/vexjoy-agent(?![\w-])", re.IGNORECASE)
+HOME_PATH_RE = re.compile(rf"/home/{_HOME_USER}(?![A-Za-z0-9])")
+
 DATED_QUOTE_RE = re.compile(r"20\d\d-\d\d-\d\d\)?\s*[:,]\s*[\"“]")
 VERBATIM_RE = re.compile(r"\bverbatim\s*[:,]\s*(?:[\"“]|\(?20\d\d-)", re.IGNORECASE)
 
@@ -89,6 +101,10 @@ def scan_line(line: str, path: str = "") -> list[str]:
             stripped = rx.sub(lambda m: " " * len(m.group(0)), stripped)
         if WORD_RE.search(stripped):
             reasons.append("personal authority word")
+    if LOGIN_RE.search(PROJECT_SLUG_RE.sub(lambda m: " " * len(m.group(0)), line)):
+        reasons.append("hardcoded personal GitHub account (use the configured account; see hooks/lib/gh_account.py)")
+    if HOME_PATH_RE.search(line):
+        reasons.append("hardcoded personal home path (use $HOME or a generic /home/user)")
     if DATED_QUOTE_RE.search(line):
         reasons.append("dated attribution quote")
     if VERBATIM_RE.search(line):

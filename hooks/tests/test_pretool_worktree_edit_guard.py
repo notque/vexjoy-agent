@@ -32,7 +32,7 @@ spec.loader.exec_module(mod)
 # ---------------------------------------------------------------------------
 
 # A realistic main repo + worktree pair.
-MAIN_REPO = "/home/feedgen/road-to-aew"
+MAIN_REPO = "/home/user/road-to-aew"
 WT_ID = "abc123"
 WORKTREE = f"{MAIN_REPO}/.claude/worktrees/{WT_ID}"
 
@@ -121,7 +121,7 @@ def test_case3_worktree_agent_edits_tmp_ALLOWS():
 
 
 def test_case3b_worktree_agent_edits_user_claude_ALLOWS():
-    payload = _event("Write", cwd=WORKTREE, file_path="/home/feedgen/.claude/hooks/x.py")
+    payload = _event("Write", cwd=WORKTREE, file_path="/home/user/.claude/hooks/x.py")
     code, denied = _run(payload)
     assert code == 0
     assert denied is False
@@ -173,7 +173,7 @@ def test_notebookedit_in_worktree_ALLOWS():
 
 
 def test_sibling_repo_prefix_not_false_positive_ALLOWS():
-    # "/home/feedgen/road-to-aew-evil" must NOT be treated as inside "/home/feedgen/road-to-aew".
+    # "/home/user/road-to-aew-evil" must NOT be treated as inside "/home/user/road-to-aew".
     payload = _event("Edit", cwd=WORKTREE, file_path=f"{MAIN_REPO}-evil/src/foo.ts")
     code, denied = _run(payload)
     assert denied is False

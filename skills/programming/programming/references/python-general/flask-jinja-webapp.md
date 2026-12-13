@@ -2,7 +2,7 @@
 
 > **Scope**: Flask app structure (blueprints, app factory), Jinja2 template behavior in production, CSRF configuration, gunicorn/systemd/nginx serving stack, session cookies, static-file serving. Generic Python security lives elsewhere; Peewee/SQLite data access belongs to the `data` skill.
 > **Version range**: Flask 2.x/3.x, Jinja2 3.x, gunicorn 20+
-> **Source incidents**: /home/feedgen/mmr-ratings production history (2025-2026)
+> **Source incidents**: /home/user/mmr-ratings production history (2025-2026)
 
 ## Production Serving Model
 

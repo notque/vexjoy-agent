@@ -127,7 +127,7 @@ Resolves review comments on PR #{number}"
 git push
 ```
 
-Repos that are not non-fork `github.com/notque` repos: run `ruff check`/`ruff format` and the repo's own formatters and linters before the fix commit; before `git push`, run `/pr-review` on the fix commit, fix any Critical or Important finding, and re-review until it records the SHA. The push gate blocks an unreviewed commit.
+Repos that are not non-fork repos under your configured GitHub account (`VEXJOY_GH_ACCOUNT`, set by `install.sh`): run `ruff check`/`ruff format` and the repo's own formatters and linters before the fix commit; before `git push`, run `/pr-review` on the fix commit, fix any Critical or Important finding, and re-review until it records the SHA. The push gate blocks an unreviewed commit.
 
 **Verify URL before resolving threads:** When posting a reply or review on GitHub, verify the API response returned the comment or review URL before resolving the review thread. Never resolve a thread before its reply posts.
 

@@ -18,6 +18,9 @@ import pytest
 # pre-route regenerates them in the checkout when missing. Read a tmp build.
 pytestmark = pytest.mark.usefixtures("use_public_index")
 
+# Fake account the tests treat as the user's own GitHub account.
+OWN_ACCOUNT = "example-user"
+
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "pre-route.py"
 
@@ -28,8 +31,9 @@ SCRIPT = REPO_ROOT / "scripts" / "pre-route.py"
 
 @pytest.fixture
 def pre_route(monkeypatch: pytest.MonkeyPatch):
-    """Import pre_route module with real INDEX files."""
+    """Import pre_route module with real INDEX files and a fake own GitHub account."""
     monkeypatch.syspath_prepend(str(REPO_ROOT / "scripts"))
+    monkeypatch.setenv("VEXJOY_GH_ACCOUNT", OWN_ACCOUNT)
     # Use importlib to avoid name collision with hyphenated filename
     import importlib
 
@@ -703,17 +707,27 @@ class TestPipelineForceRoute:
             # Porting upstream changes into the user's own repo.
             "apply upstream PR changes to my fork",
             "implement what upstream PR 42 does in our repo",
-            # The toolkit maintainer's own repo is never foreign.
-            "fix the failing test in the upstream PR in notque/vexjoy-agent",
+            # A repo under the user's own GitHub account is never foreign.
+            "fix the failing test in the upstream PR in example-user/tools",
             # No foreign-repo signal at all.
             "fix the failing test in my PR",
-            "fix the failing test in my PR in notque/vexjoy-agent",
+            "fix the failing test in my PR in example-user/tools",
             "update my branch from upstream and resolve the conflicts",
         ],
     )
     def test_pr_fix_loop_needs_a_change_verb(self, pre_route, real_entries, query: str) -> None:
         result = pre_route.route(query, entries=real_entries)
         assert result.get("pipeline") != "pr-fix-loop", result
+
+    def test_pr_fix_loop_without_own_account_treats_the_repo_as_foreign(
+        self, pre_route, real_entries, monkeypatch
+    ) -> None:
+        """With no configured account, a repo name is no own-repo signal."""
+        query = "fix the failing test in the upstream PR in example-user/tools"
+        monkeypatch.setenv("VEXJOY_GH_ACCOUNT", "someone-else")
+        assert pre_route.route(query, entries=real_entries).get("pipeline") == "pr-fix-loop"
+        monkeypatch.setattr(pre_route, "_own_account_phrases", list)
+        assert pre_route.route(query, entries=real_entries).get("pipeline") == "pr-fix-loop"
 
     def test_fallthrough_has_pipeline_none(self, pre_route, real_entries) -> None:
         """Fallthrough results include pipeline: None."""

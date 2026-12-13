@@ -21,7 +21,7 @@ import pytest
 
 HOOK_PATH = Path(__file__).parent.parent / "pretool-worktree-edit-guard.py"
 
-MAIN_REPO = "/home/feedgen/road-to-aew"
+MAIN_REPO = "/home/user/road-to-aew"
 WORKTREE = f"{MAIN_REPO}/.claude/worktrees/abc123"
 
 

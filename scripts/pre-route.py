@@ -614,9 +614,11 @@ GUARD_POLICY_ALIASES = {"pr-pipeline": "pr-workflow"}
 # triggers, and adds its own: read-only or meta phrasing ("explain", "what
 # does", "docs for") and porting upstream changes into the user's own repo
 # ("into my fork", "in our repo") are not fixing a PR the user does not own.
-# "notque" is the toolkit maintainer's GitHub account, so a PR there is never
-# a foreign repo. A regex cannot tell own from foreign repos in general;
-# Phase 0 of the pipeline checks that.
+# The user's own GitHub accounts (VEXJOY_GH_ACCOUNT, else the value install.sh
+# recorded; see hooks/lib/gh_account.py) are added as `<login>/` phrase guards
+# at check time by _own_account_phrases, so a PR there is never a foreign repo. A regex
+# cannot tell own from foreign repos in general; Phase 0 of the pipeline
+# checks that.
 _PR_WORKFLOW_GUARDS = set().union(*TRIGGER_VERB_GUARDS["pr-workflow"].values())
 SEMANTIC_GUARDS["pr-fix-loop"] = _PR_WORKFLOW_GUARDS | {
     "explain",
@@ -624,7 +626,6 @@ SEMANTIC_GUARDS["pr-fix-loop"] = _PR_WORKFLOW_GUARDS | {
     "describe",
     "summarize",
     "summary",
-    "notque",
 }
 SEMANTIC_GUARD_PHRASES["pr-fix-loop"] = SEMANTIC_GUARD_PHRASES["pr-workflow"] | {
     "what does",
@@ -642,6 +643,24 @@ SEMANTIC_GUARD_PHRASES["pr-fix-loop"] = SEMANTIC_GUARD_PHRASES["pr-workflow"] | 
     "into my repo",
     "in my repo",
 }
+
+# Guards that also take the user's own GitHub accounts as phrases.
+_ACCOUNT_GUARDED = frozenset({"pr-fix-loop"})
+_HOOKS_LIB = Path(__file__).resolve().parents[1] / "hooks" / "lib"
+
+
+def _own_account_phrases() -> list[str]:
+    """Repo slug prefixes (``<login>/``) for the user's GitHub accounts; empty when the resolver cannot load.
+
+    The slug form keeps a login that is also a common word from guarding every request.
+    """
+    if str(_HOOKS_LIB) not in sys.path:
+        sys.path.append(str(_HOOKS_LIB))
+    try:
+        from gh_account import configured_accounts
+    except ImportError:
+        return []
+    return [f"{login}/" for login in configured_accounts()]
 
 
 @dataclass
@@ -867,6 +886,8 @@ def _is_semantically_guarded(
     # match prevents "fish for" suppressing "selfish forum" etc.
     guard_name = GUARD_POLICY_ALIASES.get(skill_name, skill_name)
     phrase_guards = SEMANTIC_GUARD_PHRASES.get(guard_name)
+    if guard_name in _ACCOUNT_GUARDED:
+        phrase_guards = (phrase_guards or set()) | set(_own_account_phrases())
     if phrase_guards:
         for phrase in phrase_guards:
             if re.search(rf"\b{re.escape(phrase)}\b", request_lower):

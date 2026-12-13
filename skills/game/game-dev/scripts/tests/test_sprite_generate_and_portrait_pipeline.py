@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -21,7 +22,7 @@ def _load(name: str, path: Path):
 
 def test_sprite_generate_has_no_hardcoded_home_and_finds_repo_nano_banana() -> None:
     source = (SCRIPTS_DIR / "sprite_generate.py").read_text(encoding="utf-8")
-    assert "/home/feedgen" not in source
+    assert re.search(r"/(?:home|Users)/[\w.-]+/", source) is None
 
     mod = _load("game_dev_sprite_generate", SCRIPTS_DIR / "sprite_generate.py")
     found = mod.find_nano_banana_script()

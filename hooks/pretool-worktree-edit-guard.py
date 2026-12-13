@@ -6,7 +6,7 @@ PreToolUse Hook: Worktree Edit Guard (ADR: worktree-edit-guard)
 Blocks Write/Edit/MultiEdit/NotebookEdit calls made by a worktree-isolated agent
 that target files in the SHARED main working tree instead of the agent's own
 worktree copy. Worktree agents repeatedly Read/Edit absolute main-repo paths
-(e.g. /home/feedgen/road-to-aew/src/foo.ts) bypassing their worktree CWD, which
+(e.g. /home/user/road-to-aew/src/foo.ts) bypassing their worktree CWD, which
 writes into the main tree and destroys isolation. Advisory skill text failed to
 stop this; this hook enforces it.
 

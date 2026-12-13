@@ -38,7 +38,7 @@ differs.
    Review the committed state; name uncommitted files as unreviewed.
 2. Pick an output directory **outside** the target repository, so the next
    audit does not review its own report: the session scratchpad for a small
-   run, or `/home/feedgen/cold/<repo>/security-audit/run-<N>/` for a large
+   run, or `/home/user/cold/<repo>/security-audit/run-<N>/` for a large
    one. Never write audit files into the target tree.
 3. Read the repository threat model (`references/repo-threat-model.md`). If
    none exists, state the assumed attacker.

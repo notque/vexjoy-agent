@@ -72,7 +72,7 @@ def build_overlay_roots(repo_root: Path) -> list[Path]:
     Resolution order mirrors the deployed layout:
     1. repo_root (tracked skills in nested layout)
     2. ~/.claude (deployed symlink root: skills/<name>/SKILL.md)
-    3. /home/feedgen/private-skills (private overlay source)
+    3. /home/user/private-skills (private overlay source)
 
     Only roots that exist on disk are included.
     """

@@ -1,5 +1,5 @@
---- /tmp/claude-1000/-home-feedgen-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T01/src.orig	2026-07-04 20:19:46.751901648 -0700
-+++ /tmp/claude-1000/-home-feedgen-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T01/src/pagination.py	2026-07-04 20:20:14.261534517 -0700
+--- /tmp/claude-1000/-home-user-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T01/src.orig	2026-07-04 20:19:46.751901648 -0700
++++ /tmp/claude-1000/-home-user-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/fresh/T01/src/pagination.py	2026-07-04 20:20:14.261534517 -0700
 @@ -1,12 +1,12 @@
 -"""Paginate a list of items. Bug: off-by-one in page count calculation."""
 +"""Paginate a list of items."""
