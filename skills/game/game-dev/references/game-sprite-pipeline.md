@@ -1,5 +1,7 @@
 # Game Sprite Pipeline
 
+For horizontal layers sampled from a 3D mesh, use [sprite stacking](sprite-stacking.md) before choosing a 2D image backend.
+
 Local-first AI sprite generation. One skill, four modes behind `--mode`:
 
 - `portrait` — single full-body character PNG (road-to-aew wrestlers, card-game characters).

@@ -4,6 +4,7 @@
 
 | Request | Load |
 |---|---|
+| Create collision proxies, lit renders, procedural worlds, vector profiles, tileable PBR maps or 2.5D stacks | [Local tool selection](nebula.md) |
 | Author a static hard-surface prop, modular kit, proxy, or dimensioned variant | [Sculta (formerly Forma)](forma.md) |
 | Rig named props, produce procedural motion or preview supported cloth | [BoneDry](bonedry.md) |
 | Create organic geometry or modify an existing character rig | [Blender rigging](blender-character-rigging.md) and [headless Blender](blender-headless-pipeline.md) |
