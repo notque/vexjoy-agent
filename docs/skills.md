@@ -86,7 +86,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `game-dev` | Game development with Sculta (formerly Forma) for rigid props and static GLB edits, asset pipelines, game design, Phaser, Unity CLI and builds, vanilla JS frontend, GM mode, and match booking. | `/game-dev` |
+| `game-dev` | Game development with Sculta (Forma), BoneDry rigging, animation, XPBD cloth, rigid props and GLB edits, asset pipelines, game design, Phaser, Unit... | `/game-dev` |
 | `game-trailer` | Make a trailer, promo, teaser, sizzle reel, launch, or social gameplay video of one of our browser games from the real game: frame-exact 4K virtual... | `/game-trailer` |
 
 ---
