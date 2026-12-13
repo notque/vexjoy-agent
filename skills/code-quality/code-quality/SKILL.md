@@ -52,6 +52,8 @@ routing:
 
 # Code Quality
 
+Prefer the simplest change that fixes the source of a repeated problem. Verify the real caller, failure behavior and compatibility before removing an older path.
+
 Five modes. Select by request signal:
 
 | Signal | Mode |

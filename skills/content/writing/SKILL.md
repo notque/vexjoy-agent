@@ -66,6 +66,8 @@ routing:
 
 # Writing Skill
 
+Read the finished piece as the intended reader. Verify the main claim and whether the next action is clear. Cut anything that obscures either.
+
 Nine modes. Match the request to the correct mode and follow its section.
 
 | Request matches | Mode |

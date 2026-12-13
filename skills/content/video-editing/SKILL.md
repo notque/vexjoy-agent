@@ -1,6 +1,6 @@
 ---
 name: video-editing
-description: "Edit existing footage with FFmpeg and Remotion: cut and assemble clips, make videos from images and audio, and pull transcripts or subtitles."
+description: "Edit existing footage with FFmpeg and Remotion: cut and assemble clips, make videos from images and audio, pull transcripts or subtitles, and direct product films, software demos and visual experiments."
 user-invocable: false
 allowed-tools:
   - Read
@@ -23,6 +23,10 @@ routing:
     - ffmpeg
     - remotion
     - demo video
+    - product launch film
+    - reproducible developer demo
+    - material reveal film
+    - visualize an experiment
     - make a clip
     - assemble clips
     - video editing
@@ -49,6 +53,10 @@ routing:
 # Video Editing Skill
 
 Edits apply `skills/shared-patterns/interaction-feel.md` #2 and #3 where they fit: a held beat on impacts and one distinct frame for the key moment.
+
+For a product launch, runnable demo, object reveal or experiment, apply
+`references/short-form-direction.md` during capture, structure and review.
+Use its matched evidence and muted preview checks before delivery.
 
 ## Overview
 

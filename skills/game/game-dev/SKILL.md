@@ -122,6 +122,8 @@ routing:
 
 # Game Development
 
+Review one continuous sequence at normal speed with sound. Check setup, action and consequence in live play and under a second condition. Verify readability with explanatory overlays hidden.
+
 Six modes: **Design** (diagnosis, auditing, improvement), **Pipeline** (full
 lifecycle orchestration), **Sprite** (AI sprite generation), **Phaser** (2D
 engine builds), **Unity** (`unity` CLI, batch builds, tests, licensing), **GM**

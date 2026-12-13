@@ -4,7 +4,6 @@
     "exclusions": {
         "architecture-deepening": "Architecture judgment route; no stable deterministic trigger contract.",
         "auto-dream": "Scheduled lifecycle component, not a direct user-intent route.",
-        "decisions": "Build-procedure skill loaded when writing a Jev program; no stable deterministic trigger contract.",
         "business-ops": "Broad umbrella skill; benchmark it through its narrower business skills rather than one trigger.",
         "cli-design": "Semantic design route; no stable deterministic trigger contract.",
         "d": "Meta-router that classifies via Jev API, not a routing target.",
@@ -13,7 +12,6 @@
         "integration-checker": "Integration-review route requires changed-component scope.",
         "joy-check": "Editorial judgment companion selected by content workflow state.",
         "plant-seed": "Lifecycle companion selected by deferred-work context, not direct user intent.",
-        "video-editing": "Media route requires source assets and desired output context.",
         "workflow-help": "Help component is selected by workflow-discovery state, not a stable trigger.",
         "assessment": "Umbrella evaluation skill; routing depends on project and artifact context.",
         "data": "Umbrella data-analysis skill; routing depends on dataset and analysis context.",

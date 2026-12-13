@@ -110,6 +110,8 @@ routing:
 
 # Review
 
+Trace a representative journey across the changed boundary. Flag any gap between passing checks and observed usability or recovery. State what could not be exercised.
+
 Three modes. Pick one by request shape, default to systematic.
 
 | Request matches | Mode |
