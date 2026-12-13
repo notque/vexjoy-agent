@@ -109,3 +109,12 @@ def test_missing_branch_and_remote_delete_stay_blocked(repo):
 def test_branch_landed_rejects_option_like_names(repo):
     assert mod._branch_landed("--all", str(repo)) is False
     assert mod._branch_landed("a b", str(repo)) is False
+
+
+@pytest.mark.parametrize("suffix", ["2>&1", "2>&1 | tail -1", ">/dev/null", "> out.log", "2> err.log"])
+def test_redirects_are_not_branch_names(repo, suffix):
+    _git(repo, "switch", "-q", "-c", "feat")
+    _commit(repo, "a.txt", "a\n")
+    _git(repo, "switch", "-q", "main")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "merge feat", "feat")
+    assert _op(repo, f"feat {suffix}") is None
