@@ -187,6 +187,7 @@ names exactly; `build-dispatch.py` rejects names absent from
 |---|---|
 | `JEV_RESULT.stack` (pre-route, e.g. a `.go` file with PR or security work) | its entries, first |
 | Domain floor: your decision's `stack` | e.g. `programming` for Go, Kotlin, PHP, and Swift work; `kubernetes`; `frontend` |
+| Game motion step calls for a mechanism clip, procedural rig, IK or XPBD cloth preview | Attach `game-dev` and load `references/bonedry.md` for BoneDry. Keep project rigs and validation gates intact. |
 | Shared geometry rule selects Sculta (formerly Forma) within another route | Attach `game-dev` and load its `references/forma.md` for the rigid prop step |
 | `domain_scores` at 0.6 or higher | `programming`, `frontend`, `kubernetes`, `testing`, `decisions`, `research` |
 | `tests_requested` / `comprehensive_review` / `objective_loop_worthy` | `testing` / `review` / `workflow` |

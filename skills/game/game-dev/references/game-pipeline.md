@@ -19,13 +19,14 @@ This skill orchestrates the full game development lifecycle: SCAFFOLD → ASSETS
 | `references/deploy.md` | `deploy.md` | DEPLOY |
 | `references/capacitor-ios.md` | `capacitor-ios.md` | DEPLOY |
 | Static hard-surface prop, modular kit, measured variant, Sculta or Forma | `forma.md` | Author rigid geometry locally |
-| Organic model, rig, animation, stock asset | `game-asset-generator.md` | Choose the character or sourcing workflow |
+| Rig a mechanism, author procedural IK, animate GLB parts or preview XPBD cloth | `bonedry.md` | Build and inspect a motion clip |
+| Organic model, existing character rig, stock asset | `game-asset-generator.md` | Choose the character or sourcing workflow |
 | "environment", "gaussian splat", "world labs" | `game-asset-generator.md`, `worldlabs.md` | Environment generation |
 | "sprite", "pixel art", "tile", "palette quantize" | `game-asset-generator.md`, `pixel-art-sprites.md` | 2D sprite / pixel art |
 | "image", "texture", "concept art", fal.ai | `game-asset-generator.md`, `fal-ai-image.md` | Image / texture generation |
 | "free asset", "find model", "sketchfab" | `game-asset-generator.md`, `asset-sources.md` | Existing asset sources |
 | "mocap", "BVH", "motion data", "animation pipeline" | `motion-pipeline.md` | Motion data import / processing |
-| "contact detection", "IK solve", "FABRIK" | `motion-pipeline.md` | Contact / IK solving |
+| Captured motion contact detection, IK solve, FABRIK | `motion-pipeline.md` | Contact / IK solving |
 | "motion blend", "bone trajectory", "root extraction" | `motion-pipeline.md` | Motion decomposition / blending |
 
 ## Instructions
@@ -279,6 +280,7 @@ grep -r 'src="/' dist/ && echo "WARN: absolute paths" || echo "OK"
 | `references/deploy.md` | DEPLOY | GitHub Pages, Vercel, static hosting, pre-deploy checklist |
 | `references/capacitor-ios.md` | DEPLOY | Capacitor 5+ iOS: SPM setup, asset contracts, touch controls, debugging |
 | `references/game-asset-generator.md` | ASSETS | Game asset generation: 3D models, environments, sprites, textures, free sources |
+| `references/bonedry.md` | ASSETS | Named parts to animated GLB, rig checks and XPBD previews |
 | `references/forma.md` | ASSETS | Sculta rigid meshes, pivots, shading, fit checks and GLB export |
 | `references/worldlabs.md` | ASSETS | World Labs Marble API: SPZ generation, SplatMesh renderer, Y-flip |
 | `references/fal-ai-image.md` | ASSETS | fal.ai: model endpoints, queue API, cost tracking, chroma-key |

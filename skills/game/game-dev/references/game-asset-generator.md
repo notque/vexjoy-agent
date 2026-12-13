@@ -5,13 +5,14 @@
 | Request | Load |
 |---|---|
 | Author a static hard-surface prop, modular kit, proxy, or dimensioned variant | [Sculta (formerly Forma)](forma.md) |
-| Create organic geometry or modify, rig, or animate a character | [Blender rigging](blender-character-rigging.md) and [headless Blender](blender-headless-pipeline.md) |
+| Rig named props, produce procedural motion or preview supported cloth | [BoneDry](bonedry.md) |
+| Create organic geometry or modify an existing character rig | [Blender rigging](blender-character-rigging.md) and [headless Blender](blender-headless-pipeline.md) |
 | Find a ready-made model or licensed art asset | [Asset sources](asset-sources.md) |
 | Generate a volumetric environment or Gaussian splat | [World Labs](worldlabs.md) |
 | Draw pixel-art sprites or tiles | [Pixel art](pixel-art-sprites.md) |
 | Generate concept art, icons, or textures | [Image generation](fal-ai-image.md) |
 
-Select by what must change. A request for a GLB can mean authoring a bracket, animating a character, or exporting a finished asset. For a hinged case, build the body and lid as named Sculta parts, set the lid pivot on the hinge, then animate it in Blender or the engine.
+Select by what must change. A request for a GLB can mean authoring a bracket, animating a character, or exporting a finished asset. For a hinged case, build the body and lid as named Sculta parts, set the lid pivot on the hinge, then use BoneDry for a clip or the engine for runtime controls.
 
 ## Generate and verify
 

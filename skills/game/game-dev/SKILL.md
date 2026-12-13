@@ -1,6 +1,6 @@
 ---
 name: game-dev
-description: "Game development with Sculta (formerly Forma) for rigid props and static GLB edits, asset pipelines, game design, Phaser, Unity CLI and builds, vanilla JS frontend, GM mode, and match booking."
+description: "Game development with Sculta (Forma), BoneDry rigging, animation, XPBD cloth, rigid props and GLB edits, asset pipelines, game design, Phaser, Unity CLI and builds, vanilla JS frontend, GM mode, and match booking."
 user-invocable: true
 allowed-tools:
   - Read
@@ -18,6 +18,9 @@ routing:
     - modular hard-surface kit
     - sculta
     - forma
+    - bonedry
+    - animate a hinged prop
+    - XPBD cloth
     - hinge pivot
     - decal anchor
     - game design audit
@@ -207,6 +210,7 @@ Route by asset type:
 |-------|-----------|
 | Create or revise rigid props, modular kits and static GLB parts. Use Sculta for CSG cuts, extrusions, sweeps, assembly previews, transparent prop cutouts, simplification, part and group pivots, weighted normals, automatic UV0 and tangents, vertex colors and decal anchors | `references/forma.md` |
 | Author UV seams or lightmaps, bake texture maps, or edit an existing Blender modifier stack | `references/blender-headless-pipeline.md` |
+| Animate named GLB parts, build procedural rigs, solve authored IK or simulate a cape, skirt or hair with XPBD | `references/bonedry.md` |
 | Sculpt, rig, animate, bake, or export an existing character | `references/blender-character-rigging.md` + `references/blender-headless-pipeline.md` |
 | Find an existing 3D model or determine the asset workflow | `references/game-asset-generator.md` |
 | Sprite, pixel art, tile | Load Sprite mode below |
@@ -344,6 +348,7 @@ Load when the task needs detailed patterns, catalogs, or specifications.
 |--------|-----------|
 | Full phase steps, entry detection, engine handoffs | `references/game-pipeline.md` |
 | Game asset generator | `references/game-asset-generator.md` |
+| BoneDry for rigged props, procedural clips, cloth previews and optional engine handoffs | `references/bonedry.md` |
 | Sculta (formerly Forma) for rigid game props, static GLB edits and finishing | `references/forma.md` |
 | Fal.ai image generation | `references/fal-ai-image.md` |
 | WorldLabs environments | `references/worldlabs.md` |
