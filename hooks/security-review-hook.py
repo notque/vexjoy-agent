@@ -81,7 +81,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
-from bypass import bypass_source, is_git_subcommand
+from bypass import bypass_source, gated_by_regex, inline_bypass_check
 from git_cmd import GIT_COMMIT_RE, extract_commit_cwds, normalize_bash_path
 from hook_utils import (
     context_output,
@@ -244,7 +244,8 @@ def handle_pre_tool_use(event: dict) -> None:
     # Deliberate per-commit override — let the commit through. The session env
     # works, and so does a prefix on the commit itself, so an agent the owner
     # told to skip needs no restart.
-    skip_via = bypass_source(_SKIP_ENV, command, lambda words: is_git_subcommand(words, "commit"))
+    gated = gated_by_regex(_GIT_COMMIT_RE)
+    skip_via = bypass_source(_SKIP_ENV, command, gated)
     if skip_via:
         if os.environ.get("CLAUDE_HOOKS_DEBUG"):
             print(f"[security-review] Bypassed via {_SKIP_ENV}=1 ({skip_via})", file=sys.stderr)
@@ -311,6 +312,9 @@ def handle_pre_tool_use(event: dict) -> None:
         f"Fix the findings. To override deliberately (owner's call), prefix the commit itself: "
         f"`{_SKIP_ENV}=1 git commit ...`; no restart needed."
     )
+    why_not = inline_bypass_check(command, _SKIP_ENV, gated)[1]
+    if why_not:
+        reason += "\n" + why_not
     if incomplete:
         reason += "\nThe scan also did not finish; not scanned:\n" + _format_incomplete(incomplete)
     record_governance(

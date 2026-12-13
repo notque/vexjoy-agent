@@ -30,6 +30,23 @@ _ASSIGN_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.DOTALL)
 _SEPARATORS = {";", "&", "&&", "|", "||", "|&", "(", ")", "\n", ";;"}
 _LEADING_KEYWORDS = {"then", "do", "else", "elif", "if", "while", "until", "!", "{", "time"}
 _GIT_OPTS_WITH_ARG = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
+_HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+
+
+def strip_heredocs(command: str) -> str:
+    """Drop heredoc bodies so their text is not parsed as shell."""
+    out: list[str] = []
+    terminator: str | None = None
+    for line in command.split("\n"):
+        if terminator is not None:
+            if line.strip() == terminator:
+                terminator = None
+            continue
+        out.append(line)
+        m = _HEREDOC_RE.search(line)
+        if m:
+            terminator = m.group(2)
+    return "\n".join(out)
 
 
 def split_segments(command: str) -> list[list[str]] | None:
@@ -37,6 +54,7 @@ def split_segments(command: str) -> list[list[str]] | None:
 
     Returns None when the command cannot be tokenized (fail closed).
     """
+    command = strip_heredocs(command)
     try:
         lex = shlex.shlex(command, posix=True, punctuation_chars=";&|()\n")
         lex.whitespace = " \t\r"
@@ -88,32 +106,52 @@ def is_git_subcommand(words: list[str], sub: str) -> bool:
     return False
 
 
-def inline_bypass(command: str, env_name: str, gated: Callable[[list[str]], bool] | None = None) -> bool:
-    """True when every gated segment of ``command`` carries ``env_name=1`` inline.
+def gated_by_regex(pattern: re.Pattern[str]) -> Callable[[list[str]], bool]:
+    """Gate predicate from a hook's own trigger regex, applied per segment."""
+    return lambda words: bool(pattern.search(" ".join(words)))
+
+
+def inline_bypass_check(
+    command: str, env_name: str, gated: Callable[[list[str]], bool] | None = None
+) -> tuple[bool, str]:
+    """Return (bypassed, why_not) for an inline ``env_name=1`` prefix.
 
     ``gated`` picks the segments the hook would block (it gets the command words
-    after the assignments). With no predicate, any segment carrying the prefix
-    counts. At least one gated segment must exist.
+    after the assignments); build it with ``gated_by_regex`` from the hook's own
+    trigger. Every gated segment must carry the prefix, and at least one must
+    exist. With no predicate, any prefixed segment counts. ``why_not`` is empty
+    when the name is absent from the command, so callers can show it only when
+    an agent tried the inline form.
     """
     if not isinstance(command, str) or env_name not in command:
-        return False
+        return False, ""
     segments = split_segments(command)
-    if not segments:
-        return False
+    if segments is None:
+        return False, f"{env_name}=1 was ignored: the command could not be parsed (unbalanced quotes)."
     found = False
     for words in segments:
         assigns, rest = parse_segment(words)
         has_prefix = assigns.get(env_name) == "1" and bool(rest)
         if gated is None:
             if has_prefix:
-                return True
+                return True, ""
             continue
         if not gated(rest):
             continue
         if not has_prefix:
-            return False
+            return False, (
+                f"{env_name}=1 was ignored: put it directly before each gated command "
+                f"in the same segment (`{env_name}=1 <command>`), not in an export, echo or quoted text."
+            )
         found = True
-    return found
+    if not found:
+        return False, f"{env_name}=1 was ignored: it does not prefix a gated command."
+    return True, ""
+
+
+def inline_bypass(command: str, env_name: str, gated: Callable[[list[str]], bool] | None = None) -> bool:
+    """True when every gated segment of ``command`` carries ``env_name=1`` inline."""
+    return inline_bypass_check(command, env_name, gated)[0]
 
 
 def bypass_source(

@@ -6,13 +6,20 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
-from bypass import bypass_source, inline_bypass, is_git_subcommand, split_segments
+from bypass import (
+    bypass_source,
+    gated_by_regex,
+    inline_bypass,
+    inline_bypass_check,
+    is_git_subcommand,
+    split_segments,
+)
+from git_cmd import GIT_COMMIT_RE
 
 NAME = "DEMO_GATE_BYPASS"
 
 
-def _commit(words):
-    return is_git_subcommand(words, "commit")
+_commit = gated_by_regex(GIT_COMMIT_RE)
 
 
 def test_split_segments_keeps_quoted_separators():
@@ -49,6 +56,7 @@ def test_inline_prefix_on_gated_segment(command):
         f"{NAME}=0 git commit -m x",
         f"{NAME}=1 git status && git commit -m x",
         f"{NAME}=1 git commit -m a && git commit -m b",
+        f"{NAME}=1 git commit -m a && sudo git commit -m b",
         f"{NAME}=1",
         "git commit -m x",
     ],
@@ -83,3 +91,11 @@ def test_bypass_source_env_and_inline(monkeypatch):
 )
 def test_is_git_subcommand(words, expected):
     assert is_git_subcommand(words, "commit") is expected
+
+
+def test_check_explains_why_inline_was_ignored():
+    ok, why = inline_bypass_check(f"export {NAME}=1; git commit -m x", NAME, _commit)
+    assert not ok and "directly before" in why
+    ok, why = inline_bypass_check(f"{NAME}=1 git commit -m 'oops", NAME, _commit)
+    assert not ok and "could not be parsed" in why
+    assert inline_bypass_check("git commit -m x", NAME, _commit) == (False, "")
