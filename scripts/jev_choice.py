@@ -81,6 +81,6 @@ def should_escalate(read: ChoiceRead, *, consequences_differ: bool, margin_min: 
 
     Consequence gating comes first: a low-consequence or reversible pick takes the argmax at any margin, and
     the margin bar applies only to consequential decisions. The caller decides ``consequences_differ`` from
-    state (lethal possible, irreversible, money, owner-visible). ``margin_min`` defaults to the per-arity bar.
+    state (lethal possible, irreversible, money, user-visible). ``margin_min`` defaults to the per-arity bar.
     """
     return consequences_differ and not is_settled(read, margin_min=margin_min)

@@ -22,7 +22,7 @@ routing:
 
 # Codex — the GPT-5.6 Execution Lane
 
-Run a benchmark-selected GPT-5.6 task through the Codex CLI (`codex exec`) and return the result. This is the OpenAI execution lane — the general-purpose lane for work the model-selection policy sends to GPT-5.6, and the **canonical owner of general `codex exec` mechanics** — when the CLI changes, update here first. GPT selections are reachable only through this CLI; the Agent tool's `model` parameter covers Claude models only.
+Run a benchmark-selected GPT-5.6 task through the Codex CLI (`codex exec`) and return the result. This is the OpenAI execution lane — the general-purpose lane for work the model-selection policy sends to GPT-5.6, and the **canonical home of general `codex exec` mechanics** — when the CLI changes, update here first. GPT selections are reachable only through this CLI; the Agent tool's `model` parameter covers Claude models only.
 
 **Under Claude Code, this skill runs only on explicit invocation or cross-provider escalation, never as the automatic default.** The harness-native model lane under Claude Code is the Anthropic lane (Opus 5.5 by default; `/do` Model choice). This skill is a deliberate cross-provider tool — codex review as a second-opinion, codex exec for a GPT-specific constraint — not a routing default.
 
@@ -35,7 +35,7 @@ Two flows keep their own specialized codex integration — route to them instead
 
 ## Phase 1: DECIDE — does this task belong on GPT-5.6?
 
-Policy mirror — canonical copy: `skills/meta/do/references/model-selection.md` (edit there first, then here). Rankings, higher = better; cost = avg USD per task, written as a plain number (slash-command templating corrupts dollar-digit sequences in injected skill bodies), what the owner actually pays.
+Policy mirror — canonical copy: `skills/meta/do/references/model-selection.md` (edit there first, then here). Rankings, higher = better; cost = avg USD per task, written as a plain number (slash-command templating corrupts dollar-digit sequences in injected skill bodies), what the user actually pays.
 
 | Task class | Model / effort | DeepSWE Pass@1 / cost / output tokens / steps |
 |---|---|---|
@@ -108,7 +108,7 @@ cat "$TMPFILE"
 
 ### `codex: command not found`
 Cause: Codex CLI not installed on this host.
-Solution: fall back to the policy's Claude pick (`model: "opus"` for code work) and report which lane ran; install via the owner's codex setup when authorized.
+Solution: fall back to the policy's Claude pick (`model: "opus"` for code work) and report which lane ran; install via the user's codex setup when authorized.
 
 ### Sandbox error mentioning bwrap / `Failed RTM_NEWADDR`
 Cause: the bwrap sandbox fails in some containerized/VM environments.

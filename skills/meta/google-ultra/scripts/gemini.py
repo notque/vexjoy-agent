@@ -19,7 +19,7 @@ Every command takes --dry-run (print the request, send nothing). Paid generation
 (video, music, batch submit) needs --yes. --out never overwrites without --force.
 Text work (ask, batch) runs on the signed-in Gemini CLI through second_opinion.py,
 not on API credits: ask and batch send only with --use-api-credits, which the
-owner must ask for.
+user must ask for.
 Exit codes: 0 ok, 1 API or input error, 2 no key, 3 paid call without --yes,
 5 text call without --use-api-credits.
 """
@@ -394,7 +394,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--use-api-credits",
         action="store_true",
         default=argparse.SUPPRESS,
-        help="send ask or batch on API credits (only when the owner asks; default lane is second_opinion.py)",
+        help="send ask or batch on API credits (only when the user asks; default lane is second_opinion.py)",
     )
     common.add_argument("--model")
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], parents=[common])
@@ -448,7 +448,7 @@ def main(argv: list[str] | None = None) -> int:
             setattr(args, flag, default)
     if args.cmd in ("ask", "batch") and not (args.use_api_credits or args.dry_run):
         print("error: Gemini text work runs on the signed-in CLI quota, not API credits: use "
-              "`second_opinion.py \"...\" [--file F]`; pass --use-api-credits only when the owner asks",
+              "`second_opinion.py \"...\" [--file F]`; pass --use-api-credits only when the user asks",
               file=sys.stderr)  # fmt: skip
         return 5
     try:

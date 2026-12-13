@@ -3,12 +3,12 @@
 
 Reads the edit decision list (tmp/promo/edl.json, written by scripts/promo/edl.mjs) and prints every
 shot (output span, length, take, fastest footage speed, tightest zoom) and every overlay (span,
-length, kind, text). Then it flags what the owner's reviews rejected: shots shorter than --min-shot,
+length, kind, text). Then it flags what earlier reviews rejected: shots shorter than --min-shot,
 footage faster than --max-speed, zooms past --max-zoom, captions shorter than --min-caption, VS cards
 shorter than --min-vs. The defaults are the edge of what the approved cut 6 of ROAD TO THE BIG TIME
 contains (its fastest footage 1.13x, its quickest cuts 0.47 s inside a slow-motion sequence, its
-shortest caption 0.9 s), so a clean run means nothing has slid back toward the cuts the owner
-rejected. Speeds and camera keys in the EDL are already stretched by the running-order layout, so the
+shortest caption 0.9 s), so a clean run means nothing has slid back toward the rejected
+cuts. Speeds and camera keys in the EDL are already stretched by the running-order layout, so the
 numbers are what the viewer sees.
 
 Usage:

@@ -2,7 +2,7 @@
 
 ## Three tiers
 
-| Tier | Owner | Work |
+| Tier | Runs it | Work |
 |---|---|---|
 | 1 | programs | regex, counting, parsing, tests, builds, fingerprints, budgets |
 | 2 | Jev | classification, scoring, triage, gates: pick one, score this, yes or no |

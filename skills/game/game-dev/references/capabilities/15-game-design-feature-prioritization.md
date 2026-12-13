@@ -42,7 +42,7 @@ Return all of the following, not a generic summary:
 - assumptions
 - ranked queue
 - cut/defer list
-- owner and review date
+- assignee and review date
 
 ## Failure modes
 
@@ -58,7 +58,7 @@ When a team needs to rank work by player value, evidence, cost, risk, and revers
 
 1. Use `promise fit` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `opportunity cost` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `priority decision record` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `priority decision record` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

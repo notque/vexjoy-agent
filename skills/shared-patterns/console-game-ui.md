@@ -3,8 +3,7 @@
 Every game we ship, web or native, looks, feels, and sounds like a console
 game (Steam, Xbox, PlayStation, Switch), not a website. This binds every game
 screen: loading, title, onboarding, menus, HUD, reveals, results, settings,
-and overlays. Owner, verbatim: "we want console game style for all of our
-games". Game UI is very different from web UI.
+and overlays. Game UI is very different from web UI.
 
 Loading screens, onboarding, and menus are the player's first impression.
 Most browser games, especially vibe-coded ones, read as websites. Ours must

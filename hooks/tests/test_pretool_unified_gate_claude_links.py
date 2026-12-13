@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """claude-link-gate: no claude.ai links or Claude attribution in published text.
 
-Owner, 2026-12-07: "never. ever." Link literals are split so this file carries none.
+Link literals are split so this file carries none.
 
 Run with: python3 -m pytest hooks/tests/test_pretool_unified_gate_claude_links.py -v
 """
@@ -83,5 +83,5 @@ def test_allows_clean_or_non_publishing_commands(command: str) -> None:
     assert not _denied(command)
 
 
-def test_bypass_env_lets_owner_override() -> None:
+def test_bypass_env_lets_user_override() -> None:
     assert not _denied(f'git commit -m "{LINK}"', env={"CLAUDE_LINK_GATE_BYPASS": "1"})

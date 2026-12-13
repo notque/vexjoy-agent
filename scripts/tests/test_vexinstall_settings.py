@@ -12,7 +12,7 @@ from scripts.tests.vexinstall_support import TARGETS, Env, git, world
 from scripts.tests.vexinstall_support import settings_mod as sm
 
 
-def _rule(tmp_path: Path) -> sm.OwnerRule:
+def _rule(tmp_path: Path) -> sm.ToolkitHookRule:
     repo = tmp_path / "repo"
     (repo / "hooks").mkdir(parents=True)
     home = tmp_path / "home"
@@ -22,7 +22,7 @@ def _rule(tmp_path: Path) -> sm.OwnerRule:
         os.symlink(repo / "hooks", hooks_dir)
     except OSError:
         hooks_dir.mkdir(parents=True, exist_ok=True)
-    return sm.OwnerRule(home=home, hooks_dir=hooks_dir, source_root=repo)
+    return sm.ToolkitHookRule(home=home, hooks_dir=hooks_dir, source_root=repo)
 
 
 def _cmd(c: str) -> dict:
@@ -41,12 +41,12 @@ def _cmd(c: str) -> dict:
         ("python3 ${CLAUDE_PLUGIN_ROOT}/hooks/p.py", False),
     ],
 )
-def test_owner_rule(tmp_path: Path, command: str, owned: bool) -> None:
+def test_toolkit_hook_rule(tmp_path: Path, command: str, owned: bool) -> None:
     assert _rule(tmp_path).owns(_cmd(command)) is owned
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX symlinks required")
-def test_owner_rule_realpath_through_hooks_symlink(tmp_path: Path) -> None:
+def test_toolkit_hook_rule_realpath_through_hooks_symlink(tmp_path: Path) -> None:
     rule = _rule(tmp_path)
     direct = str(rule.source_root / "hooks" / "a.py")
     assert rule.owns(_cmd(f"python3 {direct}"))
@@ -293,7 +293,7 @@ def test_merge_attribution_replaces_superseded_default_that_left_session_link_on
 
 
 def test_repo_settings_turn_attribution_off() -> None:
-    """Owner, 2026-12-07: no claude.ai links ever; `false` also drops the session URL."""
+    """No claude.ai links ever; `false` also drops the session URL."""
     root = Path(__file__).resolve().parents[2]
     assert sm.desired_attribution_from_repo(root) is False
 
@@ -309,7 +309,7 @@ def test_read_settings_rejects_non_dict_root(tmp_path: Path) -> None:
 
 
 def test_merge_coerces_non_list_event_entry(tmp_path: Path) -> None:
-    rule = sm.OwnerRule(home=tmp_path, hooks_dir=tmp_path / ".claude" / "hooks", source_root=tmp_path)
+    rule = sm.ToolkitHookRule(home=tmp_path, hooks_dir=tmp_path / ".claude" / "hooks", source_root=tmp_path)
     desired = {
         "Stop": [{"matcher": "", "hooks": [{"type": "command", "command": 'python3 "$HOME/.claude/hooks/h1.py"'}]}]
     }

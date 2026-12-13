@@ -22,7 +22,7 @@ Check all before dispatch. On a failure, stop and say which one.
 | The plan exists and its dependencies are DONE | Read `plans/README.md` |
 | The plan has not drifted | The plan's own drift-check command. If in-scope files changed, reconcile the plan first |
 | The disk has room for a checkout | Rule 10 in `skills/meta/do/references/worktree-rules.md` |
-| The plan has steps the executor can run | A plan with only OWNER-GATED steps goes to the owner, not an executor |
+| The plan has steps the executor can run | A plan with only USER-GATED steps goes to the user, not an executor |
 
 ### Dispatch
 
@@ -51,7 +51,7 @@ The prompt holds three parts:
 > env files. Do not start a server on a public interface. Do not create a
 > scheduled job, service, or other persistent process. Do not delete or
 > migrate data outside the worktree. Do not send repository content to a third
-> party. Skip any step marked OWNER-GATED and list it as pending. Stop every
+> party. Skip any step marked USER-GATED and list it as pending. Stop every
 > process you start before you report.
 >
 > Read `skills/meta/do/references/worktree-rules.md` first and follow it. Commit in the worktree
@@ -67,7 +67,7 @@ The prompt holds three parts:
 STATUS: COMPLETE | STOPPED
 STEPS: per step: done or skipped, plus the verification command's result
 STOPPED BECAUSE: (only if STOPPED) which STOP condition and what you observed
-OWNER-GATED PENDING: steps skipped for owner approval, or "none"
+USER-GATED PENDING: steps skipped for user approval, or "none"
 FILES CHANGED: list
 NOTES: deviations, surprises, judgment calls
 ```
@@ -99,7 +99,7 @@ right thing. An undocumented deviation fails review.
 
 | Verdict | When | Action |
 |---|---|---|
-| **APPROVE** | Criteria pass, scope is clean, quality holds | Mark DONE in the index. Report the diff summary, worktree path, branch, pending OWNER-GATED steps, and NOTES. Merging is the owner's decision. Keep the worktree until the owner decides |
+| **APPROVE** | Criteria pass, scope is clean, quality holds | Mark DONE in the index. Report the diff summary, worktree path, branch, pending USER-GATED steps, and NOTES. Merging is the user's decision. Keep the worktree until the user decides |
 | **REVISE** | Gaps the executor can fix | Send the same executor specific feedback ("criterion 3 fails: X; `api.ts:90` discards the error, use the Result pattern as the plan says"). At most 2 rounds, then BLOCK |
 | **BLOCK** | A STOP condition, an unrecoverable scope violation, or revisions used up | Mark BLOCKED in the index with the reason. Rewrite the plan with what you learned. Remove the worktree. Report what happened and what changed in the plan |
 
@@ -109,8 +109,8 @@ You own every worktree you dispatched.
 
 - On BLOCK: remove it now (`git worktree remove <path>`, then delete its branch
   if it has no commits worth keeping).
-- On APPROVE: keep it for the owner. List its path and branch in the report.
-  Remove it once the owner has merged or declined.
+- On APPROVE: keep it for the user. List its path and branch in the report.
+  Remove it once the user has merged or declined.
 - Before you report: run `git worktree list`, `ps -eo pid,etime,args`, and
   `ss -ltnp`. Stop what you or the executor started. Report anything that
   belongs to another session; do not stop it.
@@ -125,7 +125,7 @@ Read `plans/README.md` and every plan file. Then act by status:
 |---|---|
 | DONE | Re-run the cheap done criteria on HEAD. Mark verified. Keep the plan file as the record |
 | BLOCKED | Read the reason. Investigate the obstacle in the code. Rewrite the plan around it (a new number when the approach changes), or mark REJECTED with one line |
-| IN PROGRESS | An executor probably died. Check `git worktree list` for its worktree and report it to the owner |
+| IN PROGRESS | An executor probably died. Check `git worktree list` for its worktree and report it to the user |
 | TODO | Run the drift check. If drifted, confirm the finding still exists, then refresh the "Current state" excerpts and the "Planned at" SHA. If the finding is gone, mark REJECTED ("fixed independently") |
 | STALE | Leave it. Confirm the superseding plan exists |
 
@@ -139,7 +139,7 @@ reasons, and what is executable now.
 ## `--issues`
 
 A modifier on any planning run. It sends repository content to GitHub, so it is
-third-party egress: run it only when the owner asked for it in this request.
+third-party egress: run it only when the user asked for it in this request.
 Under the host policy, that request states the destination repo.
 
 1. Preflight: `gh auth status` succeeds and the repo has a GitHub remote. If

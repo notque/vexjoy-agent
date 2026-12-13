@@ -7,7 +7,7 @@ Load in Phase 1. Every applicable item is tested or marked N/A with a reason. A 
 Comments live on the PR's base repo. Resolve it from the PR URL, so the commands work from a fork checkout too:
 
 ```bash
-REPO=$(gh pr view "$PR" --json url -q .url | cut -d/ -f4-5)   # owner/name of the base repo
+REPO=$(gh pr view "$PR" --json url -q .url | cut -d/ -f4-5)   # OWNER/REPO of the base repo
 gh api --paginate "repos/$REPO/pulls/$PR/reviews"          # bot overview and review bodies
 gh api --paginate "repos/$REPO/pulls/$PR/comments"         # inline comments, with commit_id and path:line
 gh api --paginate "repos/$REPO/issues/$PR/comments"        # conversation comments

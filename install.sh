@@ -209,9 +209,16 @@ HOOK
 # Blocks a commit when a tracked file carries a private overlay skill name or
 # overlay file content. Reports paths and matched names only, never contents.
 # Exit 2 from the checker (bad overlays.json) warns and allows the commit.
+# Also blocks quoted chat prompts and personal attributions (check-prompt-leak.py).
 REPO_DIR="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
-[ -f "$REPO_DIR/scripts/check-private-leak.py" ] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
+if [ -f "$REPO_DIR/scripts/check-prompt-leak.py" ]; then
+  if ! python3 "$REPO_DIR/scripts/check-prompt-leak.py" --repo "$REPO_DIR"; then
+    echo "[vexjoy-agent] commit blocked: quoted prompts or personal attributions in tracked files (see lines above)" >&2
+    exit 1
+  fi
+fi
+[ -f "$REPO_DIR/scripts/check-private-leak.py" ] || exit 0
 python3 "$REPO_DIR/scripts/check-private-leak.py" --repo "$REPO_DIR"
 rc=$?
 if [ "$rc" -eq 1 ]; then
@@ -225,7 +232,7 @@ HOOK
 #!/usr/bin/env bash
 # Written by vexjoy-agent install.sh: blocks claude.ai links and Claude attribution
 # (Claude-Session, Co-Authored-By: Claude, "Generated with Claude Code") in commit messages.
-# Owner, 2026-12-07: "never. ever."
+# Claude links and attribution never belong in a commit.
 REPO_DIR="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 [ -f "$REPO_DIR/scripts/check-claude-links.py" ] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
@@ -353,7 +360,7 @@ install_deps() {
     done
 }
 
-# ADR-122: runtime state readable by the owner only.
+# ADR-122: runtime state readable by the file owner only.
 harden_permissions() {
     chmod 700 "${CLAUDE_DIR}" "${CLAUDE_DIR}/learning" 2>/dev/null || true
     chmod 600 "${CLAUDE_DIR}/settings.json" "${CLAUDE_DIR}/history.jsonl" 2>/dev/null || true

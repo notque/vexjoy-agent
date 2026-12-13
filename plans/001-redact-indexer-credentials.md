@@ -3,7 +3,7 @@
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. When done, update this plan's row in
+> any step marked USER-GATED. When done, update this plan's row in
 > `plans/README.md`, unless a reviewer dispatched you and maintains the index.
 >
 > **Drift check (run first)**: `git diff --stat c0f87bbf..HEAD -- scripts/search-engine-indexer.py scripts/tests/test_search_engine_indexer.py`
@@ -188,9 +188,9 @@ def _scrub(text: str, secret: str, kind: str) -> str:
 
 **Verify**: the Lint and Format commands in the table → both succeed.
 
-### Step 5 (OWNER-GATED: owner decision, credential rotation): Rotate if exposed
+### Step 5 (USER-GATED: user decision, credential rotation): Rotate if exposed
 
-For the owner. If this script ever ran with `--dry-run`, or hit a network
+For the user. If this script ever ran with `--dry-run`, or hit a network
 error, in a session whose output was logged or kept in a transcript, rotate
 `BAIDU_PUSH_TOKEN` (ziyuan.baidu.com) and `INDEXNOW_KEY`. The executor skips
 this step and reports it as pending.
@@ -230,6 +230,6 @@ Stop and report if:
   through `_scrub`.
 - Deferred: `BAIDU_PUSH_ENDPOINT` is `http://`, so the token travels in
   cleartext. Whether Baidu accepts `https://` on that host needs a live check,
-  which is third-party egress. The owner decides.
+  which is third-party egress. The user decides.
 - If a new search engine is added, its dry-run and error paths need the same
   treatment; extend test cases 1-5.

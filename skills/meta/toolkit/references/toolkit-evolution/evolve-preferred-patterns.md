@@ -82,7 +82,7 @@ Brief all 5 agents with the same baseline data from `references/diagnose-scripts
 |-------|------------|-------------------|
 | **The User** | Reads routing telemetry for weak and error-prone routes (`python3 scripts/learning-db.py route-health`, then `route-stats --by errors`) and requests that landed on `general-purpose` with no specialist. "What did users ask for that we couldn't handle?" |
 | **The Operator** | Examines the active projects (check git repos in `~/`) for repeated manual workflows that could be skills. "What am I doing by hand that should be automated?" |
-| **The Strategist** | Uses the business-ops skill's (formerly csuite) EVALUATION mode thinking: what decision-support, content, or process skills would make the owner more effective? Reads `skills/business/business-ops/SKILL.md` for framework. "What high-leverage skills are we missing?" |
+| **The Strategist** | Uses the business-ops skill's (formerly csuite) EVALUATION mode thinking: what decision-support, content, or process skills would make the user more effective? Reads `skills/business/business-ops/SKILL.md` for framework. "What high-leverage skills are we missing?" |
 | **The Community** | Web-searches for what people are building and requesting in AI coding communities (Claude Code GitHub issues, Reddit, X/Twitter). "What does the market want?" |
 | **The Architect** | Examines current skill categories (from `skills/INDEX.json`) for structural gaps. Cross-references with `agents/INDEX.json`. "Where are the architectural blind spots?" E.g., "we have 23 process skills but 0 decision skills." |
 

@@ -3,7 +3,7 @@
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. A reviewer dispatched you and maintains
+> any step marked USER-GATED. A reviewer dispatched you and maintains
 > `plans/README.md`; do not edit it.
 >
 > **Drift check (run first)**: `git diff --stat 4dd6e55c..HEAD -- AGENTS.md CLAUDE.md skills/meta/do/references/antigravity-execution.md`
@@ -24,10 +24,9 @@
 
 `CLAUDE.md` (159 B) imports `AGENTS.md` (13,466 B), so every Claude Code
 session and every subagent loads all of `AGENTS.md`. About 5 KB of it applies
-only to Antigravity CLI (`agy`) / Google AI. The owner, verbatim: "I do agree
-about shrinking AGENTS.md moving the agy sections to only what it loads." The
-owner also stated `CLAUDE.md` "is supposed to be replaced entirely, and
-completly with AGENTS.md": keep `CLAUDE.md` as the import stub.
+only to Antigravity CLI (`agy`) / Google AI. Goal: shrink `AGENTS.md` by moving
+the agy sections to a file only agy loads. `AGENTS.md` replaces `CLAUDE.md`;
+keep `CLAUDE.md` as the import stub.
 
 ## Current state
 

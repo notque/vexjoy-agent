@@ -30,8 +30,7 @@ Differences from Jev the translation handles:
 
 Every answer carries ``_meta.provider = "gemini"`` and ``_meta.is_jev = False``.
 
-What the Jev path learned, applied here (owner, 2026-12-07: "gemini decisions should
-have all the things we've learned from jev too, submitting lots of questions at once, etc."):
+What the Jev path learned, applied here (batching many questions per request, and the rest):
 
 - One request holds up to 1,000 questions and ~200k estimated tokens (262k context).
   More is split into as few parts as fit, each with the full state, sent in parallel
@@ -613,12 +612,12 @@ def _send_part(call: _Call, part: _Part) -> dict[str, Any]:
     """Send one part (or wait for an identical one already in flight); return its Jev-shaped result."""
     with _inflight_lock:
         event = _inflight.get(part.phash)
-        owner = event is None
-        if owner:
+        leader = event is None
+        if leader:
             event = threading.Event()
             _inflight[part.phash] = event
     assert event is not None
-    if not owner:
+    if not leader:
         event.wait(timeout=max(0.0, call.deadline - time.monotonic()) + 5.0)
         with _inflight_lock:
             shared = _inflight_results.get((part.phash, event))
@@ -629,7 +628,7 @@ def _send_part(call: _Call, part: _Part) -> dict[str, Any]:
             result["_meta"] = {"retry": {"attempts": 0, "retries": 0}}
             _count(call, part, ok=True, latency_ms=0, data=result, error=None)
             return result
-        # The owner failed or timed out: send our own request.
+        # The leader failed or timed out: send our own request.
     result: dict[str, Any] | None = None
     started = time.monotonic()
     try:
@@ -659,7 +658,7 @@ def _send_part(call: _Call, part: _Part) -> dict[str, Any]:
         _count(call, part, ok=True, latency_ms=(time.monotonic() - started) * 1000, data=result, error=None)
         return result
     finally:
-        if owner:
+        if leader:
             key = (part.phash, event)
             with _inflight_lock:
                 if result is not None:

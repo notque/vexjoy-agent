@@ -101,7 +101,7 @@ These components load when you start Claude Code in any directory. See the root 
 
 | Where | What changes | Opt out |
 |---|---|---|
-| This checkout's `.git/hooks/` | Writes `post-merge`, which runs `vexinstall sync --target all` after every `git pull`, and `pre-commit`, which blocks a commit carrying private overlay names (`scripts/check-private-leak.py`). An existing hook the installer did not write is left alone, and worktrees are skipped. | `VEXJOY_NO_GIT_HOOKS=1` |
+| This checkout's `.git/hooks/` | Writes `post-merge`, which runs `vexinstall sync --target all` after every `git pull`, and `pre-commit`, which blocks a commit carrying private overlay names (`scripts/check-private-leak.py`) or quoted chat prompts and personal attributions (`scripts/check-prompt-leak.py`). An existing hook the installer did not write is left alone, and worktrees are skipped. | `VEXJOY_NO_GIT_HOOKS=1` |
 | `~/.claude/` agents, skills, commands, hooks, scripts | Links each entry to this checkout, or copies it with `--copy` (the default for worktrees and `/tmp` checkouts). Entries the installer does not own, at the paths it needs, move to `~/.claude/vexjoy/trash/`, as do dangling links and legacy toolkit entries. Trash older than 14 days is deleted on the next install or sync. | `--copy`, `--no-takeover`, `.local/profile.yaml` |
 | `~/.claude/settings.json` | Merges the toolkit's hook registrations (your own entries stay) and adds the `env` variables you have not set ([Recommended Settings](REFERENCE.md#recommended-settings)). Backs the old file up to `~/.claude/vexjoy/backups/` first. | `.local/profile.yaml` (per hook) |
 | Other runtime homes | Mirrors what each runtime supports into `~/.codex`, `~/.factory`, `~/.hermes`, `~/.reasonix`, `~/.gemini`, and `~/.cline` when that home exists, and first creates the home of each runtime whose command is on PATH (not Cline's). Writes `~/.codex/hooks.json` and turns hooks on in `~/.codex/config.toml`. Replaces the `hooks` key of `~/.factory/settings.json` and `~/.reasonix/settings.json`, and the toolkit's events in `~/.gemini/config/hooks.json`. Each file is backed up first. | `--target <t>` |
@@ -142,7 +142,7 @@ Turn a gate off by setting its variable to `1` in one of three ways. All of them
 - As a prefix on the gated Bash command, for example `BRANCH_SAFETY_BYPASS=1 git commit -m x`, for that command only (Bash gates only).
 - With a session grant, `python3 scripts/hook-bypass.py grant PLAN_GATE_BYPASS`, for the current session, 10 minutes by default.
 
-The prefix and the grant need no restart. Only the owner authorizes a bypass. [hooks/README.md](../hooks/README.md#bypass) explains the names. To drop a hook for good, list it under `disabled.hooks` in `.local/profile.yaml` and rerun `./install.sh`.
+The prefix and the grant need no restart. Only the user authorizes a bypass. [hooks/README.md](../hooks/README.md#bypass) explains the names. To drop a hook for good, list it under `disabled.hooks` in `.local/profile.yaml` and rerun `./install.sh`.
 
 `pretool-unified-gate` adds safety checks to every Bash, Write, Edit, and Read call. It blocks:
 

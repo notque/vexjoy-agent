@@ -40,7 +40,7 @@ Return all of the following, not a generic summary:
 
 - first-steps roadmap
 - proof order
-- owner map
+- responsibility map
 - exit criteria
 - first-week actions
 
@@ -58,7 +58,7 @@ When a team needs to sequence early work toward a playable decision proof, begin
 
 1. Use `target player` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `funding constraint` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `first-steps sequence` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `first-steps sequence` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

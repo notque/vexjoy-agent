@@ -153,7 +153,7 @@ grep -rn '"reason"' --include="*.py" | grep -v '#\|reason='
 
 **What it looks like**:
 ```python
-# Wrong — treats reposts as original posts by the feed owner
+# Wrong — treats reposts as original posts by the feed's account
 for item in data["feed"]:
     handle = item["post"]["author"]["handle"]  # This is the ORIGINAL author, not reposter
     print(f"@{handle}: {item['post']['record']['text']}")
@@ -162,7 +162,7 @@ for item in data["feed"]:
 **Why wrong**: When a user reposts, `item["reason"]["$type"]` is
 `"app.bsky.feed.defs#reasonRepost"` and `item["reason"]["by"]` holds the reposter's info.
 The `item["post"]["author"]` is always the original author. Without checking `reason`, every
-repost is presented as if the profile owner wrote it.
+repost is presented as if the profile account wrote it.
 
 **Fix**:
 ```python

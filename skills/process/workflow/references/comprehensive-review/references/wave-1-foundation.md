@@ -6,7 +6,7 @@ These agents run in parallel with Wave 0 per-package findings as context. They p
 
 **Dispatch.** Each roster row is one fresh `general-purpose` worker (Agent tool `subagent_type: "general-purpose"`), so every lens reviews independently with no shared context. The reference column names the review reference that worker loads. Start each worker prompt with: "Call the Skill tool with `review`. Then read ~/.claude/skills/review/references/<reference> and follow it; load every file its Reference Loading Table matches, and apply only the <lens> lens."
 
-Review agents run on `opus` (the `work` role in `workflow-helpers.js`); pass the owner's model instead when the owner names one. Never use haiku or sonnet for code review.
+Review agents run on `opus` (the `work` role in `workflow-helpers.js`); pass the user's model instead when the user names one. Never use haiku or sonnet for code review.
 
 ## Agent Roster
 
@@ -15,7 +15,7 @@ Review agents run on `opus` (the `work` role in `workflow-helpers.js`); pass the
 | 1 | `reviewer-system.md` (security lens) | Security | OWASP Top 10, auth, injection, secrets |
 | 2 | `reviewer-domain.md` (business-logic lens) | Domain | Edge cases, state transitions, requirement gaps |
 | 3 | Architecture reviewer* | Architecture | Patterns, naming, structure, idioms |
-| 4 | `reviewer-system.md` (silent-failures lens) | Error Handling | Swallowed errors, empty catches, bad fallbacks |
+| 4 | `reviewer-system.md` (silent-failures + observability lens) | Error Handling & Telemetry | Swallowed errors, empty catches, bad fallbacks, missing diagnostic telemetry on errors/retries/fallbacks/bug fixes |
 | 5 | `reviewer-code.md` (test-analyzer lens) | Test Coverage | Coverage gaps, fragile tests, missing negative cases |
 | 6 | `reviewer-code.md` (type-design lens) | Type Design | Weak invariants, leaky encapsulation |
 | 7 | `reviewer-code.md` (quality lens) | Quality/Style | AGENTS.md violations, convention drift |
@@ -92,7 +92,7 @@ Return findings as:
 | `reviewer-system.md` (security) | Focus on OWASP Top 10, auth, input validation, and secrets. **MCP**: For Go, use gopls `go_symbol_references` to trace tainted input flows. **CALLER TRACING (mandatory)**: When the diff modifies functions with security-sensitive parameters (auth tokens, filter flags, sentinel values like `"*"`), grep for all callers across the repo and verify that each one validates the parameter. Verify independently rather than relying on PR descriptions. |
 | `reviewer-domain.md` (business-logic) | Focus on requirements coverage, edge cases, and state transitions. **CALLER TRACING (mandatory)**: When the diff changes interface semantics or introduces sentinel values, grep for all callers (`.MethodName(`) across the repo and verify that each honors the contract. Search before concluding that no caller passes X. |
 | Architecture reviewer | Focus on patterns, naming, structure, maintainability. **MCP**: For Go, use gopls `go_file_context` to understand cross-file dependencies |
-| `reviewer-system.md` (silent-failures) | Focus on catch blocks, error swallowing, fallback behavior. **MCP**: For Go, use gopls `go_diagnostics` to verify error handling correctness |
+| `reviewer-system.md` (silent-failures + observability) | Focus on catch blocks, error swallowing, fallback behavior, and diagnostic telemetry (flag new behavior, bug fixes, retries, fallbacks, and error boundaries that emit no structured log, counter, timing, or reason code to surface issues; verify secrets/PII are redacted). **MCP**: For Go, use gopls `go_diagnostics` to verify error handling correctness |
 | `reviewer-code.md` (test-analyzer) | Focus on coverage gaps, missing edge case tests, test quality. **ASSERTION DEPTH CHECK (mandatory)**: For security-sensitive code, flag presence-only assertions (NotEmpty, NotNil, hasKey). Tests MUST verify actual values, not just existence. |
 | `reviewer-code.md` (type-design) | Focus on invariants, encapsulation, type safety. **MCP**: For Go, use gopls `go_package_api` to understand type surface area |
 | `reviewer-code.md` (quality) | Focus on AGENTS.md compliance, conventions, style |
@@ -132,10 +132,11 @@ After Wave 1 completes, build this combined summary for Wave 2 context:
 - Hot paths identified: [list]
 - Files with structural issues: [list]
 
-### Silent Failures — reviewer-system.md worker (Agent 4): [N findings]
+### Silent Failures & Telemetry — reviewer-system.md worker (Agent 4): [N findings]
 - Swallowed errors at: [file:line list]
 - Error paths without handling: [list]
-- Files with error handling gaps: [list]
+- Missing telemetry / observability gaps: [file:line list]
+- Files with error handling or telemetry gaps: [list]
 
 ### Test Coverage — reviewer-code.md worker (Agent 5): [N findings]
 - Coverage gaps: [list]

@@ -208,7 +208,7 @@ def _check_settings(ctx: Context, findings: list[Finding]) -> None:
     except (OSError, ValueError) as exc:
         findings.append(Finding(ERROR, "settings-unreadable", "claude", str(spath), str(exc)))
         return
-    rule = settings_mod.OwnerRule(home=home, hooks_dir=home / ".claude" / "hooks", source_root=ctx.source_root)
+    rule = settings_mod.ToolkitHookRule(home=home, hooks_dir=home / ".claude" / "hooks", source_root=ctx.source_root)
     for label in settings_mod.duplicate_owned(current, rule):
         findings.append(Finding(WARN, "settings-duplicate-owned", "claude", str(spath), label))
     recorded = set(ctx.ledger.settings.get("claude", []))

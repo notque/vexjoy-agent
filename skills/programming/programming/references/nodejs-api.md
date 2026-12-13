@@ -132,19 +132,19 @@ validation (still recommended).
 
 Resolve routine issues from repo evidence and existing authorization; record
 assumptions and continue. Ask Jev when genuinely unsure. Rows marked
-**(owner)** guard production, destructive, credential, public-exposure, or
-persistence actions: get explicit owner confirmation first.
+**(confirm)** guard production, destructive, credential, public-exposure, or
+persistence actions: get explicit user confirmation first.
 
 | Situation | Ask |
 |---|---|
-| Auth strategy unclear **(owner)** | "Use JWT tokens, sessions, or OAuth?" |
+| Auth strategy unclear **(confirm)** | "Use JWT tokens, sessions, or OAuth?" |
 | File storage destination unknown | "Store files locally or in cloud (S3, Cloudinary)?" |
 | Rate-limit requirements unclear | "What limits for public and auth endpoints?" |
-| External service credentials needed **(owner)** | "Need API keys for [service]: where are they?" |
+| External service credentials needed **(confirm)** | "Need API keys for [service]: where are they?" |
 | Schema changes required | Load the `data` skill's `references/database.md` and plan the migration |
 
-Decide explicitly before acting on: auth strategy (owner confirms), external
-API keys (owner confirms), rate-limit values, production error-message content.
+Decide explicitly before acting on: auth strategy (user confirms), external
+API keys (user confirms), rate-limit values, production error-message content.
 
 ## Reference loading table
 

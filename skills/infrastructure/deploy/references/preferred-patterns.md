@@ -60,7 +60,7 @@ for _ in $(seq 1 30); do
   sleep 0.1
 done
 
-# Resolve the real PID from the port owner
+# Resolve the real PID from the process holding the port
 PID=$(ss -tlnp | awk '/:8080\b/ {print $NF}' | grep -oP 'pid=\K[0-9]+' | head -1)
 
 if [[ -z "$PID" ]]; then
@@ -80,7 +80,7 @@ Alternative pattern when you really need `$!`: use `exec` inside a subshell to r
 PID=$!  # This is now the python process itself, not a wrapper
 ```
 
-But `ss`/`lsof` resource-owner resolution remains more robust because it survives any daemonization pattern.
+But `ss`/`lsof` resource-holder resolution remains more robust because it survives any daemonization pattern.
 
 See `pid-resolution.md` for the full PID capture recipe catalog.
 

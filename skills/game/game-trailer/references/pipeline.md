@@ -113,7 +113,7 @@ a sound plays at normal speed wherever its moment appears in the cut, slow motio
 | Chromium headless shell | `PROMO_CHROME` path; the default is Playwright's cache path in cloud sessions (`/opt/pw-browsers/chromium_headless_shell-*/chrome-linux/headless_shell`). `playwright-core` is the only npm dependency |
 | Python | 3.11+, a venv with `numpy scipy opencv-python Pillow`; `imageio-ffmpeg` as the ffmpeg fallback |
 | ffmpeg | with libx264; `PROMO_FFMPEG=/path/to/ffmpeg` when it is not on PATH (a static build in the scratchpad works) |
-| Crowd library | `tmp/promo/shared-audio/`: the shared engine's audio files (`ambience/`, `reactions/`, `chants/`, `referee/`, `effects/`) staged from the engine's repo (`mmr-ratings`, branch `dev`, `audio/`). arena.py reads them directly. Reuse of the recordings was cleared by the owner |
+| Crowd library | `tmp/promo/shared-audio/`: the shared engine's audio files (`ambience/`, `reactions/`, `chants/`, `referee/`, `effects/`) staged from the engine's repo (`mmr-ratings`, branch `dev`, `audio/`). arena.py reads them directly. Reuse of the recordings is cleared |
 | Static server (optional) | `python3 -m http.server 3005 --directory tmp/promo/shared-audio`, only for `render_engine.mjs`: the Vite dev server rewrites `.js` and breaks the engine's integrity hash |
 
 Chromium runs with `--mute-audio`; no audio is captured. Every sound in the trailer is rebuilt

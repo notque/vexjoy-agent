@@ -59,7 +59,7 @@ When a team needs to expose the repeated player decision and its feedback cycle,
 
 1. Use `trigger` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `renewed goal` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `loop map with missing links` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `loop map with missing links` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

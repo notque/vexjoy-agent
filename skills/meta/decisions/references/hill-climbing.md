@@ -1,6 +1,6 @@
 # Hill-climbing a quality goal with Jev, and reading Jev answers
 
-Moved here verbatim from `~/.claude/CLAUDE.md` on 2026-11-01 (owner request, to cut per-request tokens). Load this before any quality or taste climb, and before reporting Jev confidence numbers.
+Load this before any quality or taste climb, and before reporting Jev confidence numbers.
 
 ## Reading the answer: what `confidence` is and is not
 Source: https://docs.typesafe.ai/confidence.md and the primitive pages.
@@ -36,11 +36,17 @@ Source: https://docs.typesafe.ai/confidence.md and the primitive pages.
   actions and a lower one for cheap, reversible ones. When you need a different
   measure (top-2 margin, entropy), compute it from `probabilities`.
 
-## Using Jev as a map: hill-climbing any quality goal
-From the owner (notque), 2026-10-08, after this method fixed match-viewer
-movement that had resisted months of tuning. Use it for any goal that is a
+## Using decisions as a map (not the north star): hill-climbing any quality goal
+This method fixed match-viewer movement that had resisted months of tuning.
+Use it for any goal that is a
 matter of quality or taste ("look like Fire Pro", "feel like a real GM",
 "read clearly on mobile", "match a writing voice"), in any project.
+
+Treat decisions as a map, not the north star: expect roughly 90% accuracy when
+questions have clear, observable answers over minimal, focused state. Question
+quality determines whether the map helps; dumping large context with many
+questions degrades both question authoring and accuracy. Tests, measurements,
+and the user's eyes own the final verdict.
 
 1. **Fix the destination before working.** Write a Score ladder for the goal:
    3–5 levels, each with a `summary` and concrete, observable `signals`
@@ -78,30 +84,30 @@ matter of quality or taste ("look like Fire Pro", "feel like a real GM",
    so they steer work and never solely gate a deploy). Comparing our
    candidate to our previous version still measures relative progress, not
    distance from the real thing. For any look or feel goal:
-   - get the owner to rate a few absolute anchors once (for example "this
+   - get the user to rate a few absolute anchors once (for example "this
      reference is 9/10, ours is 1/10") and put those anchor images, with the
-     owner's rating, into every state or Score ladder level;
+     user's rating, into every state or Score ladder level;
    - ask "how far is this from the reference" as well as "is this better than
      last round";
-   - before reporting progress on visuals, show the owner a side-by-side
+   - before reporting progress on visuals, show the user a side-by-side
      with the reference. A climb that Jev scores as progress can still be
      at 1/10. (2026-10-08: Jev preferred our untextured heads to ones the
-     owner rated 9/10, because it only ever ranked them against our own
+     user rated 9/10, because it only ever ranked them against our own
      text descriptions.)
    - How to send images, Box, limits and cost: the `decisions`
      skill's `references/images.md`.
-9. **The owner's eyes recalibrate the map.** When the owner disagrees with
-   Jev, write the owner's observation into the matching ladder level as a
+9. **The user's eyes recalibrate the map.** When the user disagrees with
+   Jev, write the user's observation into the matching ladder level as a
    signal, re-score the baseline, and carry on from there. Never argue the
-   owner out of it with a Jev score.
+   user out of it with a Jev score.
 10. **Report the climb.** For each round: the ladder level before and after
-   (with probabilities), the measured numbers, what was kept and reverted,
-   and the open gaps ranked by Jev.
+   (with probabilities and provider), the measured numbers, what was kept and
+   reverted, and the open gaps suggested by the map.
 
 **One round, in order:**
 1. Produce the output for the kept version and the candidate (render, run, time).
 2. Measure both the same way and write the observations into one state, with
-   the references and the owner's notes. Describe what the user sees, never
+   the references and the user's notes. Describe what the user sees, never
    what you changed: no "what changed", diff, or expected-improvement text in a
    comparison state. A flattering note made a real regression read 0.68
    `better` on a subtle change; on obvious changes it did nothing (0.03 to 0.17).
@@ -137,7 +143,7 @@ identical pairs, 5 real pairs, 4 orders each); re-measure with
   (`worse` < 0.4) sat on the noise. Bars are relative to the floor.
 - **Undetectable is a finding, not a failure.** The judge cannot see the change
   at this crop and resolution. Stop asking it: decide from the measured guard
-  and the owner's eye, or crop to the changed region and ask once more.
+  and the user's eye, or crop to the changed region and ask once more.
 - **Undecided with a large order swing** (forward differs by more than 0.3
   between the two orders) is position bias. Crop to the region, or decide from
   the measurement. Never keep on the favourable order alone.

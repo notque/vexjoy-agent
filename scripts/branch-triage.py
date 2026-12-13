@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Triage branches that never reached the default branch: delete merged and worthless ones, keep real work.
 
-Owner, 2026-12-07: "if there is work that never reached main, we need decisions to check it out and see
-if it adds any value or delete." Then: "well, we need to real unshipped work."
+Work missing from main gets a decisions check: keep it if it adds value, else delete it. Real
+unshipped work is always kept.
 
 Stages:
   1. Gather (code only). Every local and origin branch except the default branch gets a class:
@@ -25,7 +25,7 @@ Stages:
      ``git push --delete`` in batches. PROTECTED, salvage, unsure, and unjudged branches stay.
 
 The script runs ``git branch -D`` itself, which the dangerous-command hook blocks as a Bash command.
-The owner authorized deleting merged and no-value branches for this cleanup; the backup bundle is
+Deleting merged and no-value branches is the purpose of this cleanup; the backup bundle is
 mandatory for that reason, and the report carries a restore command for every deleted branch.
 
 A repo whose AGENTS.md forbids git commands in its tree (a production checkout) is refused before
@@ -657,7 +657,7 @@ def choice_q(key: str, reverse: bool) -> dict[str, Any]:
     order = list(reversed(OPTIONS)) if reverse else list(OPTIONS)
     return {
         "type": "choice",
-        "instructions": f"Branch `branches.{key}` never reached main (`main` describes main now). "
+        "instructions": f"Branch `branches.{key}` is not merged into main (`main` describes main now). "
         "What should happen to it?",
         "criteria": {o: CRITERIA[o] for o in order},
     }

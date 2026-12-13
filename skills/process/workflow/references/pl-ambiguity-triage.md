@@ -15,7 +15,7 @@ Inspect the request, repository, supplied material, and prior decisions first. F
 
 ### Source precedence
 
-Route each gap by knowledge owner before counting decisions. Repository or public facts go to inspection or research. Facts, constraints, preferences, or approval held by another person always go to `human-source-elicitation.md`. Never ask the current user to answer for another person. Only current-user decisions count toward the interview threshold.
+Route each gap by who holds the knowledge before counting decisions. Repository or public facts go to inspection or research. Facts, constraints, preferences, or approval held by another person always go to `human-source-elicitation.md`. Never ask the current user to answer for another person. Only current-user decisions count toward the interview threshold.
 
 | Condition | Action |
 |---|---|

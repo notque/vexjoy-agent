@@ -245,7 +245,7 @@ def test_handoff_effort_override_and_positive_framing_edge_cases() -> None:
         "user_request": "Deep architectural review",
         "candidate_text": (
             "[do-route] agent=general-purpose skill=architecture complexity=complex model=inherit effort=max health=-\n"
-            "[effort-override: owner explicitly approved max effort]\n\n"
+            "[effort-override: user explicitly approved max effort]\n\n"
             "**Request (verbatim):**\nDeep architectural review\n\n"
             "**Acceptance criteria:**\n- Review written\n\n"
             "## Repo state\nClean"

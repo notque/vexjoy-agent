@@ -3,7 +3,7 @@
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. When done, update this plan's row in
+> any step marked USER-GATED. When done, update this plan's row in
 > `plans/README.md`, unless a reviewer dispatched you and maintains the index.
 >
 > **Drift check (run first)**: `git diff --stat 871f6499..HEAD -- scripts/manage-accounts.py scripts/tests/test_manage_accounts.py`
@@ -28,7 +28,7 @@ account name and the alias are copied into that shell code as typed. The only
 check on a name is "not empty, no slash, no leading dot", and an alias is
 checked only for uniqueness. A name or alias holding a quote, `$(`, a
 backtick, or a semicolon becomes code that runs in every new terminal. Agents
-call this script, so the value is not always something the owner typed. After
+call this script, so the value is not always something the user typed. After
 this plan, both values must match a plain identifier pattern, and the alias
 writers skip any stored entry that does not.
 
@@ -109,7 +109,7 @@ writers skip any stored entry that does not.
 - The user's real shell startup files and the real account registry. Tests
   use `tmp_path` and a patched home directory only. Never run `add`,
   `remove`, or `install-aliases` against the real home directory.
-- `DEFAULT_CLAUDE_ARGS`: the launch flags are the owner's choice.
+- `DEFAULT_CLAUDE_ARGS`: the launch flags are the user's choice.
 - `scripts/vexinstall/`: the installer calls this script; its behavior is
   unchanged for valid names.
 

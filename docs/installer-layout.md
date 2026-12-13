@@ -47,7 +47,7 @@ Checked against [Skills](https://docs.cline.bot/customization/skills).
 ## Shared rules
 
 - **Flat names.** `<root>/skills/<category>/<name>` installs as `<name>`. `scripts/validate-skill-names.py` fails CI when two public skills share a name. Overlay entries may add a prefix, such as `voice-`.
-- **One owner per name.** Overlays never replace public entries, and an `overrides` key in `overlays.json` is rejected. A collision makes `plan` and `apply` exit 3. `sync` leaves that one name as it is on disk and warns.
+- **One source per name.** Overlays never replace public entries, and an `overrides` key in `overlays.json` is rejected. A collision makes `plan` and `apply` exit 3. `sync` leaves that one name as it is on disk and warns.
 - **Support dirs** (`SUPPORT_DIRS`): `shared-patterns`, `kb`, `voice-shared`. These install next to skills and have no `SKILL.md`.
 - **Data dirs** (`DATA_DIRS`): `reddit-data`, `synced`. Other tools write these under a skills root. The engine never installs, adopts, or removes them, and `doctor` names them as runtime data dirs.
 - **Mode.** Symlink mode is the default for a main git checkout outside `/tmp` on Linux and macOS. Copy mode is the default everywhere else, including on Windows. There, a symlink needs Developer Mode (error 1314 without it). `os.readlink` also returns the link with an extended-path prefix that never matches the source, and `os.replace` cannot swap a dir link. So a link install on Windows would fail on every run after the first. Copy and symlink modes produce the same shape. The ledger records the mode, and only a run with `--mode` changes it (`./install.sh --copy` or `--symlink`). A Windows install whose ledger says symlink gets the hint to run `./install.sh --copy` whenever an entry fails.
@@ -186,7 +186,7 @@ After pulling this change, run `./install.sh` once: until the first new-engine s
 Claude Code reads hooks from the `settings.json` of the config dir it runs with. A `CLAUDE_CONFIG_DIR` profile with no registrations runs no toolkit hooks outside the repo. When the claude target is applied (`apply` or `sync`), the engine handles each profile in `~/.claude-accounts/accounts.json` (`scripts/manage-accounts.py`) after `~/.claude`:
 
 - Links `skills`, `agents`, `commands`, `hooks`, and `scripts` to the `~/.claude` entries when the profile has none. A real dir or a link elsewhere is reported (`doctor`: `account-link-conflict`) and left alone.
-- Merges the toolkit-owned hook registrations into the profile's `settings.json` with the same owner rule as `~/.claude/settings.json`. Env, auth, model, permissions, plugins, MCP servers, and non-owned hooks stay as they are. Env vars from the repo settings are not added to profiles.
+- Merges the toolkit-owned hook registrations into the profile's `settings.json` with the same merge rule as `~/.claude/settings.json`. Env, auth, model, permissions, plugins, MCP servers, and non-owned hooks stay as they are. Env vars from the repo settings are not added to profiles.
 - Copies the old file to `~/.claude/vexjoy/backups/<name>-settings.<ts>.json` before a write (newest 10 kept). `restore-settings` does not cover profiles; copy the backup back by hand.
 
 `plan` prints one `account <name>: links +N, hooks missing=M stale=S` line per profile. `doctor` reports `account-hooks-drift` (error) when `missing` or `stale` is not 0. `uninstall` removes the owned registrations from profiles and keeps the links.

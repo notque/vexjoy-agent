@@ -96,16 +96,16 @@ Each recommendation names the **component** (playbook, role, task, or variable),
 
 ## Blockers
 
-Resolve routine issues from repository evidence and existing authorization. When sure, decide, record the assumption, and continue; ask Jev when genuinely unsure. Rows marked **(owner)** need explicit owner confirmation first.
+Resolve routine issues from repository evidence and existing authorization. When sure, decide, record the assumption, and continue; ask Jev when genuinely unsure. Rows marked **(confirm)** need explicit user confirmation first.
 
 | Situation | Why stop | Ask |
 |---|---|---|
-| Production inventory **(owner)** | Safety critical | "This targets production hosts. Confirm?" |
-| Destructive operations **(owner)** | Data loss | "This deletes or overwrites data. Proceed?" |
-| Several environments **(owner)** | Wrong target | "Which environment: dev, staging, or production?" |
-| Secrets strategy **(owner)** | Security | "ansible-vault or an external secret manager?" |
+| Production inventory **(confirm)** | Safety critical | "This targets production hosts. Confirm?" |
+| Destructive operations **(confirm)** | Data loss | "This deletes or overwrites data. Proceed?" |
+| Several environments **(confirm)** | Wrong target | "Which environment: dev, staging, or production?" |
+| Secrets strategy **(confirm)** | Security | "ansible-vault or an external secret manager?" |
 
-Decide explicitly before acting: production vs staging, secrets approach, and service restart strategy (owner confirms each); parallel execution limits.
+Decide explicitly before acting: production vs staging, secrets approach, and service restart strategy (user confirms each); parallel execution limits.
 
 ## Reference loading table
 

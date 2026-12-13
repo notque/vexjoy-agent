@@ -11,7 +11,7 @@
 #
 # --request-file PATH: gate private (overlay) entries on the request text, as
 # /d and pre-route.py do (routing_index_merge.gate_private_entries). When a
-# private source exists (an installed index with an overlay owner, or a legacy
+# private source exists (an installed index with an overlay origin, or a legacy
 # INDEX.local.json), the generator runs with the request instead of the cache,
 # since the cache holds every entry. With no private source, the cache serves.
 set -u
@@ -60,7 +60,7 @@ _sha256() {
 }
 
 # An agents index that lists any agent may hold a private overlay agent (the
-# installed index stamps no owner on agents), so it also takes the generator
+# installed index stamps no origin on agents), so it also takes the generator
 # path; with no request the manifest lists no agents, so agent indexes are not
 # cache inputs.
 if [ -n "$REQUEST_FILE" ] && {

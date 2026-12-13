@@ -76,7 +76,7 @@ def test_fresh_or_unreadable_registration_adds_no_note_to_denial(tmp_path, regis
     assert denied is True
     body, hint = reason.rsplit("\n", 1)
     assert body.endswith("synthesis.md.")
-    assert hint.startswith("Owner-approved override")
+    assert hint.startswith("User-approved override")
     assert "None" not in reason
     assert "None" not in stderr
 

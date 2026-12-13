@@ -93,7 +93,7 @@ fields in order:
 | Risk | Blast radius: files touched, API/behavior changes, security or data paths. |
 | Proof state | CI status, tests added, repro steps, screenshots. "Unverified" when none. |
 | Blocker | Single thing stopping progress, or "None". |
-| Next action | One concrete step with named actor. Label **Autonomous** or **Needs-owner**. |
+| Next action | One concrete step with named actor. Label **Autonomous** or **Needs-user**. |
 
 Example:
 
@@ -109,15 +109,15 @@ Blocker: None.
 Next action: Autonomous — review and merge.
 ```
 
-### Autonomous vs Needs-owner
+### Autonomous vs Needs-user
 
 - **Autonomous** -- the agent can complete the action alone: reply with a
   question, label, close an obvious duplicate, merge a green PR within granted
   authority, rebase.
-- **Needs-owner** -- requires owner judgment: scope decisions, breaking changes,
+- **Needs-user** -- requires user judgment: scope decisions, breaking changes,
   security-sensitive merges, releases, money, or access.
 
-When in doubt, label Needs-owner and state the decision the owner must make.
+When in doubt, label Needs-user and state the decision the user must make.
 
 ### Clean-Checkout Gate
 
@@ -125,5 +125,5 @@ Before any local work on an item (checkout, tests, repro):
 
 1. Run `git status --short`.
 2. Proceed only when output is empty.
-3. If dirty, mark the card Needs-owner with blocker "dirty working tree in
+3. If dirty, mark the card Needs-user with blocker "dirty working tree in
    `<repo>`" and continue triaging from API data only.

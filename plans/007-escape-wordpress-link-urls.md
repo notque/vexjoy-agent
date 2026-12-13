@@ -3,7 +3,7 @@
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. When done, update this plan's row in
+> any step marked USER-GATED. When done, update this plan's row in
 > `plans/README.md`, unless a reviewer dispatched you and maintains the index.
 >
 > **Drift check (run first)**: `git diff --stat 871f6499..HEAD -- skills/content/content/scripts/publish/wordpress-upload.py skills/content/content/scripts/publish/wordpress-edit-post.py`

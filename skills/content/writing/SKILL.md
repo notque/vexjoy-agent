@@ -239,14 +239,14 @@ STATUS: GREEN|YELLOW|RED
 KEY POINT: [single most important takeaway]
 Summary: [3 bullets: accomplishment/issue + impact]
 Technical Details: [2-3 sentences]
-Next Steps: [specific actions with verb, scope, owner, timeline]
+Next Steps: [specific actions with verb, scope, assignee, timeline]
 ```
 
 Tone rules: strip hedging, transform defensive language, preserve urgency markers, keep technical terms intact. Status: GREEN (complete, no follow-up), YELLOW (resolved with follow-up or blocked), RED (active critical issue). Always document reasoning.
 
 ### Phase 4: VERIFY
 
-Compare output against extracted propositions -- zero information loss. Verify technical accuracy. Confirm status matches severity. Validate action items have (verb, scope, owner, timeline). Check detail level for audience.
+Compare output against extracted propositions -- zero information loss. Verify technical accuracy. Confirm status matches severity. Validate action items have (verb, scope, assignee, timeline). Check detail level for audience.
 
 ---
 

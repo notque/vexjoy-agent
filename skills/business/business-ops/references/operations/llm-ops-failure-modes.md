@@ -157,7 +157,7 @@ The LLM invents plausible-sounding data to fill templates: made-up SLA numbers, 
 |-----------|---------|------|
 | Suspiciously complete | All fields filled on first draft without user input | Were all these values provided, or were some generated? |
 | Round numbers | "99.9% uptime" / "$100,000 impact" / "50 users affected" | Are these measured values or estimates? |
-| Named people without verification | "Owner: John Smith" | Was this person confirmed as owner, or was the name generated? |
+| Named people without verification | "Assignee: John Smith" | Was this person confirmed as assignee, or was the name generated? |
 | Metrics without sources | "Error rate: 2.3%" | Where does this number come from? Can you verify it? |
 | Consistent formatting | Every risk scored, every field filled, no gaps | Gaps in real assessments are normal. Perfect completeness is suspicious. |
 
@@ -218,7 +218,7 @@ LLMs reuse the same mitigation language across different risks. "Implement monit
 1. **Uniqueness check**: Compare mitigations across the risk register. If >2 risks share identical mitigation language, each must be differentiated for its specific risk.
 2. **SMART test**: Every mitigation must be Specific, Measurable, Assignable, Relevant, and Time-bound. "Monitor the situation" fails all five.
 3. **Action-outcome pairing**: Every mitigation must state both the action AND the expected outcome. "Implement monitoring" -> "Configure PagerDuty alert for error rate >5%, reviewed by on-call engineer within 15 minutes, expected to reduce MTTR from 2 hours to 30 minutes."
-4. **Owner and date**: No mitigation without a named owner and a completion date. Unowned mitigations are aspirations, not plans.
+4. **Assignee and date**: No mitigation without a named assignee and a completion date. Unassigned mitigations are aspirations, not plans.
 
 ---
 

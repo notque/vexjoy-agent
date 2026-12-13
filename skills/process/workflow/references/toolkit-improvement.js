@@ -16,8 +16,8 @@
 // research-subagent-executor reference (the
 // static-roster shape, like comprehensive-review-workflow.js Wave 1), then runs a
 // dynamic tail (research/synthesize/critique/report/adr/implement/validate/
-// remediate/record) through a worker that loads the research-coordinator reference (the synthesis +
-// governance owner). The prose deep-dive Wave 2 + adversarial Wave 3 scale ABOVE
+// remediate/record) through a worker that loads the research-coordinator reference (responsible for synthesis +
+// governance). The prose deep-dive Wave 2 + adversarial Wave 3 scale ABOVE
 // the fixed-10 floor and run as additional barriers; the ADR + IMPLEMENT fan-outs
 // are one-agent-per-cluster (data-driven). REMEDIATE runs only on a validation
 // regression (tier-/data-gated).
@@ -552,7 +552,7 @@ function splitClusters(synthesis, critique) {
 //     prose --evaluate-only flag).
 //   - maxAgents: cap on agents dispatched in this run (default 40). The run
 //     drops what does not fit, logs it, and returns it in `dropped`.
-//   - modelOverride: a model the owner named for this task. When set, every
+//   - modelOverride: a model the user named for this task. When set, every
 //     agent runs on it. Unset: RESEARCH runs the `gather` model; SYNTHESIZE,
 //     REPORT, and RECORD inherit the session model (`lead`); the rest run the
 //     `work` model.

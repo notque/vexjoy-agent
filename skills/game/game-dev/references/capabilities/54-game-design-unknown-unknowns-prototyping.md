@@ -57,7 +57,7 @@ When a team needs to search for assumptions the current question set misses, beg
 
 1. Use `uncertainty quadrant` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `market surprise` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `unknown-unknown exploration plan` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `unknown-unknown exploration plan` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

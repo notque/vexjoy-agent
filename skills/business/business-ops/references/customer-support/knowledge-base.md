@@ -321,7 +321,7 @@ Link articles in one direction unless both are genuinely useful entry points. Us
 
 Knowledge bases decay without maintenance. Stale or wrong articles are worse than no articles.
 
-| Activity | Frequency | Owner |
+| Activity | Frequency | Assignee |
 |----------|-----------|-------|
 | New article review | Before publishing | Peer + SME for technical content |
 | Accuracy audit | Quarterly | Support reviews top-traffic articles |

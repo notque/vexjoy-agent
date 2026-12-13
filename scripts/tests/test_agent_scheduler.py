@@ -95,7 +95,7 @@ class TestLoadConfig:
         assert disabled_job["timeout_seconds"] == 60
 
     def test_job_with_no_model_anywhere_defaults_to_opus(self, tmp_path: Path) -> None:
-        """Owner order 2026-11-01: Sonnet is no default."""
+        """Sonnet is no default."""
         path = tmp_path / "schedules.json"
         path.write_text(
             json.dumps(

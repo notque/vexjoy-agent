@@ -349,7 +349,7 @@ Possible explanations:
 **Alert hygiene**:
 - Every alert is actionable. If you cannot do anything, do not alert.
 - Review and tune regularly. False positives train people to ignore all alerts.
-- Every alert has an owner. Who responds when it fires?
+- Every alert has a named responder. Who responds when it fires?
 - Not everything is P0. Set severity levels.
 
 ---

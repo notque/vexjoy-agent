@@ -5,7 +5,7 @@ tuning, or extending the router. SKILL.md's phases are enough to run it.
 
 ## Design in one table
 
-| Step | Owner | Script |
+| Step | Runs it | Script |
 |---|---|---|
 | Force-route guard (`pr-workflow`, `pr-pipeline`, `security`) | code | `pre-route.py`, kept by `jev-route.py` prepare |
 | Attachment evidence: 5 signal Nouls, 6 domain Nouls, one Jev call | Jev | `jev-route.py` prepare |
@@ -30,7 +30,7 @@ long job whose reading would bloat the main loop, plus `overlay-agent` for a
 private overlay agent the manifest lists), each with a precondition
 `d_gate.py` checks. `/do` keeps its own rule (Trivial and Simple in the main
 thread, Medium and Complex dispatched), so the two routers are the two arms of
-the comparison. The owner judges the result.
+the comparison. A human judges the result.
 
 Hard rules moved from prose into the tool, each returning the instruction to act on:
 

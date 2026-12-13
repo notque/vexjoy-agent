@@ -117,12 +117,12 @@ For each risk:
 
 For each High/Critical risk:
 - Mitigation action (specific, not "monitor the situation")
-- Owner (named person, not "the team")
+- Assignee (named person, not "the team")
 - Timeline (date, not "soon")
 - Residual risk after mitigation
 - Acceptance criteria: what makes the residual risk acceptable?
 
-**Gate**: All High/Critical risks have mitigations with owners and dates. Residual risk documented.
+**Gate**: All High/Critical risks have mitigations with assignees and dates. Residual risk documented.
 
 ---
 
@@ -238,7 +238,7 @@ Load `references/operations/change-management.md`.
 
 | Plan Component | Required Elements |
 |---------------|-------------------|
-| Implementation | Steps, owners, timeline, dependencies |
+| Implementation | Steps, assignees, timeline, dependencies |
 | Communication | Audience, message, channel, timing |
 | Training | What skills needed, delivery method, timeline |
 | Rollback | Trigger criteria, steps, verification |
@@ -315,7 +315,7 @@ Communication rules:
 | PCI DSS | Payment card data | Encryption, access control, vulnerability management |
 
 - Inventory controls mapped to framework requirements
-- Document control owners and evidence locations
+- Document who runs each control and where evidence lives
 
 **Gate**: Frameworks identified. Controls inventoried.
 
@@ -331,11 +331,11 @@ Load `references/operations/risk-assessment.md` for risk-based prioritization of
 
 **Phase 3: REMEDIATE** -- Plan and track closure.
 
-- Remediation plan with owner, timeline, and verification method
+- Remediation plan with assignee, timeline, and verification method
 - Audit calendar with evidence collection deadlines
 - Monitoring: control effectiveness tracking
 
-**Gate**: Remediation plan complete. Audit calendar set. Owners assigned.
+**Gate**: Remediation plan complete. Audit calendar set. Assignees named.
 
 ---
 
@@ -351,8 +351,8 @@ Produce a status report covering:
 | Overall Status | On Track / At Risk / Off Track with justification |
 | Key Metrics | KPI, target, actual, trend, status |
 | Accomplishments | What got done this period |
-| In Progress | Item, owner, status, ETA |
-| Risks and Issues | Risk, impact, mitigation, owner |
+| In Progress | Item, assignee, status, ETA |
+| Risks and Issues | Risk, impact, mitigation, assignee |
 | Decisions Needed | Decision, context, deadline, recommendation |
 | Next Priorities | Top 3 for next period |
 

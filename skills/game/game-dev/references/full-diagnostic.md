@@ -16,7 +16,7 @@ Use this runbook for a whole game, a whole game repository, a milestone health r
 | Intent | README, GDD, pitch, pillars, roadmap, backlog | explicit promise, target player, constraints, unresolved decisions |
 | Playable systems | scenes, state machines, rules, data, UI, assets, configuration | actual player loop, state changes, costs, rewards, failure and recovery |
 | Player evidence | tests, playtests, support, reviews, community, telemetry definitions | observed behavior, confidence, segment, date, limitations |
-| Delivery evidence | tests, build scripts, TODOs, ownership, dependencies, recent diffs | feasibility, content throughput, technical and production risk |
+| Delivery evidence | tests, build scripts, TODOs, maintainers, dependencies, recent diffs | feasibility, content throughput, technical and production risk |
 
 Create an evidence ledger with: identifier, path or source, claim, type (`observed`, `documented`, `measured`, `inferred`), applicable modules, confidence, and follow-up. A missing source is a finding, not a reason to assume success.
 
@@ -32,7 +32,7 @@ Each finding must contain:
 2. Repository evidence with paths, symbols, data keys, or reproducible steps.
 3. Player consequence stated as a lost expectation, agency, learning, trust, belonging, value, or delivery outcome.
 4. Root-cause hypothesis plus at least one competing explanation.
-5. Detailed fix: rule/UI/content/data/analytics/production change, affected files or systems where evident, owner role, dependencies, effort range, risks, and rollback.
+5. Detailed fix: rule/UI/content/data/analytics/production change, affected files or systems where evident, responsible role, dependencies, effort range, risks, and rollback.
 6. A cheaper alternative or a reason none is viable.
 7. Validation: prototype or implementation task, participant/task or event definition, success threshold, quality guard, decision date, and stop condition.
 
@@ -42,8 +42,8 @@ Score only after writing the evidence. Consider player harm, promise impact, con
 
 ## 6. Report
 
-Return an executive summary, evidence inventory, coverage ledger, findings sorted by severity and sequence, a 30/60/90-day plan, measurement plan, owner map, and unresolved questions. Include a short section named `What would change this recommendation` so stakeholders can challenge assumptions productively.
+Return an executive summary, evidence inventory, coverage ledger, findings sorted by severity and sequence, a 30/60/90-day plan, measurement plan, responsibility map, and unresolved questions. Include a short section named `What would change this recommendation` so stakeholders can challenge assumptions productively.
 
 ## Completion gate
 
-The report fails if any matrix row lacks a disposition, any finding lacks evidence and validation, player outcomes are replaced with business metrics, or a recommended change lacks an owner or next decision.
+The report fails if any matrix row lacks a disposition, any finding lacks evidence and validation, player outcomes are replaced with business metrics, or a recommended change lacks an assignee or next decision.

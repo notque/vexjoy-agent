@@ -127,7 +127,7 @@ def overlay_names(ledger: Ledger, cfg: OverlayConfig, pub: PublicSources) -> set
     """Deployed overlay names from the ledger (plus configured overlays), minus public homonyms."""
     names: set[str] = set()
     for e in ledger.entries.values():
-        if e.owner.startswith("overlay:"):
+        if e.origin.startswith("overlay:"):
             n = Path(e.dest).name
             names.add(n[:-3] if n.endswith(".md") else n)
     for ov in cfg.overlays:
@@ -144,7 +144,7 @@ def overlay_hashes(ledger: Ledger, cfg: OverlayConfig) -> dict[str, str]:
     """sha256 -> overlay entry name for every overlay source file (from ledger and config)."""
     sources: dict[str, str] = {}
     for e in ledger.entries.values():
-        if e.owner.startswith("overlay:"):
+        if e.origin.startswith("overlay:"):
             sources[e.source] = Path(e.dest).name
     for ov in cfg.overlays:
         for item in ov.skills + ov.data + ov.agents:

@@ -88,7 +88,7 @@ decides.
 Calls actually made: 212 routing calls (198 kept answers + 14
 retries/timeouts/duplicates, from the bridge call log) + 1 blind-judge call
 + 1 auth-preflight call = 214 `claude -p` Haiku calls. Exact $ not derivable:
-calls ran on the owner's subscription via `claude -p` and per-call cost
+calls ran on a Claude subscription via `claude -p` and per-call cost
 envelopes were not retained. Runbook estimate for this shape: ~$1.50–2.00.
 
 ## Unanswered cases

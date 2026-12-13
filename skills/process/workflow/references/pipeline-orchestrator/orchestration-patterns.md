@@ -144,7 +144,7 @@ for f in skills/*/{name}/SKILL.md skills/*/*/references/{name}.md hooks/{name}*.
   [[ -f "$f" ]] && echo "OK: $f" || echo "MISSING: $f"
 done
 
-# Overlay agents only (owner-requested): find agents missing from the private-inclusive index
+# Overlay agents only (user-requested): find agents missing from the private-inclusive index
 comm -23 \
   <(ls private-agents/*.md 2>/dev/null | xargs -r -I{} basename {} .md | sort) \
   <(python3 -c "import json; print('\n'.join(json.load(open('agents/INDEX.local.json'))['agents']))" | sort)
@@ -157,7 +157,7 @@ ls -la .adr-session.json 2>/dev/null || echo "ADR session not registered"
 
 ## Phase 4 — Integration Verification Checklist
 
-- Every new skill reference is named in its skill's Reference Loading Table; an owner-requested overlay agent is in `agents/INDEX.local.json`
+- Every new skill reference is named in its skill's Reference Loading Table; an user-requested overlay agent is in `agents/INDEX.local.json`
 - Each new component's frontmatter triggers appear in the regenerated `skills/INDEX.json` (`python3 scripts/check-routing-drift.py` checks skills)
 - All hooks syntactically valid Python
 - All skills follow frontmatter + operator context pattern

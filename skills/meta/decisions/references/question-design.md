@@ -1,6 +1,8 @@
 # Question design
 
-A good Jev question is one a knowledgeable person answers in a second given the right context. If the question needs steps, split it and compose in code.
+Decisions (Gemini Decisions first, Jev second) is a map, not the north star: expect roughly 90% accuracy when you ask focused questions that have clear, observable answers over minimal state. Fuzzy or subjective questions score lower. Dumping large context and asking many things at once makes it hard to write the right questions and lowers accuracy, so question quality matters far more than volume.
+
+A good decision question is one a knowledgeable person answers in a second given the minimal right context. If the question needs steps, split it and compose in code.
 
 ## Instructions
 
@@ -146,8 +148,8 @@ From the [jaggedness page](https://docs.typesafe.ai/model-jaggedness/jev-1.13.md
 
 Also avoid asking what code can compute, hiding several judgments in one question, and multi-layer reasoning questions.
 
-## Ask many specific questions
+## Split compound judgments into sharp questions
 
-One Noul "did the agent expand scope?" can return a vague probability. Separate Nouls isolating relevant dimensions (files outside the import chain, reformatting of read-only code, unrequested features, unrelated error handling, new abstractions, unrelated tests, unrelated docs, extra dependencies, unrelated config, debug artifacts) plus a severity Score can tell a richer story. Add only heads that improve an action or decision on labeled cases; each one is billed as input text.
+One broad Noul ("did the agent expand scope?") returns a vague probability because it mixes several criteria. Split a compound judgment into focused, clear-answer Nouls for the specific dimensions that actually apply to your slice (for example, files outside the import chain, unrequested features, or unrelated config) rather than asking one muddy question or padding out a long generic checklist. Spend effort on question quality rather than count: add only heads with clear answers that can change an action, and send only the minimal state they need.
 
-Replace every heuristic that encodes a judgment with a question: label-substring matching for a secret field became a Choice over configured names plus `NONE`; a DOM-mutation timer for "page still loading" became a `still_loading` Noul with the timer kept only as a settle mechanism. Keep deterministic code for policy, safety, and measurement.
+When a brittle heuristic encodes a judgment and labeled cases show a clear-answer question beats it, replace that heuristic with a question: label-substring matching for a secret field became a Choice over configured names plus `NONE`; a DOM-mutation timer for "page still loading" became a `still_loading` Noul with the timer kept only as a settle mechanism. Keep deterministic code for policy, safety, and measurement.

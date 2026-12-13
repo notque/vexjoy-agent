@@ -1,57 +1,59 @@
 # Grill-decisions
 
-Generate a context-specific interrogation battery of decision questions (Noul, Choice, Score) against a plan, spec, design, code artifact, or any topic. Questions are generated from the artifact itself — not from a static list — so they target the actual risks and gaps in what you provide.
+Generate a focused, context-specific battery of clear-answer decision questions (Noul, Choice, Score) against a risky slice of a plan, spec, design, code artifact, or topic. Questions come from the artifact itself — not from a static checklist — and target the specific risks and gaps you are unsure about.
 
-Formerly `grill-jev`; that name still routes here. Owner, 2026-12-07: "i want everythign default gemini first". The battery goes through the decisions layer: Gemini Decisions first, Jev second. `DECISIONS_PROVIDER` picks (`auto` default, `gemini`, `jev`); in `auto`, a Gemini outage retries once on Jev. Providers, fallback, and how answers differ: `skills/meta/decisions/references/providers.md`.
+Treat grill-decisions as a map, not the north star: expect roughly 90% accuracy when questions have clear, observable answers over tight context. Dumping a huge document and asking dozens of questions makes it hard to write the right questions and lowers accuracy, so slice large artifacts by section or concern and spend effort on question quality rather than count.
+
+Formerly `grill-jev`; that name still routes here. The battery goes through the decisions layer: Gemini Decisions first, Jev second. `DECISIONS_PROVIDER` picks (`auto` default, `gemini`, `jev`); in `auto`, a Gemini outage retries once on Jev. Providers, fallback, and how answers differ: `skills/meta/decisions/references/providers.md`.
 
 ## When to invoke
 
 - User says "grill this", "validate my plan", "find holes in my spec", "sanity check", "stress test this", "50 questions", "interrogate", "grill-decisions", "grill-jev"
-- **When you are genuinely unsure a plan, spec, or design holds**, before execution begins. Not automatically after every plan: the owner (2026-10-26), "jev is like a guide rail when you are legitimately unsure. if you are sure, just make the decisions".
+- **When you are genuinely unsure a plan, spec, or design holds**, before execution begins. Not automatically after every plan. When you are sure, make the decision yourself.
 - When the user says "does this look right", "approve this", "is this ready", "review my plan"
 
 ## How it works
 
-1. **Read the artifact** — the plan, spec, design, or code being interrogated
-2. **Generate questions** — the LLM executing this skill produces up to 50 context-specific decision questions tailored to the artifact. It writes the JSON battery to a temporary file; no secondary model call or API key is used. Questions use all structured shapes:
+1. **Read and slice the artifact** — read the plan, spec, design, or code, and isolate the specific risky section or concern when the artifact is large.
+2. **Generate focused, clear-answer questions** — the LLM executing this skill produces a tight battery (default ~5–12 sharp questions per slice; hard cap 50 for explicit multi-slice or comprehensive runs) tailored to the slice. It writes the JSON battery (`{"questions": {...}}`) to a temporary file; no secondary model call or API key is used. Questions use all structured shapes:
    - Noul with `{true: {what, examples}, false: {what, examples}}` criteria
    - Choice with `{what, not_for, examples}` per option
    - Score with `{summary, signals}` per level
    - Noul with array `compare` instructions when two state paths need comparison
-3. **Send to the decisions provider** — evaluate the questions against the artifact as state, Gemini Decisions first, Jev second (on Jev, through Vercel AI Gateway). Too much context is the most common failure: the artifact is resent with every batch, so split the battery by estimated tokens (`jev_limits.request_tokens`), not by question count, keeping each request under the size target in `skills/shared-patterns/jev-production-lessons.md`. When the artifact alone passes the target, send the sections each question needs instead of the whole artifact. `scripts/grill-decisions.py` does the splitting: it packs batches by tokens, and when a batch fails it halves and retries down to single questions, so one oversized or malformed question costs only its own answer. A question that still fails is listed as UNANSWERED (unknown, never a pass) and the run exits 2. If a tiny probe also fails, the provider is down and the run stops. The script rejects a malformed battery before sending (for example, Score levels must be a list).
-4. **Report findings** — high-signal answers with suggested actions
+3. **Send to the decisions provider** — evaluate the questions against the slice or artifact as state, Gemini Decisions first, Jev second (on Jev, through Vercel AI Gateway). Too much context is the most common failure: the artifact is resent with every batch, so split the battery by estimated tokens (`jev_limits.request_tokens`), not by question count, keeping each request under the size target in `skills/shared-patterns/jev-production-lessons.md`. When the artifact alone passes the target, send only the slice each question needs instead of the whole artifact. `scripts/grill-decisions.py` does the splitting: it packs batches by tokens, and when a batch fails it halves and retries down to single questions, so one oversized or malformed question costs only its own answer. A question that still fails is listed as UNANSWERED (unknown, never a pass) and the run exits 2. If a tiny probe also fails, the provider is down and the run stops. The script rejects a malformed battery before sending (for example, Score levels must be a list).
+4. **Report findings as a map signal** — high-signal answers with suggested actions, weighed alongside tests, code, and user judgment (never as ground truth or an automatic ship verdict).
 
 ## Asking good questions
 
-Question quality depends on context and framing. The rules below were validated through 3 iterative Jev loops.
+Question quality is what makes the map roughly 90% accurate instead of noisy. Fuzzy questions or bloated context produce weak findings.
 
 **Context inputs that improve questions:**
 
 | Input | Why it matters | Example |
 |---|---|---|
-| **Audience** | Who executes or approves this? SRE, junior dev, product owner, external team? | SREs need ops-specific questions; product owners need outcome and risk questions |
+| **Audience** | Who executes or approves this? SRE, junior dev, product manager, external team? | SREs need ops-specific questions; product managers need outcome and risk questions |
 | **System context** | What does the system actually do? What are its constraints? | Stateful vs. stateless changes need different risk questions |
-| **Purpose** | What decision does this artifact support? | Approval gate → binary questions; exploration → broader coverage |
-| **Depth wanted** | 15 sharp questions or 50 comprehensive ones? | Match count to stakes and complexity |
+| **Purpose** | What decision does this artifact support? | Approval gate → binary questions; risky slice review → focused failure checks |
+| **Slice and depth** | 5–12 sharp questions on one risky slice, or separate sliced passes? | Keep each call tight; slice big docs instead of padding one giant battery |
 
 Pass context via `--context "audience: SRE, system: stateful payment service, known constraint: cannot have >5min downtime"`.
 
-**Generation rules (Jev-validated):**
+**Generation rules:**
 
-1. **Specific over generic** — questions must name specific steps, systems, or claims in the artifact. "Does step 4's migration define a rollback safe to run under live traffic?" beats "does this have rollback?".
+1. **Clear answers over open-ended probes** — every question must have a crisp, observable answer from the supplied state. If you cannot tell what `true` and `false` mean in two seconds, rewrite or split the question before sending.
 
-2. **Mentions trigger deeper scrutiny, not shallower** — when the artifact mentions a risk, gap, or uncertainty, generate MORE targeted questions about it. Acknowledgment is not mitigation. "This is risky" without a defined mitigation is itself a finding.
+2. **Specific over generic** — questions must name specific steps, systems, or claims in the artifact. "Does step 4's migration define a rollback safe to run under live traffic?" beats "does this have rollback?".
 
-3. **Audience weight** — use audience context to focus questions. An SRE needs ops questions. A junior dev needs step-clarity questions. A product owner needs outcome questions.
+3. **Mentions trigger deeper scrutiny, not shallower** — when the artifact mentions a risk, gap, or uncertainty, ask targeted clear-answer questions about the mitigation. Acknowledgment is not mitigation. "This is risky" without a defined mitigation is itself a finding.
 
-4. **Coverage balance** — aim for breadth across relevant categories (completeness, feasibility, risk, scope, verification, consistency, reversibility, security, cost and throughput). Do not cluster all questions on one category. Skip a category only when the artifact has nothing that triggers it.
+4. **Audience weight** — use audience context to focus questions. An SRE needs ops questions. A junior dev needs step-clarity questions. A product manager needs outcome questions.
 
-5. **Scale by complexity** — simple artifact (15-20 questions), medium (25-35), complex (40-50). Hard cap: 50.
+5. **Small slices over sprawling batteries** — target 5–12 sharp questions per risky slice. For a large plan or multi-service architecture, split into separate sliced runs by section or concern rather than dumping the entire document and generating 20–50 sprawling questions at once. Technical hard cap stays 50 for backwards compatibility.
 
-**Self-calibration loop** — if findings feel generic or off-target, use the decisions provider to improve:
-1. Run grill-decisions — observe which findings feel shallow
-2. Ask it: "Which questions were not specific to this artifact? What context would have produced better questions?"
-3. Feed that context back via `--context` and re-run
+**Sharpening loop** — if findings feel generic, split, or off-target:
+1. Inspect which questions were vague, compound, or starved of evidence (decisions returns probabilities, not prose advice).
+2. Slice the artifact smaller, add missing factual constraints via `--context`, and tighten `criteria` so every question has a clear answer.
+3. If you are genuinely unsure which of several concrete risk areas to probe next, ask one Choice over those candidate areas, then rerun the focused slice.
 
 ## Question categories
 
@@ -145,31 +147,30 @@ A plan whose steps call Jev or Gemini can fail on the questions rather than the 
 Use this system prompt to generate the question battery:
 
 ```
-You are generating a decision question battery (Jev question shape) to interrogate an artifact.
-The artifact is provided as state at key "artifact".
+You are generating a focused decision question battery (Jev question shape) to interrogate a slice of an artifact.
+The artifact slice is provided as state at key "artifact".
 
-Generate between 20 and 50 questions. Scale the count to the artifact's
-complexity — a 3-step bug fix needs fewer questions than a multi-service
-migration plan.
+Decisions is a map, roughly 90% accurate when questions have clear, observable answers over tight context.
+Generating many sprawling questions over a large artifact lowers question quality and accuracy.
+
+Target 5 to 12 sharp, clear-answer questions for the specific risky slice (hard cap: 50 only for
+explicit multi-slice runs). For a large plan or multi-service design, slice by section or concern
+and grill each slice separately instead of dumping everything at once.
 
 For each question, choose the most appropriate primitive:
-- Noul: yes/no probability. Use when you want to know whether something
-  is true or absent. Always add structured criteria (true/false with
-  what + examples) when the boundary is non-obvious.
-- Choice: pick one from a known set. Use for risk levels, categories,
-  reversibility classifications.
-- Score: position on a spectrum. Use for completeness, timeline
-  realism, detection speed.
+- Noul: yes/no probability. Use when the answer is clearly observable as true or false. Always add
+  structured criteria (true/false with what + examples) when the boundary is non-obvious, plus
+  report_when ("true" or "false").
+- Choice: pick one from a known set. Use for risk levels, categories, reversibility classifications,
+  plus report_choices listing only concerning options.
+- Score: position on a spectrum. Use for completeness, timeline realism, detection speed.
 
 Use array compare instructions when two or more fields in the state
 need to be compared side by side. Score levels are situations, 2 to 10 of them;
 phrase every Noul so a high value means yes; ask "which one" as a Choice.
 
-Focus questions on the actual content of the artifact. A plan with no
-database steps needs no database migration questions. A plan with a
-single deploy step needs no multi-service blast radius question.
-
-Output a JSON dict of question_id -> question definition.
+Focus questions on the actual claims and risks in the supplied slice. Skip any category that has no
+trigger in this slice. Output a JSON object: {"questions": {"question_id": <question_def>, ...}}.
 ```
 
 ## Running the battery
@@ -193,18 +194,18 @@ The executing LLM owns question generation; the script only evaluates a supplied
 ## Output
 
 ```
-GRILL-DECISIONS FINDINGS — mode: plan — 31 questions (questions file)
+GRILL-DECISIONS FINDINGS — mode: plan — 9 questions (questions file)
 ============================================================
-HIGH SIGNAL (requires attention):
-  [completeness/has_success_criteria] noul=0.89 TRUE — no measurable success criteria
-    → add explicit success criteria: observable outcomes, not "it works"
-  [risk/migration_live_safety] noul=0.84 TRUE — migration runs against live traffic
-    → add maintenance window or use online migration tool
+HIGH SIGNAL (2 findings):
+  [completeness/c_has_success_criteria] noul=0.11 FALSE
+    → address: does the plan define measurable success criteria
+  [risk/r_migration_live_safety] noul=0.84 TRUE
+    → address: does step 4's migration run against live traffic without a rollback
 
 CATEGORY SUMMARY:
-  completeness  2 findings   risk  1 finding
+  completeness  1 finding   risk  1 finding
 
-OVERALL READINESS: 1.4/3 — partially complete; address findings before executing
+MAP SIGNAL (completeness): 1.4/3 — Partially complete; map suggests gaps to review (not ground truth)
 ```
 
 ## Primitive shapes — quick reference

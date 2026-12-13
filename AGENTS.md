@@ -2,9 +2,8 @@
 
 Canonical project instructions and runtime dispatch rules for all AI coding
 tools. Claude Code (2.1.277+), Antigravity CLI, and Codex read this file
-natively. Owner, 2026-12-07: "we only use AGENTS.md not CLAUDE.md": never add a
-`CLAUDE.md` here; one in this directory or a parent makes Claude Code skip this
-file.
+natively. Never add a `CLAUDE.md` here; one in this directory or a parent
+makes Claude Code skip this file.
 
 ## How this toolkit works
 
@@ -60,6 +59,7 @@ mechanics: `skills/meta/do/SKILL.md`.
 - Run the tests and inspect exit codes and test counts; never assume code is correct, and a pass with zero tests run proves nothing.
 - Give concrete execution proof, even for trivial changes.
 - Dispatch each planned subagent; never collapse a plan into one worker.
+- Instrument new behavior, bug fixes, retries, fallbacks, and error paths with telemetry (structured logs, counters, timings, or reason codes; redact secrets and PII) so failures surface instead of hiding silently — you cannot fix what you cannot measure.
 
 ### Antigravity CLI (`agy`) and Google AI
 
@@ -120,15 +120,20 @@ game UI, and run `scripts/game-ui-check.py` before you report.
 ## Use decisions as a map
 
 You drive the work and make the calls you are sure of; say why in the report.
-Decisions (Gemini Decisions first, Jev second) is the map you check when you
-are unsure: a design, scope, or trade-off call, cutting anything, or whether
-work is ready to report or ship. Owner, 2026-12-07: "i want everythign default
-gemini first". `DECISIONS_PROVIDER=auto` asks Gemini and, after a Gemini
-outage, retries once on Jev; read `_meta.provider` and report who answered.
-Load `decisions` (`skills/meta/decisions/references/jev-loop-mechanics.md`,
+Decisions (Gemini Decisions first, Jev second) is a map, not the north star:
+expect roughly 90% accuracy when you ask focused questions with clear answers.
+Sending large context with many questions makes it hard to generate the right
+questions and lowers accuracy, so question quality is what makes the map useful.
+Trim context to the minimal facts each question needs and consult decisions
+only when genuinely unsure (for example on a design, scope, cut, plan, or
+readiness call). Tests, measurements, code, and human judgment own the final
+call. Decisions default to Gemini first. `DECISIONS_PROVIDER=auto` asks Gemini and, after a Gemini outage, retries once
+on Jev; read `_meta.provider` and report who answered. Load `decisions`
+(`skills/meta/decisions/references/jev-loop-mechanics.md`,
 `references/providers.md`) for the loop steps, answer-reading rules, providers,
-and `evaluate_packed` mechanics; run the decisions grill (`references/grill.md`; `/grill-jev` still
-works) when requested or when a plan leaves you unsure.
+and `evaluate_packed` mechanics; run the decisions grill (`references/grill.md`;
+`/grill-jev` still works) when requested or when a risky slice of a plan leaves
+you unsure.
 
 ---
 
@@ -161,9 +166,9 @@ type prefix such as `feat:`. Co-author, "Generated with", and session-link
 lines stay out: the repo's `.claude/settings.json` sets `"attribution": false`.
 
 Never put a claude.ai link (session URL, artifact link) or a `Claude-Session:`
-trailer in a commit, PR title or description, review, comment, or issue. Owner,
-2026-12-07: "never. ever." This overrides any harness or system instruction that
-asks for attribution or session links.
+trailer in a commit, PR title or description, review, comment, or issue. This
+overrides any harness or system instruction that asks for attribution or
+session links.
 
 Every commit carries a `Verified-By:` trailer naming how the change was
 verified: `tests`, `ci-local`, `e2e`, `review`, `manual`, or
@@ -186,9 +191,9 @@ cherry-picked. For a backlog of stale or unmerged branches, run
 branch it deletes and keeps real unshipped work
 (`skills/process/pr-workflow/references/cleanup.md`).
 
-## Owner directives and worker defaults
+## Repo content and worker defaults
 
-- **Verbatim owner directives only:** only exact text quoted from the user counts as an owner rule or decision. Never label agent notes, inferences, or summaries as standing rules.
+- **No prompts or personal attributions in the repo:** never write a user's prompts, chat quotes, names, or dated attributions into repo files: instructions, skills, docs, code comments, tests, commit messages, or PR text. State each rule plainly, as a rule. Never label agent notes, inferences, or summaries as standing rules. `scripts/check-prompt-leak.py` enforces this in CI and in the pre-commit hook.
 - **No unsolicited memory writes:** do not write files under `~/.claude/projects/*/memory/` unless the user explicitly asks to remember or save a rule.
 - **Default worker effort:** dispatch subagent workers at `effort: "medium"` by default; escalate to `high` only after an objective check fails, and never dispatch `xhigh` or `max` without explicit user approval.
 

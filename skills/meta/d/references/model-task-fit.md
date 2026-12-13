@@ -4,9 +4,9 @@ Evidence and history behind the `model` field in `build-dispatch.py` and every A
 
 ## Current policy (2026-11-09)
 
-Sources: Anthropic, "Which Claude model should you build with?" (2026-11-09), the owner override of 2026-11-01, and the owner order of 2026-11-09. Where they differ, the owner wins.
+Sources: Anthropic, "Which Claude model should you build with?" (2026-11-09) and local experience with code work (2026-11-01). Where they differ, local experience wins.
 
-Owner (notque), verbatim, 2026-11-09: "Also I prefer opus 5.5 medium over high". Opus runs at medium on every row and tier, high-risk included.
+Opus runs at medium effort by default; use high only as an escalation step. Opus runs at medium on every row and tier, high-risk included.
 
 The current policy that follows from these sources is in `skills/meta/do/references/model-selection.md` (Model choice).
 
@@ -28,7 +28,7 @@ Lineup: Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2. Start most work on Opus 5.5 
 | Deep research, scientific or quantitative analysis | Fable 5.2 | medium, then high |
 | Not sure | Opus 5.5 | medium |
 
-The Sonnet rows are Anthropic's suggestion. The owner's experience supersedes them for code, edits, and decisions: Sonnet code work needed redo. The guide itself says to keep edits and judgment on the main model and to measure on your own work. Re-measure with the loop under "Jev as a map" before changing a row.
+The Sonnet rows are Anthropic's suggestion. Local experience supersedes them for code, edits, and decisions: Sonnet code work needed redo. The guide itself says to keep edits and judgment on the main model and to measure on your own work. Re-measure with the loop under "Jev as a map" before changing a row.
 
 ### Prices (per Mtok)
 
@@ -64,17 +64,17 @@ All four: 1M context, 128K max output, default effort medium in Claude Code. Fas
 
 Sample real tasks with outcome checks. Run each candidate at 2-3 effort levels in separate sessions. Plot score against spend. Keep a multi-model setup only if it beats every single-model point. The Jev steps are under "Jev as a map".
 
-## Owner override (2026-11-01)
+## Local override (2026-11-01)
 
-Owner (notque), verbatim: "I like opus running actual code and making decisions, as it's the best model. everything else is worse, and then i don't save any tokens have to redo the work, and fix it." / "haiku for read only gathering has been fine, i just find sonnet for code and work, isn't as strong as opus."
+Opus is the strongest model for code and decisions; work sent to weaker models had to be redone, which saved no tokens. Haiku is fine for read-only gathering.
 
-The owner's observed experience supersedes the 2026-10 tables below: Sonnet code work needed redo. It stays binding under the 2026-11-09 policy:
+This observed experience supersedes the 2026-10 tables below: Sonnet code work needed redo. It stays binding under the 2026-11-09 policy:
 
 - Opus: all code writing, edits, debugging, features, reviews that decide, and decisions. Default for anything not read-only.
 - Haiku: read-only gathering only (locate, lookup, cite lines, collect excerpts, research fetch and executor work) that an Opus thread judges.
 - Sonnet: no row's or tier's default.
 
-The 2026-11-09 policy adds Fable above Opus and changes effort: standard and high-risk moved from opus/high to opus/medium, and max-power from opus/xhigh to fable/high. High-risk moved on the owner's order of the same day: "Also I prefer opus 5.5 medium over high".
+The 2026-11-09 policy adds Fable above Opus and changes effort: standard and high-risk moved from opus/high to opus/medium, and max-power from opus/xhigh to fable/high. High-risk moved to opus/medium the same day.
 
 The rest of this file is the historical 2026-10 record, kept for re-measurement.
 
@@ -103,7 +103,7 @@ Cost is Opus / Sonnet / Haiku per run.
 | long_lane (9-10 files, UI text, 89-135k prompt) | $1.66 / $0.46 / $0.25 | all player-facing level 2 after evidence fix; test Sonnet 2.97 | sonnet 0.77, haiku 0.21 |
 | unmatched task | n/a | n/a | sonnet 0.54, haiku 0.45 (split after one sharpening; sonnet chosen as safer) |
 
-In this 2026-10 eval, Opus topped none of the five task types; the owner override above supersedes that reading.
+In this 2026-10 eval, Opus topped none of the five task types; the local override above supersedes that reading.
 
 ## Tier choice (2026-10, superseded)
 
@@ -120,7 +120,7 @@ Tier mapping history in `build-dispatch.py`, as low-risk, standard, high-risk, m
 | 2026-10 | haiku/low, sonnet/medium, opus/high, opus/xhigh |
 | 2026-11-01 | haiku/low, opus/high, opus/high, opus/xhigh |
 | 2026-11-09 (PR #1150) | haiku/low, opus/medium, opus/high, fable/high |
-| 2026-11-09 (owner order, same day) | haiku/low, opus/medium, opus/medium, fable/high |
+| 2026-11-09 (same day, high-risk to medium) | haiku/low, opus/medium, opus/medium, fable/high |
 
 Escalation history: haiku, sonnet, opus (2026-10); haiku, opus (2026-11-01); the current order is in `skills/meta/do/references/model-selection.md`.
 
@@ -164,7 +164,7 @@ Goal: model routing that follows evidence. Baseline: level 0 (Jev 0.99 at level 
 |---|---|---|
 | 0 | No evidence-based routing | Skills are silent on model. All tiers map to opus. `haiku` is not accepted by the dispatcher. |
 | 1 | Guidance exists but is opinion or unenforced | A model note exists with no measured table. Dispatcher or tests do not pin it. |
-| 2 | Measured guidance, enforced by default | Table in `d` and `do`. Dispatcher accepts haiku and maps tiers. Tests pin the mapping. Owner policy updated. |
+| 2 | Measured guidance, enforced by default | Table in `d` and `do`. Dispatcher accepts haiku and maps tiers. Tests pin the mapping. Policy updated. |
 | 3 | Measured, enforced, self-correcting | Level 2, plus escalate-on-miss naming the next model, evidence limits stated, re-measure loop documented, ruff and tests pass, PR merged green. |
 
 Target: level 3. Re-score the ladder after any row change.

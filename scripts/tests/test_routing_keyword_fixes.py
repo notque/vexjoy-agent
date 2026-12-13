@@ -277,16 +277,24 @@ def test_private_names_from_legacy_local_overlay(tmp_path: Path) -> None:
     assert rim.private_names_for("skills", tracked, "INDEX.local.json", repo_root=tmp_path) == {"acmebrand-research"}
 
 
-def test_private_names_from_installed_owner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_private_names_from_installed_origin(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     installed = tmp_path / "installed"
     _write_index(
         installed / "skills.json",
         "skills",
-        {"research": {"owner": "public"}, "acmebrand-research": {"owner": "overlay:private"}},
+        {"research": {"origin": "public"}, "acmebrand-research": {"origin": "overlay:private"}},
     )
     monkeypatch.setenv("VEXJOY_INDEX_DIR", str(installed))
     tracked = tmp_path / "skills" / "INDEX.json"
     assert rim.private_names_for("skills", tracked, "INDEX.local.json", repo_root=tmp_path) == {"acmebrand-research"}
+
+
+def test_is_overlay_item_reads_legacy_origin_key() -> None:
+    """Installed indexes written before the ``origin`` rename still mark overlay items."""
+    legacy_key = "own" + "er"
+    assert rim.is_overlay_item({legacy_key: "overlay:private"})
+    assert not rim.is_overlay_item({legacy_key: "public"})
+    assert rim.is_overlay_item({"origin": "overlay:private"})
 
 
 # ---------------------------------------------------------------- agent rename

@@ -90,13 +90,11 @@ _client = ServiceClient(api_key=_API_KEY)
 # --- Tool parameter models (Pydantic v2) ---
 
 class GetIssueParams(BaseModel):
-    owner: str = Field(description="Repository owner or organization name")
-    repo: str = Field(description="Repository name")
+    repo: str = Field(description="Repository as owner/repo")
     issue_number: int = Field(description="Issue number", gt=0)
 
 class ListIssuesParams(BaseModel):
-    owner: str = Field(description="Repository owner or organization name")
-    repo: str = Field(description="Repository name")
+    repo: str = Field(description="Repository as owner/repo")
     state: str = Field(default="open", description="Filter by state: open, closed, all")
     limit: int = Field(default=20, ge=1, le=100, description="Maximum results. Default: 20")
 
@@ -108,7 +106,7 @@ class ListIssuesParams(BaseModel):
 def service_get_issue(params: GetIssueParams) -> str:
     """Get a single issue with full context."""
     try:
-        issue = _client.get_issue(params.owner, params.repo, params.issue_number)
+        issue = _client.get_issue(params.repo, params.issue_number)
         return json.dumps(issue, indent=2)
     except Exception as e:
         # Raise with a clear message — FastMCP converts this to an MCP error response
@@ -120,7 +118,7 @@ def service_get_issue(params: GetIssueParams) -> str:
 def service_list_issues(params: ListIssuesParams) -> str:
     """List issues with filters."""
     try:
-        issues = _client.list_issues(params.owner, params.repo, params.state, params.limit)
+        issues = _client.list_issues(params.repo, params.state, params.limit)
         return json.dumps(issues, indent=2)
     except Exception as e:
         raise ValueError(f"Error listing issues: {e}") from e
@@ -165,12 +163,12 @@ class ServiceClient:
             response.raise_for_status()
             return response.json()
 
-    def get_issue(self, owner: str, repo: str, number: int) -> dict:
-        return self._get(f"/repos/{owner}/{repo}/issues/{number}")
+    def get_issue(self, repo: str, number: int) -> dict:
+        return self._get(f"/repos/{repo}/issues/{number}")
 
-    def list_issues(self, owner: str, repo: str, state: str, limit: int) -> list:
+    def list_issues(self, repo: str, state: str, limit: int) -> list:
         return self._get(
-            f"/repos/{owner}/{repo}/issues",
+            f"/repos/{repo}/issues",
             params={"state": state, "per_page": str(limit)},
         )
 ```

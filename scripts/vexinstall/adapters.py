@@ -136,13 +136,13 @@ if _missing:
 
 @dataclass(frozen=True)
 class DesiredEntry:
-    """One entry of desired state: (target, dest, kind, source, owner, mode)."""
+    """One entry of desired state: (target, dest, kind, source, origin, mode)."""
 
     target: str
     dest: Path
     kind: str
     source: Path
-    owner: str
+    origin: str
     mode: str
     files: tuple[str, ...] | None = None  # copy file list (relative), None = walk
 
@@ -157,7 +157,7 @@ class Collision:
 
     def describe(self) -> str:
         """One line naming every source."""
-        parts = [f"{c.owner}:{c.source}" for c in self.claims]
+        parts = [f"{c.origin}:{c.source}" for c in self.claims]
         return f"{self.target}: {self.dest.name} claimed by " + " and ".join(parts)
 
 
@@ -276,7 +276,7 @@ def desired_for(
         item, forced = items[0]
         entry_mode = forced or mode
         files = None
-        if entry_mode == "copy" and item.owner == "public":
+        if entry_mode == "copy" and item.origin == "public":
             listed = pub.files_for(item.source) if item.source.is_dir() else None
             files = tuple(listed) if listed is not None else None
         out.entries[str(dest)] = DesiredEntry(
@@ -284,7 +284,7 @@ def desired_for(
             dest=dest,
             kind=item.kind,
             source=item.source,
-            owner=item.owner,
+            origin=item.origin,
             mode=entry_mode,
             files=files,
         )

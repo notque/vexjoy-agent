@@ -1,20 +1,20 @@
-# Iterating on artifacts with Jev
+# Iterating on artifacts with decisions
 
-Use this method to improve a skill, rubric, prompt, policy, decision card, or other artifact whose quality can be judged from supplied evidence. Jev supplies cheap parallel judgments; it does not supply ground truth. The surrounding program owns candidate construction, comparison, selection, and stopping.
+Use this method to improve a skill, rubric, prompt, policy, decision card, or other artifact whose quality can be judged from supplied evidence. Decisions is a roughly 90% map when given minimal context and clear-answer questions — not the north star and not ground truth. Question quality matters far more than count, and the surrounding program owns candidate construction, comparison, selection, and stopping.
 
 ## 1. Define the decision
 
 Name the artifact, its reader or consumer, the action it must improve, and what would justify changing it. Preserve the original artifact as the baseline. Write the policy before asking questions: which dimensions are constraints, which may trade off, how large a regression is acceptable, and what result means stop.
 
-## 2. Build a wide battery
+## 2. Build a focused, clear-answer question set
 
-Ask every independent question that could change the edit, selection, or stopping decision, up to the request budget. Do not pursue a question-count maximum: omit heads whose answers cannot affect an action. Before running, estimate the fixed question-token floor, total input tokens, sends, repeats, and worst-case retries; compare the receipt afterward. Decompose vague goals such as “concise,” “safe,” or “clear” into observable dimensions. Include positive qualities, failure modes, boundary cases, omissions, redundancy, local fit, and likely misuse. Use the same wording and criteria for every candidate.
+Write only the sharp, independent, clear-answer questions that can change the edit, selection, or stopping decision for the slice under review. Do not pursue a question-count maximum or dump broad checklists: asking many sprawling questions over large context lowers question quality and accuracy, and every head whose answer cannot affect an action is noise. Before running, estimate the fixed question-token floor, total input tokens, sends, repeats, and worst-case retries; compare the receipt afterward. Decompose vague goals such as “concise,” “safe,” or “clear” into observable dimensions with clear answers (relevant failure modes, boundary cases, omissions, or local fit). Use the same wording and criteria for every candidate.
 
 Use absolute Nouls for bars and relative Choices for comparisons when each changes policy. They are separate evidence, not algebraic checks. Add an overall disposition only after the component questions exist.
 
-## 3. Supply fair evidence
+## 3. Supply fair, minimal evidence
 
-Send complete candidates and the context in which they will be used. Compare like with like: same evidence window, question battery, model, and policy. If the full context does not fit, create one bounded shared evidence pack rather than truncating candidates differently. Keep candidate identities neutral when presentation order could bias selection.
+Send the minimal relevant candidate slice and only the context each question needs. Compare like with like: same evidence window, question battery, model, and policy. When the artifact is large, slice by concern into a bounded shared evidence pack rather than dumping everything or truncating candidates differently. Keep candidate identities neutral when presentation order could bias selection.
 
 ## 4. Establish the baseline
 

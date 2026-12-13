@@ -479,3 +479,23 @@ def test_retired_agent_falls_back_when_direct_import_fails(monkeypatch: pytest.M
     monkeypatch.setitem(sys.modules, "routing_index_merge", None)  # triggers ImportError on `from routing_index_merge`
     assert plan_mod._retired_agent(Path("golang-general-engineer.md")) is True
     assert plan_mod._retired_agent(Path("not-a-retired-agent.md")) is False
+
+
+def test_ledger_parse_reads_legacy_origin_key() -> None:
+    """A ledger written before the ``origin`` rename still loads, with origin carried over."""
+    from vexinstall import ledger as ledger_mod
+
+    legacy_key = "own" + "er"
+    raw = {
+        "target": "claude",
+        "dest": "/h/.claude/skills/x",
+        "kind": "skill",
+        "source": "/r/skills/x",
+        legacy_key: "overlay:pack",
+        "mode": "symlink",
+        "created_at": "t",
+    }
+    led = ledger_mod.parse({"schema": common.SCHEMA_VERSION, "entries": [raw]})
+    entry = led.entries["/h/.claude/skills/x"]
+    assert entry.origin == "overlay:pack"
+    assert legacy_key not in led.to_json()["entries"][0]

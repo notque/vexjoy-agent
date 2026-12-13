@@ -1,6 +1,6 @@
 # Routing Table Updater — Batch Mode
 
-When invoked by `pipeline-scaffolder` Phase 4 (INTEGRATE), this skill operates in batch mode to register N skills in a single pass. Repo agents are retired (plan 009), so `agent` is the worker type (`general-purpose`); an owner-requested private overlay agent registers in `agents/INDEX.local.json` instead.
+When invoked by `pipeline-scaffolder` Phase 4 (INTEGRATE), this skill operates in batch mode to register N skills in a single pass. Repo agents are retired (plan 009), so `agent` is the worker type (`general-purpose`); a user-requested private overlay agent registers in `agents/INDEX.local.json` instead.
 
 ### Batch Input
 

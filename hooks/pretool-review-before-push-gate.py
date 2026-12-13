@@ -11,7 +11,7 @@ hook does not know still counts as a push. A push it cannot judge (unresolvable
 `cd`/`GIT_DIR` target, `git $SUB push`) is denied.
 
 Mine = every push URL of the target is github.com/notque/<repo> AND the repo
-is not a fork. Fork: any configured remote points at another owner or host;
+is not a fork. Fork: any configured remote points at another account or host;
 otherwise `gh repo view --json isFork` (disk cache, memoized per run). Unknown
 counts as not mine, so a notque repo with a mirror or colleague remote, or an
 ssh host alias, needs a review too (fail closed on purpose). Pushes to a local
@@ -71,7 +71,7 @@ from stdin_timeout import read_stdin
 
 _BYPASS_ENV = "REVIEW_PUSH_GATE_BYPASS"
 HOOK = "review-before-push-gate"
-MY_OWNER = "notque"
+MY_GH_ACCOUNT = "notque"
 MY_HOST = "github.com"
 FORK_CACHE_TTL = 7 * 24 * 3600
 GH_TIMEOUT = 4
@@ -539,7 +539,7 @@ def parse_repo_flag(value: str) -> tuple[str, str, str] | None:
 
 
 def _is_my_slug(slug: tuple[str, str, str] | None) -> bool:
-    return bool(slug) and slug[0] == MY_HOST and slug[1].lower() == MY_OWNER
+    return bool(slug) and slug[0] == MY_HOST and slug[1].lower() == MY_GH_ACCOUNT
 
 
 def _norm_key(key: str) -> str:

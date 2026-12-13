@@ -3,7 +3,7 @@
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. When done, update this plan's row in
+> any step marked USER-GATED. When done, update this plan's row in
 > `plans/README.md`, unless a reviewer dispatched you and maintains the index.
 >
 > **Drift check (run first)**: `git diff --stat c68ac1fe..HEAD -- hooks/stop-drift-guard.py hooks/tests/test_stop_drift_guard.py`
@@ -127,7 +127,7 @@ diff runs the checks again.
 - Branch: `perf/drift-guard-checked-diff-cache`.
 - One commit. Message: one lowercase past-tense sentence, no type prefix, no
   trailing period, then a blank line and `Verified-By: tests`. Example from
-  `git log`: `dropped the trivial intent skip so every /d route runs the intent check again, trivial ones included, at the owner's call`.
+  `git log`: `dropped the trivial intent skip so every /d route runs the intent check again, trivial ones included, as a deliberate choice`.
 - Do not push, open a PR, merge, deploy, or tag.
 
 ## Steps

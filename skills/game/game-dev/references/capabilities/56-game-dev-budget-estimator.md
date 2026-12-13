@@ -60,7 +60,7 @@ When a team needs to estimate cost as ranges driven by scope and delivery assump
 
 1. Use `team shape` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `contingency` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `budget range and sensitivity table` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `budget range and sensitivity table` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

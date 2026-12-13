@@ -1,6 +1,6 @@
 # Prioritization, scope, estimates, and collaboration
 
-Use this module when a design choice must become a feasible plan with accountable ownership.
+Use this module when a design choice must become a feasible plan with a named person responsible for each part.
 
 ## Greedy loading rule
 
@@ -13,7 +13,7 @@ For a focused request, load every packet in this module unless its player moment
 - [game-design-smart-goal-audit](./capabilities/49-game-design-smart-goal-audit.md): make design goals observable and decision useful.
 - [game-dev-budget-estimator](./capabilities/56-game-dev-budget-estimator.md): estimate cost as ranges driven by scope and delivery assumptions.
 - [game-dev-first-steps](./capabilities/57-game-dev-first-steps.md): sequence early work toward a playable decision proof.
-- [game-dev-team-gap](./capabilities/58-game-dev-team-gap.md): identify missing capability, capacity, and ownership before commitments.
+- [game-dev-team-gap](./capabilities/58-game-dev-team-gap.md): identify missing capability, capacity, and responsibility before commitments.
 - [game-dev-time-estimator](./capabilities/59-game-dev-time-estimator.md): estimate schedule ranges with dependencies and rework.
 - [software-team-conflict-patterns](./capabilities/61-software-team-conflict-patterns.md): retain the decision-quality method relevant to design collaboration.
 

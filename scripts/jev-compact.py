@@ -580,7 +580,7 @@ def questions_for(call: dict) -> dict:
         "instructions": {
             "question": (
                 f"The full output of tool call {seq_id} ({tool}, "
-                f"{result_chars} chars) should stay in the history verbatim: "
+                f"{result_chars} chars) should stay verbatim in the history: "
                 f"the assistant still needs its contents and re-running the "
                 f"tool would not reproduce it."
             ),

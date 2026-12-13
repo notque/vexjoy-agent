@@ -24,7 +24,7 @@ def _rec(kind: str, content, ts: str = "2026-10-01T00:00:00Z", **extra) -> str:
     return json.dumps({"type": kind, "message": {"content": content}, "timestamp": ts, "sessionId": "s1", **extra})
 
 
-def test_harvest_pairs_question_with_owner_reply(tmp_path: Path) -> None:
+def test_harvest_pairs_question_with_user_reply(tmp_path: Path) -> None:
     f = tmp_path / "proj" / "s1.jsonl"
     f.parent.mkdir()
     lines = [
@@ -36,7 +36,7 @@ def test_harvest_pairs_question_with_owner_reply(tmp_path: Path) -> None:
     ]
     f.write_text("\n".join(lines), encoding="utf-8")
     pairs = harvest.harvest_file(str(f))
-    assert [p["owner"] for p in pairs] == ["yes, add them"]
+    assert [p["user"] for p in pairs] == ["yes, add them"]
     assert pairs[0]["cue"] == "approval"
 
 
@@ -66,7 +66,7 @@ def test_harvest_skips_tool_results_sidechains_and_skill_bodies(tmp_path: Path) 
 
 
 def test_split_is_chronological_and_drops_undecidable() -> None:
-    pairs = [{"ts": f"2026-10-0{i}", "assistant": f"a{i}?", "owner": "o"} for i in range(1, 6)]
+    pairs = [{"ts": f"2026-10-0{i}", "assistant": f"a{i}?", "user": "o"} for i in range(1, 6)]
     labels = [
         {"id": 4, "decidable": True, "label": "approve"},
         {"id": 0, "decidable": True, "label": "send_back"},
@@ -80,8 +80,8 @@ def test_split_is_chronological_and_drops_undecidable() -> None:
 
 
 def test_split_drops_duplicate_pairs() -> None:
-    pairs = [{"ts": "2026-10-01", "assistant": "a?", "owner": "o"}] * 2 + [
-        {"ts": "2026-10-02", "assistant": "b?", "owner": "p"}
+    pairs = [{"ts": "2026-10-01", "assistant": "a?", "user": "o"}] * 2 + [
+        {"ts": "2026-10-02", "assistant": "b?", "user": "p"}
     ]
     labels = [{"id": i, "decidable": True, "label": "approve"} for i in range(3)]
     train, test = judge.split(pairs, labels, 0.5)
@@ -89,14 +89,14 @@ def test_split_drops_duplicate_pairs() -> None:
 
 
 def test_build_case_is_blind() -> None:
-    row = {"id": 7, "assistant": "Want X?", "owner": "SECRET", "label": "approve", "options": ["X"], "domain": "d"}
+    row = {"id": 7, "assistant": "Want X?", "user": "SECRET", "label": "approve", "options": ["X"], "domain": "d"}
     case = judge.build_case(row, [{"id": "p1", "rule": "r"}])
     blob = json.dumps(case)
     assert "SECRET" not in blob
     assert '"approve"' in blob  # option name in criteria only
     assert "label" not in case["state"]["case"]
     assert set(case["questions"]["verdict"]["criteria"]) == {"approve", "pick_other", "send_back", "hold"}
-    assert "owner_principles" not in judge.build_case(row, None)["state"]
+    assert "user_principles" not in judge.build_case(row, None)["state"]
 
 
 def test_score_separates_hold_from_errors() -> None:

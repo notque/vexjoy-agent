@@ -141,7 +141,7 @@ Every problem gets three parts:
 
 1. **What**: Clear statement of the blocker or risk
 2. **Impact**: What happens if it is not resolved (deadline miss, quality degradation, downstream delay)
-3. **Ask**: Specific request with a named owner and deadline
+3. **Ask**: Specific request with a named assignee and deadline
 
 **Good problem statement**: "The staging environment has been down since Monday, blocking integration testing. If not resolved by Wednesday, the March 15 launch date is at risk. Need DevOps to prioritize the fix — I've escalated to [name]."
 
@@ -170,14 +170,14 @@ The simplest effective retro format.
    - What is happening? (observations)
    - Why is it happening? (root cause, not symptoms)
    - What can we change? (specific action, not aspiration)
-5. **Decide** (5 min): Pick 1-2 action items. Each has an owner and a deadline. More than 2 actions from a single retro dilutes focus.
+5. **Decide** (5 min): Pick 1-2 action items. Each has an assignee and a deadline. More than 2 actions from a single retro dilutes focus.
 
 ### Retro Failure Modes with Corrections
 
 | Failure Mode | What Goes Wrong | Do Instead |
 |-------------|----------------|------------|
 | Blame-oriented discussion | People defend instead of improving | Frame as system problems: "What about our process allowed this?" not "Who caused this?" |
-| Action items without owners | Nothing happens between retros | Every action item has a named owner and a specific deadline |
+| Action items without assignees | Nothing happens between retros | Every action item has a named assignee and a specific deadline |
 | Too many action items | Nothing gets priority attention | Maximum 2 action items per retro. Less is more. |
 | Skipping the retro because "we're busy" | The team loses its only improvement feedback loop | Keep the retro. Shorten it to 15 minutes if needed. A short retro beats no retro. |
 | Same issues every retro | Actions from previous retros are not tracked | Start each retro by reviewing last retro's action items. Did they happen? Did they help? |

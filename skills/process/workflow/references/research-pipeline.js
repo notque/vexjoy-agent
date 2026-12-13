@@ -235,7 +235,7 @@ function anglesForDepth(depth) {
 //     `depth`, the prose pipeline's own dial, not by review tier).
 //   - depth: quick | standard | deep — scales the gather angle count ABOVE the
 //     mandated 3. Default standard.
-//   - modelOverride: a model the owner named for this task. When set, every
+//   - modelOverride: a model the user named for this task. When set, every
 //     agent runs on it. Unset: gather agents run the `gather` model, SYNTHESIZE
 //     and DELIVER inherit the session model (`lead`), and VALIDATE runs the
 //     `work` model.

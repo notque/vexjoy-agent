@@ -94,7 +94,7 @@ CAPTURED → DEFINED → SCHEDULED → IN PROGRESS → DONE
 | **IN PROGRESS** | Active work happening | Completion condition met, or state change |
 | **DONE** | Completion condition verified | Archive after 1 week |
 | **DEFERRED** | Consciously postponed with a review date | Review date arrives → re-enter DEFINED |
-| **BLOCKED** | Cannot proceed. Blocker identified with owner. | Blocker resolved → re-enter SCHEDULED |
+| **BLOCKED** | Cannot proceed. Blocker identified with assignee. | Blocker resolved → re-enter SCHEDULED |
 | **DROPPED** | Deliberately abandoned with reason | Terminal state |
 
 **Clarity test** (DEFINED entry gate): "Could someone else pick this up and know exactly what 'done' looks like?" If not, the task is still CAPTURED.
@@ -107,7 +107,7 @@ CAPTURED → DEFINED → SCHEDULED → IN PROGRESS → DONE
 
 | Type | Example | Tracking Method |
 |------|---------|----------------|
-| **Blocking** | "Cannot start X until Y is done" | List blocker explicitly. Assign owner to unblock. |
+| **Blocking** | "Cannot start X until Y is done" | List blocker explicitly. Name who unblocks it. |
 | **Informing** | "X would benefit from Y's output, but can proceed without it" | Note the dependency. Start X; incorporate Y when available. |
 | **External** | "Waiting on vendor response / approval / access" | Set a follow-up date. Escalate if no response by date. |
 
@@ -152,8 +152,8 @@ When processing meeting notes, chat threads, or email:
 | Signal | Task Type | Example |
 |--------|-----------|---------|
 | "I'll..." / "I can..." | Commitment you made | "I'll send the updated numbers by Friday" → Task: Send updated numbers (due Friday) |
-| "Can you..." / "Please..." | Request received | "Can you review the proposal?" → Task: Review proposal (owner: you) |
-| "We should..." / "We need to..." | Team action item | "We should update the docs" → Task: Update docs (owner: TBD — clarify) |
+| "Can you..." / "Please..." | Request received | "Can you review the proposal?" → Task: Review proposal (assignee: you) |
+| "We should..." / "We need to..." | Team action item | "We should update the docs" → Task: Update docs (assignee: TBD — clarify) |
 | "Let's follow up on..." | Follow-up | "Let's follow up next week" → Task: Follow up on [topic] (due: next week) |
 | Deadline mentioned | Deadline task | "The board meeting is March 15" → Task: Prepare board materials (due: March 13, 2-day buffer) |
 

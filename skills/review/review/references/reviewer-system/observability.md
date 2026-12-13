@@ -9,13 +9,16 @@ Evaluate whether code can be effectively monitored, debugged, and diagnosed in p
 - **Health Checks**: Liveness vs readiness probes, dependency health, graceful degradation
 - **Alerting**: SLI/SLO-based alerting, alert fatigue prevention
 - **Language Patterns**: Go (slog, prometheus), Python (structlog, opentelemetry), TypeScript (winston, pino)
+- **Issue-Surfacing Telemetry**: Counters, timings, structured logs, and reason codes across services, CLIs, hooks, background scripts, state transitions, retries, fallbacks, and bug fixes
 
 ### Hardcoded Behaviors
 - **RED Metrics Baseline**: Every HTTP handler/gRPC method should have rate, error, and duration metrics.
+- **Measurable Failure & Fix Paths**: You cannot fix what you cannot measure. Flag any diff that adds or changes runtime behavior, retries, fallbacks, degraded states, or bug fixes without emitting a structured signal (log, counter, timing, or reason code; secrets/PII redacted) that surfaces recurrence.
 - **Evidence-Based**: Every finding identifies the specific observability gap.
 
 ### Default Behaviors (ON unless disabled)
 - Metrics audit (RED metrics on all service boundaries)
+- Issue-surfacing audit (diagnostic telemetry on new behavior, bug fixes, retries, fallbacks, and degraded paths across services, CLIs, hooks, and background scripts)
 - Logging quality (structured with context fields)
 - Trace propagation (trace ID across boundaries)
 - Health check verification (check actual dependencies)
@@ -69,3 +72,6 @@ Log statements at every function entry/exit. Excessive logging creates noise and
 
 ### Unstructured Logging
 `fmt.Println("error: " + err.Error())` — cannot be parsed, filtered, or correlated. Use structured logging with key-value pairs.
+
+### Uninstrumented Failure, Retry, Fallback, or Bug-Fix Paths
+Code that catches an error, retries, falls back to a default, or guards a previously broken case without emitting a structured log, counter, timing, or reason code. The code may survive the immediate call, yet recurrence stays invisible until users report it. Suggest the concrete telemetry signal to add (with secrets and PII redacted).

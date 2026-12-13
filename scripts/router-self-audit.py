@@ -3,7 +3,7 @@
 
 MANUAL-RUN ONLY: do not install this script as a cron job, systemd unit or
 timer, shell startup entry, or any other scheduled/background job. Persistence
-requires explicit owner approval (OWNER-APPROVED-PERSISTENCE); ADR
+requires explicit user approval; ADR
 router-improvement-program ships C3 manual-run only.
 
 One composite report over four checks, exit 0/1:

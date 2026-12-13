@@ -6,13 +6,13 @@ Compress a decision-ready feature or game brief into one page. This packet is a 
 
 ## Evidence intake
 
-Inspect repository evidence before requesting context: design notes, build, roadmap, research. Then inspect these capability-specific signals: player promise, loop, pillars, audience, scope, risks, evidence, test, owner. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
+Inspect repository evidence before requesting context: design notes, build, roadmap, research. Then inspect these capability-specific signals: player promise, loop, pillars, audience, scope, risks, evidence, test, assignee. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
 
 Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give each inference a confidence level and a disproof route.
 
 ## Method
 
-1. Force a single page to answer player promise, audience, loop, pillars, scope, evidence, risks, dependencies, test, and owner.
+1. Force a single page to answer player promise, audience, loop, pillars, scope, evidence, risks, dependencies, test, and assignee.
 2. Use diagrams or tables only when they replace ambiguity.
 3. Write unresolved assumptions visibly rather than hiding them in links.
 
@@ -28,7 +28,7 @@ Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give ea
 | risks | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | evidence | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | test | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
-| owner | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
+| assignee | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 
 ## Diagnostic questions
 
@@ -59,8 +59,8 @@ When a team needs to compress a decision-ready feature or game brief into one pa
 ## Decision procedure
 
 1. Use `player promise` as the first discriminating lens, because it is closest to the stated capability.
-2. Compare it against `owner` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `one-page decision document` with an owner, a quality guard, and a stop rule.
+2. Compare it against `assignee` before selecting a fix; this prevents a single-dimension conclusion.
+3. Convert the result into `one-page decision document` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

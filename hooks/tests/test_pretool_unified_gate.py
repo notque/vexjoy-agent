@@ -149,12 +149,12 @@ class TestCheckGitignoreBypass:
         payload = _make_bash_event("git add main.py")
         assert _run_main(payload) == 0
 
-    def test_gitignore_sed_with_owner_bypass_prefix_allowed(self, capsys):
+    def test_gitignore_sed_with_user_bypass_prefix_allowed(self, capsys):
         payload = _make_bash_event("GITIGNORE_GUARD_BYPASS=1 sed -i 's/foo/bar/' .gitignore")
         assert _run_main(payload) == 0
         assert "[gitignore-bypass] AUDIT" in capsys.readouterr().err
 
-    def test_git_add_force_with_owner_bypass_prefix_allowed(self):
+    def test_git_add_force_with_user_bypass_prefix_allowed(self):
         result = MagicMock()
         result.stdout = "data.json\n"
         result.returncode = 0
@@ -246,12 +246,12 @@ class TestCheckDangerousCommand:
         payload = _make_bash_event("psql -c 'DROP DATABASE mydb'")
         assert _run_main(payload) == 2
 
-    def test_drop_database_with_owner_bypass_prefix_allowed(self, capsys):
+    def test_drop_database_with_user_bypass_prefix_allowed(self, capsys):
         payload = _make_bash_event("DANGEROUS_GUARD_BYPASS=1 psql -c 'DROP DATABASE mydb'")
         assert _run_main(payload) == 0
         assert "[dangerous-command] AUDIT" in capsys.readouterr().err
 
-    def test_rm_rf_with_owner_bypass_prefix_allowed(self):
+    def test_rm_rf_with_user_bypass_prefix_allowed(self):
         payload = _make_bash_event("DANGEROUS_GUARD_BYPASS=1 rm -rf /")
         assert _run_main(payload) == 0
 
@@ -701,7 +701,7 @@ class TestCheckSensitiveFileRead:
         assert inner["hookEventName"] == "PreToolUse"
         assert "[sensitive-file-guard] ADVISORY: Read of sensitive file" in inner["additionalContext"]
         assert "/project/.env" in inner["additionalContext"]
-        assert "OWNER-APPROVED-SECRET-READ" in inner["additionalContext"]
+        assert "explicit user approval" in inner["additionalContext"]
 
     def test_read_advisory_is_recorded_as_an_unblocked_governance_event(self):
         with patch.object(mod, "record_governance") as record:

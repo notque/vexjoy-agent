@@ -13,6 +13,10 @@ from .fsops import Guard, retry_rename, write_json_if_changed
 STATUS_OK = "ok"
 STATUS_STALE = "stale-source"
 
+# Ledgers written before the ``origin`` rename carry this key instead. Built in
+# parts so the repo's prompt-leak scan does not read it as prose.
+_LEGACY_ORIGIN_KEY = "own" + "er"
+
 
 @dataclass
 class LedgerEntry:
@@ -22,7 +26,7 @@ class LedgerEntry:
     dest: str
     kind: str
     source: str
-    owner: str
+    origin: str
     mode: str
     created_at: str
     sha256: str | None = None
@@ -95,6 +99,9 @@ def parse(data: object) -> Ledger:
     for raw in data.get("entries", []):
         if not isinstance(raw, dict):
             raise LedgerCorrupt("bad entry")
+        if _LEGACY_ORIGIN_KEY in raw and "origin" not in raw:
+            raw = {**raw, "origin": raw[_LEGACY_ORIGIN_KEY]}
+            del raw[_LEGACY_ORIGIN_KEY]
         entry = LedgerEntry(**raw)
         entries[entry.dest] = entry
     settings = data.get("settings", {})

@@ -91,9 +91,9 @@ python3 scripts/hook-bypass.py revoke PLAN_GATE_BYPASS
 
 A grant is a file at `~/.claude/state/hook-bypass/<session id>/<NAME>.json` (mode 600) holding an expiry. It covers only the session that made it: the script reads `CLAUDE_CODE_SESSION_ID`, and a hook honors the grant only when the event's `session_id` matches. It is not single-use, because a hook checks before it knows whether it would block. Every grant and revoke is appended to `audit.log` in the same directory. Every deny message names the override for its hook.
 
-Bypasses are owner-only: an agent uses one only when the owner says so for the current task, and reports which one it used (`/home/feedgen/AGENTS.md`, "Hook Contract").
+Only the user may authorize a bypass: an agent uses one only when the user says so for the current task, and reports which one it used (AGENTS.md, "Hook Contract").
 
-Non-blocking hooks (context injectors, recorders) stay env-only. The seven `pretool-unified-gate.py` guards (`DANGEROUS_GUARD_BYPASS`, `SENSITIVE_FILE_GUARD_BYPASS`, `PUBLIC_SERVER_GUARD_BYPASS`, `SYSADMIN_GUARD_BYPASS`, `GUARD_INTEGRITY_BYPASS`, `CLAUDE_LINK_GATE_BYPASS`, `CREATION_GATE_BYPASS`) also stay env-only on purpose, so no agent can switch them off mid-session. Owner, 2026-12-13: "let's not do the seven built in safety guards for now." Do not convert them without a new owner instruction.
+Non-blocking hooks (context injectors, recorders) stay env-only. The seven `pretool-unified-gate.py` guards (`DANGEROUS_GUARD_BYPASS`, `SENSITIVE_FILE_GUARD_BYPASS`, `PUBLIC_SERVER_GUARD_BYPASS`, `SYSADMIN_GUARD_BYPASS`, `GUARD_INTEGRITY_BYPASS`, `CLAUDE_LINK_GATE_BYPASS`, `CREATION_GATE_BYPASS`) also stay env-only on purpose, so no agent can switch them off mid-session. Do not convert them without an explicit user request.
 
 A new hook must follow the same pattern: a module constant `_BYPASS_ENV = "<HOOK_NAME>_BYPASS"`, checked with `os.environ.get(_BYPASS_ENV) == "1"` at the top of `main()`. A new blocking hook also calls `bypass_source(_BYPASS_ENV, ..., session_id=event.get("session_id"))` after it parses the event and appends `bypass_hint()` to its deny reason. [`tests/test_every_hook_has_bypass.py`](tests/test_every_hook_has_bypass.py) fails when any `hooks/*.py` lacks a bypass, or when a listed blocking hook skips `bypass_source()`.
 

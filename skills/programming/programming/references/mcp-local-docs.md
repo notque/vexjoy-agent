@@ -141,17 +141,17 @@ partial results while indexing continues; report indexing progress.
 Resolve routine issues from repository evidence and existing authorization. When
 sure, decide, record the assumption in the report, and continue; ask Jev when
 genuinely unsure. Ask only when these situations leave a material decision
-uncovered. Rows marked **(owner)** guard production, destructive, credential,
-public-exposure, or persistence actions: get explicit owner confirmation first.
+uncovered. Rows marked **(confirm)** guard production, destructive, credential,
+public-exposure, or persistence actions: get explicit user confirmation first.
 
 | Situation | Why stop | Ask |
 |-----------|----------|-----|
 | Custom MCP methods requested | Protocol violation | "Standard MCP methods or a workaround using tools?" |
 | Non-Hugo documentation format | Out of scope | "Is this Hugo-based docs? If not, a different parser is needed." |
-| Authentication/encryption needed **(owner)** | Security scope | "What auth mechanism? MCP doesn't specify one." |
+| Authentication/encryption needed **(confirm)** | Security scope | "What auth mechanism? MCP doesn't specify one." |
 | Real-time sync required | Architecture change | "Real-time vs incremental indexing: what latency is tolerable?" |
 
-Decide explicitly before acting on: authentication for doc access (owner
+Decide explicitly before acting on: authentication for doc access (user
 confirms), custom protocol extensions, performance requirements (indexing and
 response time), and documentation structure assumptions (Hugo vs other).
 

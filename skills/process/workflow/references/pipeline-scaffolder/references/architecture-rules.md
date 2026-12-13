@@ -2,7 +2,7 @@
 
 These rules are enforced by `pipeline-scaffolder` when generating pipeline components. Every scaffolded skill, skill reference, and hook MUST comply.
 
-Repo agents are retired (plan 009). Domain expertise goes in a skill reference (or a new skill), and dispatched work runs on a fresh `general-purpose` worker told which reference to load. Rules below that name agents apply to the domain reference in the repo, and to an agent file only when the owner asks for a private overlay agent (`agents/INDEX.local.json`).
+Repo agents are retired (plan 009). Domain expertise goes in a skill reference (or a new skill), and dispatched work runs on a fresh `general-purpose` worker told which reference to load. Rules below that name agents apply to the domain reference in the repo, and to an agent file only when the user asks for a private overlay agent (`agents/INDEX.local.json`).
 
 ---
 
@@ -16,7 +16,7 @@ Repo agents are retired (plan 009). Domain expertise goes in a skill reference (
 |---------------|---------|-----------------|
 | Hook | Detect environment, inject context | Execute logic, make decisions |
 | Domain reference | Hold domain expertise that skills load | Define phases, manage routing |
-| Overlay agent (owner-requested only) | Coordinate domain work | Scaffold other agents, manage routing |
+| Overlay agent (user-requested only) | Coordinate domain work | Scaffold other agents, manage routing |
 | Skill | Define methodology and phases | Implement business logic directly |
 | Script | Deterministic mechanical work | Interpret results, make judgments |
 
@@ -118,7 +118,7 @@ Every pipeline MUST be routable via `/do`. This means:
 3. `routing-table-updater` is invoked to add entries to:
    - `skills/meta/do/SKILL.md` (main routing tables)
    - `skills/meta/do/references/routing-tables.md` (extended tables)
-   - `skills/INDEX.json` (skill registry; `agents/INDEX.local.json` only for an owner-requested overlay agent)
+   - `skills/INDEX.json` (skill registry; `agents/INDEX.local.json` only for an user-requested overlay agent)
 
 **BANNED**: Creating a pipeline that requires manual routing table edits.
 
@@ -140,7 +140,7 @@ Every generated component must be:
 | Component | Pattern | Examples |
 |-----------|---------|----------|
 | Domain reference | `{domain}-domain-knowledge.md` or `{domain}-{function}.md` | `migration-domain-knowledge.md`, `prometheus-grafana.md` |
-| Overlay agent (owner-requested only) | `{domain}-{function}-engineer` | `migration-safety-engineer`, `review-pipeline-engineer` |
+| Overlay agent (user-requested only) | `{domain}-{function}-engineer` | `migration-safety-engineer`, `review-pipeline-engineer` |
 | Skill | `{pipeline-name}` or `{domain}-{function}` | `pipeline-scaffolder`, `migration-validator` |
 | Hook | `{pipeline-name}-detector.py` | `pipeline-context-detector.py`, `migration-detector.py` |
 | Command | `{action}-{noun}.md` | `create-pipeline.md`, `run-migration.md` |
@@ -349,7 +349,7 @@ The gap is NOT in accuracy or structure (both tied within 0.10). It's entirely i
 | `architecture-rules.md` | Constraints |
 | Every skill that loads it | Verify skill references are accurate |
 
-### For Overlay Agents (owner-requested only)
+### For Overlay Agents (user-requested only)
 | File | Why |
 |------|-----|
 | The pipeline ADR | Context and decisions |

@@ -961,7 +961,7 @@ def test_toolkit_improvement_default_cap_fits_a_full_evaluation():
 
 @pytest.mark.skipif(NODE is None, reason="node not available; workflow runtime tests require node")
 def test_comprehensive_review_unset_tier_runs_all_waves():
-    """Owner, 2026-11-09: "Comprehensive review is no longer comprehensive with 1 wave"."""
+    """A comprehensive review needs more than one wave."""
     rc, out = _run_harness(REVIEW, "unset")
     assert rc == 0 and not out["errors"], out["errors"]
     trace = out["traces"]["unset"]

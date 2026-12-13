@@ -11,7 +11,7 @@ Subcommands:
 
 Config (paths absolute or relative to the config file):
     {
-      "context": {"owner_request": "...", "product": "..."},
+      "context": {"user_request": "...", "product": "..."},
       "identical": ["a.png", "b.png"],
       "pairs": [{"name": "board", "before": "b0.png", "after": "b1.png", "kind": "obvious"}],
       "planted": [{"image": "x-overlap.png", "truth": {"overlap": 1, "cutoff": 0}}],

@@ -6,7 +6,7 @@ Source: "How the Claude Code team thinks about verification"
 
 ## What to check in this repo
 
-Scope: correctness bugs and safety-policy violations only.
+Scope: correctness bugs, safety-policy violations, and missing diagnostic telemetry on failure, fallback, retry, or bug-fix paths.
 Style and formatting are ruff's job.
 
 Grade each finding with the severity levels in
@@ -30,6 +30,7 @@ The reviewer checks only rows whose trigger matches the diff under review.
 | Diff interpolates user input into HTML, shell, YAML, or an HTTP header | Input is escaped or validated before interpolation | audit 2026-11-16 (publish scripts, account aliases) |
 | Diff adds `time.sleep` to a test | See the flaky-test policy in `skills/process/testing/references/patterns-quality-catalog.md` Pattern 11 | audit 2026-11-16 (timing-based router tests) |
 | Diff edits `scripts/ci-local.sh` or the lint job | `tests/test_ci_local_script.py` still passes | bad5247d |
+| Diff adds or changes runtime behavior, bug fixes, retries, fallbacks, catch/except blocks, or background jobs | Failure, degraded, retry, fallback, and key boundary paths emit structured telemetry (logs, counters, timings, or reason codes; redact secrets); flag silent catches/fallbacks or missing instrumentation | audit 2026-12-08 (telemetry standard) |
 
 An Origin is a commit short SHA, or `audit <date> (<what was found>)` when the
 row came from an audit and no single commit fixed it. An Origin must be the

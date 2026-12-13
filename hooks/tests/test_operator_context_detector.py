@@ -2,8 +2,8 @@
 """Tests for the operator-context-detector SessionStart hook.
 
 The personal profile used to tell every session "Full autonomy. No approval
-gates.", which contradicts the approval phrases /home/feedgen/AGENTS.md
-reserves for the owner (B-12 / I-02). It now grants autonomy within branch
+gates.", which contradicts the approval rules AGENTS.md reserves for the
+user (B-12 / I-02). It now grants autonomy within branch
 safety and the AGENTS.md approval rules.
 
 Run with: python3 -m pytest hooks/tests/test_operator_context_detector.py -v
@@ -46,7 +46,7 @@ def test_unknown_profile_falls_back_to_the_personal_summary() -> None:
     assert unknown == f"[operator-context] Profile: mystery — {personal}"
 
 
-def test_personal_guidance_names_the_owner_approval_reservation() -> None:
+def test_personal_guidance_names_the_user_approval_reservation() -> None:
     guidance = mod.PROFILE_GUIDANCE["personal"]
     for claim in _FALSE_CLAIMS:
         assert claim not in guidance

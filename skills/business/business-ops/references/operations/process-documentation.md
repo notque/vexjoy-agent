@@ -114,10 +114,10 @@ For processes crossing teams:
 ### RACI Construction Rules
 
 1. **One A per step.** If two people are accountable, nobody is. This is the most violated rule and the most important.
-2. **R without A = work without ownership.** Every R needs an A above it who cares if it gets done.
+2. **R without A = work no one answers for.** Every R needs an A above it who cares if it gets done.
 3. **A without R = accountability without capability.** The accountable person must have authority over the responsible person.
 4. **Too many Cs = slow process.** Every C is a person who must be consulted before proceeding. Each one adds latency.
-5. **Too many Rs = diffused responsibility.** If everyone is responsible, nobody feels ownership.
+5. **Too many Rs = diffused responsibility.** If everyone is responsible, nobody feels responsible.
 
 ### RACI Template
 
@@ -155,7 +155,7 @@ For processes crossing teams:
 
 ```
 ## Process: [Name]
-**Owner**: [Person/Team — the single accountable party for this process]
+**Accountable**: [Person/Team — the single accountable party for this process]
 **Last Updated**: [YYYY-MM-DD]
 **Review Cadence**: [Quarterly / Semi-annually / Annually]
 **Version**: [X.Y]
@@ -330,7 +330,7 @@ Based on lean methodology, adapted for knowledge work.
 | Throughput | [X]/week | [X]/week | [X]% increase |
 
 ### Implementation Plan
-| Phase | Action | Owner | Timeline |
+| Phase | Action | Assignee | Timeline |
 |-------|--------|-------|----------|
 | 1 | [Quick win] | [Name] | [Date] |
 | 2 | [Medium effort] | [Name] | [Date] |
@@ -369,7 +369,7 @@ Annual value: 3hr × 48 weeks × $75/hr loaded cost = $10,800
 | Failure Mode | Symptom | Fix |
 |-------------|---------|-----|
 | Aspirational documentation | SOP describes how it should work, not how it does | Interview practitioners. Document current state first. Optimize second. |
-| RACI with multiple As | Two people "accountable" per step | Enforce one A per step. Resolve ownership disputes before documenting. |
+| RACI with multiple As | Two people "accountable" per step | Enforce one A per step. Resolve accountability disputes before documenting. |
 | Exception-free processes | No edge case handling documented | Ask "What do you do when X goes wrong?" for every step. |
 | Orphan SOPs | Created once, never updated, nobody reads it | Embed process docs in the workflow (linked from tickets, dashboards). Review cadence enforced. |
 | Over-documented | 50-page SOP for a 5-step process | Match documentation depth to process complexity. Runbooks for ops. SOPs for business processes. |

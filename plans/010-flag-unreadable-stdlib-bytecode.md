@@ -1,9 +1,9 @@
-# Plan 010: The installer flags an unreadable stdlib bytecode cache, and the owner repairs this host
+# Plan 010: The installer flags an unreadable stdlib bytecode cache, and the user repairs this host
 
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. When done, update this plan's row in
+> any step marked USER-GATED. When done, update this plan's row in
 > `plans/README.md`, unless a reviewer dispatched you and maintains the index.
 >
 > **Drift check (run first)**: `git diff --stat c68ac1fe..HEAD -- scripts/vexinstall/interp.py scripts/vexinstall/doctor.py scripts/vexinstall/apply.py scripts/tests/test_hook_python_pin.py`
@@ -17,7 +17,7 @@
 - **Risk**: LOW
 - **Depends on**: none
 - **Category**: perf
-- **Kind**: fix (steps 1-4) plus one OWNER-GATED host repair (step 5)
+- **Kind**: fix (steps 1-4) plus one USER-GATED host repair (step 5)
 - **Planned at**: commit `c68ac1fe`, 2026-11-26
 
 ## Why this matters
@@ -44,7 +44,7 @@ Measured on 2026-11-26 (medians, `nice -n 10`, isolated HOME):
 
 Claude Code runs an event's hooks in parallel, so "slowest" is the delay added
 to each tool call and "sum" is the CPU spent. Repairing the four directories
-removes about 35 percent of both. The repair needs root, so it is the owner's
+removes about 35 percent of both. The repair needs root, so it is the user's
 step. The toolkit's part is to detect the condition and print the repair, so
 this host and any other host with the same damage find out, including after a
 future Python upgrade recreates it.
@@ -128,7 +128,7 @@ not touch is not yours: report it, do not fix it.
 **Out of scope** (do not touch, though they look related):
 - `hooks/lib/pyrun.sh`: no launcher change. Setting `PYTHONPYCACHEPREFIX`
   there was considered and rejected (see Maintenance notes).
-- Anything under `/usr`: the repair is the owner's step 5.
+- Anything under `/usr`: the repair is the user's step 5.
 - `hooks/*.py`: no hook changes.
 
 ## Git workflow
@@ -136,7 +136,7 @@ not touch is not yours: report it, do not fix it.
 - Branch: `perf/flag-unreadable-stdlib-bytecode`.
 - One commit. Message: one lowercase past-tense sentence, no type prefix, no
   trailing period, then a blank line and `Verified-By: tests`. Example from
-  `git log`: `dropped the trivial intent skip so every /d route runs the intent check again, trivial ones included, at the owner's call`.
+  `git log`: `dropped the trivial intent skip so every /d route runs the intent check again, trivial ones included, as a deliberate choice`.
 - Do not push, open a PR, merge, deploy, or tag.
 
 ## Steps
@@ -228,9 +228,9 @@ Resolve and run the interpreter exactly as `missing_modules` does, with
 - `PYTHONPATH=scripts python3 -m vexinstall doctor --target claude --json | python3 -c "import json,sys; d=json.load(sys.stdin); print([f['detail'] for f in d['data']['findings'] if f['check']=='python-bytecode-unreadable'])"` → on the planning host, one detail naming the four `/usr/lib/python3.12/.../__pycache__` dirs. On a host without the damage, `[]`. The doctor exits 1 when it has any finding; on the planning host it already reports three unrelated warnings, so do not read the exit code as failure.
 - `bash scripts/ci-local.sh` → exit 0.
 
-### Step 5 (OWNER-GATED: sudo on system files; root-owned paths under `/usr`): Repair this host's bytecode cache
+### Step 5 (USER-GATED: sudo on system files; root-owned paths under `/usr`): Repair this host's bytecode cache
 
-For the owner. The executor skips this step and reports it as pending.
+For the user. The executor skips this step and reports it as pending.
 
 ```bash
 sudo chmod -R go+rX /usr/lib/python3.12/importlib/__pycache__ /usr/lib/python3.12/re/__pycache__ \
@@ -260,7 +260,7 @@ caches on the next upgrade that runs Python as root.
 - [ ] `grep -n "python-bytecode-unreadable" scripts/vexinstall/doctor.py` returns at least 1 line
 - [ ] `bash scripts/ci-local.sh` exits 0
 - [ ] `git status --short` shows no file outside the in-scope list
-- [ ] `plans/README.md` row for 010 updated; step 5 reported as pending owner action
+- [ ] `plans/README.md` row for 010 updated; step 5 reported as pending user action
 
 ## STOP conditions
 
@@ -272,7 +272,7 @@ Stop and report if:
 - The probe takes more than 1 s on the planning host (the sync prints these
   lines at every SessionStart in the toolkit checkout; it must stay cheap).
 - Any step would need `sudo`, a write under `/usr`, or a change to root's
-  umask. That is step 5 and belongs to the owner.
+  umask. That is step 5 and belongs to the user.
 
 ## Maintenance notes
 
@@ -281,7 +281,7 @@ Stop and report if:
   but it changes how every hook runs on every host to work around one host's
   damage, duplicates the stdlib bytecode into the user's home, and leaves every
   other Python program on the host slow (the fast test tier saved 9 percent
-  CPU with the prefix set). Revisit only if the owner declines step 5.
+  CPU with the prefix set). Revisit only if the user declines step 5.
 - The probe checks the stdlib root and one level of subdirectories. A damaged
   nested package (`concurrent/futures/__pycache__`) is not reported; add depth
   only if one shows up.

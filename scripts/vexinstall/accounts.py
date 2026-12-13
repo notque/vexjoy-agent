@@ -9,7 +9,7 @@ this module:
   default ``~/.claude`` entries when the profile has none (a real dir or a link
   elsewhere is reported, never replaced);
 * merges the toolkit-owned hook registrations into the profile's
-  ``settings.json`` with the same owner rule as ``~/.claude/settings.json``;
+  ``settings.json`` with the same toolkit-hook rule as ``~/.claude/settings.json``;
 * on install, merges the repo's env vars and ``attribution`` the same way as
   ``~/.claude/settings.json``: missing ones are added, user values are kept.
   Every other key (auth, model, permissions, plugins, MCP) and every non-owned
@@ -190,7 +190,9 @@ def plan_account(
     if not isinstance(current, dict):
         plan.settings_error = "not a JSON object"
         return plan
-    rule = settings_mod.OwnerRule(home=ctx.home, hooks_dir=ctx.home / ".claude" / "hooks", source_root=ctx.source_root)
+    rule = settings_mod.ToolkitHookRule(
+        home=ctx.home, hooks_dir=ctx.home / ".claude" / "hooks", source_root=ctx.source_root
+    )
     plan.merge = settings_mod.merge(current, desired, rule)
     if install:
         migrated = set(ctx.ledger.settings.get(migrated_key(name), []))

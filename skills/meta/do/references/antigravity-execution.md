@@ -1,6 +1,6 @@
 # Antigravity CLI (`agy`) & Google AI (Neon) Execution Reference for `/do`
 
-Use this reference when `/do` (or `/d`) runs inside Antigravity CLI (`agy`) or with Google AI models. Owner, 2026-12-04 (relayed): "Gemini always requests neon": every Gemini tier runs Gemini 4 Neon (`gemini-4-neon-low|medium|high|xhigh`) unless the owner names another model.
+Use this reference when `/do` (or `/d`) runs inside Antigravity CLI (`agy`) or with Google AI models. Gemini always runs on Neon: every Gemini tier runs Gemini 4 Neon (`gemini-4-neon-low|medium|high|xhigh`) unless the user names another model.
 
 ---
 
@@ -17,7 +17,7 @@ python3 scripts/discover-agy-models.py
 - **`agy models`**: queries live session/CLI model IDs and aliases (`Orchestrator (Neon)`, `gemini-4-neon-*`, etc.).
 - **Inside `/swarm`**: call `swarm(action="models", all=true)` to list exact worker model names.
 - **Effort check**: `agy -p "/effort" --output-format json` inspects current session effort.
-- **Skill injection**: Antigravity has no callable `Skill` tool. Pass each worker the prompt from `scripts/build-dispatch.py`, which instructs it to read `~/.gemini/config/skills/<skill>/SKILL.md` (or `.agents/skills/<skill>/SKILL.md`). Every prompt also carries the always-on `decisions` block and `decisions` in the marker stack (owner, 2026-12-07); on first real use the worker reads `~/.gemini/config/skills/decisions/SKILL.md`.
+- **Skill injection**: Antigravity has no callable `Skill` tool. Pass each worker the prompt from `scripts/build-dispatch.py`, which instructs it to read `~/.gemini/config/skills/<skill>/SKILL.md` (or `.agents/skills/<skill>/SKILL.md`). Every prompt also carries the always-on `decisions` block and `decisions` in the marker stack; on first real use the worker reads `~/.gemini/config/skills/decisions/SKILL.md`.
 
 ---
 

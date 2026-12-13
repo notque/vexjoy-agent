@@ -278,7 +278,7 @@ def decide(
     ):
         return "undetectable", (
             f"forward {fm:.2f} and swapped {sm:.2f} sit at the identical-image floor {floor_better:.2f}: the judge "
-            "cannot see this change; decide from measurements and the owner's eye"
+            "cannot see this change; decide from measurements and the user's eye"
         )
     if -margin >= policy.revert_margin_min or wm >= floor_worse + policy.worse_revert_over_floor:
         return (
@@ -387,7 +387,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--kept", action="append", required=True, help="kept-version tile (repeat for more tiles)")
     ap.add_argument("--cand", action="append", required=True, help="candidate tile, paired by position with --kept")
     ap.add_argument("--trait", default="overall polish", help="the one trait judged by `better`")
-    ap.add_argument("--context", help="JSON file: owner request, product, screen purpose, measured numbers")
+    ap.add_argument("--context", help="JSON file: user request, product, screen purpose, measured numbers")
     ap.add_argument("--viewport", default="360x640 phone (rendered at 2x)")
     ap.add_argument("--provider", default="gemini", choices=["gemini", "jev"])
     ap.add_argument("--resolution", default="medium", choices=["low", "medium", "high"])

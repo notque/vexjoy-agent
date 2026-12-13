@@ -1,13 +1,13 @@
 # Game review question bank
 
-Ask many specific questions per screen, action, flow, and session to find how to improve a game. Each question is one judgment; code checks anything it can measure.
+Pick the focused, clear-answer subset of questions that match the specific screen, action, flow, or change under review. Decisions is a roughly 90% map on observable checks (subjective taste prompts carry lower accuracy); each question is one judgment, and code checks anything it can measure.
 
 ## How to run it
-- One request per screen: screenshot(s) ≥1080 px in state + calibrated DOM facts + a one-line legend. Image tokens are billed once per request; each extra question costs only ~50–150 tokens. No limit on questions per request (the two token limits decide: state+longest question ≤32k on the image path). So ask ALL applicable questions per screen in one request.
+- One request per screen: screenshot(s) ≥1080 px in state + minimal calibrated DOM facts + a one-line legend. Image tokens are billed once per request, so pack the focused subset for that screen into one call. Pick only the questions that have clear answers for the screen and change under review rather than dumping all 63 prompts (observable defect and clarity checks outperform broad subjective taste prompts).
 - One judgment per question. Noul = yes/no; Score = ladder with observable signals; Choice = pick from options you write; Compare = A vs B in state.
 - Every Choice: ask in reversed order too on a sample; report margins (2-option bar 1.5, else 2.0).
 - Anything code can measure (links, counts, sizes, timings, overlaps) is a code check, not a Jev question.
-- Put the requester's words verbatim in state, and the players' expectations.
+- State the requester's intent in the state, never swapped for an easier proxy, plus the players' expectations.
 - Before reporting any question's result across screens, ask it on one known positive and one known negative screen (`references/images.md`, "Validate every question"). A question that reads low everywhere may be blind. Validated on Gemini: "top of screen shows a chart before prose" (0.80 to 0.84 against 0.04 to 0.15). Failed: colour meaning (red and green used for rise and fall only) and "every rank names its population": make both code checks.
 - Before/after pairs (section B) go through `scripts/visual_compare.py`: four-way asks plus the identical-image floor (`references/hill-climbing.md`, "Keep rule"). Spacing-only changes read at the floor; decide those from measurements.
 - Ask Score ladders one screen per request: a screen scored beside a broken one dropped 0.2 to 0.8.

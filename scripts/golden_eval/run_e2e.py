@@ -4,7 +4,7 @@
 Built, not launched by default. Each e2e task in tasks.json runs `--runs`
 times per router as a real `claude -p "/<router> <request>"` session in a
 disposable copy of fixture/ (its own git repo, no remote), with its own
-CLAUDE_LEARNING_DIR and receipt dir so the owner's telemetry is untouched.
+CLAUDE_LEARNING_DIR and receipt dir so the real telemetry is untouched.
 
 Per session it records, with wall-clock timestamps per stream event for replay:
 - Skill tool calls (did the session load the routed skill: the article's

@@ -23,7 +23,7 @@ TypeSafe's advice: the model does better with high-resolution images, so aim for
 | Image | Place | Reason |
 |---|---|---|
 | Desktop and mobile candidate | `state`, once | All questions in the request share it, so it is billed once. |
-| Reference screen | `state`, with the owner's rating in text beside it | Every trait question compares against it. |
+| Reference screen | `state`, with the user's rating in text beside it | Every trait question compares against it. |
 | Example of a failure (clipped button, low contrast) | The `criteria` of the Noul it defines (`true.examples`) | Only that question pays for it. |
 
 ## Question set
@@ -37,8 +37,8 @@ import jev_transport
 state = {
     "desktop": JevImage("desktop.png"),   # candidate, 1280 px wide
     "mobile": JevImage("mobile.png"),     # candidate, 375 px at scale 2 (750 x 1400)
-    "reference": JevImage("ref.png"),     # owner-rated screen
-    "reference_rating": "owner rates the reference 9 of 10",
+    "reference": JevImage("ref.png"),     # user-rated screen
+    "reference_rating": "user rates the reference 9 of 10",
     "measured": {"primary_buttons_in_footer": 1, "horizontal_scroll_375": False},
 }
 questions = {

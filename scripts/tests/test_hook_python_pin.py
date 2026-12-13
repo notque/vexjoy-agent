@@ -225,9 +225,9 @@ def test_link_into_a_versioned_store_counts_as_unstable(tmp_path: Path) -> None:
     assert found.path == str(stable)
 
 
-def test_owner_rule_reads_the_hook_path_after_the_launcher(tmp_path: Path) -> None:
+def test_toolkit_hook_rule_reads_the_hook_path_after_the_launcher(tmp_path: Path) -> None:
     home = _home_with_hooks(tmp_path)
-    rule = sm.OwnerRule(home=home, hooks_dir=home / ".claude" / "hooks", source_root=REPO)
+    rule = sm.ToolkitHookRule(home=home, hooks_dir=home / ".claude" / "hooks", source_root=REPO)
     assert rule.owns({"command": interp.hook_command("pretool-branch-safety.py")})
     assert not rule.owns({"command": "sh /opt/user/run.sh /opt/user/hook.py"})
 

@@ -107,7 +107,7 @@ Replace the traditional 4-box with scored, prioritized output. Each item gets a 
 
 ### Scoring Method
 
-| Category | Items (max 5 each) | Score (1-10) | Actionable? | Owner |
+| Category | Items (max 5 each) | Score (1-10) | Actionable? | Assignee |
 |----------|--------------------|--------------|-------------|-------|
 | **Strength** | Strong brand trust in niche | 8 | Amplify in sales collateral | ___ |
 | **Strength** | Proprietary data set | 9 | Build moat, protect via ToS | ___ |
@@ -189,8 +189,8 @@ For decisions that span multiple time horizons, use McKinsey's Three Horizons ad
 ### SWOT without prioritization
 **What it looks like**: 20-item SWOT with equal visual weight given to "strong team culture" and "no enterprise sales motion."
 **Why wrong**: Without scores, SWOT becomes a list that feels like analysis but produces no action.
-**Do instead**: Score every SWOT item and assign it an owner before the session ends. Archive items scoring below 5. The remaining scored, owned items are the actual action surface from the SWOT.
-**Fix**: Every SWOT item must have a score and an owner. Items below score 5 are archived, not acted on.
+**Do instead**: Score every SWOT item and name an assignee for it before the session ends. Archive items scoring below 5. The remaining scored, assigned items are the actual action surface from the SWOT.
+**Fix**: Every SWOT item must have a score and an assignee. Items below score 5 are archived, not acted on.
 
 ### OKRs set after strategy, not before
 **What it looks like**: Leadership decides the strategy in Q4, then writes OKRs in January to match it.

@@ -106,7 +106,7 @@ non-inferiority gates, and every one passes with margin.
 
 ## Cost
 
-Measured (call-log.jsonl, kept answers; `claude -p` on the owner's
+Measured (call-log.jsonl, kept answers; `claude -p` on a Claude
 subscription, so cost_usd is the API-equivalent envelope):
 
 | Item | haiku | self-route |

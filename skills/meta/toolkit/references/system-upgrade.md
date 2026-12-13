@@ -1,6 +1,6 @@
 # System upgrade
 
-Load this reference when you orchestrate a toolkit upgrade: adapt skills, references, hooks, and scripts when Claude Code ships a release, the owner's goals change, or retro learnings graduate.
+Load this reference when you orchestrate a toolkit upgrade: adapt skills, references, hooks, and scripts when Claude Code ships a release, the user's goals change, or retro learnings graduate.
 
 Covers:
 - **Change signal parsing**: actionable items from Claude Code release notes, goal statements, and learning.db graduation candidates
@@ -136,11 +136,11 @@ Solution: Manual copy to `~/.claude/`. Report the broken sync path.
 
 Resolve routine issues from repository evidence and existing authorization. When you are sure, decide, record the assumption in your report, and continue; ask Jev when genuinely unsure. Ask only when these situations leave a material decision uncovered:
 
-Rows marked **(owner)** guard production, destructive, credential, public-exposure, or persistence actions; stop and get explicit owner confirmation before acting on those.
+Rows marked **(confirm)** guard production, destructive, credential, public-exposure, or persistence actions; stop and get explicit user confirmation before acting on those.
 
 | Situation | Why Stop | Ask This |
 |-----------|----------|----------|
-| Plan exceeds authorized scope **(owner)** | Scope risk | "These additional changes are outside the request. Include them?" |
+| Plan exceeds authorized scope **(confirm)** | Scope risk | "These additional changes are outside the request. Include them?" |
 | Regression needs an unapproved tradeoff | Correctness risk | "Resolving this changes the requested behavior. Which outcome should we preserve?" |
 | Change signal unclear | Wrong plan risk | "What specifically changed in [release/goal]? Give me the concrete feature." |
 | Existing component covers the gap | Duplication risk | Reuse or extend it within scope; ask only if this changes the requested outcome. |

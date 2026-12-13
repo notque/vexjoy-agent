@@ -653,7 +653,7 @@ class TestReviewHardeningRegressions:
             assert PRW.main(["--pr", "42", "--repo", "octo/repo", f"--hostname={bad_host}"]) == 2
 
         # Traversal, flag-like, and userinfo repo names rejected before gh pr view.
-        for bad_repo in ("owner/..", "../repo", "./repo", "-evil/repo", "owner/-repo", "user@host/repo"):
+        for bad_repo in ("acme/..", "../repo", "./repo", "-evil/repo", "acme/-repo", "user@host/repo"):
             with pytest.raises(ValueError):
                 PRW.resolve_target("42", repo_arg=bad_repo, hostname_arg=None, client=client)
             assert PRW.parse_pr_url(f"https://github.com/{bad_repo}/pull/42") is None

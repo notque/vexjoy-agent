@@ -32,12 +32,12 @@ export class ServiceClient {
     return response.json() as Promise<T>;
   }
 
-  async get{{entity_pascal}}(owner: string, repo: string, number: number): Promise<{{entity_pascal}}Data> {
-    return this.request<{{entity_pascal}}Data>(`/repos/${owner}/${repo}/{{entity}}s/${number}`);
+  async get{{entity_pascal}}(repo: string, number: number): Promise<{{entity_pascal}}Data> {
+    return this.request<{{entity_pascal}}Data>(`/repos/${repo}/{{entity}}s/${number}`);
   }
 
-  async list{{entity_pascal}}s(owner: string, repo: string, opts: { state: string; limit: number }): Promise<{{entity_pascal}}Data[]> {
-    return this.request<{{entity_pascal}}Data[]>(`/repos/${owner}/${repo}/{{entity}}s`, {
+  async list{{entity_pascal}}s(repo: string, opts: { state: string; limit: number }): Promise<{{entity_pascal}}Data[]> {
+    return this.request<{{entity_pascal}}Data[]>(`/repos/${repo}/{{entity}}s`, {
       state: opts.state,
       per_page: String(opts.limit),
     });

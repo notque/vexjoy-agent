@@ -40,7 +40,7 @@ The skill MUST read and follow repository AGENTS.md files before execution (proj
 **Step 2**: Validate the spec against `references/pipeline-spec-format.md`. The spec is the only valid input contract—pass invalid specs back to `chain-composer` for correction rather than fixing them here. Check:
 
 Top-level:
-- [ ] Exactly one of `new_agent` or `reuse_agent` is non-null; `reuse_agent` is `general-purpose` unless the owner named a private overlay agent
+- [ ] Exactly one of `new_agent` or `reuse_agent` is non-null; `reuse_agent` is `general-purpose` unless the user named a private overlay agent
 - [ ] `operator_profile` is a valid enum value (`personal`, `work`, `ci`, `production`)
 - [ ] `subdomains` is non-empty
 - [ ] `domain` is lowercase kebab-case
@@ -65,13 +65,13 @@ References to create = union(spec.shared_references, spec.subdomains[*].referenc
 Scripts to create   = union(spec.subdomains[*].scripts_needed)
 Domain reference    = spec.domain_reference (bind), else the new shared domain reference
 Worker type         = spec.reuse_agent (general-purpose by default)
-Overlay agent       = spec.new_agent (owner-requested private agent only)
+Overlay agent       = spec.new_agent (user-requested private agent only)
 Routing entries     = spec.subdomains[*].routing_triggers (per skill)
 ```
 
 **Step 5**: Count and report planned components:
 - N skills (one per subdomain)
-- 1 domain reference (bound or new); 0 repo agents (0 or 1 overlay agent, owner-requested only)
+- 1 domain reference (bound or new); 0 repo agents (0 or 1 overlay agent, user-requested only)
 - Total unique reference files
 - Total unique scripts
 - Total routing trigger entries
@@ -101,7 +101,7 @@ If `adr_hash` field is absent from the spec: Log a warning and continue (older p
 **Decision logic**:
 - If `domain_reference` is non-null: bind it. Log: "Binding domain reference: {domain_reference}". Each generated skill names it in its Reference Loading Table and lists its skill in `pairs_with`.
 - If `domain_reference` is null: write the shared domain reference listed in `shared_references` (for example `{domain}-domain-knowledge.md`).
-- If `new_agent` is non-null (the owner asked for a private overlay agent): also follow "Overlay agent (owner-requested only)" below.
+- If `new_agent` is non-null (the user asked for a private overlay agent): also follow "Overlay agent (user-requested only)" below.
 
 **When writing a new domain reference**:
 
@@ -109,7 +109,7 @@ If `adr_hash` field is absent from the spec: Log a warning and continue (older p
 
 **Step 2**: Name the reference in each subdomain skill's Reference Loading Table, with signals drawn from the domain triggers.
 
-**Overlay agent (owner-requested only)**: a private agent never ships in the repo. Write it at `private-agents/{new_agent.name}.md` and index it into `agents/INDEX.local.json` with `python3 scripts/generate-agent-index.py --include-private`. These steps apply only to that overlay agent:
+**Overlay agent (user-requested only)**: a private agent never ships in the repo. Write it at `private-agents/{new_agent.name}.md` and index it into `agents/INDEX.local.json` with `python3 scripts/generate-agent-index.py --include-private`. These steps apply only to that overlay agent:
 
 **Step 1**: Read `skills/meta/toolkit/references/skill-creator/agent-template.md` for the structural template. Every overlay agent MUST follow this template to ensure structural consistency, which enables automated validation and routing integration.
 
@@ -378,4 +378,4 @@ To invoke each generated skill:
 - **Generated Skill Template**: [references/generated-skill-template.md](pipeline-scaffolder/references/generated-skill-template.md)—template for each subdomain skill
 - **Architecture Rules**: [references/architecture-rules.md](pipeline-scaffolder/references/architecture-rules.md)—rules to enforce on all components
 - **Step Menu**: [references/step-menu.md](pipeline-scaffolder/references/step-menu.md)—valid steps and type compatibility
-- **Agent Template**: [../../../meta/toolkit/references/skill-creator/agent-template.md](../../../meta/toolkit/references/skill-creator/agent-template.md)—template for an owner-requested private overlay agent only
+- **Agent Template**: [../../../meta/toolkit/references/skill-creator/agent-template.md](../../../meta/toolkit/references/skill-creator/agent-template.md)—template for an user-requested private overlay agent only

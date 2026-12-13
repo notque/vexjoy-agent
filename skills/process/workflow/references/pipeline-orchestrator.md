@@ -4,14 +4,14 @@ Load this reference when you scaffold a new multi-component pipeline: fan-out/fa
 
 Priority order: (1) reuse existing components, (2) parallel scaffolding, (3) template compliance, (4) routing integration.
 
-**Repo agents are retired** (plan 009). Scaffold skills, skill references, hooks, and scripts. A pipeline phase that needs a specialist dispatches a fresh `general-purpose` worker whose prompt says which skill reference to load. Create an agent file only when the owner asks for a private overlay agent.
+**Repo agents are retired** (plan 009). Scaffold skills, skill references, hooks, and scripts. A pipeline phase that needs a specialist dispatches a fresh `general-purpose` worker whose prompt says which skill reference to load. Create an agent file only when the user asks for a private overlay agent.
 
 ## Rules
 
 ### Hardcoded Behaviors (Always Apply)
 - **Over-Engineering Prevention**: Only scaffold components that are genuinely needed. If an existing skill or reference covers the requirement, bind it rather than creating a duplicate.
 - **Discovery Before Creation**: Run assessment (or an equivalent scan) before scaffolding, so existing components are found before new ones are created. The environmental state JSON from `pipeline-context-detector` provides the baseline — use it.
-- **Template Enforcement**: An owner-requested private overlay agent follows `skills/meta/toolkit/references/skill-creator/agent-template.md`; every skill follows the standard `SKILL.md` frontmatter + operator context pattern, because the validators and routing tables parse those shapes.
+- **Template Enforcement**: An user-requested private overlay agent follows `skills/meta/toolkit/references/skill-creator/agent-template.md`; every skill follows the standard `SKILL.md` frontmatter + operator context pattern, because the validators and routing tables parse those shapes.
 - **Single-Purpose Components**: Each scaffolded component (skill, skill reference, hook) must serve exactly one purpose. If a component does two things, split it.
 - **Parallel Research**: When the generated pipeline includes an information-gathering phase, dispatch N parallel research agents (default 4) rather than sequential searches.
 - **Domain Research First**: For domain pipeline requests, Call the Skill tool with `workflow`. Use its research phase before composing chains to discover subdomains; the old DISCOVER phase checked only existing components.
@@ -163,7 +163,7 @@ Resolve routine issues from repository evidence and existing authorization. When
 | Pipeline requires more than 5 new components | Scope creep risk | "This needs N components. Should we scope down or proceed?" |
 | Unclear domain boundaries | Wrong component split leads to rework | "Should X and Y be one agent or two?" |
 
-**Decide explicitly before acting on**: overriding force-routes and pipeline naming conflicts. **Owner confirms**: deprecating existing components and making a hook block tool calls instead of injecting context, because those remove components or add a safety gate.
+**Decide explicitly before acting on**: overriding force-routes and pipeline naming conflicts. **User confirms**: deprecating existing components and making a hook block tool calls instead of injecting context, because those remove components or add a safety gate.
 
 ## Reference Loading Table
 
@@ -174,5 +174,5 @@ Load these files when the matched signal appears in the task:
 | Sub-agent dispatch, fan-out, parallel scaffolding, output schema, Session Restart Notice, capabilities | `pipeline-orchestrator/orchestration-patterns.md` | Before any Phase 3 SCAFFOLD or when preparing sub-agent context packages |
 | Pattern detection, duplicate component, skipping discovery, routing conflict, error-fix mappings, preferred patterns | `pipeline-orchestrator/preferred-patterns.md` | Before Phase 1 DISCOVER, before Phase 4 INTEGRATE, when reviewing pipeline for issues |
 | Error from `validate-chain`, `audit-tool-restrictions`, `adr-query` | `pipeline-orchestrator/preferred-patterns.md` (Error-Fix Mappings section) | When any of these scripts returns an error |
-| Agent template for a requested private overlay agent | `../../../meta/toolkit/references/skill-creator/agent-template.md` | Only when the owner asks for an agent file |
+| Agent template for a requested private overlay agent | `../../../meta/toolkit/references/skill-creator/agent-template.md` | Only when the user asks for an agent file |
 | Gate enforcement, phase transition, fan-in collection | `pipeline-orchestrator/orchestration-patterns.md` (Phase Gate Enforcement section) | Before transitioning between any two phases |

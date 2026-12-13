@@ -35,13 +35,13 @@ for _ in $(seq 1 100); do
   sleep 0.1
 done
 
-# Resolve owner PID
+# Resolve the listening PID
 PID=$(ss -tlnp 2>/dev/null | awk '/:8080\b/ {print $NF}' | grep -oP 'pid=\K[0-9]+' | head -1)
 
 [[ -n "$PID" ]] || { echo "ERROR: could not resolve PID for :8080"; exit 1; }
 ```
 
-`ss -tlnp` requires root or CAP_NET_ADMIN to see the owner on some kernels; if empty, fall back to `lsof -i :8080 -t`.
+`ss -tlnp` requires root or CAP_NET_ADMIN to see the listening process on some kernels; if empty, fall back to `lsof -i :8080 -t`.
 
 ## Recipe 2: Resolve via `lsof`
 

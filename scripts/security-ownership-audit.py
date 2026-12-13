@@ -55,7 +55,7 @@ class CodeownersRule:
 
     pattern: str
     regex: re.Pattern[str]
-    owners: tuple[str, ...]
+    codeowners: tuple[str, ...]
 
 
 def _normalize_path(raw_path: str) -> str:
@@ -156,12 +156,12 @@ def parse_codeowners(codeowners_path: Path | None) -> list[CodeownersRule]:
         if not tokens:
             continue
         pattern = tokens[0]
-        owners = tuple(tokens[1:])
+        codeowners = tuple(tokens[1:])
         rules.append(
             CodeownersRule(
                 pattern=pattern,
                 regex=_compile_codeowners_pattern(pattern),
-                owners=owners,
+                codeowners=codeowners,
             )
         )
     return rules
@@ -173,7 +173,7 @@ def resolve_codeowners(path: str, rules: list[CodeownersRule]) -> list[str]:
     matched: tuple[str, ...] = ()
     for rule in rules:
         if rule.regex.match(norm):
-            matched = rule.owners
+            matched = rule.codeowners
     return list(matched)
 
 
@@ -361,12 +361,12 @@ def audit_repository(
         author_weights = dict(weights_map.get(path, {}))
         total_weight = sum(author_weights.values())
         bus_factor = compute_bus_factor(author_weights)
-        owners = resolve_codeowners(path, codeowners_rules)
+        codeowners = resolve_codeowners(path, codeowners_rules)
 
         reasons: list[str] = []
         if bus_factor <= 1:
             reasons.append("bus_factor<=1")
-        if not owners:
+        if not codeowners:
             reasons.append("missing_codeowners")
 
         sorted_authors = sorted(
@@ -391,7 +391,7 @@ def audit_repository(
                 "total_weight": round(total_weight, 4),
                 "touches": touches_map.get(path, 0),
                 "top_authors": top_authors,
-                "codeowners": owners,
+                "codeowners": codeowners,
                 "orphaned": orphaned,
                 "reasons": reasons,
             }
@@ -467,9 +467,9 @@ def format_markdown(report: dict) -> str:
             top_str = f"{top['author']} ({round(top['share'] * 100)}%)"
         else:
             top_str = "none"
-        owners_str = ", ".join(rec["codeowners"]) if rec["codeowners"] else "MISSING"
+        codeowners_str = ", ".join(rec["codeowners"]) if rec["codeowners"] else "MISSING"
         status = f"FLAGGED ({', '.join(rec['reasons'])})" if rec["orphaned"] else "OK"
-        lines.append(f"| `{rec['path']}` | {rec['bus_factor']} | {top_str} | {owners_str} | {status} |")
+        lines.append(f"| `{rec['path']}` | {rec['bus_factor']} | {top_str} | {codeowners_str} | {status} |")
 
     return "\n".join(lines) + "\n"
 

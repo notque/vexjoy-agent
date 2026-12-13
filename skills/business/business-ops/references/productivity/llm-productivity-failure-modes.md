@@ -119,10 +119,10 @@ The LLM creates a meeting agenda that lists topics to discuss but does not speci
 | Defense | Implementation |
 |---------|---------------|
 | Item typing | Every agenda item is labeled: Decision, Discussion, Information, or Brainstorm. Different types need different facilitation. |
-| Outcome definition | Each item has a "done when" statement. "Q2 roadmap — done when top 3 priorities are rank-ordered and each has an owner." |
+| Outcome definition | Each item has a "done when" statement. "Q2 roadmap — done when top 3 priorities are rank-ordered and each has an assignee." |
 | Time allocation | Each item gets allocated minutes that sum to the meeting duration minus 5 minutes (for wrap-up). |
 | Pre-read requirement | Information-heavy items have pre-read materials distributed 24h before. Meeting time is for questions and decisions, not presentations. |
-| Action item capture | Designate a note-taker. Decisions and action items captured during the meeting with owners and deadlines. |
+| Action item capture | Designate a note-taker. Decisions and action items captured during the meeting with assignees and deadlines. |
 
 ---
 

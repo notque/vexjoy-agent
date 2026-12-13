@@ -1,6 +1,6 @@
 """Force-deleting a branch is allowed only when its work is already on the default branch.
 
-Owner, 2026-12-10: "you have to be able to delete branches that are merged."
+Merged branches must stay deletable.
 Each test builds a real throwaway repository so the git checks run for real.
 """
 

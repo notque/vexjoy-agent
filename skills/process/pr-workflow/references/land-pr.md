@@ -71,7 +71,7 @@ After rebasing, verify commit integrity with `git range-diff <old-base>..<old-he
 
 Apply these checks when landing an aging PR or taking over a PR on a replacement branch:
 
-- **Pre-rebase conceptual audit:** Before rebasing an aging PR, inspect base commits since divergence (`git log --oneline <merge-base>..<base>`) for conceptual conflicts: already solved in base, shifted boundaries, dual ownership, or a reverted fix. Choose a disposition before pushing: `MODERNIZE`, `REWORK`, or `CLOSE`. Never close a PR without owner approval.
+- **Pre-rebase conceptual audit:** Before rebasing an aging PR, inspect base commits since divergence (`git log --oneline <merge-base>..<base>`) for conceptual conflicts: already solved in base, shifted boundaries, dual ownership, or a reverted fix. Choose a disposition before pushing: `MODERNIZE`, `REWORK`, or `CLOSE`. Never close a PR without user approval.
 - **Replacement-branch takeover:** When taking over another contributor's or agent's PR on a new branch, preserve human `Co-Authored-By:` trailers across squashes (distinct from this repo's ban on AI/Claude attribution trailers), do not defend prior agent code, and recheck the source PR for upstream updates before publishing.
 
 ### Step 4: FIX, Test, Changelog Credit

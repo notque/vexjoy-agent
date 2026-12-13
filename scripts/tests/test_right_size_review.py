@@ -331,7 +331,7 @@ def test_review_doc_states_both_roster_paths_per_tier():
 def test_no_tier_means_full_review_in_the_roster_rule():
     text = _DISPATCH_MD.read_text()
     assert "tierOrSmallest" not in text and "tierOrFull" in text
-    assert "Comprehensive review is no longer comprehensive with 1 wave" in text
+    assert "because the name promises full coverage" in text
 
 
 def test_toolkit_improvement_doc_cites_a_live_philosophy_heading():

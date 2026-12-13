@@ -112,7 +112,7 @@ class WatchTarget:
     pr_number: int
 
     @property
-    def owner(self) -> str:
+    def org(self) -> str:
         return self.repo.split("/", 1)[0]
 
     @property
@@ -121,7 +121,7 @@ class WatchTarget:
 
     @property
     def safe_key(self) -> str:
-        raw = f"{self.hostname}__{self.owner}__{self.name}__{self.pr_number}"
+        raw = f"{self.hostname}__{self.org}__{self.name}__{self.pr_number}"
         return _SAFE_KEY_RE.sub("_", raw)
 
 
@@ -368,8 +368,8 @@ def validate_repo(repo: str) -> str:
     cleaned = repo.strip()
     if not cleaned or "@" in cleaned or not _REPO_RE.fullmatch(cleaned):
         raise ValueError(f"invalid or missing repository (expected owner/repo, got {repo!r})")
-    owner, name = cleaned.split("/", 1)
-    if owner in (".", "..") or name in (".", ".."):
+    org, name = cleaned.split("/", 1)
+    if org in (".", "..") or name in (".", ".."):
         raise ValueError(f"invalid repository segment: {repo!r}")
     return cleaned
 

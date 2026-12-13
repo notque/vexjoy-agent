@@ -42,15 +42,15 @@ Use the Google AI Ultra plan's machine-usable benefits from any runtime this
 toolkit installs to. Two lanes, in this order:
 
 1. **Gemini CLI quota** through `scripts/second_opinion.py` (`gemini -p`), signed
-   in with the Ultra account. Owner: "it shouldn't be api usage though, it
-   should be my logged in usage." Every Gemini text task runs here: second
+   in with the Ultra account. Text work runs on the signed-in quota, never on
+   API usage. Every Gemini text task runs here: second
    opinions, reviews, web search, and reading files, images, and short video.
    The script strips API keys, so the sign-in always pays. Antigravity (`agy`)
-   quota belongs to the owner's own sessions; use it only when the user asks.
+   quota belongs to the user's own sessions; use it only when the user asks.
 2. **Gemini API credits** through `scripts/gemini.py` and `GEMINI_API_KEY`, only
    for what the CLI cannot do: Veo video, Lyria music, and speech. `ask` and
    `batch` refuse to send (exit 5) without `--use-api-credits`; pass it only
-   when the owner asks.
+   when the user asks.
 3. **Colab compute units** through `scripts/colab_job.py` and the `colab` CLI
    on the gcloud sign-in: batch GPU jobs (fine-tunes, video-to-3D motion, open
    image, audio, and 3D models, transcription). See `references/colab-lane.md`.
@@ -60,14 +60,14 @@ toolkit installs to. Two lanes, in this order:
 | Budget | Reached through | Costs real money? |
 |---|---|---|
 | Gemini CLI quota (Google sign-in) | `second_opinion.py`, `gemini -p` | No: the plan covers it; at the limit the CLI errors |
-| Antigravity quota | `agy -p`, only when the user asks | No; the owner uses it fully, so don't spend it unasked |
+| Antigravity quota | `agy -p`, only when the user asks | No; the user spends it fully, so don't spend it unasked |
 | Colab compute units (2,000 a month, 90-day rollover, plan manager only) | `colab_job.py` | No; at zero, jobs stop starting |
 | Monthly Cloud / Gemini API credits ($100 on Ultra 20x, valid 12 months) | `gemini.py` with a key from the credited project | No, until they run out |
 | Paid billing on the same project | `gemini.py` after credits run out | **Yes, silently** |
 
-Credits apply only after the owner redeems them in Google AI Studio (turn on
+Credits apply only after the user redeems them in Google AI Studio (turn on
 "Auto apply future offers"), and only to keys in that billing project. No API
-reports the remaining balance: the owner checks AI Studio or Cloud billing.
+reports the remaining balance: the user checks AI Studio or Cloud billing.
 **Stop rule:** before a run of paid generation (more than 3 Veo shots, more than
 10 music tracks, or any batch over 500 requests), tell the user the count and
 ask them to confirm the credit balance.
@@ -88,7 +88,7 @@ Use Gemini when the task needs it, not as a default:
 | Music: themes, loops, stingers | `gemini.py music "..." --out theme.wav --yes` (`--clip` for 30 s loops) |
 | Spoken lines: NPC barks, narration, temp VO | `gemini.py speech "..." --voice Kore --style "..." --out line.wav` |
 | GPU job: LoRA fine-tune, video-to-3D motion, open image/audio/3D model, transcription | `colab_job.py job.py --gpu L4 --yes`: `references/colab-lane.md` |
-| Many independent prompts | Loop `second_opinion.py`; `gemini.py batch --use-api-credits` only when the owner asks |
+| Many independent prompts | Loop `second_opinion.py`; `gemini.py batch --use-api-credits` only when the user asks |
 
 ## Workflow
 
@@ -99,7 +99,7 @@ Use Gemini when the task needs it, not as a default:
    refuse secret-looking names and credential directories; content is your
    call.
 2. **Run Neon on the sign-in.** `second_opinion.py` defaults to
-   `gemini-4-neon`; change the model only when the owner names another.
+   `gemini-4-neon`; change the model only when the user names another.
 3. **Check model ids.** When a default 404s, run `gemini.py models --filter
    <family>` and pass `--model`, or set the `GEMINI_*_MODEL` env vars.
 4. **Preview paid calls.** `video`, `music`, and `batch submit` print the
@@ -118,7 +118,7 @@ Use Gemini when the task needs it, not as a default:
 - Never claim a benefit was used when the call failed; report the error text.
 - Label generated media as AI-made in any report or asset manifest.
 - Benefits with no API (Flow, Project Genie, Photos Remix, NotebookLM, Gmail AI
-  Inbox, Chrome auto browse) are owner-run tools: hand the user a ready prompt
+  Inbox, Chrome auto browse) are user-run tools: hand the user a ready prompt
   or file. Never script a browser through them.
 
 ## Errors
@@ -136,7 +136,7 @@ Use Gemini when the task needs it, not as a default:
 | `colab_job.py` exit 3 | Plan only: show the plan, then re-run with `--yes` |
 | `colab_job.py` exit 6, a killed run, or `colab usage` shows active assignments | `colab_job.py --cleanup` stops sessions runs left behind; else `colab --auth=adc sessions`, then `stop -s NAME` |
 | `colab` 401 or 403 | Re-run the gcloud sign-in in `references/colab-lane.md` |
-| `gemini.py` exit 5 | Text work belongs on `second_opinion.py`; use `--use-api-credits` only when the owner asks |
+| `gemini.py` exit 5 | Text work belongs on `second_opinion.py`; use `--use-api-credits` only when the user asks |
 | `gemini` not installed (exit 2) | `npm install -g @google/gemini-cli`, or skip the lane and say so |
 
 ## References

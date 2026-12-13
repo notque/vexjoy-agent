@@ -84,7 +84,7 @@ def _mini_frontmatter(text: str) -> dict:
     return out
 
 
-def _skill_entry(dest: Path, skills_rel: str, owner: str) -> dict | None:
+def _skill_entry(dest: Path, skills_rel: str, origin: str) -> dict | None:
     md = skill_md_of(dest)
     if md is None:
         return None
@@ -108,7 +108,7 @@ def _skill_entry(dest: Path, skills_rel: str, owner: str) -> dict | None:
         entry = {"description": str(fm.get("description", ""))[:200]}
     rel_md = md.relative_to(dest).as_posix()
     entry["file"] = f"{skills_rel}/{dest.name}/{rel_md}"
-    entry["owner"] = owner
+    entry["origin"] = origin
     return entry
 
 
@@ -145,7 +145,7 @@ def build(home: Path, target: str, ledger: Ledger) -> dict[str, dict]:
         for d, e in sorted(owned.items()):
             if e.kind != "skill":
                 continue
-            entry = _skill_entry(Path(d), adapter.skills, e.owner)
+            entry = _skill_entry(Path(d), adapter.skills, e.origin)
             if entry is not None:
                 skills[Path(d).name] = entry
         out["skills"] = {

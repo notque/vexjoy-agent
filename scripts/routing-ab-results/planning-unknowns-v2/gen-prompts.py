@@ -112,7 +112,7 @@ SCENARIOS = [
         "s11",
         "spec",
         "Feature request: 'audit log viewer' for admins of an internal tool. "
-        "Execute Step 1 (Gather Context) per the reference: list, verbatim, "
+        "Execute Step 1 (Gather Context) per the reference: list, word for word, "
         "every question you would ask the user before writing stories, then "
         "state what each answer changes in the spec.",
     ),

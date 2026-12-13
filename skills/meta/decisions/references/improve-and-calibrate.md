@@ -1,6 +1,6 @@
 # Improve and calibrate
 
-Find the failing question before changing anything. Collect labeled examples, run them, and compare each question's answers and probabilities against the labels. Rewording on intuition trades one error for another.
+Expect roughly 90% accuracy as a baseline when questions have clear, observable answers over minimal state (roughly 1 in 10 misses); fuzzy wording, subjective prompts, or bloated state score lower. Question quality is the primary lever. Find the failing question before changing anything: collect labeled examples, run them, and compare each question's answers and probabilities against the labels. Rewording on intuition trades one error for another.
 
 ## Symptom table
 
@@ -42,7 +42,7 @@ HTTP errors and timeouts are not wrong answers; separate them before improving q
 3. **Check what else is spending the account.** An eval, a benchmark, or another app on the same key shares the per-second limit. Stop it and retest.
 4. **Send one small known-good request on the same transport** (Gateway through the Gateway, direct through the direct API). If an identical payload alternates between success and failure, the payload is valid; the cause is rate or capacity, not format.
 5. **Measure failure against request shape.** Replay a few real requests of different sizes and question counts, round-robin and one at a time (`maxRetries: 0`), alongside a tiny control, for 8 to 12 rounds. Interleaving puts every variant in the same time windows, so drift in service health cannot pass for a size effect. On 2026-09-22 this showed that Gateway 503s tracked tokens per request (about 0% at 1.6k, 12% at 3k, 60 to 75% at 13k) while concurrency and question count did not matter. Because a retry resends the whole request, the cheapest request size minimizes `tokens / success_rate`; for us that was about 2.5 to 4k tokens. Record the curve and date in the project's AGENTS.md; it is service behavior, not a documented limit, and it can change.
-6. **Only then suspect the service.** Check the provider status page, and ask the owner whether other apps on the same account are failing at the same time.
+6. **Only then suspect the service.** Check the provider status page, and ask the user whether other apps on the same account are failing at the same time.
 
 Do not infer the state of one transport from another: a direct-key 401 or 402 says nothing about a Gateway-routed app, and a working direct probe says nothing about the Gateway. Report what was measured and what is inferred.
 

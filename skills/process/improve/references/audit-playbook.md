@@ -143,7 +143,7 @@ noise.
 Never suggest what a decision document already rejected; note the conflict
 instead. In direction findings, Impact means user value (who wants it, why
 now), Confidence means how well grounded the evidence is, and Effort is coarse.
-Strategy belongs to the owner. Offer grounded options with honest trade-offs.
+Strategy belongs to the user. Offer grounded options with honest trade-offs.
 
 ---
 

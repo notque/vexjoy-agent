@@ -3,7 +3,7 @@
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. A reviewer dispatched you and maintains
+> any step marked USER-GATED. A reviewer dispatched you and maintains
 > `plans/README.md`; do not edit it.
 >
 > **Drift check (run first)**: `git diff --stat 4dd6e55c..HEAD -- hooks/lib/pyrun.sh hooks/gate/ hooks/tests/test_pyrun_vexgate.py`

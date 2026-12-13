@@ -4,7 +4,7 @@ Run large 5 Star Booker GM programs from current-state evidence through design,
 implementation, exact live release, and player-feedback closure. This skill is
 a thin control plane. It sequences existing expertise and preserves artifacts;
 it does not replace project doctrine, game design, implementation, or deploy
-owners.
+leads.
 
 ## Instructions
 
@@ -61,7 +61,7 @@ The operator sees seven canonical phases:
 `ADR -> RESEARCH -> COMPILE -> PLAN -> EXECUTE -> VALIDATE -> OUTPUT`
 
 The coordinator executes the 34 runtime stages underneath them. Status reports
-show canonical phase, active stage, owner, evidence, next action, and safe resume
+show canonical phase, active stage, responsible party, evidence, next action, and safe resume
 point. Do not make the operator manage the raw graph.
 
 ### Phase 1: ADR and authority
@@ -101,7 +101,7 @@ If S09 proves there is no CPU scope, S10-S14 may become `not_applicable` only
 through the exact predicate and audit contract in the pipeline spec.
 
 **Gate**: The evidence inventory, player loop, design risks, and every applicable
-CPU obligation have a verdict, owner, and disproof or test route.
+CPU obligation have a verdict, responsible party, and disproof or test route.
 
 ### Phase 3: COMPILE the implementation contract
 
@@ -132,12 +132,12 @@ benefit plus welfare metrics.
 #### Stage S23: Wave and worktree plan
 
 Use `feature-lifecycle`, `planning`, and `subagent-driven-development` to map
-dependencies, file ownership, isolated worktrees, integration order, focused
+dependencies, file assignments, isolated worktrees, integration order, focused
 tests, rollback, and release evidence. Parallel lanes must not write the same
 file. Backend and frontend applicability comes only from S16's deterministic
 surface map; at least one lane must run.
 
-**Gate**: Every task has one owner, inputs, outputs, tests, stop rule, rollback,
+**Gate**: Every task has one assignee, inputs, outputs, tests, stop rule, rollback,
 and a conflict-free integration edge. Name exactly one integration and deploy
 coordinator for the whole active release train. Parallel waves may prepare
 commits, but they may not stage or deploy independently.
@@ -155,7 +155,7 @@ owned files. Converge in one clean integration branch/worktree, preserve user
 changes, and reject stale-input checkpoints. A conditional lane may skip only
 with the declared false predicate and a complete audit record.
 
-Before S26 completes, the integration owner rereads the live SHA, inventories
+Before S26 completes, the integrator rereads the live SHA, inventories
 every ready wave commit, and rebases or cherry-picks the accepted set into one
 clean candidate. Record included and deferred commits, then validate the
 complete ready-artifact closure. A commit name or cherry-picked tip is not
@@ -187,19 +187,19 @@ S29 applies Core Loop Extractor, Craft Critique, Attribution Audit, and Fogg
 Behavior Audit to the implemented moments and fixes concrete misses before
 release. Use only the target repository's supported deploy and rollback paths.
 
-Before S30, the named integration owner must acquire the target project's
+Before S30, the named integrator must acquire the target project's
 deploy coordinator/lock and emit the deploy-lease record defined in
-[stage-contracts.md](stage-contracts.md). The owner then rereads the
+[stage-contracts.md](stage-contracts.md). The integrator then rereads the
 live SHA, collects all ready accepted commits, rebuilds one clean integration
 candidate when the base changed, and broadcasts the candidate SHA and lease.
-Only that owner may run staging or production while the lease is active.
+Only that integrator may run staging or production while the lease is active.
 Reject concurrent attempts, a stale base, an unlisted ready commit, a candidate
 SHA mismatch, an expired lease, an incomplete ready-artifact/file-set closure,
 or a lock the project cannot prove it holds. Recompute the candidate closure
 after any integration conflict resolution and immediately before staging.
 Release the lease only after exact-live verification or completed rollback.
 
-Explicit owner authorization or a valid fast-development approval record can
+Explicit user authorization or a valid fast-development approval record can
 satisfy the approval question without another pause. It never disables branch,
 privacy, test, rollback, deploy, exact-SHA, service, health, asset, or route
 guards. See [quality-gates.md](quality-gates.md).
@@ -243,7 +243,7 @@ consumer manifest validate. The run is complete.
 ## Checkpoint and resume pattern
 
 After every stage, write the stage contract from
-[stage-contracts.md](stage-contracts.md): input/output hashes, owner,
+[stage-contracts.md](stage-contracts.md): input/output hashes, responsible party,
 status, attempt count, applicability audit, and rollback pointer. Resume only
 when the spec and inputs still match. Retry a failed stage at most three times;
 otherwise stop with preserved evidence and a concrete next action.

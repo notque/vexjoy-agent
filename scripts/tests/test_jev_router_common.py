@@ -980,15 +980,15 @@ class TestCallJevReleasesAndValidates:
         def call() -> None:
             results.append(common.call_jev(self._payload("waiters"), "k", 5)[0])
 
-        owner = threading.Thread(target=call)
-        owner.start()
+        leader = threading.Thread(target=call)
+        leader.start()
         assert entered.wait(5)
         waiters = [threading.Thread(target=call) for _ in range(2)]
         for t in waiters:
             t.start()
-        time.sleep(0.3)  # let both waiters block on the owner's event
+        time.sleep(0.3)  # let both waiters block on the leader's event
         release.set()
-        for t in [owner, *waiters]:
+        for t in [leader, *waiters]:
             t.join(10)
         assert calls["n"] == 1
         assert [r["answers"]["q"]["noul"] for r in results] == [0.6, 0.6, 0.6]

@@ -56,7 +56,7 @@ When a team needs to offer both rule-oriented and relationship-oriented ways int
 
 1. Use `model clarity` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `cognitive load` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `entry-path and accessibility review` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `entry-path and accessibility review` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

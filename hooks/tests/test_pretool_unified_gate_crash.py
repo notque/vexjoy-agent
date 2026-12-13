@@ -6,7 +6,7 @@ Claude Code does not show PreToolUse stderr on exit 0, so a crash bug could
 switch off every check in the gate without anyone seeing it. The handler now
 also calls hook_error(), which appends to hook-errors.jsonl where
 validate-hook-health reports repeat offenders. Whether a crash should block
-instead (B-15) is the owner's call; this keeps the allow.
+instead (B-15) is a separate decision; this keeps the allow.
 
 Malformed input (a null or non-object ``tool_input``, a non-object event) is not
 a crash: the gate reads it as empty. A ``tool_input`` sent as a string still

@@ -49,8 +49,8 @@ Formats, templates, and methodology for legal documents: memos, briefs, response
 [Restate answer with key reasoning. Note confidence level.]
 
 ### Recommended Action
-1. [Specific action with owner and timeline]
-2. [Specific action with owner and timeline]
+1. [Specific action with assignee and timeline]
+2. [Specific action with assignee and timeline]
 
 ### Open Questions
 [What remains unknown. What additional information would change the analysis.]
@@ -95,7 +95,7 @@ Formats, templates, and methodology for legal documents: memos, briefs, response
 [Clear recommendation with rationale and confidence level]
 
 ### Next Steps
-1. [Action -- Owner -- Deadline]
+1. [Action -- Assignee -- Deadline]
 ```
 
 ---
@@ -306,7 +306,7 @@ Before generating ANY templated legal response, check these triggers. If any fir
 [2-3 paragraphs: relevant history, current state, why this meeting is happening]
 
 ### Open Issues
-| Issue | Status | Owner | Priority |
+| Issue | Status | Assignee | Priority |
 |-------|--------|-------|----------|
 | [issue] | [status] | [who] | [H/M/L] |
 
@@ -441,14 +441,14 @@ After meetings or incident responses, capture action items:
 ```
 ## Action Items -- [Context] -- [Date]
 
-| # | Action | Owner | Deadline | Priority | Type | Status |
+| # | Action | Assignee | Deadline | Priority | Type | Status |
 |---|--------|-------|----------|----------|------|--------|
 | 1 | [specific task] | [name] | [date] | [H/M/L] | [Legal/Business/External] | Open |
 ```
 
 **Rules:**
 - Be specific ("Send redline of Section 4.2" not "Follow up on contract")
-- One owner per item (not a team)
+- One assignee per item (not a team)
 - Specific date, not "soon" or "ASAP"
 - Note dependencies on other actions or external input
 - Distinguish: legal team actions, business team actions, external actions, follow-up meetings
@@ -457,4 +457,4 @@ After meetings or incident responses, capture action items:
 - High priority: daily until completed
 - Medium priority: weekly
 - Low priority: monthly
-- Overdue: escalate to owner and manager
+- Overdue: escalate to assignee and manager

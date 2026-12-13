@@ -83,7 +83,7 @@ The event log does not carry a per-turn pending-key count directly. Grouping out
 
 Missed rejection: a leading "no," clause-split hid the complaint word from the first-clause scope ("no, that broke the build" -- the comma splits "no" from "that broke the build"; the leading-no path requires a `_THATS_COMPLAINT_RE` match or a rejection pattern in clause 2, and "broke the build" fires via `you broke` only with a "you" subject). Missed acceptance: "works, thanks" -- the comma splits "works" into a bare clause too short and generic for the acceptance patterns; "thanks" in clause 2 is out of first-clause scope.
 
-**Verdict: H3 does not hold as a primary cause.** Recall is 92% on both classes. The detectors are adequate. The problem is upstream: the owner's real follow-up prompts are almost never short reactions. They are new-task prompts (correctly scored neutral) or continuations with no verdict phrase.
+**Verdict: H3 does not hold as a primary cause.** Recall is 92% on both classes. The detectors are adequate. The problem is upstream: the user's real follow-up prompts are almost never short reactions. They are new-task prompts (correctly scored neutral) or continuations with no verdict phrase.
 
 ## Errors flag
 
@@ -95,7 +95,7 @@ A failed subagent dispatch sets `is_error` on the structured tool result, so a d
 
 ## Causes, ranked
 
-1. **No explicit reaction from the owner (primary).** The owner's next prompt is almost always a new task or continuation, not a verdict on the prior dispatch. The finalizer correctly scores these as neutral. The feedback loop has no signal because there is no signal to detect.
+1. **No explicit reaction from the user (primary).** The user's next prompt is almost always a new task or continuation, not a verdict on the prior dispatch. The finalizer correctly scores these as neutral. The feedback loop has no signal because there is no signal to detect.
 2. **Stop/SessionEnd fallback still closes most entries.** 1456 decisions vs 135 event-log outcomes means most entries never reach a UserPromptSubmit turn. They close as `default_no_complaint` through the aggregate counter at Stop or SessionEnd, adding to the 316 silent-success count without an event-log OUTCOME line.
 3. **Multi-key turns suppress the reaction (secondary).** 31% of finalizer turns have multiple pending keys, forcing the reaction to neutral even when one exists. Only the shared-acceptance path applies a weak boost.
 4. **Clause-splitting misses some compound reactions (minor).** A comma-separated reaction loses its complaint/acceptance word when the clause boundary falls between the filler and the keyword. Affects edge cases only.
@@ -104,10 +104,10 @@ A failed subagent dispatch sets `is_error` on the structured tool result, so a d
 
 | # | Fix | Files | Effort | Justification |
 |---|---|---|---|---|
-| 1 | Add an explicit correction channel: a `/misroute` or `/bad-route` command the owner can run after a bad dispatch, writing a scored failure row directly | scripts/record-misroute.py (exists, unused), hooks or CLI entry point | M | Cause 1: the owner does not phrase reactions as verdicts; an explicit command is the only reliable negative signal |
+| 1 | Add an explicit correction channel: a `/misroute` or `/bad-route` command the user can run after a bad dispatch, writing a scored failure row directly | scripts/record-misroute.py (exists, unused), hooks or CLI entry point | M | Cause 1: the user does not phrase reactions as verdicts; an explicit command is the only reliable negative signal |
 | 2 | Record an OUTCOME event line for stop-fallback and session-end closures, with their reason | hooks/routing-outcome-stop-fallback.py, hooks/lib/route_events.py | S | Cause 2: 1321 closures leave no event-log trace, making offline analysis incomplete |
 | 3 | Widen attributability: when multiple keys are pending but all share the same agent, attribute the reaction to the agent | hooks/routing-outcome-finalizer.py | S | Cause 3: 31% of turns are multi-key but many share one agent |
 | 4 | Improve clause-splitting to keep "no, <complaint>" as one reaction | hooks/routing-outcome-finalizer.py | S | Cause 4: edge-case recall improvement |
 | 5 | Do not re-propose the actuator yet | (none) | - | With zero strong outcomes the actuator still has nothing to act on; fix the sensor first |
 
-If the correction channel (fix 1) proves the owner does not use it either, the reaction-based signal path is structurally unviable. The alternative is an explicit verdict prompt injected after each dispatch ("was this the right agent?"), at the cost of one extra turn per dispatch.
+If the correction channel (fix 1) proves the user does not use it either, the reaction-based signal path is structurally unviable. The alternative is an explicit verdict prompt injected after each dispatch ("was this the right agent?"), at the cost of one extra turn per dispatch.

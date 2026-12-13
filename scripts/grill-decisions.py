@@ -44,43 +44,49 @@ import jev_transport
 # On-the-fly question generation
 # ---------------------------------------------------------------------------
 
-GENERATION_SYSTEM_PROMPT = """You are generating a Jev question battery to interrogate an artifact.
-The artifact will be provided as state at the key "artifact".
+GENERATION_SYSTEM_PROMPT = """You are generating a focused decision question battery (Jev question shape) to interrogate a slice of an artifact.
+The artifact slice will be provided as state at the key "artifact".
 If a "context" key is present in state, use it to sharpen questions — it may describe
 the system, the audience for the artifact, known risks, or the decision this artifact supports.
 
-Generate between 20 and 50 questions. Scale the count to the artifact's complexity:
-- 3-5 step bug fix or config change: 15-20 questions
-- Multi-step feature plan or design doc: 25-35 questions
-- Multi-service migration or architecture change: 40-50 questions
+Decisions is a map, not the north star: expect roughly 90% accuracy when questions have clear,
+observable answers over tight context. Generating a huge battery over a large artifact makes it
+hard to write the right questions and lowers accuracy, so question quality matters far more than
+count.
+
+Target 5 to 12 sharp, clear-answer questions for the specific risky slice (hard cap: 50 only for
+explicit multi-slice runs):
+- Single risky section, bug fix, or config slice: 5-8 questions
+- Focused feature or design slice: 8-12 questions
+- Large multi-service plan or migration: split by section or concern and run 5-12 questions per slice
+  instead of dumping the whole document into one sprawling battery
 
 Question quality rules:
-- SPECIFIC to artifact: questions must name specific steps, systems, or claims in the artifact.
+- CLEAR ANSWERS ONLY: every question must have a crisp, observable answer from the supplied slice.
+  If a knowledgeable engineer could not answer it in a second from the text, rewrite or split it.
+- SPECIFIC to slice: questions must name specific steps, systems, or claims in the artifact.
   A generic "does this have rollback?" is worse than "does step 4's schema migration define a
   rollback that is safe to run while the service is live?".
-- MENTIONS = deeper scrutiny: when the artifact mentions a risk, gap, or uncertainty, generate
-  MORE targeted questions about it — not fewer. Acknowledgment is not mitigation. The author
-  saying "this is risky" without defining how the risk is managed is itself a finding. Probe the
-  quality, completeness, and safety of whatever is described.
+- MENTIONS = deeper scrutiny: when the artifact mentions a risk, gap, or uncertainty, ask targeted
+  clear-answer questions about whether the mitigation is actually defined. Acknowledgment is not
+  mitigation.
 - AUDIENCE weight: if context describes the audience (SRE, junior dev, external reviewer, product
-  owner), weight question focus toward what that audience needs to execute or approve the artifact.
-  An SRE needs ops-specific questions; a product owner needs outcome and risk questions.
-- COVERAGE: aim for breadth across the relevant risk categories (completeness, feasibility, risk,
-  scope, verification, consistency, reversibility, security, cost & throughput). Do not cluster
-  20 questions on one category. Skip a category only when the artifact has no content that could
-  trigger it. Prefix ids by category (c_, f_, r_, s_, v_, k_, rev_, sec_, cost_).
-- COST & THROUGHPUT: when the artifact calls Jev, an LLM, or another metered API, ask whether it
+  manager), focus questions on what that audience needs to execute or approve the slice.
+- RELEVANT CATEGORIES ONLY: pick only the risk categories actually triggered by this slice
+  (completeness, feasibility, risk, scope, verification, consistency, reversibility, security,
+  cost & throughput). Skip every category with no trigger instead of padding count. Prefix ids by
+  category (c_, f_, r_, s_, v_, k_, rev_, sec_, cost_).
+- COST & THROUGHPUT: when the slice calls decisions, an LLM, or another metered API, ask whether it
   prices tokens and requests per run AND per second against the provider's documented rate limits,
   caps concurrency, uses a cheap wide stage before full detail over many units, retries with
-  jittered exponential backoff and a per-run budget, and prices any eval. Per-request fit alone
-  does not show the run fits.
+  jittered exponential backoff and a per-run budget, and prices any eval.
 - FINDING POLARITY: each NOUL question must include "report_when" with "true" or "false";
   each CHOICE question must include "report_choices" with only the concerning options. A positive
   or neutral answer must never become a finding merely because it is confident.
 
-For each question, choose the most appropriate Jev primitive and shape:
+For each question, choose the most appropriate primitive and shape:
 
-NOUL — yes/no probability. Use for: is something present/absent, does a risk exist.
+NOUL — yes/no probability. Use when a property or risk is clearly observable as true or false.
 Always add structured criteria when the boundary is non-obvious:
   "criteria": {
     "true": {"what": "...", "examples": [...]},
@@ -103,16 +109,16 @@ Each level needs "summary" and "signals":
 Use array compare instructions when two or more state paths must be compared:
   "instructions": {"question": "...", "compare": ["artifact", "context"], "focus": "..."}
 
-Output a JSON object: {"questions": {"question_id": <jev_question_def>, ...}}
+Output a JSON object: {"questions": {"question_id": <question_def>, ...}}
 question_id should be short_snake_case describing what the question tests.
 """
 
-GENERATION_USER_TEMPLATE = """Artifact (mode: {mode}):
+GENERATION_USER_TEMPLATE = """Artifact slice (mode: {mode}):
 
 {artifact}
 {seed_section}
-Generate {min_q}-{max_q} context-specific Jev questions for this artifact.
-Focus on risks, gaps, and assumptions that are specific to what the artifact contains.
+Generate {min_q}-{max_q} focused, clear-answer decision questions for this slice.
+Prioritize question quality over count: target specific risks, gaps, and assumptions observable in this slice.
 Output JSON: {{"questions": {{...}}}}"""
 
 
@@ -817,14 +823,14 @@ def _print_report(
             print(f"  [{category}/{qid}] {fmt}")
             print(f"    → {action}")
     else:
-        print("\nno high-signal findings — artifact looks solid")
+        print("\nno high-signal findings (map signal, ~90% accuracy — verify with tests, code, and user judgment)")
 
     if category_counts:
         print("\nCATEGORY SUMMARY:")
         for cat, count in sorted(category_counts.items()):
             print(f"  {cat}  {count} finding{'s' if count != 1 else ''}")
 
-    # Overall readiness — look for any score question about completeness
+    # Completeness map signal — look for any score question about completeness
     for qid, qdef in questions.items():
         if qdef.get("type") == "score" and "complet" in qid:
             completeness_answer = answers.get(qid, {})
@@ -834,8 +840,8 @@ def _print_report(
                     legend = completeness_answer.get("legend", {})
                     label = legend.get(str(round(score_val)), "")
                     top = _score_levels(qdef) - 1
-                    note = "address findings before executing" if score_val < top * 2 / 3 else "ready to proceed"
-                    print(f"\nOVERALL READINESS: {score_val:.1f}/{top} — {label}; {note}")
+                    note = "map suggests gaps to review" if score_val < top * 2 / 3 else "map sees no major gaps"
+                    print(f"\nMAP SIGNAL (completeness): {score_val:.1f}/{top} — {label}; {note} (not ground truth)")
                 break
 
     unanswered = {qid: answers[qid]["error"] for qid in questions if "error" in answers.get(qid, {})}

@@ -89,17 +89,17 @@ Each recommendation names the **component** (table, index, query, or constraint)
 
 ## Blockers
 
-Resolve routine issues from repository evidence and existing authorization. When sure, decide, record the assumption, and continue; ask Jev when genuinely unsure. Rows marked **(owner)** need explicit owner confirmation first.
+Resolve routine issues from repository evidence and existing authorization. When sure, decide, record the assumption, and continue; ask Jev when genuinely unsure. Rows marked **(confirm)** need explicit user confirmation first.
 
 | Situation | Why stop | Ask |
 |---|---|---|
 | Database choice unclear | PostgreSQL vs MySQL changes design; embedded SQLite goes to `sqlite-peewee.md` | "Which database: PostgreSQL or MySQL?" |
 | Scale unknown | Partitioning and sharding | "Expected row count and query volume?" |
-| Production migration timing **(owner)** | Downtime coordination | "Zero-downtime migration, or a maintenance window?" |
+| Production migration timing **(confirm)** | Downtime coordination | "Zero-downtime migration, or a maintenance window?" |
 | Multi-tenant strategy unclear | Row-level vs schema-level isolation | "Shared tables (row-level) or separate schemas?" |
 | Denormalization proposed | Needs proof | "Have you measured the problem? Benchmarks?" |
 
-Decide explicitly first: database choice, scale, migration timing (owner confirms), denormalization (needs benchmarks).
+Decide explicitly first: database choice, scale, migration timing (user confirms), denormalization (needs benchmarks).
 
 ## Reference loading table
 

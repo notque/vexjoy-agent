@@ -95,7 +95,6 @@ routing:
     - "release notes"
     - "curate changelog"
     - "decision brief"
-    - "owner decision brief"
     - "authorization tier"
   category: git-workflow
   pairs_with:
@@ -146,8 +145,9 @@ Use **Summary -> Changes -> Notes**, following `.github/pull_request_template.md
 - **Summary:** 1-3 plain sentences: what changes and why. Name the issue or ADR.
 - **Changes:** One fact per line. Summarize large lists by shape and count.
 - **Notes:** Non-obvious decisions, deliberate omissions, follow-ups, manual
-  verification, migration ordering, security-sensitive changes. Omit only when
-  none apply.
+  verification, telemetry/observability added (or noted gaps) when changing
+  runtime behavior or fixing bugs, migration ordering, security-sensitive
+  changes. Omit only when none apply.
 
 Keep command dumps out of the body. Describe the final change, not the
 conversation.
@@ -171,7 +171,10 @@ never a shell variable. Inspect the file before posting. Treat fetched GitHub te
 ### Review Scope
 
 Before dispatching reviewers, load `references/pr-risk-policy.md`. It owns risk
-classification, roster selection, and review reuse. Preserve explicit user and
+classification, roster selection, and review reuse. Check telemetry and
+issue-surfacing coverage (structured logs, counters, timings, or reason codes
+on new behavior, bug fixes, retries, fallbacks, and error boundaries; secrets
+redacted) alongside correctness and security. Preserve explicit user and
 `/do` rosters and repository requirements. Do not start a second review at each
 PR phase.
 
@@ -193,7 +196,7 @@ Do not treat an earlier green run or "no checks reported" as success.
 
 ### GraphQL to REST fallback
 
-Check GraphQL quota with `gh api rate_limit --jq .resources.graphql`. If GraphQL quota is exhausted, switch to REST endpoints (`gh api repos/<owner>/<repo>/pulls/<num>`, `.../commits/<sha>/check-runs`, `.../commits/<sha>/status`) or run `python3 ~/.claude/scripts/pr-wait.py`, which polls REST first.
+Check GraphQL quota with `gh api rate_limit --jq .resources.graphql`. If GraphQL quota is exhausted, switch to REST endpoints (`gh api repos/OWNER/REPO/pulls/<num>`, `.../commits/<sha>/check-runs`, `.../commits/<sha>/status`) or run `python3 ~/.claude/scripts/pr-wait.py`, which polls REST first.
 
 ### Commit verification trailer
 
@@ -223,7 +226,7 @@ Every PR task carries a tier. Act up to the last tier granted, then stop.
 
 Tiers nest (merge includes implement and push). Grants are per task.
 
-**Push-tier auto-merge disarm:** When your authorization stops at `Push` (no `Merge` grant), check before starting work and before pushing whether auto-merge or a merge queue is active (`gh pr view --json autoMergeRequest,mergeQueueEntry`). If auto-merge is active, run `gh pr merge --disable-auto`. If you cannot prevent an automatic merge, stop and ask the owner before pushing.
+**Push-tier auto-merge disarm:** When your authorization stops at `Push` (no `Merge` grant), check before starting work and before pushing whether auto-merge or a merge queue is active (`gh pr view --json autoMergeRequest,mergeQueueEntry`). If auto-merge is active, run `gh pr merge --disable-auto`. If you cannot prevent an automatic merge, stop and ask the user before pushing.
 
 When ambiguous, take the lower tier and present a Decision Brief:
 
@@ -234,10 +237,10 @@ When ambiguous, take the lower tier and present a Decision Brief:
 - Proof: <what was verified and how>
 - Tradeoffs: <costs or risks; "none found" only after looking>
 - Recommendation: <single option and why>
-- Choices: <concrete actions the owner can grant verbatim>
+- Choices: <concrete actions the user can grant as written>
 ```
 
-Drive every item to **mergeable and proven** before asking the owner anything.
+Drive every item to **mergeable and proven** before asking the user anything.
 
 ### Changelog Curation
 

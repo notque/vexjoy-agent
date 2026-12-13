@@ -1,6 +1,6 @@
 # Decisions providers: Gemini first, Jev second
 
-Owner, 2026-12-07: "make sure our jev stuff becomes generic as "decisions" and you can use gemini or jev"; "when it's working i want the d skill and building with decisions and all of it to default to gemini decisions"; "i want everythign default gemini first. and i want grill-jev and any skill named jev moved to decisions supporting both gemini decisions and jev".
+Decisions is provider-neutral: Gemini Decisions or Jev answers. Every skill, `/d`, and the grill default to Gemini first; skills once named for Jev now live under decisions and support both.
 
 Two services answer the same Noul, Choice, and Score questions: TypeSafe's Jev and Google's Gemini Decisions API (`gemini-decision-1`). Write questions in the Jev shape this skill teaches. `scripts/decisions.py` sends them to either service and returns the Jev response shape.
 
@@ -23,7 +23,7 @@ Two services answer the same Noul, Choice, and Score questions: TypeSafe's Jev a
 
 ## Gemini first, Jev second
 
-Owner, 2026-12-07: "i want everythign default gemini first". In `auto` mode only, a Gemini call that fails for a provider or transport reason is retried once on Jev, when Jev is configured. Both `decisions.evaluate`/`evaluate_packed` and `jev_transport.evaluate`/`evaluate_packed` do this (`decisions.gemini_first`).
+In `auto` mode only, a Gemini call that fails for a provider or transport reason is retried once on Jev, when Jev is configured. Both `decisions.evaluate`/`evaluate_packed` and `jev_transport.evaluate`/`evaluate_packed` do this (`decisions.gemini_first`).
 
 | Gemini failure | Retry on Jev? |
 |---|---|
@@ -128,9 +128,11 @@ Send only scrubbed state on the free tier.
 
 ## Many questions in one call
 
-Owner, 2026-12-07: "gemini decisions should have all the things we've learned from jev too, submitting lots of questions at once, etc."
+Gemini Decisions supports everything learned on Jev, including many questions in one call.
 
-Ask every question about one state in one call. Gemini bills the input once per request, so 600 questions about one state cost the state once, not 600 times. Do not pre-split for Gemini: Jev's 3.5k target exists because the Vercel AI Gateway fails more often on bigger requests, and Gemini has no such curve on record.
+Distinguish **transport batching of fixed production heads** from **ad-hoc LLM question authoring**:
+- For fixed, pre-calibrated production pipelines (for example, 600–1,000 per-item Nouls or a fixed routing schema over one state), send every question about that state in one call. Gemini bills the input once per request, so 600 questions about one state cost the state once, not 600 times. Do not pre-split for Gemini: Jev's 3.5k target exists because the Vercel AI Gateway fails more often on bigger requests, and Gemini has no such curve on record.
+- For ad-hoc asks and artifact grills, keep the state minimal and the question set small and clear-answer: dumping a huge document and authoring dozens of questions at once degrades question quality and accuracy even though the transport allows 1,000 questions.
 
 - Up to 1,000 questions and ~200k estimated tokens go in one request.
 - More is split into as few parts as fit, balanced by count, each with the full state, sent in parallel (up to 4 in flight) and merged into one answer. `_meta.split` records `requests`, `questions`, `estimated_tokens`, `cached_parts`, and `media_tokens_resent`. A failed part fails the whole call; partial answers are never returned.

@@ -609,7 +609,7 @@ def test_pretooluse_allow_queues_advisory_for_next_preinvocation(adapter, tmp_pa
             "systemMessage": "ADVISORY: sensitive read",
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
-                "additionalContext": "Check owner approval before sharing.",
+                "additionalContext": "Check user approval before sharing.",
             },
         }
     )
@@ -627,7 +627,7 @@ def test_pretooluse_allow_queues_advisory_for_next_preinvocation(adapter, tmp_pa
     )
     injected = pre_inv["injectSteps"][0]["systemMessage"]["systemMessage"]
     assert "ADVISORY: sensitive read" in injected
-    assert "Check owner approval before sharing." in injected
+    assert "Check user approval before sharing." in injected
 
 
 def test_preinvocation_exit2_and_block_decision_inject_reason(adapter):

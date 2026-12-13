@@ -82,7 +82,7 @@ For `actions/github-script`, pass via `env:` and read with `process.env`:
     script: |
       const title = process.env.ISSUE_TITLE;
       await github.rest.issues.createComment({
-        owner: context.repo.owner, repo: context.repo.repo,
+        ...context.repo,
         issue_number: context.issue.number, body: `Triaged: ${title}`,
       });
 ```

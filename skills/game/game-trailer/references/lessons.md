@@ -67,7 +67,7 @@ new one is found.
 | Symptom | Cause | Fix |
 |---|---|---|
 | Twenty minutes to learn a take is wrong | Captured at 4K first | `--dsf 1` smoke test and a take sheet first; 4K in the background with a log |
-| The owner cannot judge the cut from a description | No picture | Send the 720p preview every cut; name what changed and the trade-offs |
+| The user cannot judge the cut from a description | No picture | Send the 720p preview every cut; name what changed and the trade-offs |
 | "I love a lot of it" plus one complaint | The cut was mostly right | Change only what the complaint names; a sound-only fix is a remux, not a re-render |
 | The pre-push hook runs for ten minutes | The game repo's hook runs the unit suite | Push in the background with a 30 min timeout; read the log |
 | A 98 MB video in `git status` | Rendered at the repo root | `.git/info/exclude` |

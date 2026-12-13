@@ -116,13 +116,13 @@ quality.
 
 ## Golden eval: /d single loop vs /do (plans/009 L6)
 
-`scripts/golden_eval/tasks.json`: 14 tasks shaped on the owner's routed work,
+`scripts/golden_eval/tasks.json`: 14 tasks shaped on real routed work,
 labels frozen before any run. `run_routing.py` scores skill, pipeline,
 required groups, forbidden skills, and the execution plan (main loop or an
 allowed dispatch reason), each task twice per router on the same model.
 `run_e2e.py` runs full sessions on 6 fixture tasks with acceptance checks,
 a rubric grade, and skill-load read from the session stream; it is built but
-launched only by the owner. Metric definitions: `references/router-metrics.md`.
+launched only by a human. Metric definitions: `references/router-metrics.md`.
 
 | Run | Result |
 |---|---|

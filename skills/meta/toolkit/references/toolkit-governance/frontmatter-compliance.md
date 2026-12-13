@@ -25,7 +25,7 @@ Agent and skill frontmatter is the contract between a component and the routing 
 | `color` | string | agents (optional) | `color: blue` |
 | `model` | string | optional; omit to inherit | `model: opus` |
 
-No agent carries `version`; `validate-skill-frontmatter.py --strict` checks it on skills only. For `model`, the policy (owner 2026-11-01; Fable tier added 2026-11-09) allows `opus`, `fable`, and `inherit`, `haiku` only on an agent whose `tools:` list (the field Claude Code enforces) cannot change files, and `sonnet` only through an exemption in `validate_component_models.py`. A read-only `allowed-tools` list does not qualify, because it restricts nothing.
+No agent carries `version`; `validate-skill-frontmatter.py --strict` checks it on skills only. For `model`, the policy (2026-11-01; Fable tier added 2026-11-09) allows `opus`, `fable`, and `inherit`, `haiku` only on an agent whose `tools:` list (the field Claude Code enforces) cannot change files, and `sonnet` only through an exemption in `validate_component_models.py`. A read-only `allowed-tools` list does not qualify, because it restricts nothing.
 
 The same validator scans dispatch scripts: every `.js` and `.mjs` file in `skills/process/workflow/references/`, plus any under `skills/` or `agents/` that calls `agent(`. It fails on any literal model string outside comments, allowed models included. A script gets its model from `modelFor(role, modelOverride)` in `workflow-helpers.js`, the one script that may name models.
 
@@ -33,7 +33,7 @@ The same validator scans dispatch scripts: every `.js` and `.mjs` file in `skill
 
 ## Tool Lists by Agent Type (advisory)
 
-Claude Code reads `tools:` for subagents and ignores `allowed-tools:` (the skill field), so an agent's `allowed-tools` restricts nothing: every repo agent runs with all tools. The list documents the tools the role needs, and `add-companion-skills.py`, `build-subagent-spec.py`, and `audit-tool-restrictions.py` read it; `validate_component_models.py` deliberately reads only `tools:`. Renaming the field to `tools:` would start enforcing it; that is an owner decision, so leave the field name alone.
+Claude Code reads `tools:` for subagents and ignores `allowed-tools:` (the skill field), so an agent's `allowed-tools` restricts nothing: every repo agent runs with all tools. The list documents the tools the role needs, and `add-companion-skills.py`, `build-subagent-spec.py`, and `audit-tool-restrictions.py` read it; `validate_component_models.py` deliberately reads only `tools:`. Renaming the field to `tools:` would start enforcing it; that is a maintainer decision, so leave the field name alone.
 
 | Agent Role | Listed Tools | Rationale |
 |------------|-----------------|-----------|

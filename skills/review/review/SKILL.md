@@ -142,11 +142,11 @@ Shared across all modes. When in doubt, classify UP.
 
 | Level | Scope | Examples |
 |---|---|---|
-| BLOCKING | Security, correctness, reliability | Auth bypass, race condition, resource leak, logic error, test failure |
-| SHOULD FIX | Material quality, patterns, tests | Missing tests, unhelpful errors, pattern violations, N+1 in hot paths |
+| BLOCKING | Security, correctness, reliability | Auth bypass, race condition, resource leak, logic error, test failure, invisible critical outage |
+| SHOULD FIX | Material quality, patterns, tests, telemetry | Missing tests, unhelpful errors, missing diagnostic telemetry on error/fallback/retry/bug-fix paths, pattern violations, N+1 in hot paths |
 | SUGGESTION | Optional, stylistic | Naming preferences, comments, micro-optimizations |
 
-Decision: security/correctness/reliability risk? -> BLOCKING. Violates patterns or creates maintenance burden? -> SHOULD FIX. Purely stylistic? -> SUGGESTION.
+Decision: security/correctness/reliability risk or invisible critical production failure? -> BLOCKING. Violates patterns, creates maintenance burden, or leaves failure/fallback/retry/bug-fix paths unmeasured? -> SHOULD FIX. Purely stylistic? -> SUGGESTION.
 
 ## Verdict Rules
 
@@ -186,7 +186,7 @@ Run relevant tests and required repository checks. Reuse prior results only when
 
 ### Phase 3: ASSESS
 
-Assess risks: security (auth, validation, injection, secrets), performance (N+1, unbounded work, allocations on hot paths), architecture (conventions, compatibility, scope, unnecessary abstractions). For extracted helpers, recheck contract and callers.
+Assess risks: security (auth, validation, injection, secrets), telemetry and observability (verify new code paths, bug fixes, retries, fallbacks, and error boundaries emit structured logs, counters, timings, or reason codes with secrets/PII redacted; suggest concrete telemetry additions where issues would go unmeasured), performance (N+1, unbounded work, allocations on hot paths), architecture (conventions, compatibility, scope, unnecessary abstractions). For extracted helpers, recheck contract and callers.
 
 **Gate:** Relevant risks and remaining uncertainty are explicit.
 
@@ -236,7 +236,7 @@ Dispatch three reviewers together, each a fresh `general-purpose` worker (Agent 
 
 | Reviewer | Focus | Loads |
 |---|---|---|
-| Security | Auth, authorization, input validation, secrets, OWASP | `review`, `reviewer-system.md` (security domain) |
+| Security | Auth, authorization, input validation, secrets, OWASP, silent failures, diagnostic telemetry | `review`, `reviewer-system.md` (security, silent-failures, observability domains) |
 | Business Logic | Requirements, edge cases, state transitions, failure modes | `review`, `reviewer-domain.md` (business-logic domain) |
 | Architecture | Design, structure, performance, maintainability, scope | language reference from Step 1 |
 

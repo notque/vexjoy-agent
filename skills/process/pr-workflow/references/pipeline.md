@@ -84,7 +84,7 @@ If the changeset spans 30+ files or multiple unrelated features, suggest the use
 
 Repos that are not non-fork `github.com/notque` repos: run `ruff check`/`ruff format` and the repo's own formatters and linters, then run Phase 3 (COMMIT) first, then review the local commit with `/pr-review`, fix and commit, and re-review each fix commit until `/pr-review` records the SHA. Push (Phase 4) only after that; skip Phase 4b.
 
-Classify risk and use the review lanes in `../SKILL.md`. Review the staged diff directly for routine changes. For substantial changes, choose specialists through `right-size-review.py`. Preserve required high-risk review and operator sign-off. `--skip-review` skips optional review, not repository requirements.
+Classify risk and use the review lanes in `../SKILL.md`. Review the staged diff directly for routine changes. For substantial changes, choose specialists through `right-size-review.py`. Check whether changed or fixed runtime paths emit telemetry (structured logs, counters, timings, or reason codes; secrets redacted) to surface issues, and flag uninstrumented error, fallback, retry, or bug-fix paths before push or merge. Preserve required high-risk review and operator sign-off. `--skip-review` skips optional review, not repository requirements.
 
 Assess findings before fixing them. Fix confirmed issues, stage the fixes, and rerun affected checks. Blocking correctness and security issues prevent merge. Repeat review only for new changes or unresolved concerns; reuse clean review of unchanged work.
 
@@ -155,7 +155,7 @@ If your authorization stops at Push (no Merge grant) and a PR already exists for
 gh pr view --json autoMergeRequest,mergeQueueEntry
 ```
 
-If auto-merge is enabled, disable it with `gh pr merge --disable-auto`. If a merge queue is active and you cannot prevent an automatic merge, stop and report to the owner before pushing.
+If auto-merge is enabled, disable it with `gh pr merge --disable-auto`. If a merge queue is active and you cannot prevent an automatic merge, stop and report to the user before pushing.
 
 **Step 2: Push with tracking**
 
@@ -351,7 +351,7 @@ Solution:
 Cause: `gh pr view` or `gh pr checks` hit the GraphQL hourly quota
 Solution:
 1. Check remaining quota: `gh api rate_limit --jq .resources.graphql`
-2. Switch to REST endpoints: `gh api repos/<owner>/<repo>/pulls/<num>`, `.../commits/<sha>/check-runs`, and `.../commits/<sha>/status`
+2. Switch to REST endpoints: `gh api repos/OWNER/REPO/pulls/<num>`, `.../commits/<sha>/check-runs`, and `.../commits/<sha>/status`
 3. Use `python3 ~/.claude/scripts/pr-wait.py --pr "$PR_NUM"` to monitor CI and reviews over REST until GraphQL quota resets
 
 ---

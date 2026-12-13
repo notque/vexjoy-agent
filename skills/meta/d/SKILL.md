@@ -266,21 +266,29 @@ On Antigravity (`agy`) / Google AI, check `detect-workflow-capability.py`, load 
 
 Before you report done, run the closing step build-dispatch printed: one
 `verifier` dispatch that gets the change, not your conclusion, and runs
-`acceptance` and `scenario`. Fix what it confirms, re-run the failed check,
-and report its verdict. Unit tests passing is not the verdict: both blocking
-bugs in PR #1156 passed 8,038 tests and fell to an install-then-upgrade run.
+`acceptance` and `scenario`. Verify that new behavior, bug fixes, retries,
+fallbacks, and error paths emit observable telemetry (structured logs,
+counters, timings, or reason codes; secrets redacted) rather than failing
+silently. Fix what it confirms, re-run the failed check, and report its
+verdict. Unit tests passing is not the verdict: both blocking bugs in PR #1156
+passed 8,038 tests and fell to an install-then-upgrade run.
 
-### Post-execute: GRILL-DECISIONS
+### Post-execute: GRILL-DECISIONS (optional map check)
 
-When the work produced a plan, spec, or design (`task_plan.md`, a spec file, or
-a reply with numbered phases or steps), run before declaring done:
+When the work produced a plan, spec, or design and you are genuinely unsure
+about a risky slice (or the user asked for a grill), run an optional map check
+instead of treating grilling as an automatic gate. Target the specific risky
+section with a small set of clear-answer questions (`--questions-file`) rather
+than dumping a full artifact blindly:
 
 ```bash
-python3 "$SDIR/grill-decisions.py" --file <artifact> --mode plan
+python3 "$SDIR/grill-decisions.py" --file <risky-slice-or-artifact> --mode plan --questions-file <battery.json>
 ```
 
-Exit 1: show the findings and ask whether to address them. Exit 0: note
-"decisions grill: clean". Skip for code-only output (use `--mode code`), pure
+Treat findings as a roughly 90% map signal, not a ship verdict. Exit 1: show
+the findings alongside your own check and decide or ask whether to address
+them. Exit 0: note "decisions grill: clean". Skip when you are sure, for
+code-only output (use `--mode code` only when unsure on a code slice), pure
 research answers, and when a grill was the request.
 
 ---

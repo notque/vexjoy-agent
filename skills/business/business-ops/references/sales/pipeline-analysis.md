@@ -259,7 +259,7 @@ Flag these issues automatically when reviewing pipeline data.
 | Duplicate deals | Same account + similar amount + overlapping dates | Inflated pipeline | Merge or close duplicate |
 | Stale stage | Same stage 45+ days | Over-represented in forecast | Advance, regress, or close |
 | Zombie deal | Past close date + no activity 30+ days + pushed 2+ times | Dead weight | Close lost |
-| Orphaned deal | Owner left company or changed role | No one working it | Reassign |
+| Orphaned deal | Assigned rep left company or changed role | No one working it | Reassign |
 
 ---
 

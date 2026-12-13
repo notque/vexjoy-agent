@@ -169,7 +169,7 @@ Audit to decide whether a test should exist at all.
 | Focused sweep of a few candidates | Audit |
 | Every test one subsystem owns | Campaign |
 
-**Gate**: Every deletion has all candidate evidence fields recorded. Owner and
+**Gate**: Every deletion has all candidate evidence fields recorded. Owning and
 full suites pass. Production and test LOC reported separately.
 
 To find hook or validator tests that miss real bugs, run

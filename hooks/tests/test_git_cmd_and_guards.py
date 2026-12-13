@@ -59,7 +59,7 @@ def test_branch_safety_blocks_git_dash_c_commit_and_honors_opt_in(tmp_path: Path
     out = json.loads(res.stdout)
     assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
 
-    # Marker file explicitly enables direct main commits for single-owner repos
+    # Marker file explicitly enables direct main commits for single-maintainer repos
     (repo / ".vexjoy-allow-main-commits").write_text("", encoding="utf-8")
     res2 = _run_hook(
         HOOKS / "pretool-branch-safety.py",
@@ -321,7 +321,7 @@ def test_vexinstall_duplicate_owned_distinguishes_events() -> None:
     from vexinstall import settings as sm
 
     home = Path("/tmp/fake-home")
-    rule = sm.OwnerRule(home=home, hooks_dir=home / ".claude" / "hooks", source_root=Path("/tmp/repo"))
+    rule = sm.ToolkitHookRule(home=home, hooks_dir=home / ".claude" / "hooks", source_root=Path("/tmp/repo"))
     cmd = 'sh "$HOME/.claude/hooks/lib/pyrun.sh" "$HOME/.claude/hooks/routing-outcome-stop-fallback.py"'
     data = {
         "hooks": {

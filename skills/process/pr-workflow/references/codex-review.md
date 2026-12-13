@@ -37,16 +37,16 @@ Common scoping patterns:
 | "review [file or directory]" | Specific paths |
 | "review everything" | Full `git diff main...HEAD` |
 
-**Step 2: Identify focus areas** (optional).
+**Step 2: Identify focus areas** (standard + optional).
 
-If the user mentioned specific concerns (performance, security, error handling), note them for the prompt. If not, let Codex do a general review.
+Always include telemetry and observability (uninstrumented error, fallback, retry, and bug-fix paths; silent failures; missing diagnostic signals; secret redaction) alongside correctness and security. Add any specific concerns the user mentioned (performance, migrations, API contracts).
 
 **Step 3: Gather context summary.**
 
 Build a brief context block for Codex that includes:
-- What the project is (language, framework, purpose) in 1-2 sentences to 1-2 sentences
+- What the project is (language, framework, purpose) in 1-2 sentences
 - What the changes are trying to accomplish, in 1-2 sentences
-- Any specific focus areas the user mentioned
+- Standard focus areas (correctness, security, silent failures, and telemetry/issue-surfacing gaps) plus any specific focus areas the user mentioned
 
 This context block goes into the Codex prompt. Keep it short because Codex can read the actual code itself. The context just orients it.
 

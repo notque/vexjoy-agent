@@ -1,6 +1,6 @@
 # Decisions design
 
-Formerly `jev-design`; that name still routes here. Owner, 2026-12-07: "i want everythign default gemini first". The picks go through the decisions layer: Gemini Decisions first, Jev second (`DECISIONS_PROVIDER`; in `auto`, a Gemini outage retries once on Jev). Providers and how answers differ: `skills/meta/decisions/references/providers.md`.
+Formerly `jev-design`; that name still routes here. The picks go through the decisions layer: Gemini Decisions first, Jev second (`DECISIONS_PROVIDER`; in `auto`, a Gemini outage retries once on Jev). Providers and how answers differ: `skills/meta/decisions/references/providers.md`.
 
 Each part of the work goes to whoever does it best:
 

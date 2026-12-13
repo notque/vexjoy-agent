@@ -6,8 +6,8 @@ env, an inline prefix on a Bash command, and a grant written by this script
 (`hooks/lib/bypass.py`). A grant covers only the session that made it
 (`CLAUDE_CODE_SESSION_ID`) and expires after `--minutes` (default 10, max 60).
 
-Use a bypass only when the owner says so for the current task
-(`/home/feedgen/AGENTS.md`, "Hook Contract"), and report which one you used.
+Use a bypass only when the user says so for the current task (AGENTS.md,
+"Hook Contract"), and report which one you used.
 
     python3 scripts/hook-bypass.py grant PLAN_GATE_BYPASS [--minutes 10]
     python3 scripts/hook-bypass.py revoke PLAN_GATE_BYPASS

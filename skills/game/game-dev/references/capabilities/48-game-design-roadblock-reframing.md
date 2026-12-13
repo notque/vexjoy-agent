@@ -14,7 +14,7 @@ Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give ea
 
 1. Classify the obstacle as decision, knowledge, authority, dependency, capacity, conflict, or emotional avoidance.
 2. Reframe from “we cannot” to a bounded question with a controllable next move.
-3. Use constraint inversion, smallest proof, and explicit owner to avoid vague optimism.
+3. Use constraint inversion, smallest proof, and explicit assignee to avoid vague optimism.
 
 ## Capability matrix
 
@@ -41,7 +41,7 @@ Return all of the following, not a generic summary:
 - reframed question
 - controllable moves
 - escalation need
-- next owner
+- next assignee
 
 ## Failure modes
 
@@ -57,7 +57,7 @@ When a team needs to convert a blocked statement into a controllable question, b
 
 1. Use `claimed obstacle` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `smallest move` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `reframed problem and experiment` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `reframed problem and experiment` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

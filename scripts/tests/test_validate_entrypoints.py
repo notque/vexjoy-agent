@@ -51,7 +51,7 @@ def test_good_repo_passes(tmp_path: Path) -> None:
 
 
 def test_any_claude_md_fails(tmp_path: Path) -> None:
-    """Owner rule: AGENTS.md only; even an import-only CLAUDE.md makes Claude Code skip AGENTS.md."""
+    """Rule: AGENTS.md only; even an import-only CLAUDE.md makes Claude Code skip AGENTS.md."""
     root = _good_repo(tmp_path)
     _write(root, "CLAUDE.md", "@AGENTS.md\n")
     result = _run(root)

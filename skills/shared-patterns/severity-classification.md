@@ -36,6 +36,7 @@ Issue is HIGH if ANY of these apply:
 | Performance regression | 10x slower, memory leak |
 | Race condition | Data corruption possible |
 | Error handling missing | Unhandled exceptions in critical path |
+| Critical observability blind spot | Failure or outage on a critical path would go completely invisible in telemetry |
 
 **Response:** Address before marking complete.
 
@@ -49,6 +50,7 @@ Issue is MEDIUM if:
 | Suboptimal pattern | Working but not ideal approach |
 | Minor bug | Edge case not handled |
 | Test coverage gap | Untested error path |
+| Missing diagnostic telemetry | New path, bug fix, retry, fallback, or degraded path emits no structured log, counter, timing, or reason code to surface issues |
 | Documentation mismatch | Docs don't match behavior |
 
 **Response:** Should address. Acceptable to note and track if time-constrained.
@@ -61,7 +63,7 @@ Issue is LOW if:
 |-----------|----------|
 | Style preference | Naming could be clearer |
 | Minor improvement | Could be slightly more efficient |
-| Nice-to-have | Additional logging would help |
+| Nice-to-have | Redundant or verbose debug logging beyond diagnostic telemetry |
 | Documentation enhancement | Example would be helpful |
 
 **Response:** Consider addressing. OK to skip with justification.
@@ -92,6 +94,7 @@ Is there a security risk?
 | Missing null check | LOW | HIGH | Can crash |
 | No rate limiting | LOW | HIGH | DoS possible |
 | Hardcoded secret | MEDIUM | CRITICAL | Security |
+| Missing diagnostic telemetry on error/fallback/bug-fix path | LOW | MEDIUM | Unmeasured failures cannot be detected or fixed (HIGH if a critical outage is invisible) |
 
 ### Over-Classification (Also Wrong)
 
@@ -99,7 +102,7 @@ Is there a security risk?
 |---------|-------|---------|-----|
 | Variable naming | HIGH | LOW | Style only |
 | Missing comment | MEDIUM | LOW | Nice-to-have |
-| Extra logging | HIGH | LOW | Not harmful |
+| Redundant debug logging | HIGH | LOW | Diagnostic telemetry already surfaces the failure; extra debug noise is optional |
 | Formatting | MEDIUM | LOW | Cosmetic |
 
 ## Aggregation Rules

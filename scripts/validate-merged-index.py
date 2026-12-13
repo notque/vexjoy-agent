@@ -26,9 +26,9 @@ indexes (merge logic shared via routing_index_merge.py):
                       prepends " NOT: " again, rendering "NOT: NOT:".
   UNKNOWN-CATEGORY  — WARN: category absent from scripts/category-registry.json
                       (snapshot of categories in use; consolidation is a
-                      future owner decision). Skipped if the registry is absent.
+                      later maintainer decision). Skipped if the registry is absent.
 
-Private-overlay entries (an `owner` of `overlay:<id>`, or a name only in
+Private-overlay entries (an `origin` of `overlay:<id>`, or a name only in
 INDEX.local.json) live outside this repo, and the public registry cannot list
 their categories. For them a missing `category` is a WARN, like an unregistered
 one, so neither fails --strict. Every other check is the same for both. A
@@ -109,7 +109,7 @@ def load_merged(tracked: Path, key: str) -> dict:
 
 
 def private_names(tracked: Path, key: str, merged: dict) -> set[str]:
-    """Names of private-overlay entries in ``merged``: an ``owner`` of
+    """Names of private-overlay entries in ``merged``: an ``origin`` of
     ``overlay:<id>``, or absent from the tracked (public) index."""
     public: dict = load_index_items(tracked, None, key)
     return {name for name, entry in merged.items() if is_overlay_item(entry) or name not in public}

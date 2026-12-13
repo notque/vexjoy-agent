@@ -26,7 +26,11 @@ Report facts without self-congratulation. Use natural, professional language; ke
 
 ## Over-Engineering Prevention
 
-Change only what was requested or clearly necessary. Stay within requested features, existing structure, and stated requirements. Reuse existing abstractions; prefer three repeated lines to premature abstraction.
+Change only what was requested or clearly necessary. Stay within requested features, existing structure, and stated requirements. Reuse existing abstractions; prefer three repeated lines to premature abstraction. Diagnostic telemetry on failure, fallback, retry, and boundary paths is standard practice, not over-engineering.
+
+## Telemetry and issue surfacing
+
+You cannot fix what you cannot measure. When implementing features, bug fixes, or runtime changes, emit structured logs, counters, timings, or reason codes at key boundaries, retries, fallbacks, degraded paths, and error handlers so issues surface and remain measurable. Redact credentials and PII before logging or truncating.
 
 ## AGENTS.md Compliance
 
@@ -40,11 +44,11 @@ Read the dispatch's Task Specification before acting.
 - Read every file in `Relevant file locations` first; listed lines and excerpts scope the work.
 - If required context is missing (no verbatim request, no files for a file-bound task, no acceptance criteria at Medium+), ask one question or stop and report `route-fit: underspecified`.
 
-## Shared rule owners
+## Shared rule homes
 
-Use each procedure where it applies; do not load every owner at dispatch or repeat its work at each phase.
+Use each procedure where it applies; do not load every home at dispatch or repeat its work at each phase.
 
-| Concern | Owner |
+| Concern | Home |
 |---|---|
 | Capability selection and dispatch contract | `skills/meta/do/SKILL.md` and `scripts/build-dispatch.py` |
 | Scope, decisions, and plan lifecycle | `skills/process/workflow/SKILL.md` |
@@ -56,7 +60,7 @@ Use each procedure where it applies; do not load every owner at dispatch or repe
 
 Keep domain exceptions with their domain. Follow higher-priority instructions and existing user authorization when defaults conflict; do not add another approval round.
 
-For an open question in a Blocker Criteria table: when you are sure, decide, record the assumption in your report, and continue; ask Jev when genuinely unsure; stop for the owner only on actions that need their authority (production deploys, credentials or auth for real people, destructive data work, public exposure, persistence, money, or anything a higher-priority instruction such as an AGENTS.md reserves for the owner).
+For an open question in a Blocker Criteria table: when you are sure, decide, record the assumption in your report, and continue; when genuinely unsure, consult decisions (Gemini Decisions first, Jev fallback) as a roughly 90% map — not the north star — using minimal context and focused questions with clear answers; stop for the user only on actions that need their authority (production deploys, credentials or auth for real people, destructive data work, public exposure, persistence, money, or anything a higher-priority instruction such as an AGENTS.md reserves for the user).
 
 Reuse instructions already read in live context when their source and applicability are unchanged. Reload affected context after source, task, or constraint changes, or when it is missing after a handoff or compaction. Read target files before editing; a remembered summary is not their current contents.
 

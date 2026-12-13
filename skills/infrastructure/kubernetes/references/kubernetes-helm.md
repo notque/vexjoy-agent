@@ -99,17 +99,17 @@ Each recommendation names the **component** (Deployment, Service, ConfigMap, or 
 
 ## Blockers
 
-Resolve routine issues from repository evidence and existing authorization. When sure, decide, record the assumption, and continue; ask Jev when genuinely unsure. Rows marked **(owner)** guard production, destructive, credential, public-exposure, or persistence actions: get explicit owner confirmation first.
+Resolve routine issues from repository evidence and existing authorization. When sure, decide, record the assumption, and continue; ask Jev when genuinely unsure. Rows marked **(confirm)** guard production, destructive, credential, public-exposure, or persistence actions: get explicit user confirmation first.
 
 | Situation | Why stop | Ask |
 |---|---|---|
-| kubectl context unclear **(owner)** | Wrong cluster is a disaster | "Current context is X. Is this the correct cluster?" |
-| Production namespace **(owner)** | Safety critical | "This is the production namespace. Confirm deployment?" |
-| Breaking change **(owner)** | Service disruption | "This changes service port/selector and causes downtime. Proceed?" |
+| kubectl context unclear **(confirm)** | Wrong cluster is a disaster | "Current context is X. Is this the correct cluster?" |
+| Production namespace **(confirm)** | Safety critical | "This is the production namespace. Confirm deployment?" |
+| Breaking change **(confirm)** | Service disruption | "This changes service port/selector and causes downtime. Proceed?" |
 | Storage class choice | Performance and cost | "Which storage class: fast (SSD) or standard (HDD)?" |
 | Ingress controller unknown | Several options | "Which ingress: nginx, traefik, or istio gateway?" |
 
-Decide explicitly before acting: kubectl context and production vs staging (owner confirms both), storage class (performance and cost), ingress controller (routing strategy).
+Decide explicitly before acting: kubectl context and production vs staging (user confirms both), storage class (performance and cost), ingress controller (routing strategy).
 
 ## Reference loading table
 

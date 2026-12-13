@@ -178,7 +178,7 @@ Load `references/legal/risk-assessment.md` for the full severity/likelihood matr
 | Score | Level | Color | Escalation |
 |-------|-------|-------|------------|
 | 1-4 | Low | GREEN | Accept. Monitor quarterly. |
-| 5-9 | Medium | YELLOW | Mitigate. Assign owner. Monthly review. |
+| 5-9 | Medium | YELLOW | Mitigate. Name an assignee. Monthly review. |
 | 10-15 | High | ORANGE | Senior counsel. Outside counsel if needed. Weekly review. |
 | 16-25 | Critical | RED | GC/C-suite/Board. Outside counsel. Litigation hold if applicable. Daily review. |
 

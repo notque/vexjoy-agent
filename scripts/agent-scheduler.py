@@ -70,7 +70,7 @@ _COST_PER_MILLION: dict[str, dict[str, float]] = {
     "opus": {"input": 4.00, "output": 20.00},
     "fable": {"input": 8.00, "output": 40.00},
 }
-# Model for a Claude job that names none. Owner order 2026-11-01: Sonnet is no
+# Model for a Claude job that names none. Sonnet is no
 # default; scheduled jobs edit, decide, or write, so they run on Opus.
 _DEFAULT_MODEL = "opus"
 # Haiku 5.5 bills a higher rate when the prompt exceeds 100K tokens.

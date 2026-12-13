@@ -15,7 +15,7 @@ first run. Its findings are in "Second run" at the end of this file.
 
 Third run: 2026-11-26 at commit `c68ac1fe`, plans 010-014. Mode: `perf`
 category only, `standard` depth. Selection: default top 5 by leverage, no
-user present (AFK mode). Its findings, measurements, and owner decisions are
+user present (AFK mode). Its findings, measurements, and user decisions are
 in "Third run" at the end of this file.
 
 ## Execution order and status
@@ -26,12 +26,12 @@ in "Third run" at the end of this file.
 | [002](002-atomic-index-writes.md) | Index generators write INDEX.json atomically | P2 | S | none | DONE (revised: see Revision 2 in the plan) |
 | [003](003-pin-ci-pyyaml.md) | CI installs PyYAML at the locked version, and a test keeps it so | P3 | S | none | DONE |
 | [004](004-local-ci-script.md) | One command runs the CI lint job locally | P2 | S | none | DONE |
-| [005](005-subagent-guard-block-format.md) | The subagent completion guard blocks in the format SubagentStop honors | P1 | S | none | DONE (merged in PR #1154, `465ffbc2`; step 6, install, is owner-gated) |
+| [005](005-subagent-guard-block-format.md) | The subagent completion guard blocks in the format SubagentStop honors | P1 | S | none | DONE (merged in PR #1154, `465ffbc2`; step 6, install, is user-gated) |
 | [006](006-routing-feedback-signal.md) | Find out why routing outcomes never record a real signal (investigate) | P2 | M | none | DONE: see [006-findings.md](006-findings.md) |
 | [007](007-escape-wordpress-link-urls.md) | The WordPress converters escape link and image URLs | P2 | S | none | DONE (merged in PR #1154, `465ffbc2`) |
 | [008](008-validate-account-names.md) | Account names and aliases are checked before they reach a shell file | P3 | S | none | DONE (merged in PR #1154, `465ffbc2`) |
 | [009](009-retire-agents-d-single-loop.md) | Retire the 44 repo agents; give /d the single-loop setup | - | L | none | Not written by this skill; row added 2026-11-26. Its work merged in PR #1156 (`56b20340`) |
-| [010](010-flag-unreadable-stdlib-bytecode.md) | The installer flags an unreadable stdlib bytecode cache, and the owner repairs this host | P1 | S | none | DONE (merged in PR #1159, `2a64f0f6`; step 5, sudo chmod, is owner-gated) |
+| [010](010-flag-unreadable-stdlib-bytecode.md) | The installer flags an unreadable stdlib bytecode cache, and the user repairs this host | P1 | S | none | DONE (merged in PR #1159, `2a64f0f6`; step 5, sudo chmod, is user-gated) |
 | [011](011-pre-route-lazy-trigger-compile.md) | pre-route compiles only the trigger patterns a request can match | P1 | S | none | DONE (merged in PR #1159, `2a64f0f6`) |
 | [012](012-suggest-compact-matcher.md) | suggest-compact starts only for the Write and Edit calls it counts | P1 | S | none | DONE (merged in PR #1159, `2a64f0f6`) |
 | [013](013-drift-guard-checked-diff-cache.md) | stop-drift-guard runs its checks once per diff, not once per turn | P1 | S | none | DONE (merged in PR #1159, `2a64f0f6`) |
@@ -52,14 +52,14 @@ Status values: TODO, IN PROGRESS, DONE, BLOCKED (one-line reason), REJECTED
   004 runs second, its drift check shows the 003 change, which is expected.
 - Plans 005-008 do not depend on each other or on 001-004. Each touches a
   separate set of files.
-- Plan 005 step 6 is OWNER-GATED: installing the fixed hook turns on
+- Plan 005 step 6 is USER-GATED: installing the fixed hook turns on
   enforcement that has never run.
 - Plan 006 changes no code. Its output, `plans/006-findings.md`, feeds a
   follow-up fix plan.
 - Plans 010-014 do not depend on each other; each touches a separate set of
   files. Plan 014's expected hook counts change by one after plan 012 merges
   (its step 3 says so).
-- Plan 010 step 5 is OWNER-GATED: it runs `sudo chmod` on four
+- Plan 010 step 5 is USER-GATED: it runs `sudo chmod` on four
   `/usr/lib/python3.12/*/__pycache__` dirs. It is the largest single hook
   speedup on this host.
 - Measure hook plans before and after with plan 014's benchmark once it
@@ -80,7 +80,7 @@ Vetted and real, ranked below the four plans. Plan one with
 | Duplicate `finalize_`/`drain_pending_outcomes`; three timed-stdin readers; five `extract_frontmatter` variants | tech-debt | S-M | HIGH | `hooks/lib/routing_outcome_state.py:332,508`; `scripts/generate-index.py:44`, `generate-skill-index.py:50`, `generate-agent-index.py:35` |
 | `validate-threat-model.py` and `validate-decomposition.py` have no tests and no CI step (agent claim, not re-verified) | tests | S | MED | `scripts/validate-threat-model.py`, `scripts/validate-decomposition.py` |
 
-## Direction options (owner decision)
+## Direction options (user decision)
 
 - Empty the negative-control allowlist and switch the gate to `--strict`
   (`test.yml:70`). Cost: 11 small CLI exit tests. Gain: no gate can pass
@@ -106,7 +106,7 @@ Vetted and real, ranked below the four plans. Plan one with
 - `shell=True` in `grade.py:95`: no external input reaches it.
 - `jev_transport.py:58` loads dotenv at import: only one hook module imports it.
 - `jev_router` daemon-thread cleanup and breaker clock math: minor, bounded by a 60 s TTL.
-- Lock-file hashes, GitHub action SHA pins, and pins for `pytest`, `pytest-xdist`, `numpy`: need PyPI or GitHub lookups (third-party egress). Owner decision; noted in plan 003.
+- Lock-file hashes, GitHub action SHA pins, and pins for `pytest`, `pytest-xdist`, `numpy`: need PyPI or GitHub lookups (third-party egress). User decision; noted in plan 003.
 - Fail-open hooks, the ruff ignore list, untracked `INDEX.json`, advisory always-exit-0 CI jobs, the ruff pin: settled trade-offs.
 
 ## Not audited
@@ -136,9 +136,9 @@ were not re-opened.
 
 | Finding | Category | Effort | Confidence | Evidence |
 |---|---|---|---|---|
-| `posttool-security-scan.py` prints plain text on PostToolUse, which the model never sees; it also duplicates `security-review-hook.py`, registered on the same `Write\|Edit` matcher with the same scanner. Owner decision: retire it or fix its output. Either edits a safety hook or its registration | bug | S | HIGH | `hooks/posttool-security-scan.py:143-151`; `hooks/security-review-hook.py:349-354`; `.claude/settings.json:394,430` |
-| The unattended Reddit moderation script feeds modqueue text to a headless session with `--permission-mode auto` and no tool allowlist. Its prompt also names `skills/content/reddit-moderate/scripts/reddit-mod.py`, which does not exist; the script is at `skills/content/content/scripts/reddit-moderate/reddit-mod.py`. Owner decision: it is a scheduled job | security, bug | M | HIGH | `skills/content/content/scripts/reddit-moderate/reddit-automod-cron.sh:69-71,89-95` |
-| Two cron scripts export a GitHub token into a headless session that runs without permission prompts. Owner decision: scheduled jobs and credential handling | security | M | HIGH | `scripts/reference-enrichment-cron.sh:24-29`, `scripts/toolkit-evolution-cron.sh:21-27` |
+| `posttool-security-scan.py` prints plain text on PostToolUse, which the model never sees; it also duplicates `security-review-hook.py`, registered on the same `Write\|Edit` matcher with the same scanner. User decision: retire it or fix its output. Either edits a safety hook or its registration | bug | S | HIGH | `hooks/posttool-security-scan.py:143-151`; `hooks/security-review-hook.py:349-354`; `.claude/settings.json:394,430` |
+| The unattended Reddit moderation script feeds modqueue text to a headless session with `--permission-mode auto` and no tool allowlist. Its prompt also names `skills/content/reddit-moderate/scripts/reddit-mod.py`, which does not exist; the script is at `skills/content/content/scripts/reddit-moderate/reddit-mod.py`. User decision: it is a scheduled job | security, bug | M | HIGH | `skills/content/content/scripts/reddit-moderate/reddit-automod-cron.sh:69-71,89-95` |
+| Two cron scripts export a GitHub token into a headless session that runs without permission prompts. User decision: scheduled jobs and credential handling | security | M | HIGH | `scripts/reference-enrichment-cron.sh:24-29`, `scripts/toolkit-evolution-cron.sh:21-27` |
 | The private-name gate reads the staged diff and commit messages with the inherited environment, while its visibility check uses a cleaned one; a failed or timed-out read scans nothing | security | S | HIGH | `hooks/pretool-private-name-leak-gate.py:553-567` vs `:793-803` |
 | `usage_db.py` runs the full schema on every recorded Skill call (verified) and Agent call, and its tables are never pruned (agent claims, not re-verified) | perf | S | HIGH | `hooks/lib/usage_db.py:64,111,146` |
 | `quality_gate.py` re-reads the language registry once per file | perf | S | HIGH | `hooks/lib/quality_gate.py:76-79` |
@@ -153,7 +153,7 @@ were not re-opened.
 | Eleven hook files are on disk and not registered (some are adapters for other CLIs; agent claim, not re-verified) | tech-debt | S | MED | `hooks/` vs `.claude/settings.json` |
 | Three untracked Jev output files dated 2026-10-21 sit in `scripts/` | dx | S | HIGH | `git status --short` |
 
-### Direction options (owner decision)
+### Direction options (user decision)
 
 - The four options from the first run are still open.
 - Routing feedback: plan 006 measures why outcomes carry no signal. After it,
@@ -178,7 +178,7 @@ were not re-opened.
 - `posttool-session-reads.py` rewrites its file on every event (agent claim, not re-verified): bounded by 7-day retention; no measured cost.
 - The private-name gate rebuilds its term list on every gated command (agent claim, not re-verified): about 10 ms, and a cache could miss a new private name.
 - `with_server.py` runs its command with `shell=True` (agent claim, not re-verified): running a caller-supplied command is the script's purpose.
-- Private repos skip the private-name gate: owner decision, 2026-11-13.
+- Private repos skip the private-name gate.
 
 ### Not audited
 
@@ -191,7 +191,7 @@ were not re-opened.
 
 ### Fix pass (2026-11-16, same day)
 
-The owner asked for every listed issue to be fixed. Work was cut from
+The user asked for every listed issue to be fixed. Work was cut from
 `871f6499` on local branches and later merged into `main` in PR #1154 (`465ffbc2`).
 
 | Branch | Holds |
@@ -225,7 +225,7 @@ is one revert unit. Two changes were added there:
   transcript holds a commit-making command. Without that, any subagent
   finishing in a checkout whose default branch is ahead of its upstream would
   be told to move commits it did not make.
-- `posttool-security-scan.py` was removed on the owner's delegation. It ran the
+- `posttool-security-scan.py` was removed on the user's delegation. It ran the
   same scanner, rules, and matcher as the PostToolUse path of
   `security-review-hook.py`, on Claude Code and on Codex, and its plain stdout
   never reached the model.
@@ -277,9 +277,9 @@ Vetted and real, ranked below plans 010-014. Plan one with
 | UserPromptSubmit hooks compile or import before their cheap filters: `routing-outcome-finalizer.py` 4 ms of regexes, `review-false-positive-capture.py` and `prompt-capture.py` import `learning_db_v2` (about 5 ms) | S | LOW | HIGH | `hooks/routing-outcome-finalizer.py:267-269,445-446` |
 | The SessionStart sync changed nothing in 49 of 49 recent runs, at 743 ms median engine time (676-1645); it sets SessionStart wall time in the toolkit checkout | M | MED: a stamp that misses an input (target-side drift, accounts, overlays) skips a needed sync | HIGH | `hooks/sync-to-user-claude.py:127-131`; `scripts/vexinstall/apply.py:497-499,592-620`; `~/.claude/vexjoy/reports` |
 | `routing-decision-recorder.py` opens 8 connections and commits 8 times per routed dispatch (about 15 ms of 100); WAL runs at `synchronous=FULL` | M | LOW | HIGH | `hooks/routing-decision-recorder.py:726-838`; `hooks/lib/learning_db_v2.py:97-109` |
-| `pretool-file-backup.py` keys its backup dir on `CLAUDE_SESSION_ID`, which Claude Code never sets, so every Edit makes a new per-PID dir that nothing prunes: `/tmp/.claude-backups` holds 7,263 dirs, 424 MB (mode 700, so private). The fix is `hook_utils.get_session_id(event)` plus retention; the owner approved removing the existing dirs on 2026-11-26 (7,246 removed, 426 MB). DONE (merged in PR #1159, `2a64f0f6`) | S | LOW | HIGH | `hooks/pretool-file-backup.py:63-66`; `hooks/lib/hook_utils.py:301-307` |
+| `pretool-file-backup.py` keys its backup dir on `CLAUDE_SESSION_ID`, which Claude Code never sets, so every Edit makes a new per-PID dir that nothing prunes: `/tmp/.claude-backups` holds 7,263 dirs, 424 MB (mode 700, so private). The fix is `hook_utils.get_session_id(event)` plus retention; the existing dirs were removed with user approval (7,246 removed, 426 MB). DONE (merged in PR #1159, `2a64f0f6`) | S | LOW | HIGH | `hooks/pretool-file-backup.py:63-66`; `hooks/lib/hook_utils.py:301-307` |
 
-### Owner decisions
+### User decisions
 
 - Weekly rules distillation: the Stop hook `hooks/rules-distill-trigger.py:104-108`
   starts `rules-distill.py --auto` on the first Stop 7 or more days after the
@@ -288,13 +288,13 @@ Vetted and real, ranked below plans 010-014. Plan one with
   session that runs the toolkit's hooks (`scripts/rules-distill.py:319-330,380,546-551`).
   On this host it is due after 2026-11-27 16:08. Options: make the trigger
   notify only and run the job by hand; batch the skills into a few calls;
-  or schedule it (needs `OWNER-APPROVED-PERSISTENCE`). It spends Opus tokens
+  or schedule it (needs explicit user approval for persistence). It spends Opus tokens
   with no cap.
 - `learning.db` retention: `prune_ancillary` (`hooks/lib/learning_db_v2.py:2602-2640`)
   has no caller and skips `jev_calls`, which holds 36,023 rows, about 29 MB
   of the 73 MB file, 35,059 of them older than 30 days. Pruning needs
-  `OWNER-APPROVED-DESTRUCTIVE-DATA` and a backup first.
-- If the owner declines plan 010 step 5: export `PYTHONPYCACHEPREFIX` in
+  explicit user approval for destructive data work and a backup first.
+- If the user declines plan 010 step 5: export `PYTHONPYCACHEPREFIX` in
   `hooks/lib/pyrun.sh` instead. It recovers most of the cost without root, but
   changes how every hook runs on every host (see plan 010, Maintenance notes).
 
@@ -341,12 +341,10 @@ found no process left, no change to the working tree, `.git/hooks`, the real
 hooks in a sandbox whose `.claude/scripts` links to the repo (plan 014 keeps
 them out).
 
-## Fourth run (2026-12-04, commit `4dd6e55c`): perf, owner-directed
+## Fourth run (2026-12-04, commit `4dd6e55c`): perf
 
-Owner, verbatim: "if we are looking to improve performance, and this is just
-one of several potential options, what is ideal? let's implement the big wins
-and ideal setup please. get it on a pr, github actions pass, merged, and
-installed". Base: branch `feat/go-hook-gate`, which adds `vexgate`, a Go fast
+Goal: implement the biggest performance wins and the ideal setup, land them
+through a PR with passing GitHub Actions, and install them. Base: branch `feat/go-hook-gate`, which adds `vexgate`, a Go fast
 path in front of 11 audited Bash hooks (0 parity mismatches over 89,312 real
 hook-input pairs).
 
@@ -366,7 +364,7 @@ Bash is about 80% of hook-bearing calls, so the Bash groups dominate.
 ### Selected
 
 Plans 015-017, by time saved times call frequency. 015 also helps every other
-event. 017 is the owner's call ("I do agree about shrinking AGENTS.md").
+event. 017 was requested to shrink `AGENTS.md`.
 
 ### Considered and not selected
 
@@ -374,7 +372,7 @@ event. 017 is the owner's call ("I do agree about shrinking AGENTS.md").
 |---|---|
 | Keyword prefilters in `pretool-unified-gate.py` | Saves ~5-6 ms (third run measured 7.5 ms of regex compile on `ls`); a missed keyword is a gate bypass |
 | Go rules for `pretool-unified-gate.py` | Six checks, ~200 patterns, advisories on allow paths; needs its own audit |
-| Persistent warm Python hook server | ~2-5 ms for every hook, but it is a long-running daemon (`OWNER-APPROVED-PERSISTENCE`), needs Windows named-pipe support, and stale-code and cross-call-state risks; the owner asked to avoid heavy complexity |
+| Persistent warm Python hook server | ~2-5 ms for every hook, but it is a long-running daemon (needs explicit user approval for persistence), needs Windows named-pipe support, and stale-code and cross-call-state risks; the user asked to avoid heavy complexity |
 | Full Go rewrite of all checks | Thousands of lines of safety logic to keep in step |
 | Gate Write/Edit hooks in vexgate | Edit+Write are ~7% of calls; revisit after 015 |
 | `VACUUM INTO` backups and PSI build gating | Not in this repo (cron and cold-store jobs are live infra); PSI is Linux-only |

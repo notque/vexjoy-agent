@@ -1,7 +1,7 @@
 /**
  * Secret redaction for text that leaves the host to the Jev API.
  *
- * Owner rule: nothing leaves the host to Jev with a secret in it. Every tool
+ * Rule: nothing leaves the host to Jev with a secret in it. Every tool
  * input and message text passes through `redactText` before it enters the
  * compaction state; tool inputs that name a protected path are withheld whole.
  *

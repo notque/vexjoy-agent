@@ -47,7 +47,7 @@ If the request spans modes, pick the primary mode and note the secondary.
 | User Stories | "As a [specific type], I want [capability] so that [benefit]." Group by persona. Include edge cases. |
 | Requirements | P0 (must-have), P1 (nice-to-have), P2 (future). Each with acceptance criteria. |
 | Success Metrics | Leading (days-weeks) and lagging (weeks-months). Specific targets with measurement method. |
-| Open Questions | Tagged by owner (eng, design, legal, data). Blocking vs non-blocking. |
+| Open Questions | Tagged by responsible team (eng, design, legal, data). Blocking vs non-blocking. |
 | Timeline | Hard deadlines, dependencies, phasing. |
 
 4. **Review** — Offer iteration, expansion, follow-up artifacts (design brief, ticket breakdown).
@@ -65,7 +65,7 @@ If the request spans modes, pick the primary mode and note the secondary.
 
 | Operation | Inputs | Key Actions |
 |-----------|--------|-------------|
-| Add item | Name, priority, effort, timeframe, owner, dependencies | Suggest placement based on priorities and capacity |
+| Add item | Name, priority, effort, timeframe, assignee, dependencies | Suggest placement based on priorities and capacity |
 | Update status | Item + new status (not started / in progress / at risk / blocked / completed / cut) | For at-risk/blocked: require blocker + mitigation |
 | Reprioritize | What changed (strategy shift, new data, resource change) | Apply framework (RICE, ICE, MoSCoW, Value/Effort). Show before/after. |
 | Move timeline | Why (scope change, dependency slip, resource constraint) | Identify downstream impacts. Flag hard-deadline conflicts. |

@@ -1,8 +1,8 @@
 # CLI lanes: second opinions on the Gemini CLI quota
 
 The Gemini CLI signed in with the Ultra account has its own usage limit, which
-the owner leaves mostly unused: send every second opinion there. Antigravity
-(`agy`) quota is the owner's working budget; use it only when the user asks.
+mostly goes unused: send every second opinion there. Antigravity
+(`agy`) quota is the user's working budget; use it only when the user asks.
 An API key bills API credits instead, a different budget.
 
 ## One-time setup per machine
@@ -21,9 +21,8 @@ python3 scripts/second_opinion.py "Review the diff in review.patch for correctne
 python3 scripts/second_opinion.py --prompt-file ask.md --cwd "$PWD" --json
 ```
 
-- Gemini always runs on Neon (owner, 2026-12-04: "Gemini always requests
-  neon"). The wrapper passes `-m gemini-4-neon` by default; `--model` or
-  `GEMINI_CLI_MODEL` overrides it only when the owner names another model.
+- Gemini always runs on Neon. The wrapper passes `-m gemini-4-neon` by default; `--model` or
+  `GEMINI_CLI_MODEL` overrides it only when the user names another model.
 - The wrapper runs `gemini -p` read-only: it tells the model not to edit and
   keeps the CLI's default approval mode, which refuses state-changing tools
   in headless runs.
@@ -33,7 +32,7 @@ python3 scripts/second_opinion.py --prompt-file ask.md --cwd "$PWD" --json
   ordinary use, not third-party egress. Keep secrets and other people's
   personal data out.
 - Exit 4 means the CLI needs the sign-in above. There is no API-key fallback:
-  the owner wants Gemini text work on the signed-in quota only.
+  Gemini text work runs on the signed-in quota only.
 - `--file PATH` (repeatable) names files outside `--cwd` and adds their
   folders to the CLI workspace. Images, PDFs, text, and short video work;
   shrink a large video first.

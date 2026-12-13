@@ -6,7 +6,7 @@
     { "name": "TITLE", "required": true, "description": "Report title, plain text." },
     { "name": "KICKER", "required": false, "description": "Small uppercase label above the title (e.g. 'Q3 2026 Business Review')." },
     { "name": "SUBTITLE", "required": true, "description": "One-line summary shown under the title." },
-    { "name": "META", "required": false, "description": "Inline meta spans, e.g. '<span>Period: Q3</span><span>Owner: Ops</span>'." },
+    { "name": "META", "required": false, "description": "Inline meta spans, e.g. '<span>Period: Q3</span><span>Lead: Ops</span>'." },
     { "name": "SUMMARY", "required": true, "description": "TL;DR block: one or more <p> paragraphs." },
     { "name": "KPIS", "required": true, "description": "One or more .kpi cards: '<div class=\"kpi\"><div class=\"label\">Revenue</div><div class=\"value\">$4.2M</div><div class=\"delta\">+12%</div></div>'." },
     { "name": "SEGMENTS", "required": true, "description": "Segment results as an HTML <table> or paragraphs." },

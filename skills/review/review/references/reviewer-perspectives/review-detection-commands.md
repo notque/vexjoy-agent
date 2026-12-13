@@ -231,7 +231,7 @@ rg 'from \.\./\.\.' --type ts --type py | awk -F'from' '{print $2}' | sort | uni
 rg '"github\.com/[^"]+/([^"]+)"' --type go --only-matching | sort | uniq -c | sort -rn | head -10
 ```
 
-### Authority concentration: single config owners
+### Authority concentration: single large config files
 
 ```bash
 find . -name 'config.*' -o -name '*.config.*' | xargs wc -l 2>/dev/null | sort -rn | head -5

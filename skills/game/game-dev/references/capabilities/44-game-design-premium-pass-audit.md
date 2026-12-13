@@ -60,7 +60,7 @@ When a team needs to audit paid progression for clarity, choice, and non-punitiv
 
 1. Use `paid value` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `decline outcome` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `premium-pass review` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `premium-pass review` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

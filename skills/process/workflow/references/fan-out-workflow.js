@@ -132,7 +132,7 @@ function workerPrompt(r, scope) {
 //     `skills` is a LIST (the full /do Phase-3 stack), one exact Skill-tool call per element.
 //   - synthAgentType: the synthesizer agent (default a general synthesizer).
 //   - fixThreshold: min budget to attempt the synthesis pass (default 8000).
-//   - modelOverride: a model the owner named for this task. When set, every
+//   - modelOverride: a model the user named for this task. When set, every
 //     agent runs on it. Unset: workers run the `work` model and the
 //     synthesizer inherits the session model (`lead`). See modelFor().
 

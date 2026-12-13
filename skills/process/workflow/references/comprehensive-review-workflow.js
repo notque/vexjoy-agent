@@ -110,7 +110,10 @@ const FIX_SKILLS = ["programming", "testing"];
 //     roles. This mirrors the lens-based scheme in
 //     comprehensive-review/references/wave-{1,2,3}-*.md. ----------------------
 const WAVE1_AGENTS = [
-  reviewer("reviewer-system", "security, input validation, error handling, API contracts"),
+  reviewer(
+    "reviewer-system",
+    "security, input validation, error handling, silent failures, diagnostic telemetry/observability, API contracts",
+  ),
   reviewer("reviewer-domain", "business logic, edge cases, data integrity, state transitions"),
   reviewer("reviewer-code", "conventions, naming, dead code, performance, test coverage"),
   reviewer("reviewer-perspectives", "newcomer clarity, user-advocate, senior-maintainer view"),
@@ -274,14 +277,13 @@ function reviewPrompt(roster, scope, priorContext) {
 //   CRITICAL); tier 4 -> Wave 1 + Wave 2 full + Wave 3. Wave 3 also runs at any
 //   tier once a CRITICAL surfaces (the escalation safety valve). An unset tier
 //   runs every wave (tier 4): 4 + 5 + 4 = 13 reviewers. Only an explicit tier
-//   shrinks the review (owner, 2026-11-09: "Comprehensive review is no longer
-//   comprehensive with 1 wave").
+//   shrinks the review: a one-wave run is not a comprehensive review.
 // `implement` + `branch` clear the fix gate: `implement: true` and a work branch
 // that is not main, master, or trunk. Pass both only after the operator asks
 // for fixes. Otherwise the run stops after verify and returns `fix_blocked`.
 // `reviewOnly: true` stops after verify even when `implement` is set (the prose
 // --review-only flag).
-// `modelOverride` is a model the owner named for this task. When set, every
+// `modelOverride` is a model the user named for this task. When set, every
 // agent runs on it. Unset: every agent runs the `work` model, because reviewers
 // and verifiers return findings that decide and the fix loop edits files.
 

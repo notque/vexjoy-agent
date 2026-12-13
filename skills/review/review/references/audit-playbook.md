@@ -32,8 +32,9 @@ The orchestrator loads this playbook and pastes the relevant category checklists
 | Type coercion that loses precision | The two types involved + a value that would be truncated |
 | Dead code path (unreachable branch) | The condition that is always true/false + why |
 | Incorrect boolean logic (swapped AND/OR, missing negation) | The expression + an input that produces wrong output |
+| Uninstrumented error, retry, fallback, or bug-fix path | `file:line` of the path + absence of structured log, counter, timing, or reason code to surface recurrence |
 
-**Severity guide**: Data loss or silent wrong answer = CRITICAL. Logic error with limited blast radius = HIGH. Unreachable code = MEDIUM.
+**Severity guide**: Data loss or silent wrong answer = CRITICAL. Logic error with limited blast radius or invisible critical outage = HIGH. Unreachable code or missing diagnostic telemetry on error/retry/fallback/bug-fix path = MEDIUM.
 
 ---
 
@@ -191,7 +192,7 @@ When review runs via `parallel-code-review`, its three roles map to audit catego
 
 | Reviewer | Primary categories | Secondary (cross-check) |
 |---|---|---|
-| Security | Security, Dependencies | Correctness (injection paths) |
+| Security | Security, Dependencies | Correctness (injection paths, telemetry/observability gaps) |
 | Business Logic | Correctness, Test Coverage, Documentation | Tech Debt (stale TODOs) |
 | Architecture | Performance, Tech Debt, Developer Experience | Test Coverage (structural gaps) |
 
@@ -200,7 +201,7 @@ When review runs via comprehensive-review waves (the full-repo-review path), the
 | Wave lens | Categories |
 |---|---|
 | security | Security, Dependencies |
-| business-logic, silent-failures | Correctness |
+| business-logic, silent-failures, observability | Correctness (including telemetry and issue surfacing) |
 | test-analyzer | Test Coverage |
 | quality, type-design, language-specialist | Tech Debt |
 | comment-analyzer, docs-validator | Documentation |

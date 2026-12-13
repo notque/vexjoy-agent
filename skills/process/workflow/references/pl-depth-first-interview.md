@@ -41,7 +41,7 @@ Proceed without an interview when question value is low: the choice is reversibl
 ## Phase 1: BUILD THE DECISION FRONTIER (no question round)
 
 1. List candidate decisions discovered from the request plus a quick code exploration.
-2. Dispatch factual questions to repository inspection, research, or another source owner. Do not spend the human question budget on discoverable facts. Where parallel work is available, start fact gathering alongside an independent user-decision frontier; block the round only when the fact would change a question's valid options or wording.
+2. Dispatch factual questions to repository inspection, research, or another source. Do not spend the human question budget on discoverable facts. Where parallel work is available, start fact gathering alongside an independent user-decision frontier; block the round only when the fact would change a question's valid options or wording.
 3. Draw dependency edges: `A -> B` only when A's answer changes B's valid options or wording.
 4. Rank by load-bearing weight, then select the unresolved **independent frontier**: all questions with no unanswered prerequisite.
 5. Keep the tree internal. Show only the questions the user can answer now; do not add a ceremonial branch-list turn.

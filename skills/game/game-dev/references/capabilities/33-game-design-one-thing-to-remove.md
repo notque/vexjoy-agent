@@ -6,7 +6,7 @@ Find the highest-leverage subtraction. This packet is a repository-aware operati
 
 ## Evidence intake
 
-Inspect repository evidence before requesting context: feature inventory, player paths, code ownership, metrics. Then inspect these capability-specific signals: player value, pillar fit, maintenance cost, confusion, dependency, opportunity cost. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
+Inspect repository evidence before requesting context: feature inventory, player paths, code maintainers, metrics. Then inspect these capability-specific signals: player value, pillar fit, maintenance cost, confusion, dependency, opportunity cost. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
 
 Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give each inference a confidence level and a disproof route.
 
@@ -57,7 +57,7 @@ When a team needs to find the highest-leverage subtraction, begin with the avail
 
 1. Use `player value` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `opportunity cost` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `removal recommendation` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `removal recommendation` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

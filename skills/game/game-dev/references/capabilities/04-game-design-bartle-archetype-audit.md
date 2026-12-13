@@ -58,7 +58,7 @@ When a team needs to use play-style motives as feature hypotheses, begin with th
 
 1. Use `achievement` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `avoidance` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `motive-fit hypotheses and anti-persona` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `motive-fit hypotheses and anti-persona` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

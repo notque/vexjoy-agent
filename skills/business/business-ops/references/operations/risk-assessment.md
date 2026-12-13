@@ -7,7 +7,7 @@ skill: operations
 
 # Risk Assessment Reference
 
-> **Scope**: Operational risk assessment for projects, processes, vendors, and changes. Covers the probability x impact scoring matrix, risk category taxonomy, mitigation planning with ownership, residual risk tracking, and compliance-adjacent risk management. Use when identifying, scoring, or mitigating operational risks. For strategic/CEO-level risk, see `skills/business/business-ops/references/risk-assessment.md`.
+> **Scope**: Operational risk assessment for projects, processes, vendors, and changes. Covers the probability x impact scoring matrix, risk category taxonomy, mitigation planning with assignees, residual risk tracking, and compliance-adjacent risk management. Use when identifying, scoring, or mitigating operational risks. For strategic/CEO-level risk, see `skills/business/business-ops/references/risk-assessment.md`.
 > **Generated**: 2026-05-05 — Risk assessments are time-sensitive. Reassess when conditions change, not on a fixed schedule alone.
 
 ---
@@ -122,12 +122,12 @@ Structured prompts to systematically find risks. Work through each applicable ca
 **Probability**: [Almost Certain | Likely | Possible | Unlikely | Rare] — [Evidence/rationale]
 **Impact**: [Severe | Major | Moderate | Minor | Negligible] — [Quantified: $X, Y hours downtime, Z users affected]
 **Risk Level**: [Critical | High | Medium | Low] — derived from matrix
-**Owner**: [Named person, not "the team"]
+**Assignee**: [Named person, not "the team"]
 **Status**: [Open | Mitigating | Mitigated | Accepted | Closed]
 
 **Mitigation Plan**:
-1. [Specific action] — [Owner] — [Due date]
-2. [Specific action] — [Owner] — [Due date]
+1. [Specific action] — [Assignee] — [Due date]
+2. [Specific action] — [Assignee] — [Due date]
 
 **Residual Risk After Mitigation**: [Level] — [Why this level is acceptable]
 **Review Date**: [When to reassess this risk]
@@ -136,7 +136,7 @@ Structured prompts to systematically find risks. Work through each applicable ca
 ### Summary Risk Register Table
 
 ```
-| ID | Risk | Category | Prob | Impact | Level | Owner | Status | Mitigation | Residual |
+| ID | Risk | Category | Prob | Impact | Level | Assignee | Status | Mitigation | Residual |
 |----|------|----------|------|--------|-------|-------|--------|------------|----------|
 | R-001 | [Title] | Operational | Likely | Major | High | [Name] | Open | [Summary] | Medium |
 | R-002 | [Title] | Financial | Possible | Moderate | Medium | [Name] | Mitigating | [Summary] | Low |
@@ -163,7 +163,7 @@ A mitigation is specific and actionable or it is not a mitigation.
 
 | Bad Mitigation | Good Mitigation | Why |
 |---------------|----------------|-----|
-| "Monitor the situation" | "Set up PagerDuty alert for error rate >5%. Assign to on-call. Review weekly in ops standup." | Observable. Measurable. Owned. |
+| "Monitor the situation" | "Set up PagerDuty alert for error rate >5%. Assign to on-call. Review weekly in ops standup." | Observable. Measurable. Assigned. |
 | "Improve documentation" | "Write runbook for database failover by 2026-06-01. Assign to J. Smith. Validate via tabletop exercise." | Specific deliverable. Due date. Validation method. |
 | "Train the team" | "Schedule 2-hour hands-on session for all on-call engineers by Q3. Test with simulation. Track completion." | Specific format. Audience. Deadline. Verification. |
 | "Reduce dependency" | "Implement read replica by 2026-07-15 to eliminate single DB dependency. Test failover monthly." | Concrete action. Timeline. Ongoing validation. |
@@ -176,7 +176,7 @@ For each mitigation:
 | Field | Required | Description |
 |-------|----------|-------------|
 | Action | Yes | Specific deliverable or change |
-| Owner | Yes | Named person (not team or role) |
+| Assignee | Yes | Named person (not team or role) |
 | Due date | Yes | Calendar date, not "next quarter" |
 | Status | Yes | Not Started / In Progress / Complete / Overdue |
 | Verification | Yes | How to confirm the mitigation is working |
@@ -204,7 +204,7 @@ Acceptance: Medium is within risk appetite. Reviewed by [Name] on [Date].
 | Residual Level | Action Required |
 |---------------|----------------|
 | Critical | Unacceptable. Additional mitigations required. Escalate to leadership. |
-| High | Requires explicit acceptance by risk owner's manager. Document rationale. |
+| High | Requires explicit acceptance by risk assignee's manager. Document rationale. |
 | Medium | Acceptable with monitoring. Define review cadence (monthly or quarterly). |
 | Low | Acceptable. Review annually or when conditions change. |
 
@@ -263,7 +263,7 @@ Maintain evidence that risk management is active, not just documented.
 | Everything is High | No prioritization possible | Force-rank: at most 20% of risks can be High/Critical. The rest need differentiation. |
 | Optimism bias | Probability consistently underestimated | For each "Low" probability: name the evidence. "Has not happened" requires "and here is why it cannot." |
 | Impact without numbers | "High impact" with no quantification | Require at least one measurable dimension: dollars, hours, users, SLA. |
-| Orphan mitigations | Mitigations with no owner or due date | No mitigation without owner + date. Ownerless mitigations do not exist. |
+| Orphan mitigations | Mitigations with no assignee or due date | No mitigation without assignee + date. Unassigned mitigations do not exist. |
 | Risk register as artifact | Created once, never updated | Schedule quarterly reviews. Trigger reviews on incidents. Mark register with last-reviewed date. |
 | Treating issues as risks | Conflating current problems with future risks | Issues are happening now (action items). Risks might happen (mitigation plans). Separate them. |
 | Copy-paste risks | Generic risks not tailored to context | Every risk must reference the specific project, system, or decision. "Data breach" is not a risk. "Unauthorized access to customer PII via compromised vendor API key" is. |

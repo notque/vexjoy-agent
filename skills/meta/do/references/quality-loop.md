@@ -16,13 +16,16 @@ they are checkpoints, not fourteen mandatory agent calls or tracking tasks.
   For other changes, read an active `.adr-session.json` and its ADR when present;
   do not create an unrelated ADR.
 - **1 — Plan:** Keep `task_plan.md` brief, from the `planning-guide.md` template (or write `implementation_plan.md` + `task.md` in `<appDataDir>/brain/<conversation-id>/` when running under Antigravity CLI `/plan` or `/goal` mode): original request, acceptance criteria,
-  approach, affected files, and material risks. Use it to resume longer work and
+  approach, affected files, material risks, and telemetry signals (structured logs, counters, timings, or reason codes) to observe failure modes, retries, and fallbacks. Use it to resume longer work and
   check the result against the request. Do not create a separate task for every
   checkpoint.
 - **2 — Implement:** Use one feature branch and worktree (or `invoke_subagent(..., Workspace="branch")` in Antigravity parallel subagent mode). Before creating a git worktree manually, run
   `worktree_capacity.py --strict` as described in `references/worktree-rules.md`.
   Reuse the checkout for fixes; preserve unrelated work. Give the selected agent
   the task, domain references, worktree rules, and instruction to commit its changes.
+  Instrument new behavior, bug fixes, retries, fallbacks, and error boundaries with
+  telemetry (structured logs, counters, timings, or reason codes; redact secrets and PII)
+  so issues surface instead of failing silently.
 
 Before checks, commit the candidate and write `quality-loop-state.md` in the
 worktree root. Keep the original request intact and record acceptance criteria,
@@ -61,19 +64,22 @@ existing phase gate.
 
 ## Review and fix: REVIEW, FIX, RETEST, optional CODEX REVIEW (4, 7–8, 10)
 
-Review the diff for correctness, scope, security, and domain constraints. Scale
-independent review to the change: authentication, sensitive data, migrations,
-concurrency, public contracts, or uncertain architecture merit focused expertise.
-Routine changes can use direct review. No default quota of three reviewers or
-cross-model review applies.
+Review the diff for correctness, scope, security, telemetry and observability
+(surfacing errors, fallbacks, retries, degraded paths, and key state transitions),
+and domain constraints. Scale independent review to the change: authentication,
+sensitive data, migrations, concurrency, public contracts, or uncertain architecture
+merit focused expertise. Routine changes can use direct review. No default quota of
+three reviewers or cross-model review applies.
 
 When delegating, give read-only reviewers the committed candidate, original
 request, acceptance criteria, and relevant decisions/results. Use the repository
 root; reviewers do not need additional checkouts. Dispatch `general-purpose`
 reviewers with the `review` skill and the lens reference for the actual risk:
-`reviewer-system.md`, `reviewer-domain.md`, or `reviewer-perspectives.md`. Phase 10 remains
-available through `pr-workflow`'s codex-review intent when requested or useful;
-perform it before merge if its findings could block delivery.
+`reviewer-system.md` (load `observability` and `silent-failures` for runtime behavior,
+I/O, background jobs, retries, fallbacks, or bug fixes), `reviewer-domain.md`, or
+`reviewer-perspectives.md`. Phase 10 remains available through `pr-workflow`'s
+codex-review intent when requested or useful; perform it before merge if its findings
+could block delivery.
 
 Fix blocking findings in the implementation worktree. Keep related corrections
 in clear commits. Reuse the implementing agent unless independent context would

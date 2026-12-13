@@ -1,7 +1,7 @@
 """The alt-model answerer behind the two scoped Jev fallback/second-opinion modes.
 
-Scope (owner, 2026-10-30, after a fresh Jev Noul on this exact framing scored
-0.75 worth-building / 0.04 same-as-the-rejected-generic-abstraction): exactly
+Scope (a Jev Noul on this exact framing scored 0.75 worth-building / 0.04
+same-as-the-rejected-generic-abstraction): exactly
 one named alt model answers the same Noul/Choice/Score question set Jev
 answers, for two callers in ``jev_transport.py`` (`evaluate_with_fallback`,
 `evaluate_second_opinion`). This is not a provider plugin architecture: there
@@ -42,7 +42,7 @@ import jev_redact
 import jev_router_common
 
 SOURCE = "alt-model"
-# Owner model policy: decisions run on Opus; Sonnet is not a default for any task.
+# Model policy: decisions run on Opus; Sonnet is not a default for any task.
 ALT_MODEL = os.environ.get("JEV_ALT_MODEL", "claude-opus-5-5")
 ALT_MODEL_BASE_URL = os.environ.get("JEV_ALT_MODEL_BASE_URL", "https://api.anthropic.com").rstrip("/")
 # "api" (Anthropic Messages via urllib), "claude-cli" (`claude -p`, logged-in

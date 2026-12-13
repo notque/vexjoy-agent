@@ -24,7 +24,7 @@ def _load(name: str):
 rr = _load("run_routing")
 e2e = _load("run_e2e")
 PATTERNS = frozenset(p.stem for p in (REPO / "skills" / "shared-patterns").glob("*.md"))
-# Private overlay skills (INDEX.local.json) appear only in the owner's manifest.
+# Private overlay skills (INDEX.local.json) appear only in a manifest built where overlays are installed.
 PRIVATE_OK: frozenset[str] = frozenset()
 
 

@@ -57,7 +57,7 @@ When a team needs to check whether players can form and renew meaningful intenti
 
 1. Use `visible goal` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `competing goals` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `goal-density map` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `goal-density map` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

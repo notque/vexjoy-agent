@@ -3,7 +3,7 @@
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. When done, update this plan's row in
+> any step marked USER-GATED. When done, update this plan's row in
 > `plans/README.md`, unless a reviewer dispatched you and maintains the index.
 >
 > **Drift check (run first)**: `git diff --stat 871f6499..HEAD -- hooks/subagent-completion-guard.py hooks/tests/test_subagent_completion_guard.py hooks/tests/test_hook_output_contract.py`
@@ -130,7 +130,7 @@ the violation text as its instruction, once per stop.
 - `hooks/tests/test_hook_output_contract.py`
 
 **Out of scope** (do not touch, though they look related):
-- `.claude/settings.json`: hook registration is a safety control; the owner edits it.
+- `.claude/settings.json`: hook registration is a safety control; the user edits it.
 - `hooks/codex-hook-adapter.py`, `hooks/agy-hook-adapter.py`: they translate
   hook output for other CLIs. If they need a change, that is a STOP condition.
 - The three violation checks (`check_branch_safety`,
@@ -207,11 +207,11 @@ empty dict. Keep the `_KNOWN` name, its comment, and the code that reads it.
 
 **Verify**: the adapter compat command, `ruff check`, and `ruff format --check` each exit 0.
 
-### Step 6 (OWNER-GATED: live hook change): Install the fixed hook
+### Step 6 (USER-GATED: live hook change): Install the fixed hook
 
 Syncing this hook into `~/.claude/hooks` turns on enforcement that has never
 run. Subagents that end on the default branch, and reviewer agents that write
-files, will be told to continue instead of stopping. The owner decides when to
+files, will be told to continue instead of stopping. The user decides when to
 merge and install. The executor skips this step and reports it as pending.
 
 ## Test plan

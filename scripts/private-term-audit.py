@@ -8,7 +8,7 @@ it scans every tracked file's path and contents and prints each hit with
 the term redacted.
 
 No-op (exit 0) when neither ~/private-skills nor ~/pgh/private-skills exists, as in CI and public
-installs: the term set exists only on the owner's machine.
+installs: the term set exists only on the machine that holds the private skills.
 
 Usage:
     python3 scripts/private-term-audit.py [--repo PATH]

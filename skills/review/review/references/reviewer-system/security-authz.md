@@ -37,7 +37,7 @@ router.get('/orders/:id', requireAuth, async (req, res) => {
 ```python
 @router.get("/orders/{order_id}")
 async def get_order(order_id: int, user: User = Depends(get_current_user)):
-    order = await Order.filter(id=order_id, owner=user).first()
+    order = await Order.filter(id=order_id, user_id=user.id).first()
     if not order:
         raise HTTPException(status_code=404)
     return order
@@ -87,7 +87,7 @@ Every permission function must end with `return False` (or equivalent). Unrecogn
 def can_edit(user, resource):
     if user.role == "admin":
         return True
-    if user.role == "editor" and resource.owner_id == user.id:
+    if user.role == "editor" and resource.author_id == user.id:
         return True
     return False
 ```
@@ -96,7 +96,7 @@ def can_edit(user, resource):
 ```ts
 function canEdit(user: User, resource: Resource): boolean {
   if (user.role === 'admin') return true;
-  if (user.role === 'editor' && resource.ownerId === user.id) return true;
+  if (user.role === 'editor' && resource.authorId === user.id) return true;
   return false;
 }
 ```
@@ -108,7 +108,7 @@ func canEdit(user *User, resource *Resource) bool {
     case "admin":
         return true
     case "editor":
-        return resource.OwnerID == user.ID
+        return resource.AuthorID == user.ID
     default:
         return false
     }

@@ -215,7 +215,7 @@ class ParserSpec:
 
 @dataclass
 class _SubGroup:
-    owner: ParserSpec
+    parser: ParserSpec
 
 
 @dataclass
@@ -381,30 +381,30 @@ class _ArgparseReader(ast.NodeVisitor):
         child = self._new_parser(call)
         child.is_child = True
         if isinstance(receiver, _SubGroup):
-            owner = receiver.owner
+            holder = receiver.parser
         else:
             self.pool_used = True
-            owner = self.pool
-        if owner.subcommands is None:
-            owner.subcommands = {}
+            holder = self.pool
+        if holder.subcommands is None:
+            holder.subcommands = {}
         first = call.args[0] if call.args else None
         if isinstance(first, ast.Name) and first.id in self.loop_values:
             for loop_name in self.loop_values[first.id]:
-                owner.subcommands[loop_name] = child
+                holder.subcommands[loop_name] = child
             return child
         name = _const_str(first) if first is not None else None
         if name is None:
-            owner.dynamic_subcommands = True
+            holder.dynamic_subcommands = True
             return child
-        owner.subcommands[name] = child
+        holder.subcommands[name] = child
         aliases = _kwarg(call, "aliases")
         if isinstance(aliases, (ast.List, ast.Tuple)):
             for alias in aliases.elts:
                 alias_name = _const_str(alias)
                 if alias_name is None:
-                    owner.dynamic_subcommands = True
+                    holder.dynamic_subcommands = True
                 else:
-                    owner.subcommands[alias_name] = child
+                    holder.subcommands[alias_name] = child
         return child
 
     def _add_argument(self, call: ast.Call, spec: ParserSpec | None) -> None:
@@ -437,9 +437,9 @@ class _ArgparseReader(ast.NodeVisitor):
             value = self._receiver(arg)
             if isinstance(value, _SubGroup):
                 if local:
-                    value.owner.takes_pool_subcommands = True
+                    value.parser.takes_pool_subcommands = True
                 else:
-                    value.owner.dynamic_subcommands = True
+                    value.parser.dynamic_subcommands = True
             elif isinstance(value, ParserSpec):
                 if local:
                     value.takes_pool_options = True
@@ -471,7 +471,7 @@ def _share_pool(parsers: list[ParserSpec], pool: ParserSpec) -> None:
     """Give pooled options and subcommands to the parsers that may own them.
 
     Parsers handed to a local helper take the pool. When no parser is marked,
-    the pool's owner is unknown, so every parser takes it rather than risk a
+    the pool's parser is unknown, so every parser takes it rather than risk a
     false finding.
     """
     option_takers = [spec for spec in parsers if spec.takes_pool_options] or parsers
@@ -551,9 +551,9 @@ def check_call(interface: ScriptInterface, args: list[str]) -> list[str]:
             else:
                 matched, problem = _match_option(token, options, spec.allow_abbrev)
                 if matched is None:
-                    owners = _subcommands_with(spec, token.split("=", 1)[0])
-                    if owners:
-                        problem += f" before a subcommand (accepted by: {', '.join(owners)})"
+                    accepting = _subcommands_with(spec, token.split("=", 1)[0])
+                    if accepting:
+                        problem += f" before a subcommand (accepted by: {', '.join(accepting)})"
                     problems.append(problem)
                     continue
                 count = options.get(matched, 0)
@@ -732,8 +732,8 @@ class _Resolver:
         for prefix in SKILL_DIR_VARS:
             if target.startswith(prefix):
                 tail = target[len(prefix) :]
-                owners = [d for d in dirs if (d / "SKILL.md").is_file()]
-                candidates = [owners[0] / tail] if owners else []
+                skill_dirs = [d for d in dirs if (d / "SKILL.md").is_file()]
+                candidates = [skill_dirs[0] / tail] if skill_dirs else []
                 if prefix in SDIR_VARS:
                     candidates.append(self.root / "scripts" / tail)  # $SDIR is the /do scripts dir
                 if not candidates:

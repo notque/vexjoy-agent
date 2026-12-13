@@ -176,7 +176,7 @@ def test_content_aware_recovers_full_trail():
 
 
 def test_content_aware_centroid_ownership():
-    """A fire trail crossing into a neighbor cell stays with its OWNER.
+    """A fire trail crossing into a neighbor cell stays with its home cell.
 
     The trail's centroid is inside cell (1, 0), so cell (1, 1) gets a
     clean magenta area, not orphan trail pixels. This is the core of

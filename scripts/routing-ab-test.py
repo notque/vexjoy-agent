@@ -866,7 +866,7 @@ def route_correct(rec: dict, route: dict) -> bool:
     """Deterministic correctness: exact expected pair, any `acceptable` alternate,
     or (for GUARD-bucket cases) simply not hitting the named trap.
 
-    Two corpus-label/grader mismatches, fixed 2026-09-16 per owner review of the
+    Two corpus-label/grader mismatches, fixed 2026-09-16 after a review of the
     /d v1 comparison run (see adr/jev-router-replacement.md):
 
     1. `expected_agent: null` means "any reasonable agent accepted," not "agent

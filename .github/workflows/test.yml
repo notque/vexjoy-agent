@@ -91,7 +91,7 @@ jobs:
       - run: python scripts/validate-references.py --check-skill-paths
       # Report-only: skill reference files nothing names (always exits 0 without --strict).
       - run: python scripts/validate-references.py --report-skill-orphans
-      # No claude.ai links or Claude attribution in commits, added lines, or PR text (owner: "never. ever.").
+      # No claude.ai links or Claude attribution in commits, added lines, or PR text.
       - name: No claude links or attribution
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}

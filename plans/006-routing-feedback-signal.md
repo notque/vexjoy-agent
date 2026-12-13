@@ -3,7 +3,7 @@
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. When done, update this plan's row in
+> any step marked USER-GATED. When done, update this plan's row in
 > `plans/README.md`, unless a reviewer dispatched you and maintains the index.
 >
 > **Drift check (run first)**: `git diff --stat 871f6499..HEAD -- hooks/routing-outcome-finalizer.py hooks/routing-outcome-stop-fallback.py hooks/routing-outcome-recorder.py hooks/lib/routing_outcome_score.py hooks/lib/routing_outcome_state.py`
@@ -23,7 +23,7 @@
 ## Why this matters
 
 The toolkit's router is meant to learn from results: each `/do` dispatch gets
-an outcome, and outcomes move a route's confidence. On the owner's machine the
+an outcome, and outcomes move a route's confidence. On the user's machine the
 loop records no real signal. `python3 scripts/learning-db.py route-health`
 printed this on 2026-11-16:
 
@@ -114,7 +114,7 @@ Three hypotheses to test, in this order:
 |---|---|---|
 | H1 | Most of the 315 predate the stop-fallback fix; since the fix, entries still close without a reaction (at `SessionEnd`, as stale at `Stop`, or drained by the recorder on `SubagentStop`) | The fix commit's date (`git log -S"291" --format='%h %cs' -- hooks/routing-outcome-stop-fallback.py`), then OUTCOME events before and after it, counted by source |
 | H2 | The reaction is rarely attributable: most turns have several route keys pending, so `takes_reaction` is false | Count of finalizer turns with one route key versus several |
-| H3 | The patterns miss how the owner phrases a rejection or acceptance | Low recall on a hand-written corpus of realistic follow-ups |
+| H3 | The patterns miss how the user phrases a rejection or acceptance | Low recall on a hand-written corpus of realistic follow-ups |
 
 `errors` being zero in 315 outcomes is a fourth question: find where
 `item["errors"]` is set and whether any code path can set it true.
@@ -231,12 +231,12 @@ Stop and report if:
 - The route event log or the learning database is missing or unreadable. Report the path you tried.
 - Answering a step would need opening a session transcript or quoting a stored prompt.
 - A step would need a write to the database, the event log, a hook, or `.claude/settings.json`.
-- `route-health` no longer reports 100% silent success: the picture changed, and the owner should see the new numbers first.
+- `route-health` no longer reports 100% silent success: the picture changed, and the user should see the new numbers first.
 
 ## Maintenance notes
 
 - The findings file feeds a follow-up fix plan. Write that plan with
-  `/improve plan <description>` after the owner reads the findings.
+  `/improve plan <description>` after the user reads the findings.
 - `docs/route-loop-validation.md` says to re-propose the actuator on the first
   routing-relevant failure event, and `route-health` now reports one. Do not
   re-propose it from this plan: with zero strong outcomes the actuator still
