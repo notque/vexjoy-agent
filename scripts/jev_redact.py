@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Single redaction library for anything that leaves this host to the Jev API.
 
-Owner rule: nothing goes to api.typesafe.ai with a secret in it. Every Jev
+Rule: nothing goes to api.typesafe.ai with a secret in it. Every Jev
 caller runs its payload through :func:`redact_payload` (``jev_router_common.call_jev``
 does this unconditionally), and hooks run :func:`redact_text` locally before
 deciding whether to call Jev at all.

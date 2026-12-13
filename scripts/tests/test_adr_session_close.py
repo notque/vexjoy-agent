@@ -143,13 +143,13 @@ class TestClose:
         assert (incomplete_repo / ".adr-session.json").exists(), "refusal must not delete the session"
 
     def test_refusal_message_names_the_force_override(self, incomplete_repo: Path):
-        """The refusal must tell the owner how to override it."""
+        """The refusal must tell the user how to override it."""
         _register(incomplete_repo)
         result = _run(incomplete_repo, "close")
         assert "--force" in result.stderr
 
     def test_force_closes_incomplete_adr(self, incomplete_repo: Path):
-        """--force is the owner's explicit override of the checklist refusal."""
+        """--force is the user's explicit override of the checklist refusal."""
         _register(incomplete_repo)
         result = _run(incomplete_repo, "close", "--force")
 

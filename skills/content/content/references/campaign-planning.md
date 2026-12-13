@@ -189,7 +189,7 @@ Pick top 3 channels. Do 3 channels well rather than 7 channels poorly.
 
 ### Calendar Template
 
-| Week | Content Piece | Channel | Funnel Stage | Dependencies | Owner | Status |
+| Week | Content Piece | Channel | Funnel Stage | Dependencies | Assignee | Status |
 |------|--------------|---------|-------------|-------------|-------|--------|
 | W1 | Landing page | Web | Conversion | — | | Not started |
 | W1 | Teaser social posts | LinkedIn, X | Awareness | Landing page live | | Not started |

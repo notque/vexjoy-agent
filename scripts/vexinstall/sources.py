@@ -41,7 +41,7 @@ class SourceItem:
     kind: str
     name: str
     source: Path
-    owner: str
+    origin: str
     category: str | None = None
 
 
@@ -108,8 +108,8 @@ class Overlay:
     agents: list[SourceItem] = field(default_factory=list)
 
     @property
-    def owner(self) -> str:
-        """Ledger owner tag."""
+    def origin(self) -> str:
+        """Ledger origin tag: `public` or `overlay:<id>`."""
         return f"overlay:{self.id}"
 
 
@@ -287,9 +287,9 @@ def _scan_overlay(ov: Overlay) -> None:
             return
         name = ov.prefix + path.name
         if skill_md_of(path) is not None:
-            ov.skills.append(SourceItem("skill", name, path, ov.owner))
+            ov.skills.append(SourceItem("skill", name, path, ov.origin))
         elif (path / "profile.json").is_file():
-            ov.data.append(SourceItem("data", name, path, ov.owner))
+            ov.data.append(SourceItem("data", name, path, ov.origin))
 
     def add_agents(agents_dir: Path, rel: str) -> None:
         if "agents" not in ov.kinds or _excluded(rel, ov.exclude) or not agents_dir.is_dir():
@@ -298,7 +298,7 @@ def _scan_overlay(ov: Overlay) -> None:
             if entry.name.startswith(".") or entry.name in _AGENT_SKIP or is_ignored_name(entry.name):
                 continue
             if (entry.is_file() and entry.suffix == ".md") or entry.is_dir():
-                ov.agents.append(SourceItem("agent", ov.prefix + entry.name, entry, ov.owner))
+                ov.agents.append(SourceItem("agent", ov.prefix + entry.name, entry, ov.origin))
 
     add_agents(ov.root / "agents", "agents")
     if "skills" not in ov.kinds:

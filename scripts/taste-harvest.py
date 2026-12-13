@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Harvest owner decisions from Claude Code transcripts for the taste judge.
+"""Harvest user decisions from Claude Code transcripts for the taste judge.
 
-Pairs each owner reply with the assistant text that ended the turn before it.
-Keeps pairs where the assistant asked something or the owner corrected it.
+Pairs each user reply with the assistant text that ended the turn before it.
+Keeps pairs where the assistant asked something or the user corrected it.
 Writes JSONL to ~/.claude/taste/pairs.jsonl (private, outside the repo).
 
 Usage:
@@ -30,10 +30,10 @@ CORRECTION = re.compile(
 APPROVAL = re.compile(r"^(yes|yep|yeah|ok|okay|sure|do it|go|ship it|sounds good|lgtm|approved?)\b", re.I)
 PASTE = re.compile(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", re.S)
 SKIP_PREFIXES = ("<", "[Request interrupted", "Caveat:")
-# Slash-command bodies arrive as user text; they are not owner decisions.
+# Slash-command bodies arrive as user text; they are not decisions.
 SKILL_EXPANSION = "Read and follow the full skill file"
 ASSISTANT_TAIL = 1200
-OWNER_MAX = 1500
+USER_MAX = 1500
 
 
 def _open(path: str):
@@ -43,7 +43,7 @@ def _open(path: str):
     return open(path, encoding="utf-8", errors="ignore")
 
 
-def _owner_text(content) -> str | None:
+def _user_text(content) -> str | None:
     if isinstance(content, list):
         if any(b.get("type") == "tool_result" for b in content if isinstance(b, dict)):
             return None
@@ -53,7 +53,7 @@ def _owner_text(content) -> str | None:
     text = PASTE.sub("[pasted]", content).strip()
     if not text or text.startswith(SKIP_PREFIXES) or SKILL_EXPANSION in text[:400]:
         return None
-    return text[:OWNER_MAX]
+    return text[:USER_MAX]
 
 
 def _assistant_text(content) -> str:
@@ -64,11 +64,11 @@ def _assistant_text(content) -> str:
     return ""
 
 
-def classify(owner: str) -> str:
+def classify(reply: str) -> str:
     """Rough cue only; the judge eval uses labels, not this."""
-    if CORRECTION.search(owner):
+    if CORRECTION.search(reply):
         return "correction"
-    if APPROVAL.search(owner):
+    if APPROVAL.search(reply):
         return "approval"
     return "other"
 
@@ -93,11 +93,11 @@ def harvest_file(path: str) -> list[dict]:
                 continue
             if rec.get("type") != "user":
                 continue
-            owner = _owner_text(content)
-            if owner is None:
+            reply = _user_text(content)
+            if reply is None:
                 continue
             tail = last_assistant[-ASSISTANT_TAIL:]
-            cue = classify(owner)
+            cue = classify(reply)
             if tail and ("?" in tail[-400:] or cue == "correction"):
                 pairs.append(
                     {
@@ -105,7 +105,7 @@ def harvest_file(path: str) -> list[dict]:
                         "project": project,
                         "ts": rec.get("timestamp"),
                         "assistant": tail,
-                        "owner": owner,
+                        "user": reply,
                         "cue": cue,
                     }
                 )

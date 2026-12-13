@@ -1,7 +1,6 @@
 """Decisions: one front door for Noul/Choice/Score questions, answered by Jev or Gemini.
 
-Owner, 2026-12-07: "make sure our jev stuff becomes generic as "decisions" and
-you can use gemini or jev".
+One generic interface; either provider can answer.
 
 Two named providers, picked by ``DECISIONS_PROVIDER`` (or the ``provider``
 argument):
@@ -16,8 +15,7 @@ Requests and responses use the Jev shape on both providers (``state``,
 ``questions``; ``answers``, ``_meta``). ``_meta.provider`` names who answered
 and ``_meta.is_jev`` is ``False`` for Gemini.
 
-Owner, 2026-12-07: "i want everythign default gemini first". Gemini first, Jev
-second: in ``auto`` mode only, a Gemini provider or transport failure (breaker
+Gemini first, Jev second: in ``auto`` mode only, a Gemini provider or transport failure (breaker
 open, 401/402/403 such as a spend cap, network error or deadline, 429 or 5xx
 after retries) is retried once on Jev when Jev is configured, and the answer
 carries ``_meta.provider = "jev"``, ``_meta.fallback_from = "gemini"``, and
@@ -25,8 +23,7 @@ carries ``_meta.provider = "jev"``, ``_meta.fallback_from = "gemini"``, and
 invalid reply, other 4xx), the run budget, and ``media=`` never fall back. An
 explicit ``gemini`` or ``jev`` pick never falls back: it fails closed.
 
-Owner, 2026-12-07: "when it's working i want the d skill and building with
-decisions and all of it to default to gemini decisions".
+The d skill and decision programs default to Gemini Decisions.
 
 Video, audio, PDF, and images: pass ``media=[Media("clip.mp4", "kick_take3")]``
 and name the label in the question text. Gemini only; Jev raises

@@ -1,6 +1,6 @@
 # PR Fix Loop: Message Formats
 
-Load in Phase 2 and Phase 4. Use these formats exactly; the owner reads many of them in a row.
+Load in Phase 2 and Phase 4. Use these formats exactly; the user reads many of them in a row.
 
 ## Phase 2: discussion format (one PR per message, in merge order)
 
@@ -21,7 +21,7 @@ Load in Phase 2 and Phase 4. Use these formats exactly; the owner reads many of 
 
 **Confidence:** <total | not yet: what is missing>
 
-**Decisions for the owner:**
+**Decisions for the user:**
 1. <question> Recommendation: <answer, one reason>
 2. ...
 

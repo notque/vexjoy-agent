@@ -236,7 +236,7 @@ _REMOVALS = {
 }
 
 
-def _strip_events(events: dict, rule: settings_mod.OwnerRule) -> int:
+def _strip_events(events: dict, rule: settings_mod.ToolkitHookRule) -> int:
     """Drop owned handlers from an event map in place; return how many went.
 
     An event list holds handlers (``{"command": ...}``) or matcher blocks
@@ -289,7 +289,7 @@ def removal(target: str, root: Path, home: Path, source_root: Path) -> list[Exte
     if not isinstance(data, dict):
         f.error = "not a JSON object, owned hook entries left in place"
         return [f]
-    rule = settings_mod.OwnerRule(home=home, hooks_dir=root / "hooks", source_root=source_root)
+    rule = settings_mod.ToolkitHookRule(home=home, hooks_dir=root / "hooks", source_root=source_root)
     removed = 0
     if under_hooks:
         if isinstance(data.get("hooks"), dict):

@@ -63,7 +63,7 @@ Load [coordination-playbook.md](project-coordinator/coordination-playbook.md) fo
 - Error Handling (death loop, file domain conflict, context overflow)
 - Preferred Patterns (infinite retries, lint before compile, parallel file mods)
 - Anti-Rationalization (domain-specific rationalizations table)
-- Blocker Criteria (when to decide, ask Jev, or stop for the owner)
+- Blocker Criteria (when to decide, ask Jev, or stop for the user)
 
 ## Reference Loading Table
 

@@ -12,7 +12,7 @@ import jev_transport
 
 frame = JevImage("/path/to/frame.png")          # path, bytes, or a Pillow image
 result = jev_transport.evaluate(
-    {"candidate": frame, "owner_note": "arms read as too thin"},   # object in place
+    {"candidate": frame, "user_note": "arms read as too thin"},   # object in place
     {"thin": {"type": "noul", "instructions": "Do the arms in {img:frame} look thin?"}},
     timeout=90,
     images={"frame": frame},                    # named placeholder: write {img:frame}
@@ -183,13 +183,13 @@ Judge the final box by IoU against a measured truth when you have one.
 
 Jev reads the description and the image together, but it ranks a candidate against what you show it. Anchor it to reality:
 
-1. Get the owner to rate a few reference images once on the Score ladder (for example, "this reference is 9/10, ours is 1/10").
-2. Put each rated reference in the state as an image, with the owner's rating in text next to it.
+1. Get the user to rate a few reference images once on the Score ladder (for example, "this reference is 9/10, ours is 1/10").
+2. Put each rated reference in the state as an image, with the user's rating in text next to it.
 3. Put the candidate render in the state the same way, plus the measured numbers (pixel widths, timings).
 4. Ask "how far is the candidate from the reference" as a Score, and ask a separate Noul: "did anything get worse?"
-5. Show the owner a side-by-side before you report progress.
+5. Show the user a side-by-side before you report progress.
 
-On an image goal, put the anchor images into the Score ladder levels ("reads like the owner's 1/10 {img:base}" up to "9/10 {img:mod}"). A ladder of text signals alone failed the anchor check: the owner's 9/10 mod read 2.03 against 1.98 for the 1/10 base, flat over levels 1 to 3. With anchor images in the levels, mod read 2.26 to 2.48 and base 1.14 to 1.54: ordered right, but base did not land at level 0 even though level 0 was its own image (0.11 to 0.18 there). Expect partial calibration. It cost 31 to 41k tokens per request with 6 to 8 images (fine on the direct API).
+On an image goal, put the anchor images into the Score ladder levels ("reads like the user's 1/10 {img:base}" up to "9/10 {img:mod}"). A ladder of text signals alone failed the anchor check: the user-rated 9/10 mod read 2.03 against 1.98 for the 1/10 base, flat over levels 1 to 3. With anchor images in the levels, mod read 2.26 to 2.48 and base 1.14 to 1.54: ordered right, but base did not land at level 0 even though level 0 was its own image (0.11 to 0.18 there). Expect partial calibration. It cost 31 to 41k tokens per request with 6 to 8 images (fine on the direct API).
 
 Before every image before/after:
 
@@ -222,4 +222,4 @@ Resolution is provisional on still screens (above); on **video**, `low` and `med
 
 Validate each anchor before you score against it (data present, not an error page, a validity Noul; an empty capture read 0.50, real pages 0.96 to 0.98), and rate anchors with a Score in the same image form as candidates (provisional: real table crops 2.26 to 2.60, an empty capture 0.60). A ladder saturates at the top: to rank two good candidates, add a level above the reference or use a pairwise Compare in both orders.
 
-When the owner's eye and Jev disagree, write the owner's note into the ladder level and re-score the baseline. See `references/iteration-with-jev.md`.
+When the user's eye and Jev disagree, write the user's note into the ladder level and re-score the baseline. See `references/iteration-with-jev.md`.

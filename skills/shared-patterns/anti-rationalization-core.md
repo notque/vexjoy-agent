@@ -14,6 +14,9 @@ urgency, and a small diff do not establish correctness.
   documentation with its source. Review alone can verify a prose-only edit.
 - Check meaningful failure paths and integration points. Compilation, lint, or a
   passing test alone does not prove behavior those checks do not cover.
+- Verify error, retry, fallback, and bug-fix paths emit observable telemetry
+  (structured logs, counters, timings, or reason codes; secrets redacted)
+  instead of swallowing or hiding failures silently.
 - Report what was checked, the result, and material limits. Preserve supporting
   output; summarize it instead of pasting full logs. Never describe skipped,
   blocked, or failing checks as passing, or unfinished work as complete.

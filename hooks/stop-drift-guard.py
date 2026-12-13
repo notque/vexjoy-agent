@@ -417,7 +417,7 @@ def _check_plugin_install(cwd: str | None) -> dict | None:
     return {
         "drift": True,
         "detail": "\n".join(lines),
-        "fix": "; ".join(pr.get("fix", "") for pr in problems[:5]) + " -- then tell the owner to restart",
+        "fix": "; ".join(pr.get("fix", "") for pr in problems[:5]) + " -- then tell the user to restart",
     }
 
 

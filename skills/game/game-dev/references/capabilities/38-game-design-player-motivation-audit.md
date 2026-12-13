@@ -57,7 +57,7 @@ When a team needs to audit why a player begins, continues, chooses, and returns,
 
 1. Use `entry context` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `exit reason` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `motivation audit` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `motivation audit` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

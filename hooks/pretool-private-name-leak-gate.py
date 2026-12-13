@@ -35,10 +35,10 @@ Term set, three sources:
 2. BRAND terms: a first hyphen segment shared by at least 2 private leaf
    names, at least 4 chars, not a common word (_COMMON_WORDS), not the
    toolkit's own name, and not a segment of any public skill or agent name.
-3. OWNER terms: optional ~/private-skills/.private-terms, one term per
+3. EXTRA terms: optional ~/private-skills/.private-terms, one term per
    line, `#` comments. Local only; never ships.
 
-Brand and owner terms are never exempted for being already public. They
+Brand and extra terms are never exempted for being already public. They
 match case-insensitively at word or CamelCase boundaries, so a bare term,
 `Term voice`, `MyTerm`, and `TermVoice` all block. Leaf names keep
 kebab-aware boundaries.
@@ -60,8 +60,8 @@ Allow-through conditions:
   always block that repo's own commits)
 - No private name found in any scanned text
 - Every remote the text can reach is a private GitHub repo, checked only
-  after a match, through `gh api repos/OWNER/REPO` (owner, 2026-11-08:
-  private name checks don't count for private repos). `git push` checks
+  after a match, through `gh api repos/OWNER/REPO` (private name checks
+  do not apply to private repos). `git push` checks
   the remote it pushes to; `git commit` and `gh pr` check every remote (or
   the `--repo` value or PR URL). gh must answer visibility "private";
   "internal" does not count. Anything the parser does not fully
@@ -73,7 +73,6 @@ Allow-through conditions:
   `pushd` or `env` before a gated command, a git global option other
   than `-C <same dir>`, or any GIT_*/GH_* prefix or redirecting env var.
   gh keeps GH_TOKEN/GITHUB_TOKEN so a token-only login can answer.
-  Owner, 2026-11-13: "Private repos don't do the private names gate".
   When the exact parser cannot read a command, a fallback still exempts it
   if the cwd repo's remotes and every repo URL or --repo value in the text
   are private on GitHub. It blocks on a cd, pushd, -C, --git-dir or
@@ -87,7 +86,7 @@ Allow-through conditions:
   harness process, so an inline prefix never reaches os.environ — it is
   detected in the command string itself. A session grant
   (`scripts/hook-bypass.py grant PRIVATE_NAME_GATE_BYPASS`) also counts.
-  Owner approval only; every bypass is logged to stderr.
+  Explicit user approval only; every bypass is logged to stderr.
 """
 
 import sys  # vexjoy-pyguard
@@ -203,8 +202,8 @@ _STOPLIST = frozenset(
     }
 )
 _MIN_NAME_LEN = 4
-# Owner-kept extra terms, one per line; lives only in the private tree.
-_OWNER_TERMS_FILE = ".private-terms"
+# Locally kept extra terms, one per line; lives only in the private tree.
+_EXTRA_TERMS_FILE = ".private-terms"
 # Brand derivation: a shared first segment is a brand only if it is not an
 # ordinary word — `voice-a` + `voice-b` share "voice", not a brand.
 _BRAND_MIN_SHARED = 2
@@ -556,10 +555,10 @@ def _brand_terms(toolkit_root: Path, leaves: set[str]) -> set[str]:
     return candidates
 
 
-def _owner_terms() -> set[str]:
+def _extra_terms() -> set[str]:
     """Terms from ~/private-skills/.private-terms (one per line, # comments)."""
     try:
-        text = (_PRIVATE_DIR / _OWNER_TERMS_FILE).read_text(encoding="utf-8")
+        text = (_PRIVATE_DIR / _EXTRA_TERMS_FILE).read_text(encoding="utf-8")
     except OSError:
         return set()
     terms: set[str] = set()
@@ -573,11 +572,11 @@ def _owner_terms() -> set[str]:
 def private_terms(toolkit_root: Path) -> tuple[set[str], set[str]]:
     """(leaf_names, strong_terms) for this machine. Shared with the audit script.
 
-    strong_terms = brand terms + owner terms. They are never exempted for
+    strong_terms = brand terms + extra terms. They are never exempted for
     already appearing in the public tree.
     """
     leaves = _private_names(toolkit_root)
-    strong = _brand_terms(toolkit_root, _raw_leaf_names() - _BUILTIN_COMMANDS) | _owner_terms()
+    strong = _brand_terms(toolkit_root, _raw_leaf_names() - _BUILTIN_COMMANDS) | _extra_terms()
     return leaves, strong
 
 
@@ -1085,8 +1084,8 @@ def _gh_visibility(slug: tuple[str, str, str], deadline: float) -> str:
     return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
-# Fallback for commands the exact parser cannot read (owner, 2026-11-13:
-# "Private repos don't do the private names gate"). Inside a private repo any
+# Fallback for commands the exact parser cannot read: private repos skip the
+# gate. Inside a private repo any
 # command shape passes, unless its text points somewhere else.
 _DIR_CHANGE_RE = re.compile(
     r"""(?:(?<![\w-])(?:cd|pushd|Set-Location|Push-Location|sl)\s+|(?<![\w-])-C\s*|--git-dir[=\s]\s*|--work-tree[=\s]\s*)"""
@@ -1262,7 +1261,7 @@ def main() -> None:
                 "Private skill names and brand terms must not reach commits, pushes, or PR text. "
                 "Remove the reference and retry. "
                 f"Bypass with {_BYPASS_ENV}=1 (env var or inline command prefix) "
-                "only with explicit owner approval.\n" + bypass_hint(_BYPASS_ENV, bash=True),
+                "only with explicit user approval.\n" + bypass_hint(_BYPASS_ENV, bash=True),
             )
             sys.exit(0)
 

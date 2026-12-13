@@ -418,7 +418,7 @@ def _count_call(
 
 TYPESAFE_PLUGIN_KEY = "typesafe@typesafe-ai"
 TYPESAFE_URL = "https://api.typesafe.ai/v1/systemone"
-JEV_MODEL = "jev-1.14.0"  # pinned 2026-10-16 (owner); gateway pins typesafe-ai/jev-1.14.0
+JEV_MODEL = "jev-1.14.0"  # pinned; gateway pins typesafe-ai/jev-1.14.0
 
 
 @functools.cache
@@ -680,16 +680,16 @@ def call_jev(
 
     # --- In-flight dedupe ---
     event: threading.Event | None = None
-    owner = False
+    leader = False
     with _inflight_lock:
         if phash in _inflight:
             event = _inflight[phash]
         else:
             event = threading.Event()
             _inflight[phash] = event
-            owner = True
+            leader = True
 
-    if not owner:
+    if not leader:
         # Wait for the in-flight request to complete.
         event.wait(timeout=timeout + 5.0)
         # Read under lock keyed by (phash, event) and return a deep copy so waiters cannot alias mutations.
@@ -711,7 +711,7 @@ def call_jev(
                 script_name=script_name,
             )
             return data, latency_ms
-        # Fallthrough: the owner failed or timed out; make our own request.
+        # Fallthrough: the leader failed or timed out; make our own request.
 
     # --- Network call ---
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
@@ -726,7 +726,7 @@ def call_jev(
     start = time.monotonic()
     deadline = start + timeout
     attempt = 0
-    owner_result: tuple[dict, float] | None = None
+    leader_result: tuple[dict, float] | None = None
     try:
         try:
             # Inside the try: a refused budget still releases the in-flight slot below.
@@ -840,19 +840,19 @@ def call_jev(
             cached=False,
             script_name=script_name,
         )
-        owner_result = (data, latency_ms)
+        leader_result = (data, latency_ms)
         return data, latency_ms
     finally:
-        if owner and event is not None:
+        if leader and event is not None:
             result_key = (phash, event)
             with _inflight_lock:
-                if owner_result is not None:
-                    _inflight_results[result_key] = (copy.deepcopy(owner_result[0]), owner_result[1])
+                if leader_result is not None:
+                    _inflight_results[result_key] = (copy.deepcopy(leader_result[0]), leader_result[1])
                 if _inflight.get(phash) is event:
                     _inflight.pop(phash, None)
             event.set()
-            if owner_result is not None:
-                # Schedule cleanup so non-owner threads have time to read the result.
+            if leader_result is not None:
+                # Schedule cleanup so non-leader threads have time to read the result.
                 # 10s is generous; if no one consumes it by then, discard it.
                 def _cleanup(k=result_key):
                     time.sleep(10)

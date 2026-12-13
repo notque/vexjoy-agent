@@ -114,7 +114,7 @@ Are all three dimensions PASS?
 | Verdict | Criteria | Required Output |
 |---------|----------|-----------------|
 | **GO** | All 3 dimensions PASS, positive ROI | First action within 48 hours |
-| **GO WITH CONDITIONS** | Any FLAG dimension | Named conditions + owner + deadline |
+| **GO WITH CONDITIONS** | Any FLAG dimension | Named conditions + assignee + deadline |
 | **DEFER** | All PASS but ROI insufficient vs. alternatives | Trigger condition for re-evaluation |
 | **NO-GO** | Any BLOCK dimension | Root cause + what must change |
 | **SPIKE FIRST** | Technical dimension FLAG with Low confidence | 1-2 week prototype to resolve unknowns |

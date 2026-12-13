@@ -16,7 +16,7 @@ Design:
 - Skips binary files (non-UTF-8)
 - Uses monotonic timestamp for ordering: {unix_ms}-{basename}
 - Session-scoped directory prevents cross-session conflicts
-- Owner-only: directories are created 0700 and backup files 0600, so other
+- Private modes: directories are created 0700 and backup files 0600, so other
   accounts on the machine cannot read the copies
 - Keyed on the event's session_id (Claude Code never sets CLAUDE_SESSION_ID),
   so one session's backups share one directory

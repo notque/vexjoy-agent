@@ -152,7 +152,7 @@ Phases: **DISCOVER -> DESIGN -> SCAFFOLD -> REGISTER -> VALIDATE**
 4. **Register.** Run `python3 scripts/generate-skill-index.py` when skill frontmatter changed.
 5. **Validate.** Run `python3 scripts/validate-references.py --check-placeholders`, `--check-size`, and `--check-skill-calls`. Test activation with the 3+2+2 prompt set against the loading-table signals.
 
-**Private overlay agent (owner request only).** When the owner asks for an agent file, write it in `private-agents/`, use `references/agent-creator/agent-frontmatter-template.md`, index it into `agents/INDEX.local.json` with `python3 scripts/generate-agent-index.py --include-private`, and validate it with `python3 scripts/validate-references.py --agent <name> --agents-dir private-agents`.
+**Private overlay agent (user request only).** When the user asks for an agent file, write it in `private-agents/`, use `references/agent-creator/agent-frontmatter-template.md`, index it into `agents/INDEX.local.json` with `python3 scripts/generate-agent-index.py --include-private`, and validate it with `python3 scripts/validate-references.py --agent <name> --agents-dir private-agents`.
 
 Load `references/agent-creator.md` for full phases. Deep references in `references/agent-creator/` cover design patterns, frontmatter template (overlay agents), eval design.
 

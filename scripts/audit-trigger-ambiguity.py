@@ -56,9 +56,9 @@ def load_index(path: Path, kind: str) -> dict:
     return entries if isinstance(entries, dict) else {}
 
 
-def build_owner_map(skills: dict, agents: dict) -> dict[str, list[str]]:
-    """Map normalized_trigger -> [owners...]. owner is `skill:NAME` or `agent:NAME`."""
-    owner_map: dict[str, list[str]] = {}
+def build_claimant_map(skills: dict, agents: dict) -> dict[str, list[str]]:
+    """Map normalized_trigger -> [claimants...]. claimant is `skill:NAME` or `agent:NAME`."""
+    claimant_map: dict[str, list[str]] = {}
     for kind, label, entries in (("skills", "skill", skills), ("agents", "agent", agents)):
         for name, entry in entries.items():
             if not isinstance(entry, dict):
@@ -67,15 +67,15 @@ def build_owner_map(skills: dict, agents: dict) -> dict[str, list[str]]:
                 norm = normalize(str(trig))
                 if not norm:
                     continue
-                owners = owner_map.setdefault(norm, [])
-                owner = f"{label}:{name}"
-                if owner not in owners:
-                    owners.append(owner)
-    return owner_map
+                claimants = claimant_map.setdefault(norm, [])
+                claimant = f"{label}:{name}"
+                if claimant not in claimants:
+                    claimants.append(claimant)
+    return claimant_map
 
 
 def build_not_for_map(skills: dict, agents: dict) -> dict[str, str]:
-    """Map owner (`skill:NAME`/`agent:NAME`) -> its routing `not_for` text ("" if absent)."""
+    """Map claimant (`skill:NAME`/`agent:NAME`) -> its routing `not_for` text ("" if absent)."""
     not_for_map: dict[str, str] = {}
     for label, entries in (("skill", skills), ("agent", agents)):
         for name, entry in entries.items():
@@ -90,9 +90,9 @@ _WINDOW_END_RE = re.compile(r"[.;)\n]")
 _WINDOW_SPAN = 100  # chars scanned after a cue word before giving up on a terminator
 
 
-def _bare_name(owner: str) -> str:
+def _bare_name(claimant: str) -> str:
     """Strip the `skill:`/`agent:` label, leaving the entry's bare slug."""
-    return owner.split(":", 1)[1] if ":" in owner else owner
+    return claimant.split(":", 1)[1] if ":" in claimant else claimant
 
 
 def _name_forms(slug: str) -> set[str]:
@@ -118,18 +118,18 @@ def _cue_windows(text: str) -> list[str]:
     return windows
 
 
-def _mentions_owner(not_for_text: str, owner: str) -> bool:
-    """True if a cue window in not_for_text names owner outright, or closely paraphrases its slug.
+def _mentions_claimant(not_for_text: str, claimant: str) -> bool:
+    """True if a cue window in not_for_text names claimant outright, or closely paraphrases its slug.
 
     Outright: the slug (or its space/underscore spelling) appears as a whole
     phrase inside a cue window. Paraphrase: some same-length run of words in
     a cue window is a near-duplicate (difflib ratio >= NEAR_DUP_RATIO) of the
-    slug. A not_for that is merely non-empty but never points at this owner
+    slug. A not_for that is merely non-empty but never points at this claimant
     does not count — that was the prior bug.
     """
     if not not_for_text:
         return False
-    slug = _bare_name(owner).lower()
+    slug = _bare_name(claimant).lower()
     forms = _name_forms(slug)
     slug_words = slug.split("-")
     span = len(slug_words)
@@ -146,24 +146,24 @@ def _mentions_owner(not_for_text: str, owner: str) -> bool:
     return False
 
 
-def _disambiguated(owners: list[str], not_for_map: dict[str, str]) -> bool:
-    """True only when every owner in the collision is linked to another by name.
+def _disambiguated(claimants: list[str], not_for_map: dict[str, str]) -> bool:
+    """True only when every claimant in the collision is linked to another by name.
 
-    A link is a not_for on either owner that names (or paraphrases) the other.
-    Owners left with no link to anyone else in the collision leave the router
+    A link is a not_for on either claimant that names (or paraphrases) the other.
+    Claimants left with no link to anyone else in the collision leave the router
     without a real disambiguation signal, so the whole collision stays reportable.
     """
-    if len(owners) < 2:
+    if len(claimants) < 2:
         return True
     linked: set[str] = set()
-    for a in owners:
-        for b in owners:
+    for a in claimants:
+        for b in claimants:
             if a == b:
                 continue
-            if _mentions_owner(not_for_map.get(a, ""), b):
+            if _mentions_claimant(not_for_map.get(a, ""), b):
                 linked.add(a)
                 linked.add(b)
-    return linked == set(owners)
+    return linked == set(claimants)
 
 
 def _within_edit_distance_1(a: str, b: str) -> bool:
@@ -204,38 +204,38 @@ def _near_dup(a: str, b: str) -> bool:
     return difflib.SequenceMatcher(None, a, b).ratio() >= NEAR_DUP_RATIO
 
 
-def find_collisions(owner_map: dict[str, list[str]], not_for_map: dict[str, str]) -> tuple[list[dict], int]:
+def find_collisions(claimant_map: dict[str, list[str]], not_for_map: dict[str, str]) -> tuple[list[dict], int]:
     """Return (reportable_rows, total_collision_count).
 
     A collision is exact (one normalized trigger owned by >1 entry) or near-dup
-    (two triggers from different owners that are near-duplicates). Reportable =
-    collisions where no owner's not_for names another owner in the collision.
+    (two triggers from different claimants that are near-duplicates). Reportable =
+    collisions where no claimant's not_for names another claimant in the collision.
     """
     collisions: list[dict] = []
     seen_pairs: set[frozenset] = set()
 
-    # Exact collisions: a single normalized trigger with >1 owner.
-    for trig in sorted(owner_map):
-        owners = owner_map[trig]
-        if len(owners) > 1:
+    # Exact collisions: a single normalized trigger with >1 claimant.
+    for trig in sorted(claimant_map):
+        claimants = claimant_map[trig]
+        if len(claimants) > 1:
             collisions.append(
                 {
                     "trigger": trig,
                     "kind": "exact",
-                    "owners": sorted(owners),
-                    "owner_count": len(owners),
-                    "disambiguated": _disambiguated(owners, not_for_map),
+                    "claimed_by": sorted(claimants),
+                    "claimant_count": len(claimants),
+                    "disambiguated": _disambiguated(claimants, not_for_map),
                 }
             )
 
-    # Near-duplicate collisions: distinct triggers, different owners, near match.
-    triggers = sorted(owner_map)
+    # Near-duplicate collisions: distinct triggers, different claimants, near match.
+    triggers = sorted(claimant_map)
     for i, a in enumerate(triggers):
         for b in triggers[i + 1 :]:
-            owners_a = set(owner_map[a])
-            owners_b = set(owner_map[b])
-            # Require at least one differing owner across the two triggers.
-            if owners_a == owners_b and len(owners_a) <= 1:
+            claimants_a = set(claimant_map[a])
+            claimants_b = set(claimant_map[b])
+            # Require at least one differing claimant across the two triggers.
+            if claimants_a == claimants_b and len(claimants_a) <= 1:
                 continue
             if not _near_dup(a, b):
                 continue
@@ -243,14 +243,14 @@ def find_collisions(owner_map: dict[str, list[str]], not_for_map: dict[str, str]
             if key in seen_pairs:
                 continue
             seen_pairs.add(key)
-            owners = sorted(owners_a | owners_b)
+            claimants = sorted(claimants_a | claimants_b)
             collisions.append(
                 {
                     "trigger": f"{a}~{b}",
                     "kind": "near-dup",
-                    "owners": owners,
-                    "owner_count": len(owners),
-                    "disambiguated": _disambiguated(owners, not_for_map),
+                    "claimed_by": claimants,
+                    "claimant_count": len(claimants),
+                    "disambiguated": _disambiguated(claimants, not_for_map),
                 }
             )
 
@@ -259,11 +259,11 @@ def find_collisions(owner_map: dict[str, list[str]], not_for_map: dict[str, str]
 
 
 def rank(reportable: list[dict]) -> list[dict]:
-    """Sort worst-first: owner_count desc, exact before near-dup, trigger alpha."""
+    """Sort worst-first: claimant_count desc, exact before near-dup, trigger alpha."""
     kind_order = {"exact": 0, "near-dup": 1}
     return sorted(
         reportable,
-        key=lambda c: (-c["owner_count"], kind_order.get(c["kind"], 9), c["trigger"]),
+        key=lambda c: (-c["claimant_count"], kind_order.get(c["kind"], 9), c["trigger"]),
     )
 
 
@@ -275,9 +275,9 @@ def build_report(skills_path: Path, agents_path: Path) -> dict:
     """
     skills = load_index(skills_path, "skills")
     agents = load_index(agents_path, "agents") if agents_path.is_file() else {}
-    owner_map = build_owner_map(skills, agents)
+    claimant_map = build_claimant_map(skills, agents)
     not_for_map = build_not_for_map(skills, agents)
-    reportable, total = find_collisions(owner_map, not_for_map)
+    reportable, total = find_collisions(claimant_map, not_for_map)
     reportable = rank(reportable)
     return {
         "schema": SCHEMA,
@@ -302,14 +302,14 @@ def print_human(report: dict, top: int | None) -> None:
     if not rows:
         print("No undisambiguated collisions. Nothing to fix.")
         return
-    print("WORST UNDISAMBIGUATED COLLISIONS (no not_for names the other owner):")
+    print("WORST UNDISAMBIGUATED COLLISIONS (no not_for names the other claimant):")
     shown = rows if top is None else rows[:top]
     for row in shown:
-        owners = ", ".join(row["owners"])
-        print(f"  {row['kind']:<9} {row['trigger']!r}  {owners}")
+        claimants = ", ".join(row["claimed_by"])
+        print(f"  {row['kind']:<9} {row['trigger']!r}  {claimants}")
     if top is not None and len(rows) > top:
         print(f"  ... and {len(rows) - top} more (use --json for the full list)")
-    print("Fix: add a routing.not_for that names the colliding owner. Report-only; exit 0.")
+    print("Fix: add a routing.not_for that names the colliding claimant. Report-only; exit 0.")
 
 
 def main() -> int:

@@ -232,7 +232,7 @@ For each category above, complete:
 
 After pre-mortem, scenario planning, and black swan identification, consolidate into a risk register.
 
-| Risk ID | Description | Probability (1-5) | Impact (1-5) | Risk Score (P×I) | Owner | Mitigation | Status |
+| Risk ID | Description | Probability (1-5) | Impact (1-5) | Risk Score (P×I) | Assignee | Mitigation | Status |
 |---------|-------------|------------------|--------------|-----------------|-------|------------|--------|
 | R01 | ___ | ___ | ___ | ___ | ___ | ___ | Open |
 | R02 | ___ | ___ | ___ | ___ | ___ | ___ | Mitigated |
@@ -273,11 +273,11 @@ After pre-mortem, scenario planning, and black swan identification, consolidate 
 **Do instead**: Apply the three-part black swan test before labeling any risk as one: it would not appear in a standard risk register, it falls outside the range of outcomes the team has experienced or planned for, and it would require a fundamentally different response rather than an adjusted plan. Everything else goes in the scenario matrix.
 **Fix**: For a risk to qualify as a black swan, it must satisfy: (1) would not appear in a standard risk register, (2) is outside the range of outcomes the team has experienced or planned for, and (3) would require a fundamentally different response, not just an adjusted plan.
 
-### Risk register without owners
-**What it looks like**: 12-item risk register, all marked "Team" as owner.
-**Why wrong**: Team ownership is no ownership. No one monitors the risk; no one detects early warning signals; no one escalates.
-**Do instead**: Assign every risk to a single named individual before the register is considered complete. If no one will accept ownership of a high-probability risk, escalate it to the decision-maker immediately — that refusal is itself a signal worth surfacing.
-**Fix**: Every risk in the register must have a single named individual as owner. If no one will own it, escalate the risk to decision-maker level immediately — unowned high-probability risks are the most dangerous items in any plan.
+### Risk register without assignees
+**What it looks like**: 12-item risk register, all marked "Team" as assignee.
+**Why wrong**: A team as assignee means no one is responsible. No one monitors the risk; no one detects early warning signals; no one escalates.
+**Do instead**: Assign every risk to a single named individual before the register is considered complete. If no one will accept a high-probability risk, escalate it to the decision-maker immediately — that refusal is itself a signal worth surfacing.
+**Fix**: Every risk in the register must have a single named individual as assignee. If no one will take it, escalate the risk to decision-maker level immediately — unassigned high-probability risks are the most dangerous items in any plan.
 
 ---
 
@@ -287,15 +287,15 @@ After pre-mortem, scenario planning, and black swan identification, consolidate 
 # Check if pre-mortem was run for a decision (documentation audit)
 grep -r "pre-mortem\|premortem\|failure mode" docs/decisions/ 2>/dev/null | head -20
 
-# Check if risk register has unowned risks
+# Check if risk register has unassigned risks
 # (For structured risk files in CSV format)
 python3 -c "
 import csv, sys
 with open('risk_register.csv') as f:
     reader = csv.DictReader(f)
-    unowned = [r for r in reader if not r.get('Owner') or r['Owner'] in ('Team', 'TBD', '')]
-    print(f'Unowned risks: {len(unowned)}')
-    for r in unowned:
+    unassigned = [r for r in reader if not r.get('Assignee') or r['Assignee'] in ('Team', 'TBD', '')]
+    print(f'Unassigned risks: {len(unassigned)}')
+    for r in unassigned:
         print(f'  {r[\"Risk ID\"]}: {r[\"Description\"]}')
 " 2>/dev/null || echo "No risk_register.csv found — check decision docs"
 

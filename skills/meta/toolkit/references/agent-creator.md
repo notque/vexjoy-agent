@@ -4,7 +4,7 @@ Repo agents are retired (plan 009). A request to create an agent in this repo pr
 
 A reference is a contract: it sets constraints, expertise, and phases, not application code.
 
-An agent `.md` file is written only when the owner asks for a private overlay agent. See "Private overlay agent (owner request only)" at the end.
+An agent `.md` file is written only when the user asks for a private overlay agent. See "Private overlay agent (user request only)" at the end.
 
 Phases: **DISCOVER → DESIGN → SCAFFOLD → REGISTER → VALIDATE**
 
@@ -162,9 +162,9 @@ List concrete capabilities: version-specific idiom tables, failure mode catalogs
 
 ---
 
-## Private overlay agent (owner request only)
+## Private overlay agent (user request only)
 
-Use this path only when the owner asks for an agent file. Overlay agents never ship in the repo index.
+Use this path only when the user asks for an agent file. Overlay agents never ship in the repo index.
 
 1. **Discover.** `ls private-agents/` and `python3 -c "import json; print(list(json.load(open('agents/INDEX.local.json'))['agents']))"` to check overlap.
 2. **Design.** Answer the Phase 2 decisions, with `allowed-tools` in frontmatter and `pairs_with` naming skills that exist on disk.

@@ -122,7 +122,7 @@ call 401s. Verify first:
 env -u CLAUDECODE claude -p "Say OK" --model haiku --output-format json
 ```
 
-Proceed only if the JSON shows `is_error: false`. On 401, the owner re-auths
+Proceed only if the JSON shows `is_error: false`. On 401, the user re-auths
 interactively (`claude auth login`) — no scripted workaround.
 
 `routing-ab-test.py` cannot call models (no API key, by design). A runner — the

@@ -6,13 +6,13 @@ Test whether measurement answers player questions rather than only business ques
 
 ## Evidence intake
 
-Inspect repository evidence before requesting context: analytics schema, dashboards, experiments, research plan. Then inspect these capability-specific signals: event definition, cohort, denominator, lag, confounder, quality guard, decision owner. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
+Inspect repository evidence before requesting context: analytics schema, dashboards, experiments, research plan. Then inspect these capability-specific signals: event definition, cohort, denominator, lag, confounder, quality guard, decision maker. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
 
 Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give each inference a confidence level and a disproof route.
 
 ## Method
 
-1. Start with a player question, then define event, property, cohort, denominator, time window, confounder, and decision owner.
+1. Start with a player question, then define event, property, cohort, denominator, time window, confounder, and decision maker.
 2. Cover activation, comprehension, choice, mastery, value, progression, social health, and trust rather than only funnel activity.
 3. Pair every growth metric with a player-quality guard.
 
@@ -26,7 +26,7 @@ Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give ea
 | lag | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | confounder | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | quality guard | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
-| decision owner | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
+| decision maker | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 
 ## Diagnostic questions
 
@@ -58,8 +58,8 @@ When a team needs to test whether measurement answers player questions rather th
 ## Decision procedure
 
 1. Use `event definition` as the first discriminating lens, because it is closest to the stated capability.
-2. Compare it against `decision owner` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `KPI coverage and instrumentation gaps` with an owner, a quality guard, and a stop rule.
+2. Compare it against `decision maker` before selecting a fix; this prevents a single-dimension conclusion.
+3. Convert the result into `KPI coverage and instrumentation gaps` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

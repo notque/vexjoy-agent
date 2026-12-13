@@ -828,7 +828,7 @@ def run_wrapper(env: dict[str, str]) -> tuple[int, str]:
 def test_cron_wrapper_has_valid_syntax_and_a_complete_header() -> None:
     assert subprocess.run(["bash", "-n", str(CRON_WRAPPER)], check=False).returncode == 0
     header = CRON_WRAPPER.read_text(encoding="utf-8").split("set -euo pipefail")[0]
-    for label in ("Job:", "Owner:", "Command:", "Working dir:", "Env:", "Schedule:", "Log:", "Stop:"):
+    for label in ("Job:", "Account:", "Command:", "Working dir:", "Env:", "Schedule:", "Log:", "Stop:"):
         assert f"# {label}" in header
     assert "weekly" in header and "remove the crontab line" in header
 

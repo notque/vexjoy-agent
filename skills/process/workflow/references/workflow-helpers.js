@@ -78,7 +78,7 @@ export function validateModelOverride(override) {
 }
 
 // Return the model for a role. `override` is the run arg `modelOverride`: when
-// the owner names a model for the task, it wins for every role.
+// the user names a model for the task, it wins for every role.
 export function modelFor(role, override) {
   if (!Object.hasOwn(ROLE_MODELS, role)) {
     throw new TypeError(`modelFor: unknown role ${JSON.stringify(role)}.`);
@@ -90,8 +90,8 @@ export function modelFor(role, override) {
 // A named full-coverage pipeline (comprehensive-review, toolkit-improvement)
 // given no tier runs every wave. Only an explicit tier shrinks it: the tier
 // scripts/right-size-review.py computed from a real diff, or one the caller
-// names. Owner, 2026-11-09: "Comprehensive review is no longer comprehensive
-// with 1 wave". Rule owner: skills/meta/do/references/workflow-dispatch.md.
+// names. A one-wave run is not a comprehensive review. Canonical rule:
+// skills/meta/do/references/workflow-dispatch.md.
 export const FULL_TIER = 4;
 
 // Return the caller's tier, or FULL_TIER when none is set. Throws on a value
@@ -288,6 +288,8 @@ export function mandatoryInjections() {
     `paragraphs, report what changed — not how.\n` +
     `- Before starting work, also load \`skills/shared-patterns/base-instructions.md\` for ` +
     `universal operational rules.\n` +
+    `- Add telemetry (structured logs, counters, timings, or reason codes; redact secrets) ` +
+    `on new paths, bug fixes, retries, fallbacks, and errors so issues surface.\n` +
     `- Before starting work, read the skill reference your prompt names and ` +
     `find its Reference Loading Table. Load EVERY reference file whose signal ` +
     `matches this task. Load greedily — if multiple signals match, load all ` +

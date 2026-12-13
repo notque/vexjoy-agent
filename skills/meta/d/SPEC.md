@@ -11,8 +11,8 @@ from the full routing manifest with `/do`'s own rule text, then does the work
 in the main loop with the skill loaded. It dispatches only when a dispatch
 pays. Jev validates that the restated outcome survives the route and answers
 the attachment questions. Intent preservation is production behavior: the
-router must return the requested apple, not expand it into an orchard. The
-owner judges whether this setup beats `/do`.
+router must return the requested apple, not expand it into an orchard. A
+human judges whether this setup beats `/do`.
 
 ## Scope
 - Run the force-route guard and one Jev attachment evaluation before the pick,

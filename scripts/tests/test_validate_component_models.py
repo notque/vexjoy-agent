@@ -90,7 +90,7 @@ def test_fable_is_allowed(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_sonnet_is_flagged_everywhere(tmp_path: Path, monkeypatch) -> None:
-    # Owner policy 2026-11-01: Sonnet is no task's default, in any component class.
+    # Policy: Sonnet is no task's default, in any component class.
     repo = _make_repo(tmp_path)
     _agent(repo, "demo-agent", "model: sonnet\n")
     skill_dir = repo / "skills" / "demo" / "demo-skill"

@@ -379,9 +379,8 @@ jobs:
             | vendor.js | ${stats.vendor.size}KB | 150KB | ${stats.vendor.status} |
             `
             github.rest.issues.createComment({
+              ...context.repo,
               issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
               body: comment
             })
 ```

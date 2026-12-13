@@ -500,7 +500,7 @@ def main() -> int:
 
     # sample-files command
     files_parser = subparsers.add_parser("sample-files", help="Sample code files from a repo via API")
-    files_parser.add_argument("--username", required=True, help="GitHub username (repo owner)")
+    files_parser.add_argument("--username", required=True, help="GitHub account that holds the repo")
     files_parser.add_argument("--repo", required=True, help="Repository name")
     files_parser.add_argument("--token", default=None, help="GitHub personal access token")
     files_parser.add_argument("--max-files", type=int, default=10, help="Maximum files to sample (default: 10)")

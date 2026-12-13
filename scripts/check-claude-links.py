@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Block claude.ai links and Claude attribution in commits, PR text, and added lines.
 
-Owner, 2026-12-07, on a claude.ai link in a PR: "never. ever." Claude Code adds
+No claude.ai link may appear in a commit or PR. Claude Code adds
 a ``Claude-Session:`` trailer, a session URL in PR bodies, and "Generated with
 Claude Code" / ``Co-Authored-By: Claude`` lines unless ``"attribution": false``
 is set. The installer forces that setting; this script is the backstop.
@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     for f in findings:
         print(f"CLAUDE-LINK {f}", file=sys.stderr)
     if findings:
-        print("blocked: no claude.ai links or claude attribution, ever (owner, 2026-12-07)", file=sys.stderr)
+        print("blocked: no claude.ai links or claude attribution, ever", file=sys.stderr)
         return 1
     return 0
 

@@ -369,7 +369,7 @@ Repo agents are retired (plan 009): domain expertise lives in a skill reference,
 - If an existing skill reference covers 70%+ of the domain: **Bind it**. All new subdomain skills load this reference. Note its path (`{skill}/references/{file}.md`) and what gaps it has (if any).
 - If no existing reference covers the domain: **Write one new shared domain reference** (`{domain}-domain-knowledge.md`). Define its purpose, expertise list, and which subdomain skills load it.
 - **Use one domain reference for the entire domain.** Why? Duplicated domain expertise drifts; one reference loaded by N skills stays consistent. The architecture is "1 reference : N skills" not "N references : N skills".
-- Plan a private overlay agent only when the owner asks for one. It lives outside the repo index, in `agents/INDEX.local.json`.
+- Plan a private overlay agent only when the user asks for one. It lives outside the repo index, in `agents/INDEX.local.json`.
 
 **Step 2: Compile shared resources**
 
@@ -431,7 +431,7 @@ Identify resources that span multiple subdomains:
 - **Loaded By**: [{skill-1}, {skill-2}, ...]
 
 ### Worker
-- `general-purpose` (or the owner-requested private overlay agent)
+- `general-purpose` (or the user-requested private overlay agent)
 
 ## Subdomain Skills
 

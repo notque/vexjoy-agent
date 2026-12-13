@@ -6,7 +6,7 @@ These agents receive Wave 0+1+2 aggregated findings as input. Their job is to CH
 
 **Dispatch.** Each roster row is one fresh `general-purpose` worker (Agent tool `subagent_type: "general-purpose"`), so every lens reviews independently with no shared context. The reference column names the review reference that worker loads. Start each worker prompt with: "Call the Skill tool with `review`. Then read ~/.claude/skills/review/references/<reference> and follow it; load every file its Reference Loading Table matches, and apply only the <lens> lens."
 
-Review agents run on `opus` (the `work` role in `workflow-helpers.js`); pass the owner's model instead when the owner names one. Never use haiku or sonnet for code review.
+Review agents run on `opus` (the `work` role in `workflow-helpers.js`); pass the user's model instead when the user names one. Never use haiku or sonnet for code review.
 
 ## Agent Roster
 

@@ -195,7 +195,7 @@ def test_d_trivial_goes_through_the_gate() -> None:
 
 @pytest.mark.parametrize("request_text", ["what is 2+2", "thanks", "push my changes and open a PR", ""])
 def test_d_trivial_never_skips_the_intent_validator(request_text: str) -> None:
-    """Owner, 2026-11-19: every /d route runs the intent check, Trivial included."""
+    """Every /d route runs the intent check, Trivial included."""
     trivial = {"router": "d", "skill": "-", "complexity": "trivial", "task_spec": {"request_verbatim": request_text}}
     with pytest.raises(bd.InputError, match=r"jev-intent-align\.py|task_spec\.intent|request_verbatim"):
         _preamble(trivial)

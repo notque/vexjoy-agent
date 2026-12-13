@@ -29,7 +29,7 @@ marks it optional.
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. When done, update this plan's row in
+> any step marked USER-GATED. When done, update this plan's row in
 > `plans/README.md`, unless a reviewer dispatched you and maintains the index.
 >
 > **Drift check (run first)**: `git diff --stat <planned-at SHA>..HEAD -- <in-scope paths>`
@@ -110,9 +110,9 @@ it carries the design.
 Keep each step small enough to verify alone. Order steps so the code works
 between them: add the new path, switch callers, then remove the old path.
 
-### Step N (OWNER-GATED: <approval needed>): <title>
+### Step N (USER-GATED: <approval needed>): <title>
 
-Describe the step for the owner. The executor skips it and reports it as
+Describe the step for the user. The executor skips it and reports it as
 pending.
 
 ## Test plan
@@ -165,7 +165,7 @@ Written by the improve skill on <date> at commit `<short SHA>`. Execute in the
 order below unless dependencies say otherwise. Read a plan fully before
 starting, honor its STOP conditions, and update your row when done.
 
-Selection: <chosen by the owner | default top N by leverage, no user present>
+Selection: <chosen by the user | default top N by leverage, no user present>
 
 ## Execution order and status
 
@@ -206,4 +206,4 @@ Check each plan before you finish it:
 | Secrets | No secret value anywhere; locations and types only |
 | Drift check | "Planned at" is filled; drift-check paths equal the in-scope list |
 | Excerpts | Each excerpt came from your own read of the file at the stamped commit |
-| Authority | Every step that needs owner approval is marked OWNER-GATED |
+| Authority | Every step that needs user approval is marked USER-GATED |

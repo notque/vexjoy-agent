@@ -60,7 +60,7 @@ When a team needs to locate effort that does not buy understanding, agency, or v
 
 1. Use `entry` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `exit` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `journey friction register` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `journey friction register` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

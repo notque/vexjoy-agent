@@ -24,10 +24,10 @@ For games, simulations, 3D scenes, and interactive UI, accuracy is the floor, no
 | Work | Method |
 |---|---|
 | Exact, repeatable, or auditable: search, counts, validation, file operations | Program |
-| A bounded judgment over supplied evidence: classify, choose among given candidates, score against stated criteria | Jev |
+| A bounded judgment over supplied evidence: classify, choose among given candidates, score against stated criteria | Decisions (Gemini first, Jev second) |
 | Open-ended interpretation, design, generation, or multi-step reasoning | LLM |
 
-Jev returns a probability for each answer. Decide in a pure function with named thresholds. A missing, invalid, or unavailable answer is `unknown`, never pass or no, and an unavailable Jev never blocks work. Before Jev replaces an LLM step, show agreement on labeled cases. A generation step receives Jev's decisions as input instead of judging again.
+Decisions returns a probability for each answer. Decide in a pure function with named thresholds. A missing, invalid, or unavailable answer is `unknown`, never pass or no, and an unavailable decisions provider never blocks work. Before decisions replaces an LLM step in a validated pipeline, show agreement on labeled cases; in such labeled-verified pipelines, a generation step receives tier-2 decisions as input instead of judging again. For ad-hoc calls, treat decisions as a roughly 90% map when given minimal context and clear-answer questions — never as infallible ground truth.
 
 The boundary moves with evidence. Recheck it when models, tools, or harnesses change.
 
@@ -35,7 +35,7 @@ The boundary moves with evidence. Recheck it when models, tools, or harnesses ch
 
 Keep conventions, contracts, failure modes, and procedures that change what an agent does. Give each rule one home. Repetition alone does not make a general rule, and changes to learned definitions need human review. Provide the smallest complete context. Use phases and saved artifacts only when work must resume or failures need isolation; keep small tasks small. Delegate for specialization or parallel work, and hand over the request, evidence, constraints, and success conditions.
 
-A new heuristic check starts advisory. It blocks only after it has shown value and has an owner, and a test proves it can fail. Every phase, gate, and automation must justify its upkeep.
+A new heuristic check starts advisory. It blocks only after it has shown value and has a maintainer, and a test proves it can fail. Every phase, gate, and automation must justify its upkeep.
 
 ## Respect authority and verify outcomes
 
@@ -47,4 +47,4 @@ Verify the behavior you claim. A passing command proves only what it checked. Sa
 
 Past results do not prove present capability, and agreement between models is evidence, not ground truth. Run an experiment only when it informs a decision. Low use invites review but does not prove low value. Decisions live in code and tests, not in committed evaluation write-ups. Merge overlapping mechanisms and remove what no longer earns its complexity.
 
-Operational sources: [repository instructions](../AGENTS.md), [`/do`](../skills/meta/do/SKILL.md), and [building with Jev](../skills/meta/decisions/SKILL.md).
+Operational sources: [repository instructions](../AGENTS.md), [`/do`](../skills/meta/do/SKILL.md), and [decisions](../skills/meta/decisions/SKILL.md).

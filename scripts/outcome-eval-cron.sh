@@ -5,7 +5,7 @@
 # the result with the previous run.
 #
 # Job:         outcome-eval (weekly task-outcome monitor)
-# Owner:       notque (crontab of user feedgen)
+# Account:     the crontab of the user that runs this checkout
 # Command:     /home/feedgen/vexjoy-agent/scripts/outcome-eval-cron.sh
 #              which runs, at nice 10:
 #              python3 scripts/trajectory-ab-test.py monitor --protocol <evals>/protocol.json

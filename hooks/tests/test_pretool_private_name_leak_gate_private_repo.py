@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Private-repo exemption tests for pretool-private-name-leak-gate.
 
-The owner (2026-11-08): private name checks don't count for private repos.
+Private name checks do not apply to private repos.
 The gate allows a matched term only when every repo the text can reach is a
 private GitHub repo, as reported by `gh api --hostname HOST repos/OWNER/REPO --jq .visibility`.
 A fake `gh` on PATH answers from a JSON map and logs each call, so no test
@@ -148,7 +148,7 @@ def test_push_checks_only_the_named_remote(world):
 def test_push_to_unknown_name_blocks(world):
     world.remote("origin", "git@github.com:someone/closed.git")
     world.answers = {"someone/closed": "private"}
-    # Owner, 2026-11-13: private repos skip the gate; a name that is no remote
+    # Private repos skip the gate; a name that is no remote
     # or GitHub URL cannot reach a public GitHub repo.
     assert not world.denied(f"git push elsewhere main # {PRIVATE_NAME}")
 
@@ -297,7 +297,7 @@ HEREDOC_MSG = (
     ],
 )
 def test_claude_commit_message_shapes_allow_on_private(world, command):
-    """Owner, 2026-11-13: the private-name gate is not for private repos."""
+    """The private-name gate does not apply to private repos."""
     world.remote("origin", "git@github.com:someone/closed.git")
     world.answers = {"someone/closed": "private"}
     assert not world.denied(command)
@@ -347,7 +347,7 @@ PUB = "https://github.com/someone/open.git"
     ],
 )
 def test_unreadable_shapes_allow_inside_private_repo(closed_only, command):
-    """Owner, 2026-11-13: "Private repos don't do the private names gate"."""
+    """Unreadable shapes inside a private repo skip the private-name gate."""
     assert not closed_only.denied(command)
 
 

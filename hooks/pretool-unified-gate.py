@@ -122,9 +122,9 @@ _ADVISORIES: list[str] = []
 
 # (patterns are inline in check_gitignore_bypass function)
 
-# Owner-approved escape hatch: a command starting with this prefix skips the
+# User-approved escape hatch: a command starting with this prefix skips the
 # gitignore guard and emits an audit line. Same shape as CLAUDE_GATE_BYPASS;
-# deliberately not named in the deny message (agents ask the owner first).
+# deliberately not named in the deny message (agents ask the user first).
 _GITIGNORE_BYPASS = "GITIGNORE_GUARD_BYPASS=1"
 
 # ═══════════════════════════════════════════════════════════════
@@ -155,10 +155,10 @@ _GIT_SUBMISSION_PATTERNS = [
 
 _DANGEROUS_BYPASS_ENV = "DANGEROUS_GUARD_BYPASS"
 
-# Owner-approved escape hatch: a command starting with this prefix skips the
+# User-approved escape hatch: a command starting with this prefix skips the
 # dangerous-command guard and emits an audit line. Same shape as
 # GITIGNORE_GUARD_BYPASS / CLAUDE_GATE_BYPASS; deliberately not named in the
-# deny message (agents ask the owner first). The env var above only works when
+# deny message (agents ask the user first). The env var above only works when
 # set in the hook's own environment, which an agent's command cannot reach.
 _DANGEROUS_BYPASS_PREFIX = "DANGEROUS_GUARD_BYPASS=1"
 
@@ -917,8 +917,7 @@ def _destructive_git_operation(
             has_delete = "--delete" in option_args or "d" in short_flags
             has_force = "--force" in option_args or "f" in short_flags
             if "D" in short_flags or (has_delete and has_force):
-                # Owner, 2026-12-10: "you have to be able to delete branches that are merged."
-                # Allow the force-delete only when every named local branch has its work on
+                # Merged branches must stay deletable: allow the force-delete only when every named local branch has its work on
                 # the default branch (merged or squash-merged); anything else stays blocked.
                 tail = args[args.index("--") + 1 :] if "--" in args else []
                 names = _strip_redirects([a for a in option_args if not a.startswith("-")] + tail)
@@ -1066,7 +1065,7 @@ _SENSITIVE_PATTERNS: list[tuple[re.Pattern[str], str, str]] = [
     (_rx(r"/\.tokens$", re.IGNORECASE), "token", ".tokens file"),
     # Guard control plane (audit S1): .guard-whitelist/.guard-patterns configure
     # THIS gate's dangerous/sensitive checks — writing one IS the disarm act, and
-    # no agent flow legitimately writes them (owner-authored config only).
+    # no agent flow legitimately writes them (human-authored config only).
     (_rx(r"/\.guard-(?:whitelist|patterns)$", re.IGNORECASE), "guard-config", ".guard-* guard config"),
     # Credential stores the home AGENTS.md names but the list above missed
     # (audit S4). Each holds a live credential in plaintext.
@@ -1875,7 +1874,7 @@ def _git_force_add_paths(command: str) -> list[str]:
 def check_gitignore_bypass(command: str) -> None:
     """Block git add -f on gitignored paths and .gitignore edits."""
     if command.lstrip().startswith(_GITIGNORE_BYPASS + " "):
-        print(f"[gitignore-bypass] AUDIT: owner-approved bypass used: {command[:200]}", file=sys.stderr)
+        print(f"[gitignore-bypass] AUDIT: user-approved bypass used: {command[:200]}", file=sys.stderr)
         return
     # Block 1: .gitignore modification attempts
     cmd_part = command.split("<<")[0] if "<<" in command else command
@@ -1886,8 +1885,8 @@ def check_gitignore_bypass(command: str) -> None:
     ):
         _block(
             "[gitignore-bypass] BLOCKED: Agents must not modify .gitignore.\n"
-            "[gitignore-bypass] This file controls repository safety boundaries. Ask the owner.",
-            reason="Agents must not modify .gitignore. This file controls repository safety boundaries. Ask the owner before changing it.",
+            "[gitignore-bypass] This file controls repository safety boundaries. Ask the user.",
+            reason="Agents must not modify .gitignore. This file controls repository safety boundaries. Ask the user before changing it.",
         )
 
     # Fast path: no git add in command
@@ -2011,10 +2010,10 @@ _BODY_FILE_FLAG = _rx(r"(?:--body-file|--file|-F)(?:\s+|=)(?:@)?(\"[^\"]+\"|'[^'
 
 
 def check_claude_links(command: str) -> None:
-    """Block publishing a claude.ai link or Claude attribution (owner, 2026-12-07: "never. ever.").
+    """Block publishing a claude.ai link or Claude attribution.
 
     Checks the command text and any --body-file / -F file it names. Bypass: CLAUDE_LINK_GATE_BYPASS=1,
-    only when the owner says so.
+    only when the user says so.
     """
     if os.environ.get(_CLAUDE_LINK_BYPASS_ENV) == "1":
         return
@@ -2031,8 +2030,8 @@ def check_claude_links(command: str) -> None:
     if any(_CLAUDE_LINK.search(t) for t in texts):
         msg = (
             "[claude-link-gate] BLOCKED: this would publish a claude.ai link or Claude attribution "
-            "(Claude-Session, Co-Authored-By: Claude, Generated with Claude Code). Owner, 2026-12-07: "
-            '"never. ever." Remove it from the message, body, or file and retry.'
+            "(Claude-Session, Co-Authored-By: Claude, Generated with Claude Code). "
+            "Remove it from the message, body, or file and retry."
         )
         _block(msg, tool_name="Bash")
 
@@ -2043,7 +2042,7 @@ _DANGEROUS_SAFE_PATH_HINTS = {
         "Force-delete is allowed automatically when the branch's work is already on the "
         "default branch (merged or squash-merged); this branch has work that is not, or it "
         "could not be verified. Use `git branch -d <name>` for a merged branch, check "
-        "`gh pr list --state merged --head <name>`, and ask the owner before discarding unmerged work."
+        "`gh pr list --state merged --head <name>`, and ask the user before discarding unmerged work."
     ),
 }
 
@@ -2053,7 +2052,7 @@ def check_dangerous_command(command: str) -> None:
     if os.environ.get(_DANGEROUS_BYPASS_ENV) == "1":
         return
     if command.lstrip().startswith(_DANGEROUS_BYPASS_PREFIX + " "):
-        print(f"[dangerous-command] AUDIT: owner-approved bypass used: {command[:200]}", file=sys.stderr)
+        print(f"[dangerous-command] AUDIT: user-approved bypass used: {command[:200]}", file=sys.stderr)
         return
 
     # Load whitelist once before scanning rather than on each match.
@@ -2277,8 +2276,8 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
                     f"[sensitive-file-guard] ADVISORY: Read of sensitive file ({category})\n"
                     f"[sensitive-file-guard] Path: {file_path}\n"
                     f"[sensitive-file-guard] Pattern: {description}\n"
-                    f"[sensitive-file-guard] Reading credential files needs owner approval "
-                    f"(OWNER-APPROVED-SECRET-READ) per AGENTS.md. Not blocked — flagged for review."
+                    f"[sensitive-file-guard] Reading credential files needs explicit user approval "
+                    f"per AGENTS.md. Not blocked — flagged for review."
                 )
                 print(advisory, file=sys.stderr)
                 try:
@@ -2304,10 +2303,10 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
                 # the guard as the first response to a block — and this file
                 # already made the opposite choice for the guard-integrity and
                 # sysadmin denies, whose messages withhold the same hint.
-                f"[sensitive-file-guard] Writing a credential file needs explicit owner approval per AGENTS.md.",
+                f"[sensitive-file-guard] Writing a credential file needs explicit user approval per AGENTS.md.",
                 reason=(
                     f"Write to sensitive file blocked ({category}: {description}). Path: {file_path}. "
-                    f"Creating or changing a credential file needs explicit owner approval per AGENTS.md."
+                    f"Creating or changing a credential file needs explicit user approval per AGENTS.md."
                 ),
             )
 
@@ -2426,7 +2425,7 @@ def check_sensitive_bash(command: str) -> None:
                         f"[sensitive-file-guard] Command: {command}",
                         reason=(
                             f"Shell command writes or copies a sensitive file ({category}: {description}). "
-                            f"Path: {path}. Duplicating or overwriting a credential file needs explicit owner "
+                            f"Path: {path}. Duplicating or overwriting a credential file needs explicit user "
                             f"approval per AGENTS.md."
                         ),
                     )
@@ -2438,8 +2437,8 @@ def check_sensitive_bash(command: str) -> None:
                         f"[sensitive-file-guard] ADVISORY: shell command reads a sensitive file ({category})\n"
                         f"[sensitive-file-guard] Path: {path}\n"
                         f"[sensitive-file-guard] Pattern: {description}\n"
-                        f"[sensitive-file-guard] Reading credential files needs owner approval "
-                        f"(OWNER-APPROVED-SECRET-READ) per AGENTS.md. Not blocked — flagged for review.",
+                        f"[sensitive-file-guard] Reading credential files needs explicit user approval "
+                        f"per AGENTS.md. Not blocked — flagged for review.",
                         file=sys.stderr,
                     )
 
@@ -3196,10 +3195,10 @@ _SYSADMIN_WHOLELINE_BLOCK_PATTERNS: list[tuple[re.Pattern[str], str, str]] = [
 # Sensitive chmod targets come in TWO tiers (codex round-13): the correct mode
 # differs, so the loosening test differs.
 #
-# OWNER-ONLY tier — private keys, secrets, .env, .aws/credentials. Correct mode is
+# PRIVATE-MODE tier — private keys, secrets, .env, .aws/credentials. Correct mode is
 # owner-only (600/400/700); ANY group OR other access is a leak (SSH rejects a
 # group-readable key, secrets must not be group-readable).
-_SYSADMIN_OWNER_ONLY_TARGET_RE = _rx(
+_SYSADMIN_PRIVATE_MODE_TARGET_RE = _rx(
     r"(?:\.ssh/id_[a-z0-9]+(?!\.pub)\b"  # private keys; exclude `.pub`. authorized_keys
     # is intentionally NOT here — it is public-key material and 0644 is a common valid
     # mode; SSH only rejects it when group/world-WRITABLE (codex round-16 FP).
@@ -3218,9 +3217,9 @@ _SYSADMIN_GROUP_OK_TARGET_RE = _rx(
     r"|/var/run/docker\.sock\b|/run/docker\.sock\b)",
 )
 
-# Loosen test for OWNER-ONLY targets: symbolic g/o/a grant, bare +r/+w, OR an octal
+# Loosen test for PRIVATE-MODE targets: symbolic g/o/a grant, bare +r/+w, OR an octal
 # with a non-zero GROUP or OTHER digit. (600/400/700 → no match → allowed.)
-_SYSADMIN_CHMOD_LOOSEN_OWNER_RE = _rx(
+_SYSADMIN_CHMOD_LOOSEN_PRIVATE_RE = _rx(
     r"(?:[ugoa]*[goa][ugoa]*[+=][rwxstugo]"  # g+r, o=r, go=rw, a+r
     r"|(?<![\w-])\+[rw]"  # bare +r/+w
     r"|(?<![\w-])[0-7]?[0-7][1-7][0-7]\b"  # non-zero GROUP digit (640, 660, 750)
@@ -3872,7 +3871,7 @@ def _check_sysadmin_segment(segment: str, _depth: int = 0, *, _unwrap_launchers:
         _block_sysadmin("commit-secret", _SYSADMIN_GIT_SECRET_MSG)
 
     # chmod loosening permissions on a key/secret/auth file. Two tiers (round-13):
-    #   owner-only targets (keys/secrets/.env) → block ANY group/other access;
+    #   private-mode targets (keys/secrets/.env) → block ANY group/other access;
     #   group-ok targets (/etc/shadow=640, /etc/sudoers=440, docker.sock) → block
     #   only WORLD access. So `chmod 644 app.py`, `chmod 600 ~/.ssh/id_rsa`,
     #   `chmod 640 /etc/shadow`, and `chmod 440 /etc/sudoers` are all allowed, while
@@ -3886,7 +3885,7 @@ def _check_sysadmin_segment(segment: str, _depth: int = 0, *, _unwrap_launchers:
     # `sudo chmod o+r /etc/shadow`, `find . -exec chmod 777 id_rsa {} +` — because
     # their verb/target/mode sit outside any quoted span.
     if _fires(_CHMOD_VERB_RE) and (
-        (_fires(_SYSADMIN_OWNER_ONLY_TARGET_RE) and _fires(_SYSADMIN_CHMOD_LOOSEN_OWNER_RE))
+        (_fires(_SYSADMIN_PRIVATE_MODE_TARGET_RE) and _fires(_SYSADMIN_CHMOD_LOOSEN_PRIVATE_RE))
         or (_fires(_SYSADMIN_GROUP_OK_TARGET_RE) and _fires(_SYSADMIN_CHMOD_LOOSEN_WORLD_RE))
     ):
         _block_sysadmin("secret-chmod", _SYSADMIN_CHMOD_SECRET_MSG)

@@ -332,3 +332,44 @@ def test_json_mode_exits_1_on_high_signal_findings_and_0_when_clean(monkeypatch,
     with pytest.raises(SystemExit) as exc_info2:
         grill.main()
     assert exc_info2.value.code == 0
+
+
+def test_generation_prompt_targets_focused_clear_answer_slices() -> None:
+    grill = _load_module()
+    prompt = grill.GENERATION_SYSTEM_PROMPT
+    lower = prompt.lower()
+    assert "map, not the north star" in lower
+    assert "90%" in prompt
+    assert "5 to 12" in lower
+    assert "clear-answer" in lower
+    assert "between 20 and 50" not in lower
+
+
+def test_report_frames_clean_and_completeness_as_map_signal(capsys: pytest.CaptureFixture[str]) -> None:
+    grill = _load_module()
+    questions = {
+        "c_completeness": {
+            "type": "score",
+            "instructions": {"question": "How complete is the slice?"},
+            "criteria": [
+                {"summary": "Incomplete", "signals": ["missing steps"]},
+                {"summary": "Partial", "signals": ["main path only"]},
+                {"summary": "Mostly complete", "signals": ["minor gaps"]},
+                {"summary": "Complete", "signals": ["all actionable"]},
+            ],
+        },
+        "r_risk": _noul("Is there an unmitigated risk?"),
+    }
+    answers = {
+        "c_completeness": {"score": 2.6, "legend": {"3": "Complete"}},
+        "r_risk": {"noul": 0.1},
+    }
+
+    rc = grill._print_report(answers, questions, "plan", 0.7, True)
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "map signal" in out.lower()
+    assert "MAP SIGNAL (completeness): 2.6/3" in out
+    assert "not ground truth" in out
+    assert "OVERALL READINESS" not in out
+    assert "artifact looks solid" not in out

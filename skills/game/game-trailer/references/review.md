@@ -1,7 +1,7 @@
 # Review, feedback and delivery
 
 A cloud session cannot watch or listen. The review is done with contact sheets, stills, tables and
-the owner's eyes on a preview. Six cuts of ROAD TO THE BIG TIME went out this way; each review below
+a human watching a preview. Six cuts of ROAD TO THE BIG TIME went out this way; each review below
 changed the next cut.
 
 ## Review a cut before sending it
@@ -25,26 +25,26 @@ Fix, rebuild only what changed (a cue or level change: `mix.py` and a remux; a c
   stays on disk, named with the cut number.
 - Send it with: what changed since the last cut (three to six lines), the length, and every trade-off
   (frame stepping where 60 fps footage was slowed, a caption removed because a banner sat there, a
-  move swapped). The owner decides faster with the trade-offs stated than by finding them.
+  move swapped). The reviewer decides faster with the trade-offs stated than by finding them.
 - One cut per message. A fix found after sending waits for the next cut unless it is a bug in the file
   itself.
 
-## Owner feedback to fix (ROAD TO THE BIG TIME, cuts 1 to 6)
+## Review feedback to fix (ROAD TO THE BIG TIME, cuts 1 to 6)
 
-| The owner said | Cause | Fix |
+| Feedback | Cause | Fix |
 |---|---|---|
-| "it moves a little too fast for me, I can't see or understand things" (cut 1, 15 s at 128 BPM) | 16th-note cuts, 1.4 to 1.7× footage, 0.6 s captions | 96 BPM, holds of 1 s and up, captions 1.2 s and up, slower creator flips and roulette (cut 2) |
-| "we need to communicate that it's a card game as well" | the reel showed impacts, not play | hook caption "A wrestling card game"; captions on the table set and end card; then a full-screen turn (cut 3) |
-| "the captures need to be in our poster style" | takes were from an older build | recapture every take on the current build; new boot path (cut 2) |
-| "cut 2 still uses the wrong and old sounds" | stand-in CC0 sounds and crowd | log the game's sounds during capture, rebuild them offline; the crowd from the shared engine (cut 3) |
-| "some more actual gameplay ... a full picture of the whole screen as you play cards" | no shot showed the UI whole | the `turn` take: four cards, end turn, the enemy's hit, a new hand, full screen, 7.5 s, captioned (cut 3) |
-| "I'd rather the video be longer than end with just a sizzle reel" | the roster montage closed the cut | `layout` reorder: roster before the main event; finisher, 1-2-3, WINNER, title close it (cut 3) |
-| "show it moving options you can select" in the creator | random rolls on 16ths | the `studio` take: ten picks one at a time, full screen, 6.25 s (cut 4) |
-| "tattoos are harder to see ... pick a change that is very visual and obvious" | ink and hair are small at 720p | picks that change the figure: build, hat, mask, face paint, three outfits, two colour schemes (cut 4) |
-| "the only parts I don't like are where the movement is still too fast ... I'd rather it be a full minute" (cut 4, 46 s) | the table-to-roulette half still ran at cut-1 pace | `layout` stretch `k` 1.5 to 4 on those blocks; 61 s (cut 5) |
-| "the One Winged Angel doesn't look like one ... pick a finisher that looks like what it is" | the move's pictogram reads as a lift, not the move | Busaiku Knee: a dedicated pictogram with a run-in and a knee to the face; run-in at 0.42×; `IMPACT` 260 (cut 5) |
-| "have it cheer for you when you're playing cards, it's kind of booing, and then boo when the enemy attacks" | an edit boo at the turn's start held the reaction slot for 7 s; the engine drops a second reaction | the boo removed, a pop on the first card landing, the game's own boo on the enemy's hit; a reaction of the other kind now cuts in with a 0.25 s fade (cut 6) |
-| (found in review, not by the owner) a 1 s music hole mid-video | the end fade at cut beat 56 sat past every layout block and stayed unmapped | beats past the last block follow it, in edl, score and mix |
+| Too fast to see or understand (cut 1, 15 s at 128 BPM) | 16th-note cuts, 1.4 to 1.7× footage, 0.6 s captions | 96 BPM, holds of 1 s and up, captions 1.2 s and up, slower creator flips and roulette (cut 2) |
+| Does not say it is a card game | the reel showed impacts, not play | hook caption "A wrestling card game"; captions on the table set and end card; then a full-screen turn (cut 3) |
+| Captures not in the poster style | takes were from an older build | recapture every take on the current build; new boot path (cut 2) |
+| Cut 2 still has wrong, old sounds | stand-in CC0 sounds and crowd | log the game's sounds during capture, rebuild them offline; the crowd from the shared engine (cut 3) |
+| Needs more gameplay: the whole screen while cards are played | no shot showed the UI whole | the `turn` take: four cards, end turn, the enemy's hit, a new hand, full screen, 7.5 s, captioned (cut 3) |
+| Ends on a sizzle reel; longer is fine | the roster montage closed the cut | `layout` reorder: roster before the main event; finisher, 1-2-3, WINNER, title close it (cut 3) |
+| The creator should show options being picked | random rolls on 16ths | the `studio` take: ten picks one at a time, full screen, 6.25 s (cut 4) |
+| Tattoo changes are hard to see; pick obvious changes | ink and hair are small at 720p | picks that change the figure: build, hat, mask, face paint, three outfits, two colour schemes (cut 4) |
+| Some parts still too fast; a full minute is fine (cut 4, 46 s) | the table-to-roulette half still ran at cut-1 pace | `layout` stretch `k` 1.5 to 4 on those blocks; 61 s (cut 5) |
+| The One Winged Angel does not read as itself; pick a finisher that does | the move's pictogram reads as a lift, not the move | Busaiku Knee: a dedicated pictogram with a run-in and a knee to the face; run-in at 0.42×; `IMPACT` 260 (cut 5) |
+| Crowd boos the player's cards; it should cheer them and boo the enemy's attacks | an edit boo at the turn's start held the reaction slot for 7 s; the engine drops a second reaction | the boo removed, a pop on the first card landing, the game's own boo on the enemy's hit; a reaction of the other kind now cuts in with a 0.25 s fade (cut 6) |
+| (found in self-review) a 1 s music hole mid-video | the end fade at cut beat 56 sat past every layout block and stayed unmapped | beats past the last block follow it, in edl, score and mix |
 | (found in review) "Hits pop the crowd" caption under the game's "THE CROWD IS BUILDING!" banner | the game's own callout on that beat | only the band kept, moved under the banner |
 
 Patterns in that table: pace problems are solved by stretching blocks, never by cutting shots; "what is
@@ -58,7 +58,7 @@ re-shot.
 |---|---|
 | YouTube (upload the full file) | `compose.py --audio mix.wav --crf 16 --maxrate 20M` (bufsize 2× maxrate, `+faststart`, yuv420p, high profile); 1080p60; about 1.6 MB/s |
 | X / Twitter | same file if under 512 MB and 2:20; otherwise `-crf 18 -maxrate 10M -bufsize 20M -g 120 -ar 48000 -b:a 192k` |
-| Preview for the owner | `-vf scale=1280:720 -b:v 2.4M -maxrate 3M -bufsize 6M -c:a aac -b:a 160k` |
+| Preview for the reviewer | `-vf scale=1280:720 -b:v 2.4M -maxrate 3M -bufsize 6M -c:a aac -b:a 160k` |
 | Sound-only change | `ffmpeg -i last.mp4 -i mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 320k -shortest` |
 
 YouTube title and description template (the cut-6 copy):

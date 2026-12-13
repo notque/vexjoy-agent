@@ -6,7 +6,7 @@ Use a screenshot when the page's meaning is in pixels, not DOM text: canvas or W
 
 A Box question returns the target's edges as fractions of the image, so code converts them to a click point and `act` still works with coordinates, not model-written selectors.
 
-| Step | Owner |
+| Step | Runs it |
 |---|---|
 | Capture a viewport screenshot with the driver's `screenshot` command | Program |
 | Ask `box` for the target, named in the instruction | Jev |

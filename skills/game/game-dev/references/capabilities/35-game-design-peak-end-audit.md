@@ -57,7 +57,7 @@ When a team needs to shape memorable highs and endings without manipulative pres
 
 1. Use `earned peak` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `session exit` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `peak-end map` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `peak-end map` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

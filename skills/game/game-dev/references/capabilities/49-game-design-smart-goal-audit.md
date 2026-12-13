@@ -6,13 +6,13 @@ Make design goals observable and decision useful. This packet is a repository-aw
 
 ## Evidence intake
 
-Inspect repository evidence before requesting context: roadmap, backlog, research, acceptance criteria. Then inspect these capability-specific signals: specific outcome, measure, feasibility, promise relevance, date, owner, review condition. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
+Inspect repository evidence before requesting context: roadmap, backlog, research, acceptance criteria. Then inspect these capability-specific signals: specific outcome, measure, feasibility, promise relevance, date, assignee, review condition. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
 
 Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give each inference a confidence level and a disproof route.
 
 ## Method
 
-1. Check specificity, observable measure, feasibility, player/pillar relevance, deadline, owner, and review rule.
+1. Check specificity, observable measure, feasibility, player/pillar relevance, deadline, assignee, and review rule.
 2. Separate outcome, output, and activity measures.
 3. Add a quality guard whenever the main number could be gamed.
 
@@ -25,7 +25,7 @@ Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give ea
 | feasibility | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | promise relevance | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | date | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
-| owner | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
+| assignee | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | review condition | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 
 ## Diagnostic questions
@@ -59,7 +59,7 @@ When a team needs to make design goals observable and decision useful, begin wit
 
 1. Use `specific outcome` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `review condition` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `goal-quality audit` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `goal-quality audit` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

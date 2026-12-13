@@ -8,7 +8,7 @@ Pipeline management, interview design, evaluation methodology, and onboarding fr
 
 ### Standard Stages
 
-| Stage | Owner | Duration Target | Key Actions | Exit Criteria |
+| Stage | Assignee | Duration Target | Key Actions | Exit Criteria |
 |-------|-------|-----------------|-------------|---------------|
 | **Sourced** | Recruiter | 0-3 days | Identify, personalize outreach, initial contact | Response received (positive or negative) |
 | **Screen** | Recruiter | 3-5 days | Phone/video screen, basic fit assessment | Meets minimum qualifications + culture signal |
@@ -151,7 +151,7 @@ Date: [Date] | Panel: [Names]
 
 ### Pre-Start Checklist (Before Day 1)
 
-| Category | Task | Owner | Timeline |
+| Category | Task | Assignee | Timeline |
 |----------|------|-------|----------|
 | Communication | Send welcome email (start date, time, logistics, dress code) | Recruiter/Manager | 1 week before |
 | Accounts | Set up email, Slack, core tools for role | IT | 3 days before |

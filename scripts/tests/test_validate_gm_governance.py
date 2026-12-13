@@ -89,7 +89,7 @@ def _artifacts():
             "protocol_hash": "sha256:" + "1" * 64,
             "privacy_guard": "small_cell_suppressed" if row_id in {"ML-10", "FB-S02", "FB-S03"} else "none_needed",
             "interpretation_trigger": "declared external evidence gate",
-            "owner": "evidence-owner",
+            "responsible": "evidence-lead",
         }
         for row_id in EVIDENCE_IDS
     ]
@@ -109,7 +109,7 @@ def _artifacts():
             "allowed_actions": ["measure", "recruit", "run_protocol", "reproduce"],
             "product_change_authorized": False,
             "scoped_decision_hash": None,
-            "owner": "evidence-owner",
+            "responsible": "evidence-lead",
             "next_evaluation": "when the canonical threshold is met",
         }
         for row in rows
@@ -227,7 +227,7 @@ def test_exact_86_row_fixture_passes_through_cli(tmp_path):
         (lambda a: a[1][0].update(product_change_authorized=True), "directly authorizes"),
         (lambda a: a[1][0].update(protocol_hash="bad"), "protocol/privacy drift"),
         (lambda a: a[1][0].update(eligible_denominator="many"), "denominator is malformed"),
-        (lambda a: a[1][0].update(owner=""), "empty owner"),
+        (lambda a: a[1][0].update(responsible=""), "empty responsible"),
         (lambda a: a[0]["rows"][0].update(required_threshold="30"), "invalid threshold"),
         (lambda a: a[3]["row_ids"].append(a[3]["row_ids"][0]), "scope row IDs"),
         (lambda a: a[4]["snapshots"][0]["row_dispositions"].pop(), "row scope mismatch"),

@@ -127,7 +127,7 @@ document.documentElement.classList.add('js');
 
 ## 17. Helpful inventions
 
-**Before:** The brief lists Admin and Member roles and two plans; the page adds an "Owner" role, a "Recipe import" feature, and a tax ID in the footer text.
+**Before:** The brief lists Admin and Member roles and two plans; the page adds a "Superadmin" role, a "Recipe import" feature, and a tax ID in the footer text.
 **Problem:** Each invention is a product decision nobody made; it gets built or promised by accident.
 **Fix:** Use only what the brief gives. Where the layout needs more, add a marked placeholder: `[Feature 4 — needs product input]`.
 

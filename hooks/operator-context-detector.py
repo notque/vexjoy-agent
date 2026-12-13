@@ -73,8 +73,8 @@ PROFILE_GUIDANCE = {
         "Autonomous for routine work, within branch safety and the AGENTS.md approval rules.\n"
         "- Create feature branches for changes (never commit to main)\n"
         "- No extra approval steps for routine code and git work\n"
-        "- Actions AGENTS.md reserves for the owner (public binds, egress, secret reads, destructive\n"
-        "  data work, persistence, remote access, live infra) still need explicit owner approval\n"
+        "- Actions AGENTS.md reserves for the user (public binds, egress, secret reads, destructive\n"
+        "  data work, persistence, remote access, live infra) still need explicit user approval\n"
         "- Learning database updates ungated"
     ),
     "work": (

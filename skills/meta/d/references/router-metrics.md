@@ -43,7 +43,7 @@ router would win the pooled number on observability alone.
 
 ## Golden eval
 
-`scripts/golden_eval/` holds 14 tasks shaped on the owner's routed work, each
+`scripts/golden_eval/` holds 14 tasks shaped on real routed work, each
 with acceptable skills and pipelines, required skill groups, forbidden skills,
 allowed `/d` dispatch reasons, a rubric, and (for 6 tasks) acceptance checks on
 a fixture repo.

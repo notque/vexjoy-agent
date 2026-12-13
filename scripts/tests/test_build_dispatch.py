@@ -238,7 +238,7 @@ def test_marker_round_trip_with_real_recorder(overrides, expected):
     complexity, invalid = recorder.parse_marker_complexity(preamble)
     assert (complexity, invalid) == (expected["complexity"], "")
 
-    # Every route carries the always-on `decisions` attachment (owner, 2026-12-07).
+    # Every route carries the always-on `decisions` attachment.
     assert recorder.parse_stack(preamble) == bd.with_always_stack(expected["stack"] or [])
     assert recorder.parse_model(preamble) == expected["model"]
 
@@ -277,6 +277,7 @@ def test_preamble_contains_every_mandatory_block_in_order():
         bd.INJ_COMPLETENESS,
         bd.INJ_DENSE_COMPLETE,
         bd.INJ_BASE_INSTRUCTIONS,
+        bd.INJ_TELEMETRY,
         bd.INJ_ROUTE_FIT,
     ]
     pos = -1
@@ -333,8 +334,8 @@ def _review_only_alias() -> str:
     """A one-word trigger or category of the public index that only review claims."""
     return next(
         a
-        for a, owners in bd._trigger_claims().items()
-        if owners == ("review",) and a != "review" and a.replace("-", "").isalnum()
+        for a, claimants in bd._trigger_claims().items()
+        if claimants == ("review",) and a != "review" and a.replace("-", "").isalnum()
     )
 
 
@@ -361,7 +362,7 @@ def test_alias_to_unknown_skill_still_fails_closed():
         _preamble(_decision(skill="zz-no-such-trigger", stack=[]))
 
 
-# Categories several skills share, as the installed index on the owner's machine
+# Categories several skills share, as a typical installed index
 # carries them. "quuxcorp-ui-modding" stands in for a private overlay skill.
 SHARED_ALIAS_SKILLS = {
     "programming": {"category": "language", "triggers": ["go test"]},
@@ -508,6 +509,7 @@ def test_missing_optional_fields_omit_their_blocks_only():
         bd.INJ_COMPLETENESS,
         bd.INJ_DENSE_COMPLETE,
         bd.INJ_BASE_INSTRUCTIONS,
+        bd.INJ_TELEMETRY,
     ):
         assert injection in preamble
     assert "tokens available for this task" in preamble
@@ -984,7 +986,7 @@ SUPPLIED_CLAUDE_POINTS = {
     ],
 )
 def test_anthropic_policy_maps_tiers_to_measured_models(task_class, model, effort):
-    """Policy 2026-11-09: low-risk haiku (read-only); standard and high-risk opus/medium (owner: medium over high)."""
+    """Low-risk haiku (read-only); standard and high-risk opus/medium (opus runs at medium by default)."""
     decision = _decision(model=None, model_policy=task_class, provider="anthropic")
     marker = bd.build_marker(decision)
 
@@ -1006,7 +1008,7 @@ def test_anthropic_policy_models_are_known_and_effort_never_falls_with_risk():
 
 
 def test_anthropic_policy_sonnet_is_no_tier_default():
-    """Owner policy 2026-11-01: haiku for read-only, opus for work, sonnet for none; fable is max-power."""
+    """Haiku for read-only, opus for work, sonnet for none; fable is max-power."""
     tiers = bd.ANTHROPIC_AUTO_POLICIES
     assert all(model != "sonnet" for model, _ in tiers.values())
     assert tiers == {
@@ -1018,7 +1020,7 @@ def test_anthropic_policy_sonnet_is_no_tier_default():
 
 
 def test_anthropic_policy_runs_opus_at_medium_on_every_tier():
-    """Owner, 2026-11-09: "Also I prefer opus 5.5 medium over high". opus/high is no tier's default."""
+    """Opus runs at medium by default. opus/high is no tier's default."""
     opus_tiers = {tier: effort for tier, (model, effort) in bd.ANTHROPIC_AUTO_POLICIES.items() if model == "opus"}
     assert opus_tiers == {"standard": "medium", "high-risk": "medium"}
 
@@ -1032,13 +1034,13 @@ def test_explicit_opus_high_needs_no_override():
 @pytest.mark.parametrize("policy", ("standard", "high-risk"))
 @pytest.mark.parametrize("model", (None, "opus"))
 def test_opus_high_under_a_named_tier_is_rejected_with_the_escalation_hint(policy, model):
-    """A tier never yields opus/high by itself; the error names the explicit pick and the owner order."""
+    """A tier never yields opus/high by itself; the error names the explicit pick and the medium default."""
     decision = _decision(model=model, model_policy=policy, model_effort="high")
     with pytest.raises(bd.InputError) as excinfo:
         bd.build_marker(decision)
     message = str(excinfo.value)
     assert "selects opus/medium" in message
-    assert "opus medium over high" in message
+    assert "opus runs at medium by default" in message
     assert "model='opus' with model_effort='high' and no model_policy" in message
     marker = bd.build_marker({**decision, "manual_model_override": True})
     assert "model=opus" in marker and "effort=high" in marker
@@ -1193,8 +1195,8 @@ def test_fable_differing_from_a_policy_tier_requires_manual_override():
 
 @pytest.mark.parametrize("model", ("haiku", "sonnet", "opus", "fable", "inherit"))
 @pytest.mark.parametrize("complexity", ("simple", "medium", "complex"))
-def test_owner_per_task_model_override_is_recordable(model, complexity):
-    """When the owner names a model for the task, every dispatch can pass and record it."""
+def test_user_per_task_model_override_is_recordable(model, complexity):
+    """When the user names a model for the task, every dispatch can pass and record it."""
     prompt = _preamble(_decision(model=model, complexity=complexity, manual_model_override=True))
     marker = prompt.splitlines()[0]
     assert f"model={model}" in marker
@@ -1830,7 +1832,7 @@ def test_trigger_claims_merges_local_overlay(tmp_path, monkeypatch):
 
 
 def test_every_route_carries_the_short_decisions_block_not_a_skill_call():
-    """Owner, 2026-12-07: decisions always rides as an attachment; the block stays short."""
+    """Decisions always rides as an attachment; the block stays short."""
     for decision in (_decision(), _main_decision(), _decision(stack=["testing", "decisions"])):
         out = _preamble(decision)
         assert "decisions" in recorder.parse_stack(out)
@@ -1840,3 +1842,31 @@ def test_every_route_carries_the_short_decisions_block_not_a_skill_call():
     assert len(bd.DECISIONS_BLOCK.split()) < 200  # about 170 tokens, under the 500-token cap
     primary = _preamble(_main_decision(skill="decisions"))
     assert "Call the Skill tool with `decisions`." in primary
+
+
+def test_decisions_block_frames_map_not_north_star_and_optional_when_unsure():
+    """Decisions is a ~90% map on clear-answer questions, never a mandatory gate."""
+    block = bd.DECISIONS_BLOCK
+    lower = block.lower()
+    assert bd.ALWAYS_STACK_SKILL == "decisions"
+    assert len(block.split()) < 200
+    assert "map" in lower and "north star" in lower
+    assert "90%" in block
+    assert "clear answers" in lower
+    assert "question quality" in lower
+    assert "ask at the plan step" not in lower
+    assert "never ground truth" in lower
+
+
+def test_telemetry_injection_present_on_dispatch_and_main_routes():
+    """Every /do and /d route carries the concise 1-line telemetry reminder."""
+    assert len(bd.INJ_TELEMETRY.split()) <= 30
+    assert "telemetry" in bd.INJ_TELEMETRY.lower()
+    assert "redact secrets" in bd.INJ_TELEMETRY.lower()
+    for complexity in ("trivial", "simple", "medium", "complex"):
+        assert bd.INJ_TELEMETRY in _preamble(_decision(complexity=complexity, model="opus")), complexity
+    for main_decision in (
+        _main_decision(),
+        _main_decision(complexity="trivial", skill="-"),
+    ):
+        assert bd.INJ_TELEMETRY in _preamble(main_decision)

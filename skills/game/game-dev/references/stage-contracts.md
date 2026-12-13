@@ -15,7 +15,7 @@ and rejection rules. Examples below explain that schema and never redefine it.
   "spec_hash": "sha256:<64 lowercase hex>",
   "input_hashes": ["sha256:<64 lowercase hex>"],
   "output_hash": "sha256:<64 lowercase hex>",
-  "owner": "workflow/references/project-coordinator.md",
+  "responsible": "workflow/references/project-coordinator.md",
   "status": "complete",
   "attempt": 1,
   "rollback_pointer": "git:<sha-or-null>",
@@ -40,7 +40,7 @@ The object has exactly nine fields:
 | `result` | Boolean only |
 | `evidence_hash` | Exact canonical source hash, `sha256:` plus 64 lowercase hex |
 | `evaluated_spec_hash` | Exact current envelope spec hash |
-| `owner` | Exact declared stage owner |
+| `responsible` | Exact responsible party declared for the stage |
 | `consumer_impact` | Non-empty declared downstream ID array, or `["none"]` for S34 |
 | `status` | `ready`, `complete`, or `not_applicable` |
 | `skip_reason` | null, or exactly `predicate_false` for a valid skip |
@@ -56,7 +56,7 @@ Expose only:
 {
   "canonical_phase": "EXECUTE",
   "active_node": "S24",
-  "owner": "workflow/references/project-coordinator.md",
+  "responsible": "workflow/references/project-coordinator.md",
   "evidence": ["artifact path or hash"],
   "next_action": "bounded action",
   "resume_condition": "specific verified condition"
@@ -79,7 +79,7 @@ authorization.
 
 ## Completion ledger allowlist
 
-- stage status, dependencies, owners, timestamps;
+- stage status, dependencies, responsible parties, timestamps;
 - artifact links and hashes;
 - current-scope approval;
 - failures, attempts, stop reasons, rollback evidence;
@@ -102,7 +102,7 @@ Before S30, emit one record with exactly these fields:
 {
   "repository": "canonical repository identity",
   "environment_scope": ["staging", "production"],
-  "integration_owner": "one agent or operator identity",
+  "integrator": "one agent or operator identity",
   "coordinator_or_lock": "project deploy coordinator or lock receipt",
   "acquired_at": "RFC3339 timestamp",
   "expires_at": "RFC3339 timestamp",
@@ -137,7 +137,7 @@ closure hash covers the recomputed results for all included artifacts plus the
 aggregate live-base-to-candidate diff, so conflict resolutions cannot reuse a
 pre-resolution receipt.
 
-The validator rejects missing or extra fields, multiple owners, an unproved
+The validator rejects missing or extra fields, multiple integrators, an unproved
 coordinator/lock, expiry at or before acquisition, a candidate absent from the
 included set, duplicate commits, a live SHA that differs from the last read,
 an unlisted ready commit, a deferred ready commit without an explicit stop
@@ -145,15 +145,15 @@ reason in the wave ledger, a ready artifact with a missing prerequisite commit
 or path, any recomputed file-set/content/diff/manifest/candidate hash mismatch,
 undeclared overlapping artifact paths without an approved aggregate resolution,
 a candidate that changes after staging, or any staging/production attempt by a
-non-owner. A top commit or commit subject never satisfies these checks by
+non-integrator. A top commit or commit subject never satisfies these checks by
 itself. `status` may move from `active` only
 to `released_after_live` or `released_after_rollback`, with the S33 or rollback
 receipt. Approval and deploy lease are separate records.
 
-## Artifact ownership
+## Artifact responsibility
 
-Each stage's artifact name, owner, dependencies, consumer impact, and method
-owners are in `pipeline-spec.json`. When a method-owner contract changes, update
+Each stage's artifact name, responsible party, dependencies, consumer impact, and method
+skills are in `pipeline-spec.json`. When a method-skill contract changes, update
 the binding and validation fixture, not a copied checklist here.
 
 ## Exact-state incident record
@@ -175,7 +175,7 @@ Conditional defect controls use exactly these fields:
   "disposition": "reproduced, not_reproduced, monitor, repair_now, or contain_now",
   "repair_scope": "bounded scope or null",
   "rollback_pointer": "git:<sha> or null",
-  "owner": "one incident owner",
+  "responsible": "one incident lead",
   "stop_condition": "non-empty deterministic condition"
 }
 ```
@@ -205,7 +205,7 @@ Human or volume-dependent rows use exactly these fields:
   "allowed_actions": ["measure", "recruit", "run_protocol", "reproduce"],
   "product_change_authorized": false,
   "scoped_decision_hash": "sha256:<64 lowercase hex> or null",
-  "owner": "one evidence owner",
+  "responsible": "one evidence lead",
   "next_evaluation": "explicit condition, not a speculative date"
 }
 ```
@@ -222,7 +222,7 @@ decision; it does not itself authorize a change.
 The registry is the only source of threshold values. It contains one sorted row
 per evidence-gated requirement with: `row_id`, `evidence_kind`,
 `required_threshold`, `window_count`, `eligible_denominator_required`,
-`protocol_hash`, `privacy_guard`, `interpretation_trigger`, and `owner`. Hash
+`protocol_hash`, `privacy_guard`, `interpretation_trigger`, and `responsible`. Hash
 the canonical serialized registry and require every disposition and bounded
 consumer-manifest entry to cite that hash and row IDs. Consumer entries contain
 only `consumer_id`, `artifact_hash`, and `row_ids`; the closed schema rejects

@@ -84,7 +84,7 @@ from the same files and the numbers read out of the engine source. Keep it in sy
 | Rule | Value |
 |---|---|
 | Reactions (`pop`/`woo`/`entry`/`elimination`/`kickout` -> cheer, `boo`, `comeback` -> slow claps) | Level `0.55 + 0.35 i` (claps `0.35 + 0.25 i`); one at a time: a new reaction of the same kind is dropped while one plays (clips are 6 to 10 s); the bed dips to 60% for up to 3 s under it |
-| Trailer liberty | A reaction of the other kind cuts in: the current one fades out over 0.25 s. The engine would drop it; the owner wanted the boo on the enemy's hit to be heard over the cheer for the player's plays |
+| Trailer liberty | A reaction of the other kind cuts in: the current one fades out over 0.25 s. The engine would drop it; the trailer wants the boo on the enemy's hit to be heard over the cheer for the player's plays |
 | Effects (bell, mat contacts heavy/medium/sharp/tap, referee slap, rope rebounds, strikes punch/kick/chop/elbow/slap/stomp, steps) | Each at its dB from the FX table; at most 3 at once by rank; deduped per contact id and within 50 ms; variations alternate; the bell once |
 | Chants (`this_is_awesome`, `holy_shit`) | -8 dB × (0.8 + 0.2 i), 30 s cooldown, bed at 75% under |
 | Referee count (`slap` with `n`, `matSlap`) | Referee voice at 0.55, the crowd's count at 0.22 on three |

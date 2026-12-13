@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate model policy for agents, skills, workflow references, and dispatch scripts.
 
-Anthropic model policy (owner, 2026-11-01; Fable tier added 2026-11-09): Opus
+Anthropic model policy: Opus
 does code, edits, debugging, deciding reviews, and decisions; Fable takes the
 hardest work (major refactors, architecture, leading a many-agent fan-out, or
 when Opus at high fell short); Haiku does read-only gathering that a stronger
@@ -202,7 +202,7 @@ def model_issue(model: str, text: str) -> str | None:
             return f"model '{model}' is for read-only gathering; this component declares {', '.join(writers)}"
         return None
     if model == "sonnet":
-        return "model 'sonnet' is no task's default (owner policy 2026-11-01); use 'opus', 'fable', or 'inherit', or add an EXEMPT_COMPONENTS entry with the reason"
+        return "model 'sonnet' is no task's default; use 'opus', 'fable', or 'inherit', or add an EXEMPT_COMPONENTS entry with the reason"
     return f"model '{model}' is not allowed; use 'opus', 'fable', 'inherit', or 'haiku' on a read-only component"
 
 

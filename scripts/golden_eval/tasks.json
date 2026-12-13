@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "frozen": "2026-11-17, before any router ran on this set",
-  "description": "Golden tasks for comparing /do and /d (plans/009 L6). Request shapes come from the owner's routed work in the learning DB (skill and pipeline mix, 2026-10 to 2026-11), scripts/routing-ab-corpus.json, and scripts/router_attachment/cases.json. Requests are rewritten; no personal data. Labels: `skill` and `pipeline` are acceptable sets (null = no pipeline), `required` are skill groups that must appear in skill+stack, `forbid` must not appear, `d_exec` is what /d may do (main loop and allowed dispatch reasons). `e2e` tasks run against fixture/ in the end-to-end runner; `acceptance` are their checks and `rubric` is graded on the final answer.",
+  "description": "Golden tasks for comparing /do and /d (plans/009 L6). Request shapes come from real routed work in the learning DB (skill and pipeline mix, 2026-10 to 2026-11), scripts/routing-ab-corpus.json, and scripts/router_attachment/cases.json. Requests are rewritten; no personal data. Labels: `skill` and `pipeline` are acceptable sets (null = no pipeline), `required` are skill groups that must appear in skill+stack, `forbid` must not appear, `d_exec` is what /d may do (main loop and allowed dispatch reasons). `e2e` tasks run against fixture/ in the end-to-end runner; `acceptance` are their checks and `rubric` is graded on the final answer.",
   "tasks": [
     {
       "id": "g01-debug-truncation",

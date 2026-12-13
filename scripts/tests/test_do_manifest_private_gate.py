@@ -42,29 +42,29 @@ PUBLIC_SKILLS = {
     "research": {
         "description": "Research: gather sources, compare findings, write a cited summary.",
         "triggers": ["research", "fact-check"],
-        "owner": "public",
+        "origin": "public",
     },
     "writing": {
         "description": "Writing: articles, explainers, voice profiles.",
         "triggers": ["write article", "voice"],
-        "owner": "public",
+        "origin": "public",
     },
 }
 PRIVATE_SKILLS = {
     "quuxcorp-research": {
         "description": "Research for the Quuxcorp site.",
         "triggers": ["quuxcorp-research", "quuxcorp", "research"],
-        "owner": "overlay:synthetic",
+        "origin": "overlay:synthetic",
     },
     "voice-blorvik": {
         "description": "Write in Blorvik's voice.",
         "triggers": ["voice-blorvik", "voice", "blorvik"],
-        "owner": "overlay:synthetic",
+        "origin": "overlay:synthetic",
     },
 }
 # A stale install may still list a retired public agent; the manifest ignores agents.
 PUBLIC_AGENTS = {
-    "research-coordinator-engineer": {"description": "Research coordination.", "owner": "public"},
+    "research-coordinator-engineer": {"description": "Research coordination.", "origin": "public"},
 }
 
 
@@ -174,7 +174,7 @@ def installed_with_pairs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
         "long-form": {
             "description": "Long-form writing.",
             "pairs_with": ["voice-blorvik", "writing", "research-coordinator-engineer"],
-            "owner": "public",
+            "origin": "public",
         },
     }
     (index / "skills.json").write_text(json.dumps({"skills": skills}), encoding="utf-8")

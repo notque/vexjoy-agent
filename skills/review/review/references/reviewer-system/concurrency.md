@@ -10,7 +10,7 @@ Detect race conditions, goroutine/task leaks, deadlocks, and unsafe shared state
 - **Channel Lifecycle**: Unclosed channels, send on closed, blocking forever
 - **Context Propagation**: Missing context.Context, ignored cancellation, leaked backgrounds
 
-Analysis approach: trace goroutine/task lifecycle (creation → work → completion/cancellation), verify every shared variable has synchronization, check lock ordering consistency, verify channel close is single-owner, check context propagation through concurrent boundaries.
+Analysis approach: trace goroutine/task lifecycle (creation → work → completion/cancellation), verify every shared variable has synchronization, check lock ordering consistency, verify exactly one goroutine closes each channel, check context propagation through concurrent boundaries.
 
 ### Hardcoded Behaviors
 - **AGENTS.md Compliance**: Read repository AGENTS.md before analysis.

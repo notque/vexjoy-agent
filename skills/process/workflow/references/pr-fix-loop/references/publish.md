@@ -1,6 +1,6 @@
 # PR Fix Loop: Publish Commands
 
-Load in Phase 4, only on the owner's go for this PR. Run from the PR's worktree. Every step that changes GitHub needs that go; a new round after red CI or a Copilot fix needs a new go.
+Load in Phase 4, only on the user's go for this PR. Run from the PR's worktree. Every step that changes GitHub needs that go; a new round after red CI or a Copilot fix needs a new go.
 
 ## 0. Resolve the PR
 
@@ -8,17 +8,17 @@ Use the full PR URL so every `gh pr` command targets the right host and repo.
 
 ```bash
 PR=<full PR URL>
-LEASE=<head SHA the owner last saw: the Phase 2 State line, or the last pushed head you reported>
+LEASE=<head SHA the user last saw: the Phase 2 State line, or the last pushed head you reported>
 HOST=$(echo "$PR" | cut -d/ -f3)
-REPO=$(echo "$PR" | cut -d/ -f4-5)          # base repo, owner/name
+REPO=$(echo "$PR" | cut -d/ -f4-5)          # base repo, OWNER/REPO
 NUM=$(echo "$PR" | cut -d/ -f7)
 # One field per call: branch names from a foreign repo never pass through eval.
-HEAD_OWNER=$(gh pr view "$PR" --json headRepositoryOwner -q .headRepositoryOwner.login)
+HEAD_ACCOUNT=$(gh pr view "$PR" --json headRepositoryOwner -q .headRepositoryOwner.login)
 HEAD_NAME=$(gh pr view "$PR" --json headRepository -q .headRepository.name)
 BRANCH=$(gh pr view "$PR" --json headRefName -q .headRefName)
 BASE=$(gh pr view "$PR" --json baseRefName -q .baseRefName)
 CROSS=$(gh pr view "$PR" --json isCrossRepository -q .isCrossRepository)
-HEAD_URL="https://$HOST/$HEAD_OWNER/$HEAD_NAME.git"   # where the PR branch lives (a fork when CROSS=true)
+HEAD_URL="https://$HOST/$HEAD_ACCOUNT/$HEAD_NAME.git"   # where the PR branch lives (a fork when CROSS=true)
 BASE_URL="https://$HOST/$REPO.git"
 git fetch "$BASE_URL" "refs/heads/$BASE"
 BASE_SHA=$(git rev-parse FETCH_HEAD)
@@ -36,7 +36,7 @@ git diff --quiet "$REVIEWED" HEAD && echo "tree unchanged: the squash only needs
 
 ## 2. Review the squashed commit
 
-The `pretool-review-before-push-gate.py` hook blocks `git push`, `gh pr create`, and `gh pr edit --base` until a review record exists for the commit. It does not gate `gh pr ready` or a body-only `gh pr edit`; the owner's go still covers both.
+The `pretool-review-before-push-gate.py` hook blocks `git push`, `gh pr create`, and `gh pr edit --base` until a review record exists for the commit. It does not gate `gh pr ready` or a body-only `gh pr edit`; the user's go still covers both.
 
 A record covers one SHA, so the squash needs its own review, even when the tree is unchanged. Run `/pr-review` with no PR argument (local-branch mode) on the squashed commit. When no Critical or Important finding is open, Phase 6b writes `/tmp/pr-review-<sha12>.md` and runs `review-record.py mark --sha "$REVIEWED_SHA" --findings-file ...`. A review of the PR number or URL writes no record.
 
@@ -50,7 +50,7 @@ python3 ~/.claude/scripts/review-record.py check --sha "$(git rev-parse HEAD)" -
 ```bash
 REMOTE_HEAD=$(git ls-remote "$HEAD_URL" "refs/heads/$BRANCH" | cut -f1)
 if [ "$REMOTE_HEAD" != "$LEASE" ]; then
-  echo "STOP: $BRANCH is at $REMOTE_HEAD, the owner saw $LEASE"   # report; do not push
+  echo "STOP: $BRANCH is at $REMOTE_HEAD, the user saw $LEASE"   # report; do not push
 else
   git push --force-with-lease="refs/heads/$BRANCH:$LEASE" "$HEAD_URL" "HEAD:refs/heads/$BRANCH"
 fi
@@ -92,7 +92,7 @@ Run the watcher in the background. Exit codes:
 - `0`: checks are stable green and no blockers remain (or PR merged).
 - `1`: action needed (failed check, changes requested, review or Copilot comment, merge conflict, base file overlap, or closed unmerged).
 - `2`: usage error or another watcher holds the per-PR lock.
-- `3`: timeout after 30 minutes; report pending checks and Copilot state to the owner without re-pushing.
+- `3`: timeout after 30 minutes; report pending checks and Copilot state to the user without re-pushing.
 
 When `HOST` is `github.com`, also verify Copilot posted a review on the current head before declaring the round complete (`gh api --paginate "repos/$REPO/pulls/$NUM/reviews"`).
 
@@ -100,7 +100,7 @@ When `HOST` is `github.com`, also verify Copilot posted a review on the current 
 
 | Result | Action |
 |--------|--------|
-| A check in bucket `fail` | `gh run view <run-id> --log-failed`, fix locally, `/pr-review` the fix delta, re-squash, report; repeat steps 1-6 only on the owner's go |
+| A check in bucket `fail` | `gh run view <run-id> --log-failed`, fix locally, `/pr-review` the fix delta, re-squash, report; repeat steps 1-6 only on the user's go |
 | Valid Copilot comment | Same as a failed check |
 | Invalid Copilot comment | Write the comment and your reasoning to `pr-$NUM-copilot-invalid.md`. Never reply on GitHub. |
-| Round 4 would start | Stop and escalate to the owner: at most 3 CI/Copilot rounds per PR |
+| Round 4 would start | Stop and escalate to the user: at most 3 CI/Copilot rounds per PR |

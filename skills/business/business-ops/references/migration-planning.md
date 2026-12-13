@@ -227,7 +227,7 @@ LIMIT {batch_size}
 def transform_row(row):
     return {
         'external_id': str(row['id']),
-        'owner': row['user_id'],
+        'assignee_id': row['user_id'],
         'created_at': row['created_at'].isoformat(),
         # Flatten JSON: old_table.metadata_json.settings → new_table.settings
         'settings': json.loads(row['metadata_json']).get('settings', {}),

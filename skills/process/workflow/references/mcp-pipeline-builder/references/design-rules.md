@@ -122,7 +122,7 @@ name: {param_name}
 ```
 
 **Required vs optional**:
-- Required: parameters needed to identify the target resource (e.g., `owner`, `repo`, `issue_number`)
+- Required: parameters needed to identify the target resource (e.g., `repo` as `owner/repo`, `issue_number`)
 - Optional: filters, pagination, format preferences (e.g., `state: "open"`, `limit: 20`)
 
 **Type choices**:

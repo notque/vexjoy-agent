@@ -176,11 +176,11 @@ grep -n "FIELD_NAME.*:" models/resource.py
 {
   "id": "res_abc123",
   "name": "my-resource",
-  "owner": "user_xyz",
+  "creator": "user_xyz",
   "created_at": "2025-01-15T10:30:00Z"
 }
 ```
-*(where the API removed `owner` and renamed it `created_by_id` in v2)*
+*(where the API removed `creator` and renamed it `created_by_id` in v2)*
 
 **Why wrong**: Callers write code like `response["owner"]` and get a KeyError or undefined in production. The doc is a lie.
 

@@ -381,7 +381,7 @@ A single flag in the asset spec that propagates through the pipeline:
    `content_aware_extraction: True` to strict-pitch with a WARNING log
    because content-aware routes by component centroid, and on Codex
    fractional-pitch raws (1254/8 = 156.75) those centroids drift one cell
-   over, leaving the original cell with zero owners. To opt INTO
+   over, leaving the original cell with no components. To opt INTO
    content-aware on a dense grid for genuine sparse effects, also pass
    `--effects-asset` (orchestrator-side) or set `effects_asset: True`
    (spec-side). The `--effects-asset` flag is the explicit "I accept the

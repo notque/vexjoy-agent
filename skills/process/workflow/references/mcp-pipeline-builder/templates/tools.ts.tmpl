@@ -15,8 +15,7 @@ export function register{{tool_group_pascal}}Tools(server: McpServer, config: To
     "Get a single {{entity}} by its identifier. Returns the {{entity}} title, description, state, labels, and assignees.",
     {
       // Zod schema for parameters
-      owner: z.string().describe("Repository owner or organization name"),
-      repo: z.string().describe("Repository name"),
+      repo: z.string().describe("Repository as owner/repo"),
       {{entity}}_number: z.string().describe("{{entity_pascal}} number as a string (e.g., '42')"),
     },
     {
@@ -26,10 +25,10 @@ export function register{{tool_group_pascal}}Tools(server: McpServer, config: To
       idempotentHint: true,
       openWorldHint: false,
     },
-    async ({ owner, repo, {{entity}}_number }) => {
+    async ({ repo, {{entity}}_number }) => {
       // Always wrap in try/catch; always return text content on error
       try {
-        const item = await client.get{{entity_pascal}}(owner, repo, parseInt({{entity}}_number));
+        const item = await client.get{{entity_pascal}}(repo, parseInt({{entity}}_number));
         return {
           content: [
             {
@@ -59,8 +58,7 @@ export function register{{tool_group_pascal}}Tools(server: McpServer, config: To
     "{{service}}_list_{{entity}}s",
     "List {{entity}}s with optional filters. Returns a JSON array of {{entity}}s matching the criteria.",
     {
-      owner: z.string().describe("Repository owner or organization name"),
-      repo: z.string().describe("Repository name"),
+      repo: z.string().describe("Repository as owner/repo"),
       state: z.enum(["open", "closed", "all"]).optional().describe("Filter by state. Default: open"),
       limit: z.number().min(1).max(100).optional().describe("Maximum results to return. Default: 20"),
     },
@@ -70,9 +68,9 @@ export function register{{tool_group_pascal}}Tools(server: McpServer, config: To
       idempotentHint: true,
       openWorldHint: false,
     },
-    async ({ owner, repo, state = "open", limit = 20 }) => {
+    async ({ repo, state = "open", limit = 20 }) => {
       try {
-        const items = await client.list{{entity_pascal}}s(owner, repo, { state, limit });
+        const items = await client.list{{entity_pascal}}s(repo, { state, limit });
         return {
           content: [
             {

@@ -7,20 +7,17 @@ else Jev; or ``jev``, ``gemini``; see ``decisions.py``) picks who answers
 ``decisions_gemini`` and the answer carries ``_meta.is_jev = False``. In
 ``auto`` mode a Gemini provider failure is retried once on Jev
 (``decisions.gemini_first``; ``_meta.fallback_from = "gemini"``). A Gemini
-failure with no fallback raises ``JevTransportError`` like any Jev failure. The generic
-abstraction rejected on 2026-10-30 (see below) was superseded by the owner on
-2026-12-07: "make sure our jev stuff becomes generic as "decisions" and you can
-use gemini or jev".
+failure with no fallback raises ``JevTransportError`` like any Jev failure. The
+generic decisions layer later replaced the provider-abstraction rejection below.
 
 ``JEV_TRANSPORT`` accepts ``auto`` (default), ``vercel``, or ``direct``.
 Auto selects Vercel AI Gateway when its key is configured; otherwise it
 selects TypeSafe's direct Jev API. A failed selected transport is not retried
 through the other provider.
 
-Two scoped exceptions to that last rule (owner, 2026-10-30; a fresh Jev Noul
-on this exact framing scored 0.75 worth-building, 0.04 same-as-the-rejected
-generic-abstraction -- see the PR description for the full question and
-state): ``evaluate_with_fallback`` and ``evaluate_second_opinion``, both
+Two scoped exceptions to that last rule (a Jev Noul on this exact framing
+scored 0.75 worth-building, 0.04 same-as-the-rejected generic-abstraction --
+see the PR description for the full question and state): ``evaluate_with_fallback`` and ``evaluate_second_opinion``, both
 calling the single named alt model in ``jev_alt_model.py``. Neither is a
 provider plugin architecture -- there is no registry, no discovery, and
 callers do not choose a provider by name. Every alt-model answer is tagged
@@ -389,7 +386,7 @@ def evaluate_packed(
 
 
 # ---------------------------------------------------------------------------
-# Fallback and second-opinion modes (owner, 2026-10-30)
+# Fallback and second-opinion modes
 #
 # Exactly two modes, each calling the one named alt model in jev_alt_model.py.
 # Neither mode changes `evaluate`/`evaluate_packed`'s own behavior; a plain

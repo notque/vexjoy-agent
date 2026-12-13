@@ -129,7 +129,7 @@ Tiered saving vs full: ~20.3% of prompt bytes (v1's broken tiered saved
 Calls actually made: 199 routing calls (198 kept answers + 1 retry after a
 malformed response) + 1 blind-judge call + 1 auth-preflight call = 201
 `claude -p` Haiku calls. Logged call cost (call-log.jsonl): ~$6.03 routing
-+ ~$0.09 judge; ran on the owner's subscription via `claude -p`. Higher than
++ ~$0.09 judge; ran on a Claude subscription via `claude -p`. Higher than
 the runbook's ~$1.50 API estimate because each nested `claude -p` session
 carries ~29K tokens of system/tool overhead per call.
 

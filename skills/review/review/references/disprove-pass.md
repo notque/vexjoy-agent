@@ -18,7 +18,7 @@ python3 scripts/disprove-findings.py prompt --findings findings.json --diff diff
 python3 scripts/disprove-findings.py apply --findings findings.json --verdicts verdicts.txt --diff diff.patch --file path/a --file path/b
 ```
 
-5. Report the `kept` list. Name each `dropped` finding and its `refuted_by` reason in the Rationale so the owner can audit the drop. Dropped findings do not count toward the verdict.
+5. Report the `kept` list. Name each `dropped` finding and its `refuted_by` reason in the Rationale so the user can audit the drop. Dropped findings do not count toward the verdict.
 
 ## Drop rule
 

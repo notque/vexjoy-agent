@@ -65,7 +65,7 @@ concrete path from untrusted input to a dangerous sink. Each entry: **what + fix
 30. **GitHub Actions injection** — `github.event.*` (issue/PR title/body, comment, client_payload) into `run:`/`ref:`. Fix: env var + quoting; validate `pr_number` `^[0-9]+$`. Skip `inputs.*` on `workflow_dispatch`.
 31. **GitHub Actions third-party unpinned** — `uses:` a third-party action by mutable tag/branch (not 40-char SHA) when workflow has write perms or passes secrets. Skip first-party `actions/*`.
 32. **Agent/subprocess permission bypass** — spawning Claude/subagent with `--dangerously-skip-permissions`/`bypassPermissions` or unrestricted Bash without an isolation boundary or command classifier.
-33. **Overly permissive IAM/RBAC** — binding beyond stated purpose: write where read suffices, project/bucket-wide where one resource needed, primitive role (Owner/Editor), OIDC trust `sub` ending `:*`.
+33. **Overly permissive IAM/RBAC** — binding beyond stated purpose: write where read suffices, project/bucket-wide where one resource needed, basic role (Editor or above), OIDC trust `sub` ending `:*`.
 34. **Insecure file permissions on credential writes** — token/secret/lockfile written world-readable: no mode (umask 0o644), explicit 0o666/0o644, or write-then-chmod race. On multi-user hosts → disclosure → privesc.
 
 ### Logic & state

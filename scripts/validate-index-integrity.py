@@ -303,9 +303,9 @@ def check_cross_entry_trigger_overlap(skills_index: dict, agents_index: dict) ->
                 trigger_lower = trigger.lower()
                 trigger_map.setdefault(trigger_lower, []).append(f"{label}:{name}")
 
-    for trigger, owners in sorted(trigger_map.items()):
-        if len(owners) > 1:
-            warnings.append(f"  [trigger overlap] '{trigger}' claimed by: {', '.join(owners)}")
+    for trigger, claimants in sorted(trigger_map.items()):
+        if len(claimants) > 1:
+            warnings.append(f"  [trigger overlap] '{trigger}' claimed by: {', '.join(claimants)}")
 
     return errors, warnings
 
@@ -319,7 +319,7 @@ def check_agent_trigger_damage(agents_index: dict) -> tuple[list[str], list[str]
     errors: list[str] = []
     warnings: list[str] = []
 
-    word_owners: dict[str, list[str]] = {}
+    word_claims: dict[str, list[str]] = {}
     for name, entry in agents_index.get("agents", {}).items():
         if not isinstance(entry, dict):
             continue
@@ -328,11 +328,13 @@ def check_agent_trigger_damage(agents_index: dict) -> tuple[list[str], list[str]
             if _RENAME_DAMAGE.match(t):
                 errors.append(f"  [rename damage] agent '{name}' trigger '{trigger}' matches ^programming[a-z-]+$")
             if t and " " not in t and "-" not in t:
-                word_owners.setdefault(t, []).append(name)
+                word_claims.setdefault(t, []).append(name)
 
-    for word, owners in sorted(word_owners.items()):
-        if len(owners) >= AGENT_SHARED_WORD_LIMIT:
-            errors.append(f"  [shared trigger] single-word trigger '{word}' shared by {len(owners)} agents: {owners}")
+    for word, claimants in sorted(word_claims.items()):
+        if len(claimants) >= AGENT_SHARED_WORD_LIMIT:
+            errors.append(
+                f"  [shared trigger] single-word trigger '{word}' shared by {len(claimants)} agents: {claimants}"
+            )
 
     return errors, warnings
 

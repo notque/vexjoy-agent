@@ -14,7 +14,7 @@ Every meeting should pass this framework. If it fails on Purpose, the meeting sh
 | **Participants** | Does every attendee have a role (decide, input, inform)? | Each person either makes a decision, provides input that changes the outcome, or needs the information to act | More than 2 people who are "just listening" — they should get notes instead |
 | **Preparation** | What should attendees review beforehand? | Pre-read exists and is distributed 24h+ before | Attendees arrive cold. The first 15 minutes are context-setting. |
 | **Process** | How will the meeting be run? | Agenda with time allocations, facilitation plan, decision method | Freeform discussion that ends when time runs out |
-| **Payoff** | What leaves the room? | Decisions documented, action items assigned with owners and deadlines | "Good discussion" with no recorded outcomes |
+| **Payoff** | What leaves the room? | Decisions documented, action items with assignees and deadlines | "Good discussion" with no recorded outcomes |
 
 ### Applying the Audit
 
@@ -54,7 +54,7 @@ For each meeting under review:
 | **Attendees** | People with diverse perspectives on the topic. 4-8 optimal. |
 | **Pre-read** | Framing document: what we know, what we are exploring, specific questions to answer |
 | **Agenda** | 5 min: Frame the discussion with specific questions. 35-45 min: Structured discussion (round-robin or breakout). 5-10 min: Synthesize key takeaways, identify follow-ups. |
-| **Output** | Key insights documented. Open questions listed. Next steps and owners assigned. |
+| **Output** | Key insights documented. Open questions listed. Next steps and assignees named. |
 
 ### Information Meeting
 
@@ -80,7 +80,7 @@ For each meeting under review:
 | **Attendees** | 3-6 people with diverse perspectives. More than 6 fragments the conversation. |
 | **Pre-read** | Problem statement with constraints, prior attempts, and what "good" looks like |
 | **Agenda** | 10 min: Restate problem and constraints. 20 min: Diverge — generate ideas (no evaluation). 15 min: Converge — cluster, evaluate, select top 3. 10 min: Define next steps for top ideas. |
-| **Output** | Ranked list of ideas. Top 3 with assigned owners for next steps. |
+| **Output** | Ranked list of ideas. Top 3 with assignees for next steps. |
 
 **Facilitation rule**: Separate divergent and convergent thinking. Evaluating ideas during generation kills creativity. Generate first, evaluate second.
 
@@ -195,10 +195,10 @@ Designate one person (not the facilitator) to capture:
 ### Action Item Format
 
 ```
-[ ] [Action verb] [specific deliverable] — Owner: [name] — Due: [date]
+[ ] [Action verb] [specific deliverable] — Assignee: [name] — Due: [date]
 ```
 
-**Good**: "Draft the API migration plan with timeline and resource requirements — Owner: Sarah — Due: March 8"
+**Good**: "Draft the API migration plan with timeline and resource requirements — Assignee: Sarah — Due: March 8"
 
 **Weak**: "Sarah to look into the API thing" — No deliverable, no deadline, ambiguous scope.
 

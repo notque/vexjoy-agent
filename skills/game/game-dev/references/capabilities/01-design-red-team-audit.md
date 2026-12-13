@@ -59,7 +59,7 @@ When a team needs to red-team a design before commitment, begin with the availab
 
 1. Use `promise mismatch` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `trust costs` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `severity-ranked challenge register` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `severity-ranked challenge register` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

@@ -103,7 +103,7 @@ GAME GEOMETRY RULE: Select `game-dev` and load its `references/forma.md` for Scu
 - Keep manual UVs, texture baking, sculpting, custom weights and editable Blender rigs in Blender. Honor explicit tool constraints. Skip the geometry route for sprites, web layouts, stock searches and format conversion alone.
 ```
 
-**COMBINATION DOCTRINE.** Four surfaces compose (`workers` for fan-out, `skill`, `pipeline`, Phase 3 `stack`); fill every slot earned (`references/routing-examples.md`). Floor = one real surface: Simple = `skill`; Medium = `skill` + `stack`; Complex = 2+ workers + 2+ skills + `pipeline` when staged. A pipeline structures phases while `skill` fills its slot; `anti-rationalization-core` and `decisions` always ride in `stack` (owner, 2026-12-07: "decisions should always be used as an attachment to do"; `build-dispatch.py` adds `decisions` and its short block on every route, Trivial included); FORCE skill + FORCE pipeline compose. Contradictions keep one: `quick` drops pipeline; `right-size-review.py` (`tier_signal: true`) beats `comprehensive-review`; domain skill beats `workflow` fallback; two pipelines pick outer, nest inner via Step 1c.
+**COMBINATION DOCTRINE.** Four surfaces compose (`workers` for fan-out, `skill`, `pipeline`, Phase 3 `stack`); fill every slot earned (`references/routing-examples.md`). Floor = one real surface: Simple = `skill`; Medium = `skill` + `stack`; Complex = 2+ workers + 2+ skills + `pipeline` when staged. A pipeline structures phases while `skill` fills its slot; `anti-rationalization-core` and `decisions` always ride in `stack` (`build-dispatch.py` adds `decisions` and its short block on every route, Trivial included); FORCE skill + FORCE pipeline compose. Contradictions keep one: `quick` drops pipeline; `right-size-review.py` (`tier_signal: true`) beats `comprehensive-review`; domain skill beats `workflow` fallback; two pipelines pick outer, nest inner via Step 1c.
 
 **Step 0b: Apply the routing decision** — use `skill`, `pipeline`, `workers`; verify low confidence in `skills/INDEX.json`.
 
@@ -156,7 +156,8 @@ Trivial: `Classification: Trivial - [reason]`, `Handling directly`. Main-thread 
 
 | Signal | Enhancement |
 |---|---|
-| Every route, Trivial included | Stack `decisions` (always on): ask Gemini Decisions (Jev fallback) at the plan step of Medium/Complex work, once on readiness before done or ship, and when genuinely unsure on design, scope, or a cut |
+| Every route, Trivial included | Stack `decisions` (always on): treat Gemini Decisions (Jev fallback) as a roughly 90% map, not the north star; check it only when genuinely unsure (for example on a design, scope, cut, plan, or readiness call) using minimal context and sharp questions that have clear answers |
+| Code changes, bug fixes, retries, fallbacks, or runtime paths | Instrument errors, fallbacks, retries, and boundaries with telemetry (structured logs, counters, timings, or reason codes; redact secrets) so issues surface (`build-dispatch.py` injects this on every route) |
 | Substantive | Retro knowledge when material |
 | "with tests"/"production ready" | `testing` |
 | "research needed"/"investigate first" | `research`; fan out per source group |
@@ -218,7 +219,7 @@ python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_JSON"; rm -f "$DISPATCH
 | high-risk: auth, data, security, concurrency, irreversible | opus / medium, then high |
 | major refactor or migration, architecture planning, lead of a many-worker fan-out, deep research synthesis, quantitative analysis, long unattended run, or Opus at high fell short | fable / medium, then high |
 
-Owner, 2026-11-09: "Also I prefer opus 5.5 medium over high". Escalate on a failed objective check: verify, then effort up one level (max high), then next model: haiku → opus/medium → opus/high → fable/medium → fable/high. Tiers, overrides, `inherit`, and history: `skills/meta/do/references/model-selection.md`.
+Opus runs at medium effort by default; use high only as an escalation step. Escalate on a failed objective check: verify, then effort up one level (max high), then next model: haiku → opus/medium → opus/high → fable/medium → fable/high. Tiers, overrides, `inherit`, and history: `skills/meta/do/references/model-selection.md`.
 
 **Antigravity (`agy`) / Google AI:** if `detect-workflow-capability.py` reports `harness="antigravity"`, load `references/antigravity-execution.md`, set `provider="google"`, discover live session/CLI IDs via `agy models` (`scripts/discover-agy-models.py`, including `Orchestrator (Neon)` and `gemini-4-neon-*`), and respect the 3-surface model contract (session/CLI IDs for telemetry/CLI vs `invoke_subagent`/`run_workflow` tier enum `inherit|flash_lite|flash|pro`). Run Trivial/Simple in-thread unless dispatch pays; dispatch Medium+ or parallel work via `invoke_subagent` / `run_workflow` (or `swarm` only when the user invoked `/swarm`).
 

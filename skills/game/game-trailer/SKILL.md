@@ -50,7 +50,7 @@ virtual clock, the cut is pinned to a beat map, the poster graphics print with t
 score is written in code, and the sound is the game's own sounds plus its crowd engine, rebuilt offline
 to the picture.
 
-This skill carries that pipeline, the pace rules the owner settled on across six cuts of ROAD TO THE
+This skill carries that pipeline, the pace rules settled across six cuts of ROAD TO THE
 BIG TIME (Road to AEW), and the traps that cost time. Reference implementation: `road-to-aew`,
 `scripts/promo/` plus `scripts/audio/dsp.py`, at commit `2cba9ac` (2026-10-22). The finished trailer:
 cut 6, 61 s, 1080p60, captured at `20943e7`.
@@ -59,21 +59,21 @@ Cut to `skills/shared-patterns/interaction-feel.md` #2 and #3: hold a beat on ea
 
 ## The bar
 
-What "good" meant to the owner, in the order the reviews raised it. Judge every cut against this table
+What "good" means, in the order the reviews raised it. Judge every cut against this table
 before sending it.
 
-| Rule | Why (owner's words) | What it looks like in the cut |
+| Rule | Why | What it looks like in the cut |
 |---|---|---|
-| Readable before fast | "it moves too fast, I can't see or understand things", said of the 15 s cut and again of the 46 s cut | Shots hold about 1 to 2.5 s (median 1.4 s); quick cuts only inside slow motion. Footage plays at or under real speed. Impacts in slow motion. The viewer registers what a thing is before the next thing. |
-| Longer beats shorter | "I'd rather it be a full minute than so fast my eyes can't follow" | 61 s final. Stretch a fast block 1.5 to 2× (layout `k`) instead of cutting shots. |
-| Say what the game is | "we need to communicate that it's a card game" | A hook caption on frame 0 ("A wrestling card game"); one whole turn played full screen with captions ("Every move is a card", "They hit back", "New hand, new turn"). |
-| Show the whole screen playing | "a full picture of the whole screen as you play cards" | Full-screen sections at zoom 1.0 to 1.05 for the creator and the turn. Zoomed cameras only on moments. |
-| The creator shows choices changing | "show it moving options you can select"; "tattoos are harder to see, pick a change that is obvious" | One pick per 0.4 to 0.6 s: build, headgear, mask, face paint, outfit, colour scheme. Hair and ink are too small at trailer size. |
-| Moves must read as themselves | "the One Winged Angel doesn't look like one, pick a finisher that looks like what it is" | Pick moves with a dedicated pictogram whose action is legible (Busaiku Knee: run-in, knee, head snaps back). Play the run-in at 0.42×. |
-| The crowd knows who's who | "cheer when you're playing cards, boo when the enemy attacks" | Cheers on the player's plays, boos on heel intros and heel hits, one reaction at a time. Audit the cue list every cut. |
-| The game's own look and sound | "the captures need to be in our poster style"; "cut 2 still uses the wrong and old sounds" | Recapture on the current build. Poster overlays from the game's CSS. Sounds logged during capture and rebuilt offline; the crowd from the shared engine. |
-| End on the win | "I'd rather the video be longer than end with just a sizzle reel" | The roster montage moves before the main event. Finisher, 1-2-3, WINNER, title and call to action close the cut. |
-| Music that holds | the 128 BPM cut was the one that "moves too fast" | 96 BPM, one tempo throughout, every hit on picture, a beat of silence before each drop. |
+| Readable before fast | Viewers could not follow the 15 s and 46 s cuts | Shots hold about 1 to 2.5 s (median 1.4 s); quick cuts only inside slow motion. Footage plays at or under real speed. Impacts in slow motion. The viewer registers what a thing is before the next thing. |
+| Longer beats shorter | A full minute the eye can follow beats a short cut it cannot | 61 s final. Stretch a fast block 1.5 to 2× (layout `k`) instead of cutting shots. |
+| Say what the game is | Viewers must learn early that it is a card game | A hook caption on frame 0 ("A wrestling card game"); one whole turn played full screen with captions ("Every move is a card", "They hit back", "New hand, new turn"). |
+| Show the whole screen playing | Viewers need to see the full screen while cards are played | Full-screen sections at zoom 1.0 to 1.05 for the creator and the turn. Zoomed cameras only on moments. |
+| The creator shows choices changing | Show the options changing; small changes such as tattoos do not read | One pick per 0.4 to 0.6 s: build, headgear, mask, face paint, outfit, colour scheme. Hair and ink are too small at trailer size. |
+| Moves must read as themselves | The One Winged Angel did not look like itself; pick a finisher that does | Pick moves with a dedicated pictogram whose action is legible (Busaiku Knee: run-in, knee, head snaps back). Play the run-in at 0.42×. |
+| The crowd knows who's who | Cheers go with the player's cards, boos with the enemy's attacks | Cheers on the player's plays, boos on heel intros and heel hits, one reaction at a time. Audit the cue list every cut. |
+| The game's own look and sound | Captures must use the poster style; cut 2 still had old sounds | Recapture on the current build. Poster overlays from the game's CSS. Sounds logged during capture and rebuilt offline; the crowd from the shared engine. |
+| End on the win | A longer video beats one that ends on a sizzle reel | The roster montage moves before the main event. Finisher, 1-2-3, WINNER, title and call to action close the cut. |
+| Music that holds | The 128 BPM cut felt too fast | 96 BPM, one tempo throughout, every hit on picture, a beat of silence before each drop. |
 
 ## Two paths
 
@@ -84,11 +84,11 @@ before sending it.
 
 ## Workflow
 
-### Phase 1: Scope with the owner
+### Phase 1: Scope with the user
 
 List what must be seen (mechanics, moments, screens), the hero, the opponents, the platform and the
 length target. X caps a video at 2:20 and 512 MB; YouTube takes the full file. Write the shot list as a
-table: moment, the take that produces it, caption, sound. The owner confirms the list before any
+table: moment, the take that produces it, caption, sound. The user confirms the list before any
 capture. Output: `tmp/promo/plan.md`.
 
 ### Phase 2: Rig and smoke test
@@ -126,13 +126,13 @@ sections: a new beat map means rewriting them first (`references/audio.md`, "A n
 scripts stop on a `KeyError`. Read the per-section balance table mix.py prints before rendering any
 picture.
 
-### Phase 6: Review, then the owner
+### Phase 6: Review, then the user
 
 Whole-cut contact sheet (`compose.py --sheet --every 0.75`), stills at every suspect time
 (`--frames`), `scripts/edl_table.py --strict` for pace, `scripts/beat_levels.py` for music holes,
 `PROMO_DEBUG=1 mix.py` for the crowd cue list. Fix what you find. Render the final and a 720p preview
 under 20 MB, send the preview with a short list of what changed and any trade-off (frame stepping in
-slowed footage, a dropped caption). The owner's reply is the next cut's brief;
+slowed footage, a dropped caption). The user's reply is the next cut's brief;
 `references/review.md` maps each kind of feedback to its fix.
 
 ### Phase 7: Deliver
@@ -167,7 +167,7 @@ python scripts/promo/compose/compose.py --frames 8.3,20.1 --out tmp/promo/stills
 python "$SKILL/scripts/edl_table.py" tmp/promo/edl.json --strict
 python "$SKILL/scripts/beat_levels.py" tmp/promo/audio/mix.wav --timeline scripts/promo/timeline.json
 
-# render: final, then a preview the owner can watch in the app
+# render: final, then a preview the user can watch in the app
 python scripts/promo/compose/compose.py --audio tmp/promo/audio/mix.wav \
   --out tmp/promo/trailer.mp4 --ffmpeg $FFMPEG --crf 16 --maxrate 20M
 $FFMPEG -y -i tmp/promo/trailer.mp4 -c:v libx264 -preset slow -b:v 2.4M -maxrate 3M -bufsize 6M \
@@ -196,7 +196,7 @@ A sound-only change (cues, levels, crowd) needs no picture render: rerun `mix.py
 | `references/capture.md` | Writing or fixing a take: virtual clock, stage seams, marks, slow motion, the sound log |
 | `references/edit.md` | Writing `timeline.json` and `edl.mjs`: running order, stretch, pacing numbers, cameras, captions, the finisher timing model |
 | `references/audio.md` | The score, the mix, the game's sounds, the crowd engine, the loudness checks |
-| `references/review.md` | Reviewing a cut, the owner feedback to fix map, encodes, YouTube copy, git hygiene |
+| `references/review.md` | Reviewing a cut, the review feedback to fix map, encodes, YouTube copy, git hygiene |
 | `references/lessons.md` | Any time something is wrong and you have a symptom: the symptom to cause to fix register |
 | `references/worked-example.md` | The whole cut 6 as a template: takes, running order in beats and seconds, captions, cues |
 
@@ -212,5 +212,5 @@ A sound-only change (cues, levels, crowd) needs no picture render: rerun `mix.py
 
 The poster style itself (slab type, bands, starbursts, halftone) is the game's; its rules live in the
 game repo's own poster-style skill. For a cut that will be judged on pace, build a Score ladder
-(levels: "every moment registers", "one or two blur", "the owner can't follow") and send the contact
+(levels: "every moment registers", "one or two blur", "the viewer can't follow") and send the contact
 sheet as the image: Call the Skill tool with `decisions`.

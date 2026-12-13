@@ -58,7 +58,7 @@ When a team needs to separate productive challenge from preventable frustration,
 
 1. Use `agency` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `social trust` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `fairness diagnosis and guardrails` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `fairness diagnosis and guardrails` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

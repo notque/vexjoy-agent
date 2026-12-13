@@ -285,7 +285,7 @@ def _record(ledger: Ledger, a: Action, now: str) -> None:
         dest=a.dest,
         kind=str(a.kind),
         source=str(a.source),
-        owner=str(a.owner),
+        origin=str(a.origin),
         mode=str(a.mode),
         created_at=prev.created_at if prev else now,
         sha256=a.sha256 if a.mode == "copy" else None,
@@ -406,7 +406,7 @@ def apply_settings(ctx: Context, ledger: Ledger, guard: Guard, *, desired: dict 
         current = settings_mod.read_settings(spath)
     except (OSError, ValueError) as exc:
         return {"skipped": f"settings.json unreadable: {exc}"}
-    rule = settings_mod.OwnerRule(home=home, hooks_dir=home / ".claude" / "hooks", source_root=ctx.source_root)
+    rule = settings_mod.ToolkitHookRule(home=home, hooks_dir=home / ".claude" / "hooks", source_root=ctx.source_root)
     res = settings_mod.merge(current, desired, rule)
     migrated = set(ledger.settings.get("env_migrated", []))
     keys = settings_mod.merge_repo_keys(res.settings, ctx.source_root, migrated) if install else None

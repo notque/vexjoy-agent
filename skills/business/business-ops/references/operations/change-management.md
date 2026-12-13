@@ -29,7 +29,7 @@ Classify the change before selecting the workflow. Over-classifying wastes time.
 | Class | Criteria | Approval Path | Lead Time |
 |-------|----------|---------------|-----------|
 | **Standard** | Pre-approved, low-risk, routine | Auto-approved per policy | Same day |
-| **Normal** | Moderate risk, planned, reversible | Manager + change owner | 5+ business days |
+| **Normal** | Moderate risk, planned, reversible | Manager + change lead | 5+ business days |
 | **Major** | High risk, broad impact, or irreversible | Change Advisory Board (CAB) | 10+ business days |
 | **Emergency** | Unplanned, required to restore service | Post-hoc approval within 48h | Immediate |
 
@@ -117,11 +117,11 @@ Assess each dimension independently. Rate High / Medium / Low / None.
 | Area | Rating | Details | Affected Parties |
 |------|--------|---------|-----------------|
 | Users | [H/M/L/N] | [Specific impact description] | [Who specifically] |
-| Systems | [H/M/L/N] | [Which systems, how] | [System owners] |
-| Processes | [H/M/L/N] | [Which processes change] | [Process owners] |
-| Data | [H/M/L/N] | [What data changes] | [Data owners] |
+| Systems | [H/M/L/N] | [Which systems, how] | [System leads] |
+| Processes | [H/M/L/N] | [Which processes change] | [Process leads] |
+| Data | [H/M/L/N] | [What data changes] | [Data stewards] |
 | Security | [H/M/L/N] | [What controls affected] | [Security team] |
-| Cost | [H/M/L/N] | [Budget impact] | [Budget owner] |
+| Cost | [H/M/L/N] | [Budget impact] | [Budget holder] |
 | Compliance | [H/M/L/N] | [Regulatory implications] | [Compliance team] |
 
 ### Dependencies
@@ -161,11 +161,11 @@ Questions to ask:
 
 For each stakeholder group, define what, when, how, and who.
 
-| Audience | What They Need to Know | Channel | Timing | Owner | Message Type |
+| Audience | What They Need to Know | Channel | Timing | Assignee | Message Type |
 |----------|----------------------|---------|--------|-------|-------------|
-| **Directly affected users** | What changes, what to do differently, where to get help | Email + team meeting | 2 weeks before | Change owner | Detailed instructions |
-| **Indirectly affected teams** | What is changing, potential impact on their work | Email + Slack | 1 week before | Change owner | Summary + FAQ |
-| **Leadership/sponsors** | Status, risks, go/no-go decision | Status report | Per approval cycle | Change owner | Executive summary |
+| **Directly affected users** | What changes, what to do differently, where to get help | Email + team meeting | 2 weeks before | Change lead | Detailed instructions |
+| **Indirectly affected teams** | What is changing, potential impact on their work | Email + Slack | 1 week before | Change lead | Summary + FAQ |
+| **Leadership/sponsors** | Status, risks, go/no-go decision | Status report | Per approval cycle | Change lead | Executive summary |
 | **Support/helpdesk** | What to expect, how to troubleshoot, escalation path | Training session + runbook | 1 week before | Support lead | Operational guide |
 | **External customers** | What changes for them, timeline, support contact | Email / in-app notification | Per SLA/contract | Comms team | Customer-facing notice |
 
@@ -186,7 +186,7 @@ For each stakeholder group, define what, when, how, and who.
 ```
 ## Communication Timeline: [CR-XXXX]
 
-| When | What | Audience | Channel | Owner | Status |
+| When | What | Audience | Channel | Assignee | Status |
 |------|------|----------|---------|-------|--------|
 | T-30 days | Preview announcement | All stakeholders | Email | [Name] | |
 | T-14 days | Detailed notification | Affected users | Email + meeting | [Name] | |
@@ -219,21 +219,21 @@ For each stakeholder group, define what, when, how, and who.
 ## Implementation Plan: [CR-XXXX]
 
 ### Pre-Implementation
-| Step | Owner | When | Dependencies | Verification |
+| Step | Assignee | When | Dependencies | Verification |
 |------|-------|------|--------------|-------------|
 | [Backup/snapshot] | [Name] | T-1h | None | Backup confirmed |
 | [Stakeholder notification] | [Name] | T-1h | None | Sent |
 | [Monitoring dashboards open] | [Name] | T-15min | None | URLs loaded |
 
 ### Implementation Steps
-| # | Step | Owner | Expected Duration | Expected Result | Failure Action |
+| # | Step | Assignee | Expected Duration | Expected Result | Failure Action |
 |---|------|-------|-------------------|-----------------|----------------|
 | 1 | [Action] | [Name] | [Xmin] | [Observable result] | [What to do] |
 | 2 | [Action] | [Name] | [Xmin] | [Observable result] | [What to do] |
 | 3 | [Action] | [Name] | [Xmin] | [Observable result] | [What to do] |
 
 ### Post-Implementation
-| Step | Owner | When | Verification |
+| Step | Assignee | When | Verification |
 |------|-------|------|-------------|
 | [Verify service health] | [Name] | T+15min | [Health check passes] |
 | [Monitor for 30 minutes] | [Name] | T+30min | [No new alerts] |

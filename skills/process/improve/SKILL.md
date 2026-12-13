@@ -73,8 +73,8 @@ Adapted from shadcn/improve (MIT, `references/upstream-license.md`).
    `execute <plan>` or a plan refinement.
 7. **The host's rules outrank this skill.** A plan step or done criterion never
    authorizes a deploy, public bind, credential read, data deletion, persistence
-   change, or third-party egress. Mark such a step `OWNER-GATED` in the plan and
-   name the approval it needs. No executor runs an `OWNER-GATED` step.
+   change, or third-party egress. Mark such a step `USER-GATED` in the plan and
+   name the approval it needs. No executor runs an `USER-GATED` step.
 
 ## Modes
 
@@ -89,7 +89,7 @@ Adapted from shadcn/improve (MIT, `references/upstream-license.md`).
 | `review-plan <file>` | Check a plan against the quality bar in `references/plan-template.md` and tighten it |
 | `execute <plan> [model]` | Dispatch one executor in a worktree and review its work. Load `references/closing-the-loop.md` first |
 | `reconcile` | Refresh the backlog: verify DONE, unblock BLOCKED, refresh drifted, retire dead. Load `references/closing-the-loop.md` |
-| `--issues` | Also publish each written plan as a GitHub issue. Third-party egress: only on the owner's explicit request. Load `references/closing-the-loop.md` |
+| `--issues` | Also publish each written plan as a GitHub issue. Third-party egress: only on the user's explicit request. Load `references/closing-the-loop.md` |
 
 For `plan <description>`: resolve each ambiguity from the code first. Ask the
 user only what remains, one question at a time, each with a recommended answer.
@@ -112,7 +112,7 @@ Pass `model` on every Agent call.
 | Inventory only: file lists, command lookup, churn counts | `haiku` |
 | A model the user names for this run (`execute 003 haiku`) | That model, for that run |
 
-When an executor fails its done criteria, escalate in the owner's order:
+When an executor fails its done criteria, escalate in this order:
 `opus` at `high`, then `fable` at `medium`.
 
 ## Phase 1: Recon (every mode)
@@ -207,7 +207,7 @@ Show the table:
 
 Show direction findings separately, after the table: 2-4 options, each with its
 evidence and trade-offs in two or three sentences. They are options for the
-owner, not defects ranked against bugs.
+user, not defects ranked against bugs.
 
 State the dependency order ("tests for module X in plan 002 land before the
 refactor in plan 005") and what was not audited.
@@ -219,7 +219,7 @@ Then choose what to plan:
 | User is present | Ask which findings to plan. Suggest the top 3-5 |
 | AFK or non-interactive | Plan the top 3-5 by leverage. Record that default in the index |
 | Ranking between close candidates is unclear | Ask Jev one Choice per trait (`decisions`); report the split |
-| A selection needs owner-only authority | Write the plan, mark its gated steps `OWNER-GATED`, never run them |
+| A selection needs user-only authority | Write the plan, mark its gated steps `USER-GATED`, never run them |
 
 Do not write plans nobody selected.
 

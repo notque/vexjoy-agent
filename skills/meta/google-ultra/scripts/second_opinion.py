@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 LOGIN_NEEDED = 41
-DEFAULT_MODEL = "gemini-4-neon"  # owner, 2026-12-04: "Gemini always requests neon"
+DEFAULT_MODEL = "gemini-4-neon"  # Gemini always runs on Neon.
 READ_ONLY_NOTE = (
     "Answer the request below. Read files as needed but do not edit, create, or delete "
     "anything, and do not run commands that change state.\n\n"
@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--model",
         default=os.environ.get("GEMINI_CLI_MODEL", DEFAULT_MODEL),
-        help="default: %(default)s (owner: Gemini always runs on Neon)",
+        help="default: %(default)s (Gemini always runs on Neon)",
     )
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument(

@@ -44,7 +44,7 @@ Collect the data needed for the task:
 | VARIANCE | Current period data, comparison period data, materiality thresholds |
 | STATEMENTS | Trial balance or financial data, comparison periods, presentation preferences |
 | AUDIT/SOX | Control area, testing period, population data, prior results |
-| CLOSE | Close calendar dates, task ownership, current status |
+| CLOSE | Close calendar dates, task assignees, current status |
 
 If the user provides partial data, ask for the minimum additional data needed. Do not fabricate account codes, balances, or transaction details.
 

@@ -83,7 +83,7 @@ Output a structured markdown brief: Account Snapshot (table), Attendee Profiles,
 
 **Phase 1: INGEST** -- Get pipeline data.
 
-Accept: CSV upload (preferred), pasted deal descriptions, or verbal pipeline summary. Required fields per deal: name, amount, stage, close date. Helpful: last activity date, owner, primary contact, created date.
+Accept: CSV upload (preferred), pasted deal descriptions, or verbal pipeline summary. Required fields per deal: name, amount, stage, close date. Helpful: last activity date, assigned rep, primary contact, created date.
 
 If the user describes deals verbally, structure into a deal table before analysis.
 
@@ -209,7 +209,7 @@ Sections: Comparison Matrix (feature grid), Per-Competitor Battlecards (profile,
 
 Required: pipeline deals (CSV, pasted, or described), quota number, period end date, already-closed amount.
 
-Required per deal: name, amount, stage, close date. Helpful: last activity date, owner, account name.
+Required per deal: name, amount, stage, close date. Helpful: last activity date, assigned rep, account name.
 
 **Gate**: Pipeline data structured. Quota and timeline known.
 
@@ -262,15 +262,15 @@ Sections: Summary Table (quota, closed, pipeline, weighted, gap, coverage), Fore
 
 Accept: pasted notes (bullet points, rough notes, stream of consciousness), full transcript, or verbal description of what happened.
 
-Extract: attendees (names, titles), call type (discovery/demo/negotiation/check-in), key discussion points, customer priorities stated, objections/concerns raised, competitor mentions, action items (with owners), agreed next steps, deal impact signals.
+Extract: attendees (names, titles), call type (discovery/demo/negotiation/check-in), key discussion points, customer priorities stated, objections/concerns raised, competitor mentions, action items (with assignees), agreed next steps, deal impact signals.
 
-**Gate**: Key discussion points identified. Action items extracted with owners.
+**Gate**: Key discussion points identified. Action items extracted with assignees.
 
 **Phase 2: STRUCTURE** -- Organize into internal summary.
 
-Produce: Call Summary header (company, date, attendees, type), Key Discussion Points, Customer Priorities, Objections/Concerns (with status: addressed/open), Competitive Intel, Action Items (table: owner | action | due date), Next Steps, Deal Impact assessment.
+Produce: Call Summary header (company, date, attendees, type), Key Discussion Points, Customer Priorities, Objections/Concerns (with status: addressed/open), Competitive Intel, Action Items (table: assignee | action | due date), Next Steps, Deal Impact assessment.
 
-**Gate**: Summary structured. All action items have owners and dates.
+**Gate**: Summary structured. All action items have assignees and dates.
 
 **Phase 3: DRAFT** -- Write customer follow-up email.
 

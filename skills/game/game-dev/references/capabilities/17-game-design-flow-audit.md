@@ -57,7 +57,7 @@ When a team needs to audit challenge, skill, focus, feedback, interruption, and 
 
 1. Use `challenge ramp` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `re-entry` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `flow map and pacing fixes` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `flow map and pacing fixes` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

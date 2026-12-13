@@ -108,7 +108,7 @@ HOOKS = _hook_files()
 CONVENTION_HOOKS = [p for p in HOOKS if _bypass_constant(p)]
 
 # Blocking hooks and the bypass names each must read through bypass_source().
-# pretool-unified-gate.py is held out pending an owner decision on its guards.
+# pretool-unified-gate.py is held out: its guards stay env-only.
 BLOCKING_HOOKS = {
     "pretool-branch-safety.py": {"BRANCH_SAFETY_BYPASS"},
     "ci-merge-gate.py": {"CI_MERGE_GATE_BYPASS"},

@@ -3,7 +3,7 @@
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. When done, update this plan's row in
+> any step marked USER-GATED. When done, update this plan's row in
 > `plans/README.md`, unless a reviewer dispatched you and maintains the index.
 >
 > **Drift check (run first)**: `git diff --stat c0f87bbf..HEAD -- scripts/ci-local.sh tests/test_ci_local_script.py CONTRIBUTING.md .github/workflows/test.yml`
@@ -121,8 +121,8 @@ Conventions:
 **Out of scope** (do not touch):
 - `.github/workflows/test.yml`: read it; never edit it.
 - `README.md`: it carries the script count and has unrelated uncommitted
-  edits in the owner's tree.
-- `AGENTS.md` and `CLAUDE.md`: instruction files; the owner edits those.
+  edits in the user's tree.
+- `AGENTS.md` and `CLAUDE.md`: instruction files; the user edits those.
 - Git hooks, `pre-commit` config, a Makefile: no install step, no
   persistence.
 - The other CI jobs (`routing-benchmark`, `hook-health`, `mutation-check`,
@@ -281,7 +281,7 @@ Stop and report if:
 - A step's verification fails twice after a reasonable fix attempt.
 - The fix needs a file outside the in-scope list.
 - A CI lint command fails on the unmodified base commit (step 3). The script
-  is correct; the repo has a pre-existing failure the owner must see.
+  is correct; the repo has a pre-existing failure the user must see.
 - Running the script changes a tracked file other than the ones you edited.
   The assumption "the lint job only writes untracked indexes and an
   unchanged `docs/routing-map.md`" is then false.
@@ -298,7 +298,7 @@ Stop and report if:
   and need a hand-written mirror and a dedicated assertion.
 - Deferred: mirroring the other CI jobs (`hook-health`, `mutation-check`,
   `routing-benchmark`). They are slower and some are advisory.
-- Deferred, owner decision: point the "CI" bullet in `AGENTS.md` at this
-  script. That file is an instruction file, so the owner edits it.
+- Deferred, user decision: point the "CI" bullet in `AGENTS.md` at this
+  script. That file is an instruction file, so the user edits it.
 - A reviewer should check that the script installs nothing and writes no
   tracked file beyond what CI's own steps write.

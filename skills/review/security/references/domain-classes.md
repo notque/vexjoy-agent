@@ -33,7 +33,7 @@ Each bullet reads: **defect**, then `Cue:` (what to grep or read for), then `Fix
 | Infra and runtime | Terraform, Helm, Kubernetes YAML, `serviceAccount`, `securityContext`, `wrangler.toml`, presigned URLs, serverless handlers | [Cloud and deployment](#cloud-and-deployment) |
 | RPC and messaging | `.proto`, gRPC interceptors, GraphQL resolvers, Kafka, SQS, NATS, AMQP, webhooks, WebSocket, SSE | [Protocols, RPC, and messaging](#protocols-rpc-and-messaging) |
 | Cost and availability | regex from input, `max_tokens`, retries, backoff, quotas, metered APIs, worker pools, locks, restart policy | [Resource exhaustion and availability](#resource-exhaustion-and-availability) |
-| Multi-tenant data | `tenant_id`, `org_id`, `owner_id`, `deleted_at`, export, backup, restore, migration, search index, cursors | [Data isolation and lifecycle](#data-isolation-and-lifecycle) |
+| Multi-tenant data | `tenant_id`, `org_id`, `account_id`, `deleted_at`, export, backup, restore, migration, search index, cursors | [Data isolation and lifecycle](#data-isolation-and-lifecycle) |
 | Native apps and local IPC | Electron `ipcMain`/`contextBridge`, `WKWebView`, `AndroidManifest.xml`, `Info.plist`, deep links, XPC, Unix sockets, setuid helpers | [Desktop, mobile, and local IPC](#desktop-mobile-and-local-ipc) |
 | Unsafe code | C/C++, Rust `unsafe`, `memcpy`, `malloc`, FFI, cgo, JNI, `dlopen`, `ioctl`, `copy_from_user`, WebAssembly hosts | [Memory safety and binary](#memory-safety-and-binary) |
 | Any revoke, expire, delete, or rename path | `revoke`, `expire`, `logout`, `deprovision`, `delete`, `restore`, `rename`, `reassign` | [Lifecycle checks](#lifecycle-checks) |
@@ -171,7 +171,7 @@ and decompress paths.
 - **Expensive work before auth**: password hashing, decompression, signature checks, or outbound calls run before the first rate or size gate; HTTP/2 stream open and reset loops. Fix: authenticate and throttle first; cap per-connection work.
 - **Quota on a spoofable key**: limits keyed on `X-Forwarded-For`, a key prefix, or a reconnect-reset counter. Fix: key on the authenticated principal and shared storage.
 - **Crash in a shared process**: `unwrap()`, `panic`, `assert`, or an unhandled rejection on input kills a multi-tenant server. Fix: return an error, and isolate the parser.
-- **Layered retries multiply**: client, handler, queue, and workflow each retry without jitter or a total budget. Fix: one retry owner, and a total attempt and time budget.
+- **Layered retries multiply**: client, handler, queue, and workflow each retry without jitter or a total budget. Fix: one retry layer, and a total attempt and time budget.
 - **Poison message blocks a queue**: no max-delivery count or dead-letter route; a startup scan re-reads the bad record. Fix: quarantine after N failures.
 - **Crash loop on a stored trigger**: restarts without backoff replay the same job or config. Fix: backoff with a restart budget; quarantine the trigger.
 - **Spend amplification**: each request calls a paid API (LLM, SMS, email, render) with no per-principal cap, or the recipient list comes from the request. Fix: hard per-principal and global caps checked before the call, covering retries.
@@ -230,7 +230,7 @@ stop at the violated invariant. A crash counts only when untrusted input reaches
 - **Headroom miscounted**: a copy ignores prefix, padding, or terminator space, or reads input before checking its declared length. Cue: `strncpy` with no terminator. Fix: recompute remaining space at each step, and check length before reading.
 - **Unit mix-up**: bytes, elements, and UTF-16 code units mixed between check, allocation, and copy. Fix: name the unit in the variable, and convert once.
 - **Uninitialized bytes leave the process**: struct padding sent through `copy_to_user` or the network, or `Vec::with_capacity` plus `set_len`. Fix: zero-initialize, and copy only written bytes.
-- **Use after free on error paths**: callbacks, timers, iterators, or cached pointers outlive the object on cancel, close, or `realloc`. Fix: one owner; detach observers before free.
+- **Use after free on error paths**: callbacks, timers, iterators, or cached pointers outlive the object on cancel, close, or `realloc`. Fix: single ownership; detach observers before free.
 - **Double free or wrong allocator**: two error labels free the same pointer, or memory crosses runtimes (C `malloc`, Rust `drop`). Fix: null the handle after release; free with the allocator that allocated.
 - **Type confusion**: a tag or discriminator is checked, then a different variant is read; unchecked `static_cast` on a peer-chosen kind. Fix: read through the checked variant only.
 - **Double fetch from user memory**: a kernel or driver reads a length from user memory, then reads it again. Fix: copy the request once, and use only the kernel copy.
@@ -271,9 +271,9 @@ other ways ended state still grants access.
 ### Reassigned identity
 
 - **Released identifiers reused**: a freed email, username, or phone resolves to the old account's OAuth links, grants, or API keys. Fix: key identity on an immutable ID (`iss` plus `sub`, or an internal UUID); unlink everything on release.
-- **Recreated names inherit grants**: a deleted and recreated namespace, project, bucket, package scope, or org inherits bindings, or install scripts still reference a released name. Fix: delete grants with the resource; pin references by owner ID or digest.
+- **Recreated names inherit grants**: a deleted and recreated namespace, project, bucket, package scope, or org inherits bindings, or install scripts still reference a released name. Fix: delete grants with the resource; pin references by account ID or digest.
 - **Deprovisioning is partial**: disable or SCIM delete leaves sessions, API keys, factors, trusted devices, or external links active. Fix: revoke all of them in one transaction.
-- **Device ownership transfer**: factory reset or resale leaves the previous owner's credentials active, or bootstrap secrets derive from a serial number. Fix: unique, single-use bootstrap credentials; revoke the previous owner on claim.
+- **Device ownership transfer**: factory reset or resale leaves the previous holder's credentials active, or bootstrap secrets derive from a serial number. Fix: unique, single-use bootstrap credentials; revoke the previous holder on claim.
 - **Recycled numeric IDs**: SQLite without `AUTOINCREMENT`, or sequence resets, reuse IDs that caches, links, or audit rows still point to. Fix: never reuse IDs; use UUIDs for external references.
 
 ---

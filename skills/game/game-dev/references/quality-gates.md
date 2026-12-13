@@ -39,14 +39,14 @@ inferred evidence and the smallest loop test.
 
 ## Release authorization
 
-A valid scoped owner or fast-development approval record can satisfy the human
+A valid scoped user approval or fast-development approval record can satisfy the human
 approval question. It cannot skip branch, worktree, privacy, focused tests,
 protected-repository, rollback, canonical deploy, exact-SHA, service, health,
 asset, or route guards.
 
 ## Single deploy lease
 
-- One integration owner holds one target-project deploy coordinator/lock for
+- One integrator holds one target-project deploy coordinator/lock for
   staging and production.
 - Immediately before acquisition, reread live SHA and every ready wave commit.
 - Rebase or cherry-pick the accepted ready set into one clean integration
@@ -58,11 +58,11 @@ asset, or route guards.
 - Recompute the aggregate candidate closure after conflict resolution and
   immediately before staging. Reject missing paths, unexpected deletions,
   undeclared overlap, or a closure hash that differs from the lease record.
-- Broadcast the active owner, live base, candidate SHA, environments, and lease
+- Broadcast the active integrator, live base, candidate SHA, environments, and lease
   expiry to every active lane.
 - Reject a second staging/production attempt, stale base, changed candidate,
   unlisted ready artifact, incomplete prerequisite/file-set/diff closure,
-  missing lock proof, or non-owner deploy.
+  missing lock proof, or non-integrator deploy.
 - Keep the lease through exact-live verification or rollback, then release it
   with the corresponding receipt.
 
@@ -92,7 +92,7 @@ measurement remains `missing evidence`, never `done`.
   evidence hash, and independent confirmation.
 - `repair_now` is allowed only for reproduced state loss, blocked core action,
   duplicate write, sustained 5xx spike, truth-boundary breach, or accessibility
-  blocker. The active incident owner, rollback pointer, bounded repair scope,
+  blocker. The active incident lead, rollback pointer, bounded repair scope,
   and stop condition are mandatory.
 - An actively observed production emergency may be contained before full
   reproduction only when containment is narrower than continued harm. It may

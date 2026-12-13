@@ -61,7 +61,7 @@ When a team needs to estimate schedule ranges with dependencies and rework, begi
 
 1. Use `scope` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `contingency` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `schedule range and critical path` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `schedule range and critical path` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

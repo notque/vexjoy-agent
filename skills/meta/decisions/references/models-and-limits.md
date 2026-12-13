@@ -7,7 +7,7 @@ Read the [models page](https://docs.typesafe.ai/models.md) and [API page](https:
 | Name | Points to | Use |
 |---|---|---|
 | `jev-1.13.0` | itself | Previous version. Jaggedness page applies. |
-| `jev-1.14.0` | itself | Released 2026-10-14. Small gains everywhere, largest for non-English text. Required for Box. **Our pinned model** (owner, 2026-10-16): `JEV_MODEL` in `scripts/jev_router_common.py` for direct calls, `typesafe-ai/jev-1.14.0` in the Gateway bridge (override with `JEV_GATEWAY_MODEL`). |
+| `jev-1.14.0` | itself | Released 2026-10-14. Small gains everywhere, largest for non-English text. Required for Box. **Our pinned model**: `JEV_MODEL` in `scripts/jev_router_common.py` for direct calls, `typesafe-ai/jev-1.14.0` in the Gateway bridge (override with `JEV_GATEWAY_MODEL`). |
 | `jev-latest` | `jev-1.13.0` now; TypeSafe says it moves to `jev-1.14.0` about a week after release | SDK default. We do not send it; pin instead. |
 | `jev-preview` | `jev-1.14.0` | Newest build, official or not. Moves first. |
 
@@ -50,7 +50,7 @@ Our position: do not use it. Filter and cascade first (`state-and-budget.md`). O
 |---|---|---|
 | 400 | Body breaks a rule (encoding, nesting, number, bad compression); with `max_tokens_exceeded`, the request is over the context limit | Fix the request. Shrink or split for `max_tokens_exceeded`. |
 | 401 | Missing or bad key | Stop. |
-| 402 | Billing failure (one direct key returned it) | Stop. Do not retry; tell the owner. |
+| 402 | Billing failure (one direct key returned it) | Stop. Do not retry; tell the user. |
 | 413 | Body over 32 MiB | Shrink. |
 | 415 | Unsupported or stacked `Content-Encoding` | Fix the header. |
 | 422 | Failed validation; the body names the field | Fix the question. Never retry. |

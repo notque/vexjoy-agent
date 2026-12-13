@@ -1,7 +1,7 @@
 # 009: retire the 44 repo agents; give /d the single-loop setup
 
-Owner decisions (2026-11-17, after reading Anthropic's "When to fold subagents
-into your main agent loop"):
+Decisions, based on Anthropic's "When to fold subagents into your main agent
+loop":
 
 - Keep `/do`. Skills don't load reliably on demand, so the router stays.
 - Keep pipelines. A pipeline makes the same specific actions happen every time.
@@ -11,7 +11,7 @@ into your main agent loop"):
 - Review the metrics and make sure they're good.
 - `/d` gets the article's setup as the comparison arm: main loop by default,
   hard rules in tools, a prompt audit, and skill-load metrics plus a golden
-  eval set. It keeps Jev for its current jobs. The owner judges which is better.
+  eval set. It keeps Jev for its current jobs. A human judges which is better.
 
 ## Agent to skill mapping
 

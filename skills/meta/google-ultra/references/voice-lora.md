@@ -30,7 +30,7 @@ set, one change per round, blind keep-or-revert with `model_climb_eval.py`).
 7. **Split long pieces** into passages of about 800 words at paragraph
    breaks; prompt later passages as continuations.
 8. **Clean the data.** Drop near-empty drafts; list interviews, guest posts,
-   and multi-author pieces (other people's words) for the owner to keep or cut.
+   and multi-author pieces (other people's words) for the user to keep or cut.
 9. **Next stages, in order of evidence:** preference training (DPO) with the
    writer's real passages preferred over the model's own (DITTO,
    https://arxiv.org/abs/2406.00888; low learning rate, 1 pass, check it did

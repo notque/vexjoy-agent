@@ -17,9 +17,9 @@ it yet.
 1. What observable behavior, invariant, or independent contract does it protect?
 2. What credible regression makes it fail?
 3. Why does existing coverage not already catch that failure? Each contract has
-   one primary test owner at the strongest boundary. Another layer needs its
+   one primary test at the strongest boundary. Another layer needs its
    own distinct risk, such as a subprocess, file I/O, or hook-event failure the
-   owner cannot reach. Prefer a new `pytest.mark.parametrize` case or a shared
+   primary test cannot reach. Prefer a new `pytest.mark.parametrize` case or a shared
    fixture over a near-duplicate test. Consolidate duplicated setup in the same
    change.
 4. Does it need a production seam (module global, flag, wrapper, injection
@@ -34,8 +34,8 @@ asserts implementation, not behavior. Rewrite it at the owning boundary before
 you land it.
 
 A bug regression test must fail on the pre-fix code for the intended reason and
-pass after the fix at the owner boundary. A regression test that never failed
-proves the mock, not the fix. One regression at the owner boundary covers the
+pass after the fix at the owning boundary. A regression test that never failed
+proves the mock, not the fix. One regression at the owning boundary covers the
 bug. Do not replay the same scenario at every layer it crosses.
 
 ## Junk patterns
@@ -57,7 +57,7 @@ matches one, and audits hunt for existing tests that do.
 - expected values produced by the helper or renderer under test;
 - mocks that implement the asserted behavior, or one identical mock standing in
   for different APIs;
-- fixtures that supply the result, ordering, or callback the owner should
+- fixtures that supply the result, ordering, or callback the production code should
   produce, or persistence asserted against a store the path never writes;
 - capability tests that restate declared flags or frontmatter instead of
   exercising the behavior the flag promises;
@@ -73,7 +73,7 @@ regression, or an independently meaningful contract. In an audit, an existing
 test that must change for a behavior-preserving refactor is suspect, not
 automatically deletable. The authoring gate still rejects new ones.
 
-Before you judge a candidate, read the complete test and its production owner:
+Before you judge a candidate, read the complete test and the production code it covers:
 entry point, callers, callees, sibling implementations, overlapping tests, CI
 wiring in `.github/workflows/`, and relevant `git log`. Read the root and any
 scoped `AGENTS.md` first. When the test claims dependency-backed behavior,
@@ -113,7 +113,7 @@ Also keep:
   the contract changes (the user-facing key, byte, or path) and survives an
   identifier-only refactor;
 - a retained test that fails on the baseline. Treat it as a possible product
-  bug: reproduce it and fix the owner instead of deleting the test.
+  bug: reproduce it and fix the production code instead of deleting the test.
 
 Static or slow is not a deletion reason. A test that resembles implementation
 may still be the independent contract. Prove otherwise before you remove it.
@@ -126,16 +126,16 @@ ready for deletion.
 - exact test name and location;
 - what failure it can actually detect;
 - non-test callers of the covered production or support seam;
-- stronger remaining owner-boundary proof, or why no proof is needed;
+- stronger remaining owning-boundary proof, or why no proof is needed;
 - relevant history and the reason the test or seam exists;
 - production or test-support deletion it unlocks;
 - risk and the focused validation command.
 
 ## Edit shape
 
-Choose one coherent owner-boundary batch. Delete obsolete test-only globals,
+Choose one coherent owning-boundary batch. Delete obsolete test-only globals,
 wrappers, importable privates, and dead production paths instead of keeping
-aliases. Move retained regressions to their canonical owner's test file.
+aliases. Move retained regressions to the canonical test file of the code they cover.
 Consolidate repeated assertions into one parametrized contract.
 
 Prefer net-negative production LOC. Do not add replacement tests that restate
@@ -153,7 +153,7 @@ as a follow-up.
 
 ## Validation
 
-1. Run the smallest owner and sibling tests:
+1. Run the smallest owning and sibling tests:
    `python -m pytest <path> -n 0 -q`.
 2. For a removed source grep or plan assertion, run the script, validator, or
    `--dry-run` that owns the real contract.
@@ -179,7 +179,7 @@ batch.
 Report:
 
 - root cause and removed low-value categories;
-- production owner simplifications;
+- production code simplifications;
 - retained false positives and why they stay;
 - focused and full proof actually run;
 - production versus test LOC;

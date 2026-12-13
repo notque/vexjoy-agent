@@ -34,7 +34,7 @@ Repo agents are retired (plan 009). Domain expertise lives in skills and their r
 | `subdomains` | array\<Subdomain\> | Yes | Non-empty array of Subdomain objects | Each subdomain becomes one skill. The scaffolder creates one skill per subdomain entry. |
 | `shared_references` | array\<string\> | No | Filenames (no path — placed in skill's `references/`) | Reference files shared across all subdomains. Created once, symlinked or copied into each skill's references directory. |
 | `domain_reference` | string\|null | No | Skill-relative path `{skill}/references/{file}.md` of an existing reference | The existing skill reference that covers 70%+ of the domain (Rule 9: Reuse Over Recreation). Every generated skill names it in its Reference Loading Table and lists `{skill}` in `pairs_with`. `null` when no reference covers the domain: the domain expertise then goes into a new shared reference listed in `shared_references` (for example `{domain}-domain-knowledge.md`). |
-| `new_agent` | object\|null | Conditional | `null` in the repo; an overlay Agent object (see below) only when the owner asks for a private agent | Private overlay agents only. Mutually exclusive with `reuse_agent` — exactly one must be non-null. |
+| `new_agent` | object\|null | Conditional | `null` in the repo; an overlay Agent object (see below) only when the user asks for a private agent | Private overlay agents only. Mutually exclusive with `reuse_agent` — exactly one must be non-null. |
 | `reuse_agent` | string\|null | Conditional | `general-purpose` (default), another built-in agent type, or a private overlay agent listed in `agents/INDEX.local.json` | The worker type that dispatched phases use. Repo pipelines set `general-purpose`. |
 | `operator_profile` | string | Yes | See Operator Profile enum | The detected or overridden operator profile. Determines which safety/interaction steps are injected into chains. |
 
@@ -350,7 +350,7 @@ Step-specific parameters that customize the generated phase template. All params
 
 ## New Agent Object (private overlay only)
 
-Repo pipelines never set `new_agent`: when no skill reference covers the domain, the spec lists a new shared domain reference in `shared_references`, and its content comes from the same fields below (`description`, `triggers`, `expertise`). Set `new_agent` only when the owner asks for a private overlay agent. That agent file goes in `private-agents/` and is indexed into `agents/INDEX.local.json` with `python3 scripts/generate-agent-index.py --include-private`.
+Repo pipelines never set `new_agent`: when no skill reference covers the domain, the spec lists a new shared domain reference in `shared_references`, and its content comes from the same fields below (`description`, `triggers`, `expertise`). Set `new_agent` only when the user asks for a private overlay agent. That agent file goes in `private-agents/` and is indexed into `agents/INDEX.local.json` with `python3 scripts/generate-agent-index.py --include-private`.
 
 ```json
 {
@@ -458,7 +458,7 @@ FROM spec:
   Domain reference    = spec.domain_reference (bind; null means the shared
                         domain reference is created instead)
   Worker type         = spec.reuse_agent (general-purpose by default)
-  Overlay agent       = spec.new_agent (owner-requested private agent only)
+  Overlay agent       = spec.new_agent (user-requested private agent only)
   Routing entries     = spec.subdomains[*].routing_triggers (per skill)
 ```
 
@@ -471,7 +471,7 @@ FROM spec:
 | Shared references | `shared_references` | `skills/{skill_name}/references/{filename}` (copied per skill) | Domain-descriptive |
 | Script | `subdomains[i].scripts_needed` | `scripts/{filename}` | `{domain}-{function}.py` |
 | Domain reference (bound) | `domain_reference` | Existing file; named in each generated skill's loading table | N/A |
-| Overlay agent (owner-requested only) | `new_agent.name` | `private-agents/{name}.md`, indexed into `agents/INDEX.local.json` | `{domain}-{function}-engineer` |
+| Overlay agent (user-requested only) | `new_agent.name` | `private-agents/{name}.md`, indexed into `agents/INDEX.local.json` | `{domain}-{function}-engineer` |
 | Routing entries | `subdomains[i].routing_triggers` | skill frontmatter `routing.triggers`, regenerated into `skills/INDEX.json` | N/A (data, not files) |
 
 ### Component Dependency Graph

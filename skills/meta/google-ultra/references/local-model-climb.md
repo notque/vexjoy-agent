@@ -16,9 +16,9 @@ for writing voices).
    (the writer's own held-out text, a correct label) must land on the top
    level: when it does not, the ladder or the references are wrong, and no
    round counts until they are fixed.
-3. **Get owner anchors.** The owner rates 2 or 3 outputs once ("this real
+3. **Get user anchors.** The user rates 2 or 3 outputs once ("this real
    piece is 10, this base output is 2"). Put those ratings into the ladder's
-   signals, and recheck them when the owner disagrees with a verdict.
+   signals, and recheck them when the user disagrees with a verdict.
 4. **Run the baselines.** Base model zero-shot, base model with a few real
    examples in the prompt, and a frontier model with the same examples (the
    ceiling to beat). A fine-tune that loses to few-shot prompting is not worth

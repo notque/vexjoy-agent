@@ -93,7 +93,7 @@ If the request spans modes, pick the primary mode and note the secondary.
 
 3. **For agendas** — Every agenda item gets:
    - **Type**: Decision, Discussion, Information, or Brainstorm (because different types need different facilitation)
-   - **Owner**: Who presents/facilitates this item
+   - **Lead**: Who presents/facilitates this item
    - **Time**: Allocated minutes
    - **Pre-read**: What participants should review before the meeting
    - **Outcome**: What "done" looks like for this item
@@ -103,7 +103,7 @@ If the request spans modes, pick the primary mode and note the secondary.
    - Does this need real-time debate? Keep the meeting, shorten it.
    - Does this need a decision from one person? Send them a 1-page memo with a deadline.
 
-**Gate**: Every meeting has a stated purpose that could not be achieved async. Every agenda item has a type, owner, time allocation, and defined outcome. Information-only meetings are flagged for conversion to async.
+**Gate**: Every meeting has a stated purpose that could not be achieved async. Every agenda item has a type, lead, time allocation, and defined outcome. Information-only meetings are flagged for conversion to async.
 
 ### STATUS Mode
 
@@ -134,7 +134,7 @@ If the request spans modes, pick the primary mode and note the secondary.
    - State completed items as outcomes, not activities
    - State today's focus as the single most important deliverable
 
-**Gate**: Status update exists. Outcomes framed as results (not activities). Every problem has a specific ask with a named owner and deadline. Executive updates are under 200 words.
+**Gate**: Status update exists. Outcomes framed as results (not activities). Every problem has a specific ask with a named assignee and deadline. Executive updates are under 200 words.
 
 ### REVIEW Mode
 
@@ -152,7 +152,7 @@ If the request spans modes, pick the primary mode and note the secondary.
    |---------|--------|
    | Deferred (still relevant) | Reschedule with honest time estimate |
    | Deferred (no longer relevant) | Remove — carrying dead tasks creates cognitive overhead |
-   | Blocked | Identify the specific unblock action and owner |
+   | Blocked | Identify the specific unblock action and assignee |
    | Abandoned (scope changed) | Archive with reason |
 
 3. **Reflect** — Surface patterns (because reviews that skip reflection are just task lists):

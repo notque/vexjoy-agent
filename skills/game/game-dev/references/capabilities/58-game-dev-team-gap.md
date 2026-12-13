@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Identify missing capability, capacity, and ownership before commitments. This packet is a repository-aware operating procedure, not a label to apply to a design.
+Identify missing capability, capacity, and responsibility before commitments. This packet is a repository-aware operating procedure, not a label to apply to a design.
 
 ## Evidence intake
 
@@ -12,7 +12,7 @@ Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give ea
 
 ## Method
 
-1. Compare required capability, available skill, capacity, ownership, throughput, and handoff risk across design, engineering, art, audio, QA, production, and operations.
+1. Compare required capability, available skill, capacity, responsibility, throughput, and handoff risk across design, engineering, art, audio, QA, production, and operations.
 2. Identify the next bottleneck rather than a wish-list of roles.
 3. Choose hire, contractor, partner, tooling, training, scope cut, or sequencing based on the critical path.
 
@@ -46,19 +46,19 @@ Return all of the following, not a generic summary:
 
 ## Failure modes
 
-- Do not assume headcount fixes unclear ownership.
+- Do not assume headcount fixes unclear responsibility.
 - Do not treat partial experience as full production capacity.
 - Headcount alone does not remove a coordination bottleneck.
 
 ## Example application
 
-When a team needs to identify missing capability, capacity, and ownership before commitments, begin with the available build path and the capability matrix above. Apply the named method to the affected moment, not an abstract feature description. If direct player evidence is absent, publish an evidence gap rather than a false conclusion; label the result as inferred and use the validation below to move it toward measured evidence.
+When a team needs to identify missing capability, capacity, and responsibility before commitments, begin with the available build path and the capability matrix above. Apply the named method to the affected moment, not an abstract feature description. If direct player evidence is absent, publish an evidence gap rather than a false conclusion; label the result as inferred and use the validation below to move it toward measured evidence.
 
 ## Decision procedure
 
 1. Use `required role` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `handoff risk` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `team-gap plan` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `team-gap plan` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

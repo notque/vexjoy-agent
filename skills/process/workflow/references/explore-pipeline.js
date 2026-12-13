@@ -271,7 +271,7 @@ function coordinatorPrompt(task, payload) {
 //   - tier: right-size tier from /do. tier <= 3 -> Standard (4 phases); tier 4 ->
 //     Deep (all 8). The prose Quick/Standard/Deep model mapped onto the tier dial.
 //   - deep: explicit override — force the Deep 8-phase set regardless of tier.
-//   - modelOverride: a model the owner named for this task. When set, every
+//   - modelOverride: a model the user named for this task. When set, every
 //     agent runs on it. Unset: scanners run the `gather` model, MAP and REPORT
 //     inherit the session model (`lead`), and the rest run the `work` model.
 

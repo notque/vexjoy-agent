@@ -59,7 +59,7 @@ def first_path_token(command: str, home: Path) -> str | None:
 
 
 @dataclass
-class OwnerRule:
+class ToolkitHookRule:
     """Decides whether a hook entry is engine-owned."""
 
     home: Path
@@ -367,7 +367,7 @@ def desired_attribution_from_repo(source_root: Path) -> dict | bool | None:
 def merge_attribution(settings: dict, desired: dict | bool | None) -> bool:
     """Set the repo ``attribution`` key; ``false`` is always enforced, any other value only fills a gap.
 
-    Owner, 2026-12-07, on claude.ai links in commits and PRs: "never. ever." When the repo ships
+    No claude.ai links go in commits or PRs. When the repo ships
     ``false``, every install overwrites whatever is there, so no Claude Code attribution or session
     link can come back. A repo object value is added when absent or still a superseded default.
     """
@@ -414,7 +414,7 @@ def merge_repo_keys(settings: dict, source_root: Path, migrated: set[str]) -> Re
     return res
 
 
-def owned_entries(settings: dict, rule: OwnerRule) -> list[tuple[str, dict, dict]]:
+def owned_entries(settings: dict, rule: ToolkitHookRule) -> list[tuple[str, dict, dict]]:
     """(event, group meta, entry) for every owned entry in *settings*."""
     out: list[tuple[str, dict, dict]] = []
     hooks = settings.get("hooks", {})
@@ -432,7 +432,7 @@ def owned_entries(settings: dict, rule: OwnerRule) -> list[tuple[str, dict, dict
     return out
 
 
-def merge(current: dict, desired_hooks: dict, rule: OwnerRule) -> MergeResult:
+def merge(current: dict, desired_hooks: dict, rule: ToolkitHookRule) -> MergeResult:
     """Pure merge. Owned entries not desired are removed, missing ones added, dupes collapsed.
 
     Entries the rule does not own are never touched. The ``hooks`` key is edited in
@@ -520,7 +520,7 @@ def merge(current: dict, desired_hooks: dict, rule: OwnerRule) -> MergeResult:
     return res
 
 
-def duplicate_owned(settings: dict, rule: OwnerRule) -> list[str]:
+def duplicate_owned(settings: dict, rule: ToolkitHookRule) -> list[str]:
     """Owned (event, group, entry) triples that appear more than once."""
     seen: dict[str, int] = {}
     labels: dict[str, str] = {}

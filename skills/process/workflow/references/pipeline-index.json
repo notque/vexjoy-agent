@@ -498,7 +498,7 @@
     },
     "pr-fix-loop": {
       "file": "skills/process/workflow/references/pr-fix-loop.md",
-      "description": "Fix, implement, or address review on PRs in repos you don't own: ground rules, local review, owner discussion, local fixes with Docker tests, and publish only on the owner's go.",
+      "description": "Fix, implement, or address review on PRs in repos you don't own: ground rules, local review, user discussion, local fixes with Docker tests, and publish only on the user's go.",
       "triggers": [
         "pr fix loop",
         "upstream PR",

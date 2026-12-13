@@ -22,8 +22,8 @@ segment: ``X=1 git commit && git commit`` bypasses only the first commit, so
 the call as a whole is not bypassed. Unparseable input (unbalanced quotes)
 never bypasses.
 
-Bypasses stay owner-only: an agent uses one only when the owner says so for
-the current task (``/home/feedgen/AGENTS.md``, "Hook Contract").
+Only the user may authorize a bypass: an agent uses one only when the user
+says so for the current task (AGENTS.md, "Hook Contract").
 """
 
 from __future__ import annotations
@@ -224,8 +224,8 @@ def bypass_source(
 
 
 def bypass_hint(env_name: str, bash: bool) -> str:
-    """One deny-message line naming the no-restart override (owner's call only)."""
+    """One deny-message line naming the no-restart override (the user's call only)."""
     grant = f"`python3 ~/.claude/scripts/hook-bypass.py grant {env_name}`"
     if bash:
-        return f"Owner-approved override, no restart: prefix the command with `{env_name}=1`, or run {grant}."
-    return f"Owner-approved override, no restart: run {grant} (this session, 10 minutes)."
+        return f"User-approved override, no restart: prefix the command with `{env_name}=1`, or run {grant}."
+    return f"User-approved override, no restart: run {grant} (this session, 10 minutes)."

@@ -12,7 +12,7 @@ The simplest and most effective format for most teams.
 
 | Horizon | Timeframe | Confidence | Content |
 |---------|-----------|-----------|---------|
-| **Now** | Current sprint/month | High — committed | Active work. Scoped. Owners assigned. |
+| **Now** | Current sprint/month | High — committed | Active work. Scoped. Assignees named. |
 | **Next** | 1-3 months | Medium — planned | Prioritized, not started. Good confidence in what, less in when. |
 | **Later** | 3-6+ months | Low — directional | Strategic bets and opportunities. Scope and timing flexible. |
 
@@ -166,7 +166,7 @@ Items that cannot answer this question are one of:
 | Rule | Implementation |
 |------|---------------|
 | List explicitly | Every dependency visible in roadmap |
-| Assign owner | Someone responsible for resolving each dependency |
+| Name an assignee | Someone responsible for resolving each dependency |
 | Set "need by" date | When does the dependent item need this resolved? |
 | Build buffer | Dependencies are highest-risk items. Pad them. |
 | Flag cross-team early | Cross-team coordination requires lead time |

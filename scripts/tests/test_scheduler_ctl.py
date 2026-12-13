@@ -123,7 +123,7 @@ class TestConfigOperations:
 
 
 class TestDefaultModel:
-    """Owner order 2026-11-01: Sonnet is no default."""
+    """Sonnet is no default."""
 
     def test_job_with_no_model_anywhere_defaults_to_opus(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         path = tmp_path / "schedules.json"

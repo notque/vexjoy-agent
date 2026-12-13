@@ -31,7 +31,7 @@ find . -name "index.ts" -o -name "index.tsx" | grep -v node_modules | xargs dirn
 | TypeScript | `general-purpose` + `frontend` skill, `references/typescript-frontend.md` |
 | Mixed | Use language of majority files in that package |
 
-Review agents run on `opus` (the `work` role in `workflow-helpers.js`); pass the owner's model instead when the owner names one. Never use haiku or sonnet for code review.
+Review agents run on `opus` (the `work` role in `workflow-helpers.js`); pass the user's model instead when the user names one. Never use haiku or sonnet for code review.
 
 ## Per-Package Agent Dispatch Prompt
 

@@ -103,7 +103,7 @@ class Action:
     dest: str
     kind: str | None = None
     source: str | None = None
-    owner: str | None = None
+    origin: str | None = None
     mode: str | None = None
     sha256: str | None = None
     adopt: bool = False
@@ -507,7 +507,7 @@ def _action(op: str, de: DesiredEntry, hashes: _Hashes, **kw: object) -> Action:
         dest=str(de.dest),
         kind=de.kind,
         source=str(de.source),
-        owner=de.owner,
+        origin=de.origin,
         mode=de.mode,
         sha256=sha,
         files=de.files,
@@ -708,14 +708,14 @@ def plan_target(
             # the link, or the dir stays and its files are planned as entries. Drop the record.
             tp.actions.append(Action(op="forget", target=target, dest=d, kind=led.kind, reason=SPLIT_REASON))
             continue
-        ov_id = led.owner.split(":", 1)[1] if led.owner.startswith("overlay:") else None
+        ov_id = led.origin.split(":", 1)[1] if led.origin.startswith("overlay:") else None
         base = Action(
             op="remove",
             target=target,
             dest=d,
             kind=led.kind,
             source=led.source,
-            owner=led.owner,
+            origin=led.origin,
             mode=led.mode,
         )
         dest = Path(d)
@@ -738,7 +738,7 @@ def plan_target(
             base.op, base.reason = "skip", "user-edited copy; not removed"
         elif d in desire.filtered:
             base.reason = PROFILE_REASON
-        elif led.owner == "public" and (
+        elif led.origin == "public" and (
             (led.kind == "agent" and _retired_agent(dest)) or (led.kind == "skill" and _retired_skill(dest))
         ):
             # An unedited install of an agent retired by plans/009 (link or copy) is cleanup,
@@ -857,7 +857,7 @@ def _leftovers(
                     dest=d,
                     kind=item.kind if item else led.kind,
                     source=str(item.source) if item else None,
-                    owner=led.owner,
+                    origin=led.origin,
                     mode="copy",
                     reason=PROFILE_REASON if item else LEFTOVER_REASON,
                 )

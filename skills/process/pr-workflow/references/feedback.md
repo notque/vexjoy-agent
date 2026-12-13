@@ -24,7 +24,7 @@ This skill processes PR feedback by implementing a **Validate-Then-Act** pattern
 ### Usage
 
 ```
-/pr-review-address-feedback [owner] [repo] [pr_number]
+/pr-review-address-feedback [owner/repo] [pr_number]
 ```
 
 If no arguments provided, auto-detect from current git branch and remote.

@@ -160,7 +160,7 @@ Neither column counts Wave 0 (one agent per package, prose path only), the per-f
 
 The larger of the file-tier and package-tier wins (a few files across many packages is still a wide change). **Escalate one tier on any CRITICAL finding**: if any wave surfaces a CRITICAL, run the next-higher tier's waves before finalizing — Tier 2 adds Wave 2; Tier 3 adds Wave 3. This is the safety valve: sizing reduces spend on small diffs without capping depth when a real risk appears.
 
-**No tier means every wave.** Run the full four-wave review when `--severity` or `--focus` is set, when the script returns `tier_signal: false` (no changed file: an empty diff or a git error), or when no tier was computed at all. Never treat a missing tier as Tier 1 or Tier 2. Owner, 2026-11-09: "Comprehensive review is no longer comprehensive with 1 wave".
+**No tier means every wave.** Run the full four-wave review when `--severity` or `--focus` is set, when the script returns `tier_signal: false` (no changed file: an empty diff or a git error), or when no tier was computed at all. Never treat a missing tier as Tier 1 or Tier 2. A one-wave run is not a comprehensive review.
 
 **Step 3: Initialize findings directory** — critical for surviving context compaction between waves
 

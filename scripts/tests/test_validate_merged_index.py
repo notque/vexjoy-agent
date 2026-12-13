@@ -359,8 +359,8 @@ def test_private_overlay_unregistered_category_warns_and_passes_strict(tmp_path)
 
 
 def test_overlay_owned_entry_in_the_main_index_missing_category_warns(tmp_path):
-    # An installed index marks overlay entries with an owner, not a second file.
-    entry = skill_entry("owned-nocat", owner="overlay:private-pack")
+    # An installed index marks overlay entries with an origin, not a second file.
+    entry = skill_entry("owned-nocat", origin="overlay:private-pack")
     del entry["category"]
     repo, claude = make_repo(tmp_path, {"owned-nocat": entry})
     result = run(repo, claude, "--strict")

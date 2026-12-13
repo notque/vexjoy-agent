@@ -66,7 +66,7 @@ def validate(registry, dispositions, consumers, scope, manifest, exact_live, spe
             errors.append(f"{row_id}: denominator requirement must be Boolean")
         if not HASH_RE.fullmatch(str(row["protocol_hash"])):
             errors.append(f"{row_id}: malformed protocol hash")
-        for field in ("privacy_guard", "interpretation_trigger", "owner"):
+        for field in ("privacy_guard", "interpretation_trigger", "responsible"):
             if not isinstance(row[field], str) or not row[field].strip():
                 errors.append(f"{row_id}: empty {field}")
     if ids != sorted(ids) or len(ids) != len(set(ids)):
@@ -112,8 +112,8 @@ def validate(registry, dispositions, consumers, scope, manifest, exact_live, spe
             errors.append(f"{row_id}: disallowed or duplicate action")
         if row["product_change_authorized"] is not False:
             errors.append(f"{row_id}: disposition directly authorizes product work")
-        if not isinstance(row["owner"], str) or not row["owner"].strip():
-            errors.append(f"{row_id}: empty owner")
+        if not isinstance(row["responsible"], str) or not row["responsible"].strip():
+            errors.append(f"{row_id}: empty responsible")
         if not isinstance(row["next_evaluation"], str) or not row["next_evaluation"].strip().lower().startswith(
             "when "
         ):

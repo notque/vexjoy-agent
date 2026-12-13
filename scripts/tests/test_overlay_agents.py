@@ -44,7 +44,7 @@ jev_route = _load(SCRIPTS / "jev-route.py", "jev_route_overlay")
 recorder = _load(REPO / "hooks" / "routing-decision-recorder.py", "routing_decision_recorder_overlay")
 
 OVERLAY = "quuxcorp-ops-engineer"
-# The real installed index stamps no `owner` on agent items: this is that shape.
+# The real installed index stamps no `origin` on agent items: this is that shape.
 AGENTS = {
     OVERLAY: {
         "file": "agents/quuxcorp-ops-engineer.md",
@@ -63,7 +63,7 @@ SKILLS = {
     "quuxcorp-modding": {
         "description": "Quuxcorp UI modding.",
         "triggers": ["quuxcorp"],
-        "owner": "overlay:synthetic",
+        "origin": "overlay:synthetic",
     },
 }
 

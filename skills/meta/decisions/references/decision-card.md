@@ -8,9 +8,12 @@ constrains the design; an empty field is a gap, not an option.
 1. **Desired behavior.** State the decision, the unit it applies to, and what
    happens when the system acts correctly. Name a non-Jev baseline (majority
    class, strongest single signal, existing rule) and its measured accuracy.
-2. **Judgments.** List every Jev question, its primitive, and what each returned
-   number means for this domain. Define "high," "low," and "ambiguous" with
-   concrete examples.
+2. **Judgments.** List every decision question, its primitive, and what each
+   returned number means for this domain. Verify that every question has a
+   clear, observable answer from minimal state (not a vague or compound prompt).
+   Define "high," "low," and "ambiguous" with concrete examples, and design the
+   policy assuming a roughly 90% clear-answer baseline (about 1 in 10 misses)
+   rather than treating any single head as infallible.
 3. **Evidence source.** Name the data the state draws from, its refresh rate,
    and any coverage gaps (missing labels, skewed slices, stale sources). State
    which gaps the design tolerates and which would invalidate it.

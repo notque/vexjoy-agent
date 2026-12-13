@@ -420,30 +420,30 @@ def slice_with_content_awareness(
 
     # Connected-components labeling on the WHOLE sheet. Each connected blob of
     # non-magenta pixels gets a unique label. We then assign each component to
-    # its OWNER cell (the cell containing the component's centroid). Each cell
+    # its HOME cell (the cell containing the component's centroid). Each cell
     # extracts its assigned components plus a clean magenta-bg canvas.
     labels, n_labels = label_components_numpy(non_magenta)
 
-    # Compute per-component metadata: centroid, bbox, area, owner-cell.
+    # Compute per-component metadata: centroid, bbox, area, home cell.
     component_meta: dict[int, dict] = {}
     for label_id, ys, xs in _iter_label_coords(labels, n_labels):
         if len(ys) < 8:  # discard tiny noise blobs
             continue
         cx = float(xs.mean())
         cy = float(ys.mean())
-        owner_col = int(min(cx // pitch_x, cols - 1))
-        owner_row = int(min(cy // pitch_y, rows - 1))
+        home_col = int(min(cx // pitch_x, cols - 1))
+        home_row = int(min(cy // pitch_y, rows - 1))
         component_meta[label_id] = {
             "bbox": (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1),
             "area": len(ys),
             "centroid": (cx, cy),
-            "owner_cell": owner_row * cols + owner_col,
+            "home_cell": home_row * cols + home_col,
         }
 
-    # Group components by owner cell.
+    # Group components by home cell.
     cell_to_components: dict[int, list[int]] = {i: [] for i in range(cols * rows)}
     for lid, meta in component_meta.items():
-        cell_to_components[meta["owner_cell"]].append(lid)
+        cell_to_components[meta["home_cell"]].append(lid)
 
     cells: list[Image.Image] = []
     for r in range(rows):

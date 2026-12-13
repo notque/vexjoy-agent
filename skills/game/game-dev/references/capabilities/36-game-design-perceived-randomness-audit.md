@@ -58,7 +58,7 @@ When a team needs to make variance legible, influenceable, and recoverable, begi
 
 1. Use `distribution` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `recovery` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `randomness perception audit` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `randomness perception audit` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

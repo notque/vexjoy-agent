@@ -146,7 +146,7 @@ except Exception:  # pragma: no cover - lib import must never hard-fail the hook
         return "env" if os.environ.get(env_name) == "1" else None
 
     def bypass_hint(env_name: str, bash: bool) -> str:
-        return f"Owner-approved override: {env_name}=1."
+        return f"User-approved override: {env_name}=1."
 
 
 _BYPASS_ENV = "WORKTREE_EDIT_GUARD_BYPASS"

@@ -27,7 +27,7 @@ For retention or engagement, trace at least these paths:
 
 Load the capability matrix and all implicated cards. A systemic request must sweep the whole matrix, including motivation, needs, persona, friction, goal density, flow, failure/fairness, randomness, progression, social comparison, premium systems, emotion, instrumentation, prototyping, production scope, and red-team critique.
 
-For each candidate issue, write a compact finding with: evidence, player moment and segment, lost need or expectation, competing causes, severity, confidence, affected system/files, smallest viable change, accessibility/trust risk, owner, and test.
+For each candidate issue, write a compact finding with: evidence, player moment and segment, lost need or expectation, competing causes, severity, confidence, affected system/files, smallest viable change, accessibility/trust risk, assignee, and test.
 
 Use motivation frameworks as hypotheses rather than diagnoses. In particular, distinguish:
 
@@ -48,13 +48,13 @@ Classify each recommendation:
 | Class | Action |
 |---|---|
 | Safe and reversible | Implement on a scoped branch, add or update tests, and document the player hypothesis. Examples: clearer goal/reward copy, a recoverable retry state, a misleading cue correction, an accessible setting default, a removed dead-end, or instrumentation that measures player understanding. |
-| Needs a product choice | Give two to five materially different options with player, delivery, and validation consequences; identify the owner and decision deadline. |
+| Needs a product choice | Give two to five materially different options with player, delivery, and validation consequences; identify the decision maker and deadline. |
 | Irreversible, paid, social-risk, or live-operations change | Do not enact automatically. Supply an implementation-ready proposal, abuse/trust review, rollback plan, and explicit authority needed. |
 | Evidence gap | Create the smallest observation, playtest, prototype, or instrumentation task that can distinguish the leading explanations. |
 
 For every implementation, trace the repository's local code and test conventions; use the relevant implementation skill rather than inventing a parallel architecture. Keep the change scoped to the discovered player problem. Re-run the applicable tests and preserve a clear rollback path.
 
-The output is a detailed, exhaustive queue, not a short set of representative ideas. Give every actionable finding an ID and include: player moment and affected segment, evidence and confidence, severity, root-cause and competing hypotheses, exact files/systems likely affected, player-visible change, implementation steps, dependencies, owner skill or role, tests, benefit measure, harm guard, rollback, and disposition. Group the queue into:
+The output is a detailed, exhaustive queue, not a short set of representative ideas. Give every actionable finding an ID and include: player moment and affected segment, evidence and confidence, severity, root-cause and competing hypotheses, exact files/systems likely affected, player-visible change, implementation steps, dependencies, responsible skill or role, tests, benefit measure, harm guard, rollback, and disposition. Group the queue into:
 
 - **Fix now** — safe, reversible, evidence-supported changes that can be implemented in the repository.
 - **Fix next** — actions with known dependencies or a bounded prototype/instrumentation prerequisite.
@@ -82,7 +82,7 @@ Before releasing a change, define:
 - the affected player segment, moment, and expected behavioral change;
 - a player-benefit signal (understanding, successful self-chosen completion, fair recovery, satisfaction, or observed value);
 - a harm guard (confusion, abandonment after prompt, spend pressure, accessibility regression, social abuse, negative sentiment, or support burden);
-- the comparison, sample/window, owner, decision date, and stop or rollback rule.
+- the comparison, sample/window, assignee, decision date, and stop or rollback rule.
 
 Interpret retention carefully: a longer session, more clicks, more spending, or fewer exits is not evidence of value by itself. Pair the business signal with a player-outcome measure and qualitative evidence.
 

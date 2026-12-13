@@ -60,7 +60,7 @@ When a team needs to specify a leaderboard from social purpose through operation
 
 1. Use `comparison purpose` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `fallback` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `leaderboard specification` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `leaderboard specification` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

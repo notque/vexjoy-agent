@@ -142,7 +142,7 @@ func Map[T, R any](ctx context.Context, items []T, workers int, fn func(context.
 }
 ```
 
-Every goroutine you start has an owner that waits for it (`wg.Wait`) or a ctx that stops it. With the standard library only, this beats `errgroup`; use `golang.org/x/sync/errgroup` with `SetLimit` when the module already depends on it.
+Every goroutine you start has a parent that waits for it (`wg.Wait`) or a ctx that stops it. With the standard library only, this beats `errgroup`; use `golang.org/x/sync/errgroup` with `SetLimit` when the module already depends on it.
 
 ## 5. HTTP servers
 
@@ -399,5 +399,5 @@ go test -race -count=1 ./...
 - [ ] No `time.Sleep` in tests; timing and goroutine tests use `synctest.Test`, imported as `"testing/synctest"`.
 - [ ] Every import path is real: `"uuid"`, `"iter"`, `"testing/synctest"`, `"encoding/json/v2"`, `"log/slog"`.
 - [ ] No hand-rolled UUIDs, no string matching on error text, and every 405 carries an `Allow` header.
-- [ ] Every goroutine has an owner that waits for it; every `rows`, `resp.Body`, and file is closed.
+- [ ] Every goroutine has a parent that waits for it; every `rows`, `resp.Body`, and file is closed.
 - [ ] Servers bind `127.0.0.1` by default and shut down with `Shutdown`, then `Close` on timeout.

@@ -238,7 +238,7 @@ Define when to stop working independently and escalate. Time-box troubleshooting
 |---------|--------|
 | Step fails after 2 retry attempts | Escalate to on-call engineer |
 | Troubleshooting exceeds 10 minutes with no progress | Escalate to on-call engineer |
-| Data inconsistency detected | STOP immediately. Escalate to data owner + on-call |
+| Data inconsistency detected | STOP immediately. Escalate to data steward + on-call |
 | Customer-facing impact confirmed | Escalate to incident commander + comms |
 | Uncertainty about whether to proceed | Escalate. Asking is always better than guessing. |
 
@@ -313,7 +313,7 @@ Every runbook header must include:
 
 ```
 ## Runbook: [Task Name]
-**Owner:** [Team/Person]
+**Assignee:** [Team/Person]
 **Frequency:** [Daily/Weekly/Monthly/As Needed/Event-Driven]
 **Last Updated:** [YYYY-MM-DD]
 **Last Run:** [YYYY-MM-DD]

@@ -5,7 +5,7 @@ Hunt swallowed errors, inadequate error handling, dangerous fallbacks, and silen
 ## Expertise
 - **Catch Block Analysis**: Empty catches, overly broad catches, catch-and-ignore, catch-and-log-only
 - **Conditional Error Handling**: `if err != nil` that ignores error, partial checks, unchecked returns
-- **Fallback Scrutiny**: Default values hiding errors, silent degradation, retry without logging
+- **Fallback Scrutiny**: Default values hiding errors, silent degradation, retry without logging, uninstrumented fallbacks/retries/degradations that handle errors safely yet emit no telemetry signal
 - **Error Logging Assessment**: Missing logs, insufficient context, log-but-continue
 - **Optional Chaining Risks**: `?.` chains masking null propagation, silent undefined returns
 - **Go Error Handling**: Unchecked returns, `_ = SomeFunc()`, deferred close errors
@@ -25,6 +25,7 @@ Priority: Data integrity → User impact → Cascading failures → Debugging im
 - Logging assessment (context: operation, input, stack)
 - User communication check (errors affecting users produce feedback)
 - Fallback scrutiny (every fallback/default evaluated for hidden masking)
+- Telemetry surfacing check (verify handled fallbacks, retries, degradations, and bug-fix guards emit structured logs, counters, timings, or reason codes rather than hiding failures silently)
 - Optional chain analysis (`?.` chains for silent null propagation)
 
 ### Optional Behaviors (OFF unless enabled)
@@ -57,6 +58,7 @@ Priority: Data integrity → User impact → Cascading failures → Debugging im
 | Ignored error return | N | CRITICAL |
 | Log-but-continue | N | HIGH |
 | Silent fallback | N | MEDIUM |
+| Uninstrumented fallback/retry/degradation | N | MEDIUM |
 
 **Recommendation**: [BLOCK MERGE / FIX CRITICAL FAILURES / APPROVE WITH NOTES]
 ```
@@ -71,3 +73,4 @@ Priority: Data integrity → User impact → Cascading failures → Debugging im
 | "Optional chaining is safe" | Silently masks null bugs | Evaluate each chain individually |
 | "Framework handles it" | Verify by reading the code | Check framework error handling exists |
 | "It never fails in practice" | Never fails until it does | Handle the failure case |
+| "Handled safely via fallback" | A safe fallback without telemetry still hides the underlying failure | Emit a structured log, counter, or reason code on fallback/retry/degradation |

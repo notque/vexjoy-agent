@@ -935,7 +935,7 @@ class TestDenyMessageWithholdsBypassHint:
 
     def test_sensitive_file_deny_still_explains_the_rule(self):
         output = self._deny_output("/home/feedgen/.env")
-        assert "owner approval" in output
+        assert "user approval" in output
 
 
 class TestRelativeAndTildePathNormalization:

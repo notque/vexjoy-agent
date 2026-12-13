@@ -59,7 +59,7 @@ When a team needs to choose an ideation method that changes the decision, begin 
 
 1. Use `constraint` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `removal` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `divergent options followed by selection rule` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `divergent options followed by selection rule` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

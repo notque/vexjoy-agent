@@ -614,7 +614,7 @@ GUARD_POLICY_ALIASES = {"pr-pipeline": "pr-workflow"}
 # triggers, and adds its own: read-only or meta phrasing ("explain", "what
 # does", "docs for") and porting upstream changes into the user's own repo
 # ("into my fork", "in our repo") are not fixing a PR the user does not own.
-# "notque" is the toolkit owner's own GitHub account, so a PR there is never
+# "notque" is the toolkit maintainer's GitHub account, so a PR there is never
 # a foreign repo. A regex cannot tell own from foreign repos in general;
 # Phase 0 of the pipeline checks that.
 _PR_WORKFLOW_GUARDS = set().union(*TRIGGER_VERB_GUARDS["pr-workflow"].values())

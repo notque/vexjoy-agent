@@ -6,7 +6,7 @@ Use goal, reality, options, and commitment to move a decision forward. This pack
 
 ## Evidence intake
 
-Inspect repository evidence before requesting context: decision log, roadmap, research, prototypes. Then inspect these capability-specific signals: desired outcome, current evidence, constraints, alternatives, next owner, review date. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
+Inspect repository evidence before requesting context: decision log, roadmap, research, prototypes. Then inspect these capability-specific signals: desired outcome, current evidence, constraints, alternatives, next assignee, review date. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
 
 Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give each inference a confidence level and a disproof route.
 
@@ -24,7 +24,7 @@ Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give ea
 | current evidence | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | constraints | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | alternatives | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
-| next owner | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
+| next assignee | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | review date | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 
 ## Diagnostic questions
@@ -45,7 +45,7 @@ Return all of the following, not a generic summary:
 
 ## Failure modes
 
-- Do not use facilitation to avoid naming a decision owner.
+- Do not use facilitation to avoid naming a decision maker.
 - Do not call a wish a goal.
 - Coaching structure cannot substitute for authority or resourcing.
 
@@ -57,7 +57,7 @@ When a team needs to use goal, reality, options, and commitment to move a decisi
 
 1. Use `desired outcome` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `review date` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `facilitated decision plan` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `facilitated decision plan` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

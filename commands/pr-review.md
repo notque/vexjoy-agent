@@ -39,6 +39,7 @@ When no argument is provided, the command reads `git diff` to determine changed 
 - **comments** - Analyze code comment accuracy and maintainability
 - **tests** - Review test coverage quality and completeness
 - **errors** - Check error handling for silent failures
+- **telemetry** - Check observability and issue surfacing on new paths, bug fixes, retries, fallbacks, and error boundaries
 - **types** - Analyze type design and invariants (if new types added)
 - **code** - General code review for project guidelines
 - **simplify** - Simplify code for clarity and maintainability
@@ -59,10 +60,10 @@ When no argument is provided, the command reads `git diff` to determine changed 
 ### Phase 2: Identify Applicable Reviews
 
 Based on changes:
-- **Always applicable**: code-reviewer (general quality)
+- **Always applicable**: code-reviewer (general quality, including diagnostic telemetry on new behavior, bug fixes, retries, and fallbacks)
 - **If test files changed**: pr-test-analyzer
 - **If comments/docs added**: comment-analyzer
-- **If error handling changed**: silent-failure-hunter
+- **If runtime behavior, bug fixes, retries, fallbacks, or error handling changed**: silent-failure-hunter (check silent catches/fallbacks and missing diagnostic telemetry to surface issues)
 - **If types added/modified**: type-design-analyzer
 - **If organization Go project** (see Phase 3 detection): organization-specific reviewer for convention compliance
 - **After passing review**: code-simplifier (polish and refine)
@@ -273,7 +274,7 @@ Only record findings that are specific enough to be actionable guidance for futu
 
 **pr-test-analyzer**: Reviews behavioral test coverage, identifies critical gaps, evaluates test quality.
 
-**silent-failure-hunter**: Finds silent failures, reviews catch blocks, checks error logging.
+**silent-failure-hunter**: Finds silent failures, reviews catch blocks and fallbacks, checks diagnostic telemetry and error logging.
 
 **type-design-analyzer**: Analyzes type encapsulation, reviews invariant expression, rates type design quality (4 dimensions, 1-10 each).
 

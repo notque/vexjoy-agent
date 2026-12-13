@@ -19,7 +19,7 @@ Default tier framework. Configure SLA values per organizational commitments; the
 |----------|-------------|--------------------------|------------------------|
 | Very High | Catastrophic / immediate / long-term damage. Suspected TP. Immediate IR notification. | 15 minutes | 1 hour |
 | High | High-profile, immediate + mid-term damage to multiple services. Coordinate with security manager. | 30 minutes | 2 hours |
-| Medium | Immediate damage to single service; potential to spread. Managed by service owner. | 1 hour | 8 hours |
+| Medium | Immediate damage to single service; potential to spread. Managed by the service team. | 1 hour | 8 hours |
 | Low | Lower risk / impact. Follow runbooks at analyst discretion. | 2 hours | 24 hours |
 
 **SLA breach is itself an escalation trigger**: delayed triage time or sustained high FP rate both meet escalation criteria.
@@ -91,8 +91,8 @@ Once escalation is accepted by internal stakeholders:
 
 ### RACI for escalation
 
-| Activity | SOC Analyst | SOC IM | Internal Cybersecurity | Service Owner |
-|----------|-------------|--------|------------------------|---------------|
+| Activity | SOC Analyst | SOC IM | Internal Cybersecurity | Service Team |
+|----------|-------------|--------|------------------------|--------------|
 | Alert Triage | R | S | A/C | I |
 | Escalation | R | A | S/I | C |
 | IR Coordination | I | R/A | C | C |
@@ -107,7 +107,7 @@ For escalations outside standard hours:
 1. Escalate via designated on-call channel (phone, ticketing system, chat)
 2. Log the escalation attempt with timestamp
 3. If no acknowledgement: retry until confirmation received
-4. Owner of on-call list keeps contacts current
+4. The on-call list maintainer keeps contacts current
 
 ---
 
@@ -122,7 +122,7 @@ Produce use case documentation in this structure for every new detection.
 | Title | `{Attack Category} - {Specific Scenario}` |
 | Unique ID | `{CATEGORY}-{SUBCATEGORY}-{TARGET}-{NNN}` (e.g., BRUTE-PWD-AUTH-001) |
 | Version | Semver (1.0, 1.1, etc.) |
-| Owner | Name + team |
+| Maintainer | Name + team |
 | Status | Active / Under Review / Deprecated / Planned |
 | Severity | Very High / High / Medium / Low |
 | Tags | MITRE tactic, attack vector keywords |

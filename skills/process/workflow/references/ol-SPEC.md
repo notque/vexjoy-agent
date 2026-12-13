@@ -18,7 +18,7 @@ cycle; done-criteria verify by execution; the loop reschedules via
 ## Non-goals
 
 - Executing work inline (route through /do).
-- Persistence: cron/CronCreate loops belong to `cron-automation` behind `OWNER-APPROVED-PERSISTENCE`.
+- Persistence: cron/CronCreate loops belong to `cron-automation` behind explicit user approval.
 - Retry/backoff code inside programs (`condition-based-waiting`).
 - Single-condition waits (harness `Monitor`).
 - Replacing `feature-lifecycle` (features keep their phase machine).
@@ -29,7 +29,7 @@ cycle; done-criteria verify by execution; the loop reschedules via
 2. Verification is execution: command criteria run with exit codes pasted; rubric criteria graded by a fresh-context sub-agent that did not produce the work, verdict plus cited evidence pasted. A worker's pass claim never substitutes.
 3. A criterion is never satisfied by weakening a hook, gate, test, safety control, or rubric text — conflict stops the loop.
 4. Wakeups resume from the state file, never conversation memory.
-5. Default mode is session-scoped; persistence requires the owner phrase.
+5. Default mode is session-scoped; persistence requires explicit user approval.
 6. Learning capture stays hook-automatic via /do dispatch — no manual rows.
 7. `.objective/` stays unstaged.
 8. `rubric` type only where no mechanical check exists (PHILOSOPHY.md ranking: exit code > fresh-context grader > self-critique); rubric text frozen at SPEC time.

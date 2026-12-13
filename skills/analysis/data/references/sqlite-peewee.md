@@ -74,16 +74,16 @@ Detection by review: `.select()` followed by related access in a loop without pr
 
 ## Blockers
 
-Resolve routine issues from repository evidence and existing authorization. When sure, decide, record the assumption, and continue; ask Jev when genuinely unsure. Rows marked **(owner)** need explicit owner confirmation first.
+Resolve routine issues from repository evidence and existing authorization. When sure, decide, record the assumption, and continue; ask Jev when genuinely unsure. Rows marked **(confirm)** need explicit user confirmation first.
 
 | Situation | Why stop | Ask |
 |---|---|---|
 | Concurrent writes needed | SQLite limit | "Need concurrent writes? Consider PostgreSQL instead of SQLite." |
 | Large dataset (over 100k rows) | Performance | "How many rows expected? SQLite is efficient to about 1M rows." |
-| Complex data migration **(owner)** | Rewrites existing rows | "Transform existing data during the migration?" |
+| Complex data migration **(confirm)** | Rewrites existing rows | "Transform existing data during the migration?" |
 | Full-text search | FTS5 choices | "Which fields to index? Tokenizer preference?" |
 
-Decide explicitly first: concurrent write patterns, data scale, migration data transforms (owner confirms before one runs against existing data), FTS5 setup.
+Decide explicitly first: concurrent write patterns, data scale, migration data transforms (user confirms before one runs against existing data), FTS5 setup.
 
 ## Reference loading table
 

@@ -29,7 +29,7 @@ The prompt to Codex should have four parts:
    read. Let Codex access the filesystem directly rather than embedding diffs in
    the prompt, because Codex runs in its own sandbox with repo access and
    embedding large diffs wastes tokens and loses formatting.
-3. **Focus areas** -- any specific concerns (or "general review" if none)
+3. **Focus areas** -- always include telemetry and observability (flag uninstrumented error, retry, fallback, and bug-fix paths, silent failures, or missing diagnostic signals; verify secrets/PII are redacted) alongside correctness, security, and any user-mentioned concerns
 4. **Output format** -- request the structured format below
 
 Tell Codex to structure its output as:
@@ -40,7 +40,7 @@ Tell Codex to structure its output as:
 Empty section if none found.]
 
 ## IMPROVEMENTS
-[Suggestions for better code quality, performance, readability, or maintainability.
+[Suggestions for better code quality, diagnostic telemetry/observability, performance, readability, or maintainability.
 Not blocking but worth considering.]
 
 ## POSITIVE NOTES

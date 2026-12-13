@@ -30,8 +30,8 @@ Several can apply. A browser game with a backend is Game plus Service.
 | Game | `game-dev` (plus `frontend` for web UI work) | `console-game-ui.md`, `interaction-feel.md`, `make-the-movie.md` |
 | UI | `frontend` | `interaction-feel.md`, `ui-design-judgment.md` |
 | CLI | `cli-design` | `interaction-feel.md` (CLI rows) |
-| Service or data | `programming` (or `data`) | `system-correctness.md` |
-| Every domain | `testing` in the stack | `system-correctness.md` vacuous truth: verification ran on a nonzero count |
+| Service or data | `programming` (or `data`) | `system-correctness.md`, telemetry and issue surfacing (`base-instructions.md`, `skills/review/review/references/reviewer-system/observability.md`) |
+| Every domain | `testing` in the stack | `system-correctness.md` vacuous truth: verification ran on a nonzero count; diagnostic telemetry surfaces failures, retries, and fallbacks instead of hiding them silently (`base-instructions.md`) |
 
 All standards live in `skills/shared-patterns/`.
 
@@ -60,5 +60,5 @@ edits ("what should we improve", "write plans", "audit only").
 
 - A large target (many screens or modules): audit everything, then fix in
   batches, one PR per batch, so each lands reviewable.
-- Owner gates still apply: deploys, data changes, and public exposure follow
+- Approval gates still apply: deploys, data changes, and public exposure follow
   the host's rules and the target's own `AGENTS.md`.

@@ -146,7 +146,7 @@ Items that cannot be immediately explained.
 ### Aging Report Format
 
 ```
-| Item # | Description | Amount | Date Originated | Age (Days) | Category | Status | Owner |
+| Item # | Description | Amount | Date Originated | Age (Days) | Category | Status | Assignee |
 |--------|-------------|--------|-----------------|------------|----------|--------|-------|
 ```
 

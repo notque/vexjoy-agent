@@ -190,7 +190,7 @@ function fixPrompt(r) {
 //     pre-build it; the conformance harness exercises this path.
 //   - tier: right-size tier (carried through; this pipeline loops on the re-scan
 //     verdict, not the review tier).
-//   - modelOverride: a model the owner named for this task. When set, every
+//   - modelOverride: a model the user named for this task. When set, every
 //     agent runs on it. Unset: every agent runs the `work` model, because FIX
 //     edits files, VERIFY decides the loop, and REPORT stages files.
 

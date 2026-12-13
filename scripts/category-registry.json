@@ -1,5 +1,5 @@
 {
-  "comment": "Category registry — snapshot of every category in use in the merged (tracked + local) skills and agents indexes on 2026-07-02. scripts/validate-merged-index.py warns on categories outside this list. Membership is not endorsement: consolidation (e.g. merging the content-* categories) is a future owner decision (ADR router-improvement-program, C2). Add a category here when you introduce it deliberately.",
+  "comment": "Category registry — snapshot of every category in use in the merged (tracked + local) skills and agents indexes on 2026-07-02. scripts/validate-merged-index.py warns on categories outside this list. Membership is not endorsement: consolidation (e.g. merging the content-* categories) is a later maintainer decision (ADR router-improvement-program, C2). Add a category here when you introduce it deliberately.",
   "categories": [
     "analysis",
     "business",

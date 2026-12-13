@@ -62,7 +62,7 @@ Negligible(1) |   1    |    2   |    3   |    4   |      5     |
 **Examples:**
 - Vendor contract with minor deviation in non-critical area
 - Routine NDA with known counterparty in standard jurisdiction
-- Administrative compliance task with clear deadline and owner
+- Administrative compliance task with clear deadline and assignee
 
 ---
 
@@ -75,7 +75,7 @@ Negligible(1) |   1    |    2   |    3   |    4   |      5     |
 
 **Response protocol:**
 - Implement specific controls or negotiate to reduce exposure
-- Assign a single owner responsible for monitoring and mitigation
+- Name a single person responsible for monitoring and mitigation
 - Review monthly or as trigger events occur
 - Document risk, mitigations, and rationale thoroughly
 - Brief relevant business stakeholders
@@ -279,8 +279,8 @@ Use to prioritize when multiple risks compete for attention. Two risks with the 
 [How and how often monitored. Trigger events for re-assessment.]
 
 ### 11. Next Steps
-1. [Action -- Owner -- Deadline]
-2. [Action -- Owner -- Deadline]
+1. [Action -- Assignee -- Deadline]
+2. [Action -- Assignee -- Deadline]
 ```
 
 ### Risk Register Entry Format
@@ -296,7 +296,7 @@ Use to prioritize when multiple risks compete for attention. Two risks with the 
 | Risk Score | [calculated] |
 | Risk Level | GREEN / YELLOW / ORANGE / RED |
 | Business Impact | [composite score] |
-| Owner | Person responsible |
+| Assignee | Person responsible |
 | Mitigations | Current controls |
 | Status | Open / Mitigated / Accepted / Closed |
 | Review Date | Next scheduled review |

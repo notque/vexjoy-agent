@@ -190,7 +190,7 @@ def write_json_if_changed(
                 os.utime(dest)
                 return False
             except OSError:
-                pass  # a file we may replace but not touch (another owner): rewrite it as before
+                pass  # a file we may replace but not touch (owned by another user): rewrite it as before
     atomic_write_json(dest, obj, guard, mode)
     return True
 

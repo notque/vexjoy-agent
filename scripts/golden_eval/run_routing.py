@@ -306,7 +306,7 @@ def _per_run(value: dict) -> str:
 
 
 def render_verdict(summary: dict, notes: str = "") -> str:
-    """Numbers only: the owner judges which router is better. `notes` is NOTES.md from the run dir."""
+    """Numbers only: a human judges which router is better. `notes` is NOTES.md from the run dir."""
     routers = summary["routers"]
     names = [r for r in ROUTERS if r in routers]
     n = summary["tasks"]

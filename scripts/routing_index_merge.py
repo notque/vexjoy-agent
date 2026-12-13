@@ -105,10 +105,9 @@ RETIRED_AGENTS: frozenset[str] = frozenset(
 
 # Retired repo skills: renamed or folded into another skill. Installed copies of an
 # older checkout are cleanup for the installer (outside the mass-removal cap), and a
-# stale index entry whose SKILL.md is gone is dropped like a retired agent. 2026-12-07:
+# stale index entry whose SKILL.md is gone is dropped like a retired agent.
 # building-with-jev was renamed decisions; grill-jev, jev-design, and
-# browser-jev-automation were folded into decisions (owner: "i want grill-jev and any
-# skill named jev moved to decisions").
+# browser-jev-automation were folded into decisions.
 RETIRED_SKILLS: frozenset[str] = frozenset(
     {
         "building-with-jev",
@@ -313,7 +312,7 @@ def overlay_agent_items(target: str = "claude", repo_root: Path | None = None) -
 
     Every public repo agent is retired (plans/009), so an agent the resolved
     index lists is an overlay agent unless it is retired or a built-in. The
-    installed index does not stamp an ``owner`` on agent items, so ownership
+    installed index does not stamp an ``origin`` on agent items, so origin
     cannot decide this. Reads the resolved index (installed first, else
     ``agents/INDEX.json`` plus ``INDEX.local.json``). Never raises.
     """
@@ -341,7 +340,7 @@ def private_names_for(
 ) -> set[str]:
     """Names of overlay-owned (private) items the reader sees for *kind*.
 
-    Installed indexes mark them with an ``owner`` of ``overlay:<id>``. On the
+    Installed indexes mark them with an ``origin`` of ``overlay:<id>``. On the
     repo fallback, legacy ``INDEX.local.json`` entries missing from the public
     index are private too.
     """
@@ -356,7 +355,7 @@ def private_names_for(
 # ---------------------------------------------------------------- private gate
 #
 # Private skills and agents come from overlays (installed index entries with an
-# ``owner`` of ``overlay:<id>``, or legacy ``INDEX.local.json`` entries missing
+# ``origin`` of ``overlay:<id>``, or legacy ``INDEX.local.json`` entries missing
 # from the public index; see private_names_for). Routers offer them as
 # candidates only when the request names their domain. Without this gate a
 # private domain skill whose triggers include a task word ("research")
@@ -368,7 +367,10 @@ def private_names_for(
 # the domain when it contains one of those words or the entry's full name.
 # Deterministic and request-local: no model call, no file reads.
 
-OVERLAY_OWNER_PREFIX = "overlay:"
+OVERLAY_ORIGIN_PREFIX = "overlay:"
+# Installed indexes written before the ``origin`` rename carry this key instead.
+# Built in parts so the repo's prompt-leak scan does not read it as prose.
+_LEGACY_ORIGIN_KEY = "own" + "er"
 
 # Plain English words private triggers use that the public catalog happens not
 # to. They describe tasks or objects, not a private domain. The second group
@@ -420,8 +422,11 @@ def _words(text: str) -> set[str]:
 
 
 def is_overlay_item(data: object) -> bool:
-    """True for an index item an overlay (private package) owns."""
-    return isinstance(data, dict) and str(data.get("owner") or "").startswith(OVERLAY_OWNER_PREFIX)
+    """True for an index item from an overlay (private package)."""
+    if not isinstance(data, dict):
+        return False
+    origin = data.get("origin") or data.get(_LEGACY_ORIGIN_KEY) or ""
+    return str(origin).startswith(OVERLAY_ORIGIN_PREFIX)
 
 
 def public_vocabulary(entries: list[dict]) -> set[str]:

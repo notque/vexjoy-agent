@@ -1,6 +1,6 @@
 # Composition patterns
 
-Questions in one request never see each other's answers. They run independently against the same state; parallelism improves wall time, not the token bill or shared request budget. Maximize independent questions that add decision or action value, subject to their question-token cost and the 64,000-token request budget. Compose in code.
+Questions in one request never see each other's answers. They run independently against the same state; parallelism improves wall time, not the token bill or shared request budget. For fixed, code-owned production pipeline schemas, pack all independent calibrated heads that add decision or action value into one call (subject to token cost and the request budget) and compose in code. For ad-hoc LLM question authoring, keep the state minimal and the question set small, focused, and clear-answer: high question volume over large context degrades question quality and accuracy.
 
 ## Pattern index
 

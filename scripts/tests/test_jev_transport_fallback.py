@@ -1,4 +1,4 @@
-"""Tests for the two scoped alt-model modes added to `jev_transport.py` (owner, 2026-10-30).
+"""Tests for the two scoped alt-model modes added to `jev_transport.py`.
 
 Mode 1, `evaluate_with_fallback`: Jev first, the named alt model only on
 `JevTransportError`, result tagged `is_jev`. Mode 2, `evaluate_second_opinion`:

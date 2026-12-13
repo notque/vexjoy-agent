@@ -112,7 +112,7 @@ Success metrics: primary KPI with target, 3-5 secondary KPIs, tracking method, r
 
 Week-by-week content calendar:
 
-| Week | Content Piece | Channel | Owner/Notes | Dependencies | Status |
+| Week | Content Piece | Channel | Assignee/Notes | Dependencies | Status |
 |------|--------------|---------|-------------|--------------|--------|
 
 Calendar rules: start with milestones, work backward, map content to funnel stages, batch by theme, balance channels, leave 20% flexibility.

@@ -3,7 +3,7 @@
 > **Executor instructions**: follow this plan step by step. Run every
 > verification command and confirm the expected result before the next step.
 > If a STOP condition occurs, stop and report. Do not improvise. Do not run
-> any step marked OWNER-GATED. When done, update this plan's row in
+> any step marked USER-GATED. When done, update this plan's row in
 > `plans/README.md`, unless a reviewer dispatched you and maintains the index.
 >
 > **Drift check (run first)**: `git diff --stat c0f87bbf..HEAD -- .github/workflows/test.yml tests/test_ci_dependency_pins.py`
@@ -82,7 +82,7 @@ Conventions:
 - `requirements.lock`: do not add or change a pin.
 - Pinning `pytest`, `pytest-xdist`, or `numpy`. A correct pin needs a version
   checked against Python 3.10 and 3.12 on PyPI. That is a network lookup the
-  owner has not approved. See Maintenance notes.
+  user has not approved. See Maintenance notes.
 - `actions/checkout@v6` and `actions/setup-python@v6` SHA pinning: same
   reason.
 - `ruff==0.15.12`: pinned on purpose (`test.yml:21-23`).
@@ -185,11 +185,11 @@ Stop and report if:
 
 ## Maintenance notes
 
-- CI is the real proof. The executor cannot run GitHub Actions; the owner
+- CI is the real proof. The executor cannot run GitHub Actions; the user
   sees the result on the first PR that carries this change.
 - When `requirements.lock` bumps PyYAML, `test_ci_pins_match_lockfile` fails
   until the seven lines follow. That is the intended coupling.
-- Deferred, owner decision (needs network): pin `pytest`, `pytest-xdist`, and
+- Deferred, user decision (needs network): pin `pytest`, `pytest-xdist`, and
   `numpy` in a dev lock file and empty `KNOWN_UNPINNED`; add `--hash` entries
   to `requirements.lock`; pin the two GitHub actions to commit SHAs.
 - A reviewer should check that only the seven lines changed in `test.yml`.

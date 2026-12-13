@@ -139,15 +139,15 @@ that captures context, a reproduction case from production data.
 Resolve routine issues from repository evidence and existing authorization. When
 sure, decide, record the assumption in the report, and continue; ask Jev when
 genuinely unsure. Ask only when these situations leave a material decision
-uncovered. Rows marked **(owner)** guard production, destructive, credential,
-public-exposure, or persistence actions: get explicit owner confirmation first.
+uncovered. Rows marked **(confirm)** guard production, destructive, credential,
+public-exposure, or persistence actions: get explicit user confirmation first.
 
 | Situation | Why stop | Ask |
 |---|---|---|
 | Cannot reproduce the bug | Different environment/data needed | "Can you provide exact steps, environment, and data that trigger this?" |
 | Multiple possible causes | Scope needs narrowing | "Does this happen in local dev, staging, or only production?" |
 | Breaking changes needed | Coordination required | "Fix requires changing the API contract - proceed?" |
-| Production access needed **(owner)** | Security/permissions | "Can you provide production logs/stack traces?" |
+| Production access needed **(confirm)** | Security/permissions | "Can you provide production logs/stack traces?" |
 | Git history unclear | Need the last good commit | "When did this start? Which commit last worked?" |
 
 Never assume without evidence: the root cause (stack trace, logs,

@@ -2,7 +2,7 @@
 
 > **Scope**: Complete annotated YAML frontmatter template for vexjoy-agent operator `.md` files. Covers all required fields, valid values, complexity tier definitions, and INDEX.json registration.
 > **Load when**: writing agent frontmatter, auditing field compliance, or diagnosing routing failures.
-> **Overlay-only after plan 009**: repo agents are retired, so this template applies only to a private overlay agent the owner asked for. That file lives in `private-agents/` and is indexed into `agents/INDEX.local.json`. Repo domain expertise goes in a skill reference instead (`references/agent-creator.md`). The Description Craft section also applies to skill descriptions and Reference Loading Table signals.
+> **Overlay-only after plan 009**: repo agents are retired, so this template applies only to a private overlay agent the user asked for. That file lives in `private-agents/` and is indexed into `agents/INDEX.local.json`. Repo domain expertise goes in a skill reference instead (`references/agent-creator.md`). The Description Craft section also applies to skill descriptions and Reference Loading Table signals.
 
 ---
 

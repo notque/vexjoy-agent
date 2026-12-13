@@ -19,4 +19,4 @@ not runtime source material.
 
 Excluded as a separate capability: software-team-conflict-patterns is outside
 game design. Its useful collaboration constraint is retained in planning:
-state decision ownership, evidence, disagreement, and escalation explicitly.
+state who decides, evidence, disagreement, and escalation explicitly.

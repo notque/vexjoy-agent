@@ -60,7 +60,7 @@ When a team needs to separate the distinct experiences a feature may satisfy, be
 
 1. Use `mastery` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `narrative meaning` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `motivation coverage matrix` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `motivation coverage matrix` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

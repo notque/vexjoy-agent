@@ -14,7 +14,7 @@ Based on the review request, load the appropriate reference(s):
 | Concurrency | [concurrency.md](reviewer-system/concurrency.md) | Race conditions, goroutine leaks, deadlocks, mutex, channels, thread safety |
 | Silent Failures | [silent-failures.md](reviewer-system/silent-failures.md) | Swallowed errors, empty catch blocks, ignored error returns, fallback behavior |
 | Error Messages | [error-messages.md](reviewer-system/error-messages.md) | Error text quality, actionable messages, context, formatting, audience separation |
-| Observability | [observability.md](reviewer-system/observability.md) | Metrics, logging, tracing, health checks, alerting, PII in logs |
+| Observability | [observability.md](reviewer-system/observability.md) | Default co-load with silent-failures on PR diffs changing runtime behavior, external calls, retries/fallbacks, background jobs, or bug fixes; metrics, structured logging, tracing, health checks, alerting, PII in logs |
 | API Contract | [api-contract.md](reviewer-system/api-contract.md) | Breaking changes, backward compatibility, HTTP status codes, schema validation |
 | Migration Safety | [migration-safety.md](reviewer-system/migration-safety.md) | Database migrations, rollback safety, schema evolution, feature flags, deprecation |
 | Dependency Audit | [dependency-audit.md](reviewer-system/dependency-audit.md) | CVEs, licenses, deprecated packages, supply chain, unused dependencies |
@@ -40,7 +40,7 @@ Based on the review request, load the appropriate reference(s):
 
 1. **Read and follow the repository AGENTS.md** before any review because AGENTS.md contains project-specific constraints that override generic review rules, and missing them causes false positives.
 2. **Identify the review focus** from the user's request.
-3. **Load 1-3 domain references** matching the request. If the request is ambiguous, load fewer domains and review them deeply rather than many domains shallowly because shallow reviews miss the findings that matter.
+3. **Load 1-3 domain references** matching the request. For PR diffs that add or change runtime behavior, external calls, retries, fallbacks, or bug fixes, co-load `observability.md` and `silent-failures.md` by default so missing diagnostic telemetry is caught alongside silent failures. If the request is ambiguous, load fewer domains and review them deeply rather than many domains shallowly because shallow reviews miss the findings that matter.
 
 **STOP. Reading AGENTS.md is not optional. If you skipped step 1, go back now.** Projects define their own invariants (e.g., "never use ORM X", "all errors must be wrapped with %w"). Missing these turns valid code into false findings and valid findings into missed bugs.
 
@@ -151,7 +151,7 @@ These rules are yours to follow; nothing enforces them.
 | Concurrency | `reviewer-system/concurrency.md` | Race conditions, goroutine leaks, deadlocks, mutex, channels, thread safety |
 | Silent Failures | `reviewer-system/silent-failures.md` | Swallowed errors, empty catch blocks, ignored error returns, fallback behavior |
 | Error Messages | `reviewer-system/error-messages.md` | Error text quality, actionable messages, context, formatting, audience separation |
-| Observability | `reviewer-system/observability.md` | Metrics, logging, tracing, health checks, alerting, PII in logs |
+| Observability, telemetry, or PR diffs changing runtime behavior, external calls, retries, fallbacks, or bug fixes | `reviewer-system/observability.md` | Issue-surfacing telemetry, metrics, structured logging, tracing, health checks, alerting, PII in logs |
 | API Contract | `reviewer-system/api-contract.md` | Breaking changes, backward compatibility, HTTP status codes, schema validation |
 | Migration Safety | `reviewer-system/migration-safety.md` | Database migrations, rollback safety, schema evolution, feature flags, deprecation |
 | Dependency Audit | `reviewer-system/dependency-audit.md` | CVEs, licenses, deprecated packages, supply chain, unused dependencies |

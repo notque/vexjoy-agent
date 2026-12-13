@@ -528,19 +528,19 @@ def check_trigger_collisions(
         List of collision warning strings (empty if no collisions).
     """
     # Build map: trigger -> list of entry names that claim it
-    trigger_owners: dict[str, list[str]] = {}
+    trigger_claims: dict[str, list[str]] = {}
 
     for name, entry in skills_index.get("skills", {}).items():
         if not entry.get("force_route"):
             continue
         for trigger in entry.get("triggers", []):
             trigger_lower = trigger.lower()
-            trigger_owners.setdefault(trigger_lower, []).append(name)
+            trigger_claims.setdefault(trigger_lower, []).append(name)
 
     collisions = []
-    for trigger, owners in sorted(trigger_owners.items()):
-        if len(owners) > 1:
-            collisions.append(f'  Trigger collision: "{trigger}" claimed by: {", ".join(owners)}')
+    for trigger, claimants in sorted(trigger_claims.items()):
+        if len(claimants) > 1:
+            collisions.append(f'  Trigger collision: "{trigger}" claimed by: {", ".join(claimants)}')
 
     return collisions
 

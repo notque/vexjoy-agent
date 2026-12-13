@@ -24,7 +24,7 @@ Total for 5 repos × 10 files × 3 PRs each: ~5 + 5 + 50 + 15 = **75 requests**.
 
 | Endpoint | Optimal Use | Request Count | Notes |
 |----------|-------------|---------------|-------|
-| `/users/{username}/repos?sort=stars&per_page=5` | Get top 5 repos by stars | 1 | Add `&type=owner` to exclude forked repos |
+| `/users/{username}/repos?sort=stars&per_page=5` | Get top 5 repos by stars | 1 | Drop entries with `fork: true` to exclude forked repos |
 | `/repos/{o}/{r}/git/trees/{sha}?recursive=1` | Full file tree in one call | 1 per repo | Truncated above ~100k files — check `truncated` field |
 | `/repos/{o}/{r}/contents/{path}` | Single file content (base64) | 1 per file | `content` field is base64 — decode before parsing |
 | `/repos/{o}/{r}/pulls?state=closed&per_page=10` | Most recent merged PRs | 1-2 per repo | Use `closed` for historical preference signals |
@@ -104,7 +104,7 @@ GitHub `content` includes `\n` that must be stripped before base64 decode.
 ```python
 def get_analysis_repos(username: str, max_repos: int = 5) -> list[dict]:
     """Return repos sorted by relevance: stars + recent activity, excluding forks."""
-    repos = github_get(f"/users/{username}/repos?sort=pushed&per_page=20&type=owner")
+    repos = github_get(f"/users/{username}/repos?sort=pushed&per_page=20")
 
     # Sort by stars (strongest signal), filter forks (project-specific style)
     owned = [r for r in repos if not r["fork"]]
@@ -222,7 +222,7 @@ curl -s -H "Authorization: token $GITHUB_TOKEN" \
 curl -s "https://api.github.com/users/{username}" | jq '.login,.public_repos'
 
 # Get top 5 repos by stars
-curl -s "https://api.github.com/users/{username}/repos?sort=stars&per_page=5&type=owner" \
+curl -s "https://api.github.com/users/{username}/repos?sort=stars&per_page=5" \
   | jq '.[].name'
 
 # Get file tree for a repo (requires auth for large repos)

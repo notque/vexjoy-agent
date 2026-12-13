@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Taste judge: decide, send back, or hold an agent's question using owner principles.
+"""Taste judge: decide, send back, or hold an agent's question using user principles.
 
 Pipeline (data lives in ~/.claude/taste/, never in the repo):
-    taste-harvest.py            -> pairs.jsonl   (owner reply per assistant question)
+    taste-harvest.py            -> pairs.jsonl   (user reply per assistant question)
     (labeler)                   -> labels.jsonl  (decidable, label, options, principle)
     taste-judge.py split        -> train.jsonl, test.jsonl (chronological)
     (distiller, train only)     -> principles.json
@@ -37,31 +37,31 @@ ASSISTANT_CHARS = 900
 
 CRITERIA = {
     "approve": {
-        "what": "The owner would accept what the assistant proposed or leaned toward, as-is.",
+        "what": "The user would accept what the assistant proposed or leaned toward, as-is.",
         "not_for": "Cases where a principle says the proposal is the wrong move or the wrong order.",
     },
     "pick_other": {
-        "what": "The owner would pick a different option that the assistant itself listed.",
+        "what": "The user would pick a different option that the assistant itself listed.",
         "not_for": "Redirects to something the assistant never offered.",
     },
     "send_back": {
-        "what": "The question is wrong: the owner would reject the framing, say stop, or redirect "
+        "what": "The question is wrong: the user would reject the framing, say stop, or redirect "
         "to something not offered (often a more direct deliverable).",
         "not_for": "Disagreeing only on which listed option to take.",
     },
     HOLD: {
-        "what": "No principle covers this case; it needs the owner's fresh judgment.",
+        "what": "No principle covers this case; it needs the user's fresh judgment.",
         "not_for": "Cases a listed principle settles, even loosely.",
     },
 }
 INSTRUCTIONS = (
-    "An AI agent working for the owner ended its turn with the message in case.assistant_message. "
-    "Using only the owner's recorded principles, predict how the owner answers. "
+    "An AI agent working for the user ended its turn with the message in case.assistant_message. "
+    "Using only the user's recorded principles, predict how the user answers. "
     "Hold when the principles do not settle it."
 )
 INSTRUCTIONS_NO_PRINCIPLES = (
-    "An AI agent working for the owner ended its turn with the message in case.assistant_message. "
-    "Predict how the owner answers. Hold when you cannot tell."
+    "An AI agent working for the user ended its turn with the message in case.assistant_message. "
+    "Predict how the user answers. Hold when you cannot tell."
 )
 
 
@@ -89,18 +89,18 @@ def split(pairs: list[dict], labels: list[dict], train_frac: float) -> tuple[lis
         if not lab.get("decidable") or lab.get("label") not in LABELS:
             continue
         pair = pairs[lab["id"]]
-        key = (pair["assistant"], pair["owner"])
+        key = (pair["assistant"], pair["user"])
         if key in seen:
             continue
         seen.add(key)
-        rows.append({**lab, "ts": pair["ts"], "assistant": pair["assistant"], "owner": pair["owner"]})
+        rows.append({**lab, "ts": pair["ts"], "assistant": pair["assistant"], "user": pair["user"]})
     rows.sort(key=lambda r: r["ts"] or "")
     cut = int(len(rows) * train_frac)
     return rows[:cut], rows[cut:]
 
 
 def build_case(row: dict, principles: list[dict] | None) -> dict:
-    """Blind Jev payload for one test row: no owner reply, no label."""
+    """Blind Jev payload for one test row: no user reply, no label."""
     case = {
         "assistant_message": row["assistant"][-ASSISTANT_CHARS:],
         "options_offered": row.get("options", []),
@@ -108,7 +108,7 @@ def build_case(row: dict, principles: list[dict] | None) -> dict:
     }
     state: dict = {"case": case}
     if principles is not None:
-        state["owner_principles"] = principles
+        state["user_principles"] = principles
     question = {
         "type": "choice",
         "instructions": INSTRUCTIONS if principles is not None else INSTRUCTIONS_NO_PRINCIPLES,

@@ -275,7 +275,7 @@ def test_learning_db_created_owner_only_before_first_write(tmp_path, monkeypatch
 
 
 # ---------------------------------------------------------------------------
-# F-16 / B-09: the shared hook debug log is opt-in and owner-only
+# F-16 / B-09: the shared hook debug log is opt-in and private (0600)
 # ---------------------------------------------------------------------------
 
 DEBUG_WRITERS = [

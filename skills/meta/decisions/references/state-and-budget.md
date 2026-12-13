@@ -4,7 +4,7 @@ State is the evidence Jev evaluates: the diff, the request, the element table, t
 
 ## Send only what the questions need
 
-- Accuracy falls as unrelated content grows. A large state also hides which input caused a miss.
+- Accuracy falls as unrelated content grows, and dumping large context with many questions makes it hard to generate the right questions in the first place. A large state also hides which input caused a miss; slice large artifacts by concern instead of sending everything at once.
 - Retrieve and filter in code first. When code cannot filter, ask a relevance Noul per passage in one call and keep the passages that pass.
 - Keep state structured so questions can point into it by path.
 - Convert numeric encodings to words or buckets (color names, not hex; "net 30", not 30). Compute date order, durations, windows, counts, and sums in code and send the result.
@@ -38,7 +38,7 @@ Clean labels before Jev sees them: collapse multi-line DOM labels to "Settings (
 
 A request holds 64,000 tokens: the state plus every question. The state plus the longest single question must stay under 32,000. There is no cap on the question count. `TypeSafe-Danger-Zone-Long-Context: true` raises both limits to 262,000, at lower accuracy and speed; do not use it before filtering and cascading (`models-and-limits.md`).
 
-**Gemini (the default provider):** one request holds up to 1,000 questions and about 200,000 estimated tokens (262,144-token context). It bills the state once per request and each question's text plus about 33 tokens of fixed overhead (measured on Nouls without criteria), so ask every question about one state in one call: 600 questions over one state cost the state once. `decisions_gemini` splits a larger call into as few parts as fit, each resending the state, and merges the answers (`providers.md`, "Many questions in one call"). The Jev sizes in the rest of this section and in "Rate limits" are Jev's; on Gemini, plan on the 1,000-question and token caps and on its rate limits (free tier 200 requests per minute).
+**Gemini (the default provider):** one request holds up to 1,000 questions and about 200,000 estimated tokens (262,144-token context). It bills the state once per request and each question's text plus about 33 tokens of fixed overhead (measured on Nouls without criteria), so for **fixed, pre-calibrated production heads** (for example, 600 per-item Nouls in a catalog or routing pipeline) pack all of them over one state in one call so the state is billed once. Distinguish that transport batching from **ad-hoc LLM question authoring**, where keeping the state minimal and the question set small and clear-answer is what protects accuracy. `decisions_gemini` splits a larger call into as few parts as fit, each resending the state, and merges the answers (`providers.md`, "Many questions in one call"). The Jev sizes in the rest of this section and in "Rate limits" are Jev's; on Gemini, plan on the 1,000-question and token caps and on its rate limits (free tier 200 requests per minute).
 
 Every request re-sends the whole state, so pack each request by the measured size of its questions and cap the requests per run. Aligned constants in `scripts/jev-compact.py` and `plugins/jev-auto-compact/hooks/jev-auto-compact.mjs`: `MAX_STATE_TOKENS = 12000` (fitting target), `STATE_HARD_LIMIT_TOKENS = 28000`, `MAX_REQUEST_TOKENS = 56000`, `MAX_REQUESTS_PER_COMPACTION = 4`. The margins cover a rough token estimate. When a run does not fit, send nothing and take the fallback path.
 

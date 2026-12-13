@@ -24,7 +24,7 @@ COMMIT = "git " + "commit"
 class World:
     """A fake home with a private tree, a toolkit repo, and a non-toolkit dir."""
 
-    def __init__(self, root: Path, names=(LEAK,), owner_terms=None, nested_no_frontmatter=None):
+    def __init__(self, root: Path, names=(LEAK,), extra_terms=None, nested_no_frontmatter=None):
         self.home = root / "home"
         self.private = self.home / "private-skills"
         self.private.mkdir(parents=True)
@@ -35,8 +35,8 @@ class World:
             pkg = self.private / nested_no_frontmatter / "skill"
             pkg.mkdir(parents=True)
             (pkg / "SKILL.md").write_text("no frontmatter here\n", encoding="utf-8")
-        if owner_terms:
-            (self.private / ".private-terms").write_text("\n".join(owner_terms) + "\n", encoding="utf-8")
+        if extra_terms:
+            (self.private / ".private-terms").write_text("\n".join(extra_terms) + "\n", encoding="utf-8")
         self.toolkit = root / "toolkit"
         (self.toolkit / "agents").mkdir(parents=True)
         (self.toolkit / "skills").mkdir()
@@ -120,8 +120,8 @@ def test_nested_package_without_frontmatter_blocks_under_package_dir_name(tmp_pa
     assert denied is True
 
 
-def test_longer_owner_term_wins_over_its_shorter_prefix_in_redaction(tmp_path):
-    world = World(tmp_path, names=(), owner_terms=["zorb", "zorb-extra"])
+def test_longer_extra_term_wins_over_its_shorter_prefix_in_redaction(tmp_path):
+    world = World(tmp_path, names=(), extra_terms=["zorb", "zorb-extra"])
     _, denied, err = world.run(f'{COMMIT} -m "ship zorb-extra"')
     assert denied is True
     assert "z…a" in err

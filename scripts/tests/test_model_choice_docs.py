@@ -1,7 +1,7 @@
 """The Model choice policy has one full copy: `skills/meta/do/references/model-selection.md`.
 
-The `/do` router, loaded every turn, carries a compact copy (task table, owner
-quote, escalation order) and a pointer. `/d`, `model-task-fit.md`, and
+The `/do` router, loaded every turn, carries a compact copy (task table, medium-effort
+rule, escalation order) and a pointer. `/d`, `model-task-fit.md`, and
 `docs/REFERENCE.md` point at the canonical file instead of restating it.
 """
 
@@ -15,8 +15,8 @@ ROUTER = "skills/meta/do/SKILL.md"
 POINTER_FILES = ("skills/meta/d/SKILL.md", "skills/meta/d/references/model-task-fit.md", "docs/REFERENCE.md")
 START = "Set `model` from the task type, not `inherit`."
 LADDER = "haiku → opus/medium → opus/high → fable/medium → fable/high"
-# Owner, verbatim, 2026-11-09. The canonical file and the router quote it with the date.
-OWNER_MEDIUM_ORDER = '2026-11-09: "Also I prefer opus 5.5 medium over high"'
+# The medium-effort rule, stated the same way in every policy file.
+MEDIUM_RULE = "Opus runs at medium effort by default; use high only as an escalation step."
 POLICY_FILES = (CANONICAL, ROUTER, "skills/meta/d/references/model-task-fit.md", "scripts/build-dispatch.py")
 MODEL_CELLS = ("| haiku", "| opus / medium, then high", "| fable / medium, then high")
 
@@ -37,7 +37,7 @@ def test_canonical_file_states_the_full_block() -> None:
         "low-risk = haiku/low",
         "standard = opus/medium",
         "high-risk = opus/medium",
-        OWNER_MEDIUM_ORDER,
+        MEDIUM_RULE,
         "opus/high is no tier's default",
         "max-power = fable/high",
         LADDER,
@@ -48,11 +48,11 @@ def test_canonical_file_states_the_full_block() -> None:
     assert len(_task_rows(text)) == 4
 
 
-def test_router_keeps_compact_table_quote_and_pointer() -> None:
+def test_router_keeps_compact_table_rule_and_pointer() -> None:
     router = _read(ROUTER)
     assert router.count(START) == 1
     assert _task_rows(router) == _task_rows(_read(CANONICAL)), "router task rows drifted from the canonical file"
-    assert OWNER_MEDIUM_ORDER in router
+    assert MEDIUM_RULE in router
     assert LADDER in router
     assert CANONICAL in router
     assert "Tiers (`model_policy`)" not in router, "router restates the full tier block; keep it in the canonical file"
@@ -67,7 +67,7 @@ def test_other_files_point_at_the_canonical_file() -> None:
 
 
 def test_every_opus_row_starts_at_medium() -> None:
-    """Owner 2026-11-09: no task row starts Opus at high, the high-risk row included."""
+    """No task row starts Opus at high, the high-risk row included."""
     for path in (ROUTER, CANONICAL):
         text = (REPO_ROOT / path).read_text(encoding="utf-8")
         rows = [line for line in text.splitlines() if line.lower().startswith("| high-risk")]
@@ -78,10 +78,10 @@ def test_every_opus_row_starts_at_medium() -> None:
             assert cell.startswith("opus / medium"), f"{path}: high-risk starts at {cell!r}"
 
 
-def test_every_policy_file_quotes_the_owner_order_with_its_date() -> None:
+def test_every_policy_file_states_the_medium_rule() -> None:
     for path in POLICY_FILES:
         text = " ".join((REPO_ROOT / path).read_text(encoding="utf-8").replace("#", " ").split())
-        assert OWNER_MEDIUM_ORDER in text, f"{path} states the policy without the owner's 2026-11-09 words"
+        assert MEDIUM_RULE in text, f"{path} states the policy without the medium-effort rule"
 
 
 def test_no_policy_file_names_opus_high_as_a_tier() -> None:

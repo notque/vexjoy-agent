@@ -2,7 +2,7 @@
 
 Zero-dependency browser harness. Programs read the DOM and execute actions, a decisions model makes every judgment call, an LLM writes text only when the goal does not already contain the value. Built in-house; no pip or npm packages.
 
-Formerly `browser-jev-automation`; that name still routes here. Owner, 2026-12-07: "i want everythign default gemini first". `jev-browser-decide.py`, `jev-browser-verify.py`, and the agent's field picks and page check go through `decisions.call`: Gemini Decisions first, Jev second (`DECISIONS_PROVIDER`; in `auto`, a Gemini outage retries once on Jev). Results carry `provider`. Box (locate by screenshot) is Jev-only, because Gemini has no Box. The script names keep `jev-` for compatibility. Below, "Jev" names the measured numbers and model habits from the Jev era; recheck thresholds on Gemini answers (`skills/meta/decisions/references/providers.md`).
+Formerly `browser-jev-automation`; that name still routes here. `jev-browser-decide.py`, `jev-browser-verify.py`, and the agent's field picks and page check go through `decisions.call`: Gemini Decisions first, Jev second (`DECISIONS_PROVIDER`; in `auto`, a Gemini outage retries once on Jev). Results carry `provider`. Box (locate by screenshot) is Jev-only, because Gemini has no Box. The script names keep `jev-` for compatibility. Below, "Jev" names the measured numbers and model habits from the Jev era; recheck thresholds on Gemini answers (`skills/meta/decisions/references/providers.md`).
 
 ## Quick start
 
@@ -63,7 +63,7 @@ One decisions call per decision cycle. Speculative fan-out: operation Choice + p
 | `JEV_BROWSER_LANG` | Browser language tag (`ja`, `es-ES`): sets `--lang` and `--accept-lang`, so the page sees a user in that language. Other values are ignored |
 | `JEV_BROWSER_STILL_LOADING` | `still_loading` hold threshold, above 0 and up to 1 (default 0.6). Raise it (0.9) when a page that animates forever, such as a game arena, holds every action |
 | `JEV_BROWSER_SANDBOX=1` | Forbid the `--no-sandbox` fallback |
-| `TEXT_MODEL` (`claude-opus-4-6`), `TEXT_MODEL_BACKEND` (`auto` \| `api` \| `claude-cli`), `TEXT_MODEL_BASE_URL` (`https://api.anthropic.com`), `TEXT_MODEL_API_KEY` (falls back to `ANTHROPIC_API_KEY`), `TEXT_MODEL_REASONING` (`none`) | Tier 3 text model. `auto` uses the API when a key is set, else `claude -p` (logged-in CLI, run from `/tmp`, no tools). Owner prefers opus 4.6 here |
+| `TEXT_MODEL` (`claude-opus-4-6`), `TEXT_MODEL_BACKEND` (`auto` \| `api` \| `claude-cli`), `TEXT_MODEL_BASE_URL` (`https://api.anthropic.com`), `TEXT_MODEL_API_KEY` (falls back to `ANTHROPIC_API_KEY`), `TEXT_MODEL_REASONING` (`none`) | Tier 3 text model. `auto` uses the API when a key is set, else `claude -p` (logged-in CLI, run from `/tmp`, no tools). Defaults to opus 4.6 here |
 | `JEV_BROWSER_DEBUG=1` | Enables the driver's `debug_eval` command for development |
 
 ## Standalone page checks and audits

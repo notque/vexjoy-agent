@@ -6,7 +6,7 @@ Retain the decision-quality method relevant to design collaboration. This packet
 
 ## Evidence intake
 
-Inspect repository evidence before requesting context: decision records, meeting notes, delivery risks. Then inspect these capability-specific signals: decision owner, evidence, disagreement type, escalation path, repair, documentation. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
+Inspect repository evidence before requesting context: decision records, meeting notes, delivery risks. Then inspect these capability-specific signals: decision maker, evidence, disagreement type, escalation path, repair, documentation. Ask only for external evidence, confidential player research, decision authority, or constraints unavailable in the repository.
 
 Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give each inference a confidence level and a disproof route.
 
@@ -20,7 +20,7 @@ Mark every claim as `observed`, `documented`, `measured`, or `inferred`. Give ea
 
 | Lens | Repository question | Player or delivery consequence |
 |---|---|---|
-| decision owner | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
+| decision maker | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | evidence | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | disagreement type | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
 | escalation path | What evidence shows how this changes the reviewed moment? | Record the effect, confidence, and repair test. |
@@ -57,9 +57,9 @@ When a team needs to retain the decision-quality method relevant to design colla
 
 ## Decision procedure
 
-1. Use `decision owner` as the first discriminating lens, because it is closest to the stated capability.
+1. Use `decision maker` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `documentation` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `collaboration decision protocol` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `collaboration decision protocol` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

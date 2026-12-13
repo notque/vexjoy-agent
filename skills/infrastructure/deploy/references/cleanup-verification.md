@@ -186,7 +186,7 @@ kill -TERM "$PARENT_PID"
 # Parent exits, child survives, port stays bound.
 ```
 
-Recovery: after the first kill, re-resolve the resource owner and kill whatever is holding it now.
+Recovery: after the first kill, re-resolve the process holding the resource and kill whatever is holding it now.
 
 ```bash
 kill_everything_holding_port() {

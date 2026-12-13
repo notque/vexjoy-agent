@@ -14,7 +14,7 @@ Run `bash scripts/worktree-preflight.sh <intended-branch-name>`. Verify Git iden
 git checkout -b <branch-name>
 ```
 
-Use an existing assigned feature branch when it is already checked out here. Otherwise create a unique branch before editing. Do not delete a collided branch or update another active worker's branch. Coordinate with its owner or choose another name.
+Use an existing assigned feature branch when it is already checked out here. Otherwise create a unique branch before editing. Do not delete a collided branch or update another active worker's branch. Coordinate with that worker or choose another name.
 
 After a merge command reports a local checkout error, verify the PR state on GitHub before reporting a merge or retrying it.
 

@@ -49,8 +49,8 @@ def run_repair(opts: Options) -> Result:
     repo = ctx.source_root
     roots = [(o.id, o.root) for o in ctx.overlays.overlays if o.available]
     for e in ctx.ledger.entries.values():
-        if e.owner.startswith("overlay:") and os.path.isdir(e.source):
-            roots.append((e.owner.split(":", 1)[1], Path(e.source)))
+        if e.origin.startswith("overlay:") and os.path.isdir(e.source):
+            roots.append((e.origin.split(":", 1)[1], Path(e.source)))
     index = _overlay_index(roots)
     out: list[str] = []
     matches: list[dict] = []
@@ -74,7 +74,7 @@ def run_repair(opts: Options) -> Result:
     unresolved = 0
     for m in matches:
         if not m["modified"]:
-            out.append(f"  {m['path']}: content is committed; history decision is the owner's (spec 8)")
+            out.append(f"  {m['path']}: content is committed; rewriting history is a human decision (spec 8)")
             unresolved += 1
             continue
         if opts.confirm and not opts.dry_run:

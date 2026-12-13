@@ -22,7 +22,7 @@ owned or licensed production assets. Critique concrete moments: inferred intent,
 observation, tension, impact, and the smallest testable option.
 
 Estimate as a range with assumptions, confidence, dependencies, and a named
-owner. Include pre-production, content throughput, integration, QA, platform,
+assignee. Include pre-production, content throughput, integration, QA, platform,
 live operations, and rework; a feature estimate without these is a placeholder.
 For a team gap, compare required capabilities with current capacity, identify
 the next bottleneck, and choose hire, contractor, tooling, training, scope cut,

@@ -360,7 +360,7 @@ class TestPassThrough:
 
 
 # ---------------------------------------------------------------------------
-# Brand terms and the owner term list
+# Brand terms and the extra term list
 # ---------------------------------------------------------------------------
 
 BRAND = "acmebrand"  # synthetic brand: shared first segment of two private leaves
@@ -484,9 +484,9 @@ class TestBrandTerms:
         assert code == 0
 
 
-class TestOwnerTerms:
-    def test_owner_term_blocks(self, private_dir, toolkit_repo):
-        (private_dir / ".private-terms").write_text("# owner list\nzorblat\n\nquux-house  # trailing note\n")
+class TestExtraTerms:
+    def test_extra_term_blocks(self, private_dir, toolkit_repo):
+        (private_dir / ".private-terms").write_text("# extra list\nzorblat\n\nquux-house  # trailing note\n")
         _, strong = mod.private_terms(toolkit_repo)
         assert strong == {"zorblat", "quux-house"}
         code, _, _, _ = _run_main(_event('git commit -m "Zorblat recap"', toolkit_repo))
@@ -496,7 +496,7 @@ class TestOwnerTerms:
         code, _, _, _ = _run_main(_event('git commit -m "the quux-house style"', toolkit_repo))
         assert code == 2
 
-    def test_owner_term_blocks_even_when_already_on_main(self, private_dir, toolkit_repo):
+    def test_extra_term_blocks_even_when_already_on_main(self, private_dir, toolkit_repo):
         (private_dir / ".private-terms").write_text("zorblat\n")
         (toolkit_repo / "old.md").write_text("zorblat\n")
         _git(toolkit_repo, "add", "old.md")
@@ -505,13 +505,13 @@ class TestOwnerTerms:
         assert code == 2
 
     def test_comment_only_lines_are_ignored(self, private_dir, toolkit_repo):
-        (private_dir / ".private-terms").write_text("# owner notes mention widget\n")
+        (private_dir / ".private-terms").write_text("# local notes mention widget\n")
         assert mod.private_terms(toolkit_repo)[1] == set()
-        code, _, _, _ = _run_main(_event('git commit -m "owner notes mention widget"', toolkit_repo))
+        code, _, _, _ = _run_main(_event('git commit -m "local notes mention widget"', toolkit_repo))
         assert code == 0
 
-    def test_missing_owner_file_is_fine(self, private_dir, toolkit_repo):
-        assert mod._owner_terms() == set()
+    def test_missing_extra_terms_file_is_fine(self, private_dir, toolkit_repo):
+        assert mod._extra_terms() == set()
 
 
 # ---------------------------------------------------------------------------

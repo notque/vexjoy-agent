@@ -11,7 +11,7 @@ only unresolved obligations.
   "version": 1,
   "systems": [],
   "obligations": [
-    {"id": "CPU01", "applicability": true, "evidence": [], "verdict": "pass", "owner": "name"}
+    {"id": "CPU01", "applicability": true, "evidence": [], "verdict": "pass", "responsible": "name"}
   ],
   "simulation_seed": "stable seed",
   "verdict": "pass"

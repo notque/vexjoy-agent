@@ -74,7 +74,7 @@ def test_exact_collision_neither_has_not_for(tmp_path: Path) -> None:
     row = report[0]
     assert row["kind"] == "exact"
     assert row["trigger"] == "foo"
-    assert set(row["owners"]) == {"skill:a", "agent:b"}
+    assert set(row["claimed_by"]) == {"skill:a", "agent:b"}
     assert row["disambiguated"] is False
 
 
@@ -108,7 +108,7 @@ def test_not_for_naming_wrong_skill_still_reportable(tmp_path: Path) -> None:
     )
     data = run_json(sp, ap)
     assert data["totals"]["undisambiguated"] == 1
-    assert data["reportable"][0]["owners"] == ["skill:a", "skill:b"]
+    assert data["reportable"][0]["claimed_by"] == ["skill:a", "skill:b"]
 
 
 def test_collision_disambiguated_when_not_for_names_partner(tmp_path: Path) -> None:
@@ -144,9 +144,9 @@ def test_not_for_matches_space_form_of_hyphenated_slug(tmp_path: Path) -> None:
     assert data["totals"]["undisambiguated"] == 0
 
 
-def test_group_disambiguation_requires_every_owner_linked(tmp_path: Path) -> None:
-    """3-owner collision where only two of the three name each other — the
-    third owner is still unaddressed, so the whole group stays reportable.
+def test_group_disambiguation_requires_every_claimant_linked(tmp_path: Path) -> None:
+    """3-claimant collision where only two of the three name each other — the
+    third claimant is still unaddressed, so the whole group stays reportable.
     """
     sp, ap = make_indexes(
         tmp_path,
@@ -159,10 +159,10 @@ def test_group_disambiguation_requires_every_owner_linked(tmp_path: Path) -> Non
     )
     data = run_json(sp, ap)
     assert data["totals"]["undisambiguated"] == 1
-    assert set(data["reportable"][0]["owners"]) == {"skill:a", "skill:b", "skill:c"}
+    assert set(data["reportable"][0]["claimed_by"]) == {"skill:a", "skill:b", "skill:c"}
 
 
-def test_group_disambiguation_when_every_owner_linked(tmp_path: Path) -> None:
+def test_group_disambiguation_when_every_claimant_linked(tmp_path: Path) -> None:
     sp, ap = make_indexes(
         tmp_path,
         skills={
@@ -211,8 +211,8 @@ def test_no_collision(tmp_path: Path) -> None:
     assert data["reportable"] == []
 
 
-def test_ranking_owner_count_desc(tmp_path: Path) -> None:
-    # 3-owner exact collision on "big"; 2-owner exact collision on "small".
+def test_ranking_claimant_count_desc(tmp_path: Path) -> None:
+    # 3-claimant exact collision on "big"; 2-claimant exact collision on "small".
     sp, ap = make_indexes(
         tmp_path,
         skills={
@@ -225,9 +225,9 @@ def test_ranking_owner_count_desc(tmp_path: Path) -> None:
     data = run_json(sp, ap)
     report = data["reportable"]
     assert report[0]["trigger"] == "big"
-    assert report[0]["owner_count"] == 3
+    assert report[0]["claimant_count"] == 3
     assert report[1]["trigger"] == "small"
-    assert report[1]["owner_count"] == 2
+    assert report[1]["claimant_count"] == 2
 
 
 def test_always_exits_zero_with_reportable(tmp_path: Path) -> None:
@@ -319,5 +319,5 @@ def test_stale_default_index_is_regenerated_before_the_audit(tmp_path: Path) -> 
     )
 
     assert proc.returncode == 0, proc.stderr
-    owners = [row["owners"] for row in json.loads(proc.stdout)["reportable"]]
-    assert any("c" in " ".join(o) for o in owners), proc.stdout
+    claimants = [row["claimed_by"] for row in json.loads(proc.stdout)["reportable"]]
+    assert any("c" in " ".join(o) for o in claimants), proc.stdout

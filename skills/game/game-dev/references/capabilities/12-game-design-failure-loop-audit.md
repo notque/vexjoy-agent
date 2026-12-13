@@ -60,7 +60,7 @@ When a team needs to trace a loss from expectation through retry and learning, b
 
 1. Use `expectation` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `lesson` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `failure-loop audit and repair plan` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `failure-loop audit and repair plan` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 

@@ -212,7 +212,7 @@ async function loadPlaywright() {
     'Playwright not found. This repo has no package.json, so nothing pins it.\n' +
       '  Point at an existing copy:  PLAYWRIGHT_MODULE_PATH=/path/to/playwright node scripts/bench-frames.mjs ...\n' +
       '  Or install it where you run the bench:  npm i -D playwright && npx playwright install chromium\n' +
-      '  Ask the owner before adding it as a repo dependency.',
+      '  Ask a maintainer before adding it as a repo dependency.',
   );
   return null;
 }

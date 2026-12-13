@@ -703,7 +703,7 @@ class TestPipelineForceRoute:
             # Porting upstream changes into the user's own repo.
             "apply upstream PR changes to my fork",
             "implement what upstream PR 42 does in our repo",
-            # The toolkit owner's own repo is never foreign.
+            # The toolkit maintainer's own repo is never foreign.
             "fix the failing test in the upstream PR in notque/vexjoy-agent",
             # No foreign-repo signal at all.
             "fix the failing test in my PR",

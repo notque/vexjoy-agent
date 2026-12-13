@@ -47,7 +47,7 @@ Use the specific action for both confirm and cancel. "OK / Cancel" forces the us
 |---------|---------|-------------|
 | Form validation | "Email address needs an @ symbol" | "Invalid email" |
 | Payment failure | "Payment declined. Your bank declined this charge. Try a different card or contact your bank." | "Transaction failed" |
-| Permission | "You need editor access to change this. Ask the project owner to update your role." | "Permission denied" |
+| Permission | "You need editor access to change this. Ask a project admin to update your role." | "Permission denied" |
 | Rate limit | "Too many requests. Wait 30 seconds, then try again." | "Error 429" |
 | Network | "Can't reach the server. Check your connection and try again." | "Network error" |
 | File upload | "This file is 25MB. Upload files under 10MB, or compress this one first." | "File too large" |

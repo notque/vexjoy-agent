@@ -326,7 +326,7 @@ def test_branch_force_delete_blocked_with_safe_path(command):
     assert denied
     assert "git branch -d <name>" in reason
     assert "gh pr list --state merged --head <name>" in reason
-    assert "ask the owner" in reason
+    assert "ask the user" in reason
 
 
 def test_branch_safe_delete_allowed():

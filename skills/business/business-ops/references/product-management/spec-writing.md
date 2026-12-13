@@ -278,7 +278,7 @@ Then [expected outcome]
 | ... | ... | ... | ... |
 
 ## Open Questions
-| Question | Owner | Blocking? |
+| Question | Assignee | Blocking? |
 |----------|-------|-----------|
 | ... | ... | ... |
 

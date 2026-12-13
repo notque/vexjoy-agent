@@ -56,7 +56,7 @@ Suppression (two escape hatches so commits stop being gated on code you don't ow
          <cwd>/.claude/security-review-ignore
          <cwd>/.claude/security-review-ignore.local
        Globs match repo-relative path AND basename (``core/*``, ``*/vendor/*``).
-       Intended for vendored / third-party code the repo owner does not maintain.
+       Intended for vendored / third-party code this repo does not maintain.
     Both are additive and OFF by default — no file and no marker == prior behavior.
     With --staged, <cwd> in both lists is the repository top level.
 
@@ -1085,7 +1085,7 @@ def _load_ignore_globs(cwd: str | None) -> tuple[str, ...]:
     """Load path globs from the security-review-ignore file(s). One glob per
     line; blank lines and `#` comments ignored. Non-fatal on missing/unreadable.
     These suppress ALL findings for matching paths — intended for vendored /
-    third-party code the repo owner does not maintain."""
+    third-party code this repo does not maintain."""
     globs: list[str] = []
     for path in _ignore_file_paths(cwd):
         try:
@@ -1402,7 +1402,7 @@ def _scan_paths(
             result.skipped += 1
             continue
         # Wholesale path ignore (security-review-ignore globs) — vendored /
-        # third-party code the repo owner doesn't maintain.
+        # third-party code this repo does not maintain.
         if path.is_dir() or _path_ignored(str(path), ignore_globs):
             result.skipped += 1
             continue

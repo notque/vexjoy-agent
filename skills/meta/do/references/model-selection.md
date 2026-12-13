@@ -13,17 +13,17 @@ Set `model` from the task type, not `inherit`. Pass the same `model` on every Ag
 | high-risk: auth, data, security, concurrency, irreversible | opus / medium, then high |
 | major refactor or migration, architecture planning, lead of a many-worker fan-out, deep research synthesis, quantitative analysis, long unattended run, or Opus at high fell short | fable / medium, then high |
 
-Sonnet is no row's default. When the owner names a model for the task ("use fable for everything"), pass that model on every dispatch with `manual_model_override=true`.
+Sonnet is no row's default. When the user names a model for the task ("use fable for everything"), pass that model on every dispatch with `manual_model_override=true`.
 
-Tiers (`model_policy`): low-risk = haiku/low (read-only gathering only), standard = opus/medium, high-risk = opus/medium, max-power = fable/high. Owner, 2026-11-09: "Also I prefer opus 5.5 medium over high". Opus starts at medium on every row and tier, high-risk included. opus/high is no tier's default: reach it as an explicit pick (`model: "opus"`, `model_effort: "high"`, no `model_policy`) or as the step after a failed opus/medium attempt. `max-power`, fable/max, opus/max, and explicit opus/xhigh need `manual_model_override=true`; test fable at high before opus/xhigh. Use `inherit` only when no row or tier fits and the session model is acceptable.
+Tiers (`model_policy`): low-risk = haiku/low (read-only gathering only), standard = opus/medium, high-risk = opus/medium, max-power = fable/high. Opus runs at medium effort by default; use high only as an escalation step. Opus starts at medium on every row and tier, high-risk included. opus/high is no tier's default: reach it as an explicit pick (`model: "opus"`, `model_effort: "high"`, no `model_policy`) or as the step after a failed opus/medium attempt. `max-power`, fable/max, opus/max, and explicit opus/xhigh need `manual_model_override=true`; test fable at high before opus/xhigh. Use `inherit` only when no row or tier fits and the session model is acceptable.
 
 Escalate on a miss, when an objective check fails (tests, `tsc`, `ruff`, acceptance command) or a Jev blocker Noul is at least 0.6. In order: (1) give the agent a way to verify (test, build, script); (2) raise effort one level, up to high; (3) move to the next model up at a lower effort: haiku → opus/medium → opus/high → fable/medium → fable/high. Never raise opus past high before trying fable.
 
-Evidence: Anthropic's 2026-11-09 model guide and the owner's 2026-11-01 and 2026-11-09 orders, which win where they differ. Prices, effort trade-offs, mixing rules, history, and the re-measure method: `skills/meta/d/references/model-task-fit.md`.
+Evidence: Anthropic's 2026-11-09 model guide plus local experience with code work, which wins where they differ. Prices, effort trade-offs, mixing rules, history, and the re-measure method: `skills/meta/d/references/model-task-fit.md`.
 
 ## Anthropic policy (2026-11-09)
 
-Owner order 2026-11-01 plus the effort ladder from Anthropic's model guide (2026-11-09). Owner, verbatim, 2026-11-09: "Also I prefer opus 5.5 medium over high". Opus runs at medium on every tier, high-risk included. `scripts/build-dispatch.py` enforces this table for `provider="anthropic"`, the default.
+Opus for code and decisions, Haiku for read-only gathering, plus the effort ladder from Anthropic's model guide (2026-11-09). Opus runs at medium effort by default; use high only as an escalation step. Opus runs at medium on every tier, high-risk included. `scripts/build-dispatch.py` enforces this table for `provider="anthropic"`, the default.
 
 | `model_policy` | Selection | Use for |
 |---|---|---|
@@ -35,7 +35,7 @@ Owner order 2026-11-01 plus the effort ladder from Anthropic's model guide (2026
 
 `opus`/`high` is no tier's default. It stays valid as an explicit pick and as the escalation step after a failed `opus`/`medium` attempt: pass `model: "opus"` with `model_effort: "high"` and no `model_policy`.
 
-Sonnet is no tier's default. Anthropic suggests Sonnet for well-scoped coding, documents, chat, and repeated agent tasks; the owner's experience (2026-11-01: Sonnet code work needed redo) supersedes that. Re-measure with the loop in `skills/meta/d/references/model-task-fit.md` before changing it.
+Sonnet is no tier's default. Anthropic suggests Sonnet for well-scoped coding, documents, chat, and repeated agent tasks; local experience (Sonnet code work needed redo) supersedes that. Re-measure with the loop in `skills/meta/d/references/model-task-fit.md` before changing it.
 
 Escalate on a miss (an objective check fails, or a Jev blocker Noul is 0.6 or higher), in this order:
 
@@ -61,7 +61,7 @@ Anthropic list price in USD per 1M tokens, 2026-11-09. Every model has a 1M-toke
 
 `scripts/build-dispatch.py` owns accepted model names, provider policies, effort validation, and override rules. Set `provider` from the actual harness, not the first installed scripts directory. `model_policy` selects the provider's table; provider `other` requires a supported explicit model instead. `deterministic` means run a script, not an LLM dispatch.
 
-- **Owner per-task override:** when the owner names a model for the task ("use fable for everything"), pass that `model` with `manual_model_override=true` on every dispatch. The builder accepts it for every model, `inherit` included, and records the model in the route marker.
+- **User per-task override:** when the user names a model for the task ("use fable for everything"), pass that `model` with `manual_model_override=true` on every dispatch. The builder accepts it for every model, `inherit` included, and records the model in the route marker.
 - `max-power` requires `manual_model_override=true`.
 - A model or effort different from a named policy's choice requires `manual_model_override=true`. A different model also requires an explicit `model_effort`. So `model_policy: "high-risk"` with `model_effort: "high"` is rejected without the override; the error names the explicit `opus`/`high` pick.
 - Explicit `haiku`, `sonnet`, `opus`, and `fable` need no override, with two exceptions. `opus`/`xhigh` requires `manual_model_override=true`: test `fable` at high first. `opus`/`max` and `fable`/`max` require `manual_model_override=true`.
@@ -73,7 +73,7 @@ Anthropic list price in USD per 1M tokens, 2026-11-09. Every model has a 1M-toke
 
 ## Historical measurements and policy tables
 
-These are the previously recorded DeepSWE measurements, retained for reference. They are not measurements of the current session or proof of current model quality. The Claude rows measure earlier models (Opus 4.8, Sonnet 5): do not read them as Opus 5.5, Sonnet 5.5, or Fable 5.2 scores. No DeepSWE run exists for the current Claude lineup; the Anthropic policy above rests on the owner's order and Anthropic's guide. The OpenAI policy table below is still the builder's `provider="openai"` table.
+These are the previously recorded DeepSWE measurements, retained for reference. They are not measurements of the current session or proof of current model quality. The Claude rows measure earlier models (Opus 4.8, Sonnet 5): do not read them as Opus 5.5, Sonnet 5.5, or Fable 5.2 scores. No DeepSWE run exists for the current Claude lineup; the Anthropic policy above rests on local experience and Anthropic's guide. The OpenAI policy table below is still the builder's `provider="openai"` table.
 
 Measurement cells: Pass@1 / average USD per task / output tokens / steps. Higher Pass@1 is better; the other values are lower-is-better.
 
@@ -82,7 +82,7 @@ Measurement cells: Pass@1 / average USD per task / output tokens / steps. Higher
 | Opus-4.8 (prior measurement) | 59 / 13.22 / 135k / 120 | 54 / 8.01 / 86k / 95 | 52 / 4.28 / 50k / 73 | 49 / 3.44 / 41k / 66 | 41 / 2.29 / 29k / 54 |
 | Sonnet-5 (prior measurement) | 54 / 26.40 / 214k / 268 | 50 / 11.89 / 121k / 186 | 48 / 7.43 / 87k / 147 | 40 / 4.08 / 57k / 108 | 31 / 2.19 / 36k / 77 |
 
-Superseded Anthropic tiers: under the owner order of 2026-11-01, standard and high-risk were `opus`/`high` and max-power was `opus`/`xhigh`. The current table is under "Anthropic policy" above; the tier history is in `skills/meta/d/references/model-task-fit.md`.
+Superseded Anthropic tiers: under the 2026-11-01 policy, standard and high-risk were `opus`/`high` and max-power was `opus`/`xhigh`. The current table is under "Anthropic policy" above; the tier history is in `skills/meta/d/references/model-task-fit.md`.
 
 | Variant | max | xhigh | high | medium | low |
 |---|---|---|---|---|---|
@@ -101,7 +101,7 @@ Superseded Anthropic tiers: under the owner order of 2026-11-01, standard and hi
 
 ## Google AI / Antigravity CLI (`provider="google"` or `"antigravity"`)
 
-Owner, 2026-12-04 (relayed): "Gemini always requests neon". Every Gemini call runs Gemini 4 Neon unless the owner names another model. Antigravity separates model selection across three surfaces:
+Gemini always runs on Neon: every Gemini call runs Gemini 4 Neon unless the user names another model. Antigravity separates model selection across three surfaces:
 
 1. **Session / CLI (`agy --model`, `/model`, `/effort`, `build-dispatch.py` telemetry):** Discover live IDs with `agy models` (`scripts/discover-agy-models.py`). Default tiers map to `gemini-4-neon-low|medium|high|xhigh`. For mixed-complexity sessions, recommend `Orchestrator (Neon)` (`gemini-pro-orchestrator-neon`), which pairs a planner (Neon/Carbon/Opus 5.5) with an executor (Hydrogen/Neon/Sonnet 5.5) in-turn; `/effort` does not apply to Orchestrator.
 2. **Subagents & Dynamic Workflows (`invoke_subagent.Model`, `run_workflow` `agent(model=...)`):** Accepts only the tier enum `inherit | flash_lite | flash | pro` (default `inherit` on Neon sessions so workers stay on Neon; custom `.agents/agents/*.md` frontmatter accepts `inherit | flash | pro`).

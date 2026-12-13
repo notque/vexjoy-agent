@@ -39,7 +39,7 @@ GOLDEN = FIX / "golden"
 #
 # Exception (2026-07-04, post-merge fixup I3): commit 87977cdb (codebase-analyzer
 # demoted to assessment) edited the `notes` field of legacy entries 18-20
-# to rename the skill reference — an owner-approved content correction, not a
+# to rename the skill reference — a user-approved content correction, not a
 # scope change to the pinned cases. The pin is updated to the new digest rather
 # than reverted, because the old digest now describes stale prose (a skill name
 # that no longer exists), which is a worse invariant to protect than "notes

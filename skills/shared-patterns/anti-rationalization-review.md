@@ -20,6 +20,7 @@ See [anti-rationalization-core.md](./anti-rationalization-core.md) for universal
 | "Already reviewed similar code" | Similar ≠ Same | **Review this specific code** |
 | "Time pressure from author" | Quality > Speed | **Complete review** |
 | "Nitpicks aren't worth it" | Small issues compound | **Report all findings** |
+| "We'll add telemetry/monitoring later" | You cannot fix what you cannot measure; uninstrumented failure paths hide production bugs until users report them | **Flag missing diagnostic telemetry on new paths, bug fixes, retries, and fallbacks** |
 
 ## Coverage Completeness Check
 
@@ -30,6 +31,7 @@ Before approving, verify you reviewed:
 | Logic correctness | [ ] | Does code do what it should? |
 | Edge cases | [ ] | Nulls, empty, boundaries? |
 | Error handling | [ ] | All error paths covered? |
+| Telemetry & observability | [ ] | Do new paths, bug fixes, retries, and fallbacks emit measurable signals to surface issues? |
 | Security | [ ] | Injection, auth, validation? |
 | Performance | [ ] | O(n) concerns, queries, loops? |
 | Naming | [ ] | Clear, accurate names? |

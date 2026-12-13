@@ -33,10 +33,11 @@ truth for every one of them ("LLMs orchestrate, programs execute"):
      12000 chars, sensitive paths skipped. context_mode=summary omits file
      excerpts; none omits gathered context. Neither bypasses path validation.
      Fixed repo state => fixed bytes.
-  7. The six MANDATORY verbatim injections: reference loading (the loaded
+  7. The seven MANDATORY verbatim injections: reference loading (the loaded
      skill's Reference Loading Table), completeness, Dense-Complete Writing,
      Google developer-docs style, base instructions
-     (skills/shared-patterns/base-instructions.md), route-fit.
+     (skills/shared-patterns/base-instructions.md), telemetry and issue
+     surfacing, route-fit.
   8. Optional worktree rules and LOCAL-ONLY block, on flags.
 
 Main-thread execution (`"execution": "main"` or `"agent": "main"`): the marker
@@ -74,7 +75,7 @@ Input schema (missing optional fields degrade gracefully — block omitted):
                                                    // Claude: haiku|sonnet|opus|fable
       "model_policy": null,                        // optional policy, not with inherit
       "model_effort": null,                        // explicit picks only, not with inherit
-      "manual_model_override": false,               // true when the owner named the model
+      "manual_model_override": false,               // true when the user named the model
                                                    // for this task (any model, inherit
                                                    // included); required for max-power,
                                                    // non-default GPT picks, policy-differing
@@ -152,6 +153,13 @@ INJ_GOOGLE_DEVDOCS = "Follow its Google Developer Documentation Style rules and 
 
 INJ_BASE_INSTRUCTIONS = (
     "Before starting work, also load `skills/shared-patterns/base-instructions.md` for universal operational rules."
+)
+
+# Telemetry standard: failures must surface so they can be fixed.
+# Kept to one short imperative line because every /do and /d route pays for it.
+INJ_TELEMETRY = (
+    "Add telemetry (structured logs, counters, timings, or reason codes; redact secrets) "
+    "on new paths, bug fixes, retries, fallbacks, and errors so issues surface."
 )
 
 # Route-fit banner. The router has no outcome signal today: 285 of 287 recorded
@@ -249,13 +257,13 @@ OPENAI_AUTO_POLICIES = {
     "high-risk": ("gpt-5.6-sol", "xhigh"),  # 71 / $4.70
     "max-power": ("gpt-5.6-sol", "max"),  # 73 / $8.39, explicit only
 }
-# Anthropic lane: owner policy, 2026-11-01, with the effort ladder from
-# Anthropic's 2026-11-09 model guide (skills/meta/d/references/model-task-fit.md).
+# Anthropic lane, with the effort ladder from Anthropic's model guide
+# (skills/meta/d/references/model-task-fit.md).
 # Opus does all code, edits, debugging, deciding reviews, and decisions. Haiku
 # does read-only gathering that an Opus thread judges. Sonnet is no tier's
-# default (owner: Sonnet code work needed redo).
-# Owner, verbatim, 2026-11-09: "Also I prefer opus 5.5 medium over high". Opus runs at
-# medium on every tier, high-risk included. opus/high is no tier's default: it
+# default (Sonnet code work needed redo).
+# Opus runs at medium effort by default; use high only as an escalation step.
+# Opus runs at medium on every tier, high-risk included. opus/high is no tier's default: it
 # is an explicit pick (model=opus, model_effort=high, no model_policy) and the
 # escalation step after a failed opus/medium attempt.
 # Past opus/high, go up a model at a lower effort instead of raising effort:
@@ -263,7 +271,7 @@ OPENAI_AUTO_POLICIES = {
 ANTHROPIC_AUTO_POLICIES = {
     "low-risk": ("haiku", "low"),  # read-only gathering only
     "standard": ("opus", "medium"),
-    "high-risk": ("opus", "medium"),  # owner 2026-11-09: medium over high
+    "high-risk": ("opus", "medium"),  # opus runs at medium by default
     "max-power": ("fable", "high"),  # explicit only
 }
 # Explicit <model>/max needs manual_model_override=true: the top effort is an
@@ -281,9 +289,8 @@ _MAX_EFFORT_OVERRIDE_MODELS = frozenset(
         "pro",
     }
 )
-# Google / Antigravity CLI lane. Owner, 2026-12-04 (relayed): "Gemini always
-# requests neon". Every tier runs Gemini 4 Neon at the tier's effort, using the
-# ids `agy models` lists; max-power is Neon XHigh (manual_model_override only).
+# Google / Antigravity CLI lane. Gemini always uses Neon: every tier runs Gemini 4
+# Neon at the tier's effort, using the ids `agy models` lists; max-power is Neon XHigh (manual_model_override only).
 GOOGLE_AUTO_POLICIES = {
     "low-risk": ("gemini-4-neon-low", "low"),
     "standard": ("gemini-4-neon-medium", "medium"),
@@ -303,7 +310,7 @@ VALID_MODEL_POLICIES = ("deterministic", *AUTO_MODEL_POLICIES)
 # Trivial/simple retain their existing optional-model behavior.
 _MODEL_REQUIRED_COMPLEXITY = frozenset({"medium", "complex"})
 VALID_ACTIONS = ("keep", "demote", "tiebreak")
-# Main-thread execution (Anthropic lane, owner 2026-11-01). Trivial and Simple
+# Main-thread execution (Anthropic lane). Trivial and Simple
 # work runs in the /do thread: a dispatched worker cold-reloads about 20k tokens of
 # instructions and re-reads files the main thread already holds. The marker
 # records the route as `agent=main ... model=inherit ... exec=main`, and the CLI
@@ -315,22 +322,23 @@ MAIN_THREAD_NOTE = (
     "Execution: main thread. Load the skill(s) above and do the work in this thread. "
     "Do not dispatch an Agent for this route."
 )
-# Owner, 2026-12-07: "And decisions should always be used as an attachment to do. As one of the
-# extra skills always used." Every /do and /d route carries `decisions` in the marker stack and
+# Decisions always rides along as an extra skill. Every /do and /d route carries `decisions` in the marker stack and
 # gets this short block, not the full SKILL.md: the thread loads the skill on first real use.
 ALWAYS_STACK_SKILL = "decisions"
 DECISIONS_BLOCK = (
-    "**Decisions (always on).** When you are genuinely unsure on a design, scope, cut, or ready-to-ship "
-    "call, ask decisions (Gemini Decisions first, Jev fallback) instead of guessing. Ask at the plan step "
-    "of Medium and Complex work and once on readiness before you report done or ship; not at every phase "
-    "gate. When you are sure, decide and say why. On first real use, load the `decisions` skill "
-    "(`skills/meta/decisions/SKILL.md`; load it now when the task itself builds decision programs) and call "
-    "`jev_transport.evaluate_packed(state, questions, timeout=60)` with scrubbed state, the owner's words "
-    "verbatim, and one judgment per question. Decisions calls: report the questions, primitive, answer, "
-    "probabilities, and `_meta.provider`; when `_meta.fallback_from` is `gemini`, say the call fell back "
-    "to Jev. A decisions answer is never owner approval."
+    "**Decisions (always on — map, not north star).** Decisions (Gemini Decisions first, Jev fallback) is a "
+    "map, roughly 90% correct when asked focused questions with clear answers — never ground truth or an "
+    "automatic gate. Dumping large context and asking many things at once makes it hard to generate the right "
+    "questions and lowers accuracy; spend effort on question quality over minimal facts. Check it only when "
+    "genuinely unsure (for example on a design, scope, cut, plan, or readiness call); when you are sure, "
+    "decide and say why. Tests, measurements, and user judgment own the call. On first real use, load the "
+    "`decisions` skill (`skills/meta/decisions/SKILL.md`; load it now when building decision programs) and "
+    "call `jev_transport.evaluate_packed(state, questions, timeout=60)` with scrubbed minimal state, the "
+    "the user's intent, and one clear-answer judgment per question. Report questions, primitive, answer, "
+    "probabilities, and `_meta.provider`; when `_meta.fallback_from` is `gemini`, note the Jev fallback. "
+    "A decisions answer is never user approval."
 )
-# /d main loop with a pipeline: the phases still run in order (owner: pipelines
+# /d main loop with a pipeline: the phases still run in order (pipelines
 # make the same actions happen every time); only fan-out or verifier phases leave.
 D_PIPELINE_NOTE = (
     "Run every pipeline phase in order in this thread. Dispatch a phase only when it is an independent fan-out "
@@ -523,8 +531,7 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
     Harness-aware: ``provider`` selects the automatic policy table.
     Anthropic lane defaults map low-risk to haiku (read-only gathering),
     standard and high-risk to opus/medium, and max-power to fable/high
-    (owner policy 2026-11-01; owner 2026-11-09: "Also I prefer opus 5.5
-    medium over high"). opus/high is no tier's default: pick it explicitly
+    (opus runs at medium by default). opus/high is no tier's default: pick it explicitly
     (model=opus, model_effort=high, no model_policy) to escalate after a
     failed opus/medium attempt. Explicit haiku, sonnet, opus, and fable
     need no override, except opus/xhigh and opus/max or fable/max.
@@ -532,8 +539,8 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
     the marker for all models; for Claude lanes it is advisory (the harness
     Agent tool does not accept per-call effort).
 
-    ``manual_model_override=true`` records an owner per-task model pick. It is
-    accepted with every model, ``inherit`` included (the owner named the
+    ``manual_model_override=true`` records a user per-task model pick. It is
+    accepted with every model, ``inherit`` included (the user named the
     session model).
     """
     manual = decision.get("manual_model_override", False)
@@ -571,7 +578,7 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
                 hint = ""
                 if provider == "anthropic" and (model or expected_model) == "opus" and effort == "high":
                     hint = (
-                        ". opus/high is no tier's default (owner 2026-11-09: opus medium over high); "
+                        ". opus/high is no tier's default (opus runs at medium by default); "
                         "to escalate after a failed opus/medium attempt, pass model='opus' with "
                         "model_effort='high' and no model_policy"
                     )
@@ -802,12 +809,12 @@ def _trigger_claims() -> dict[str, tuple[str, ...]]:
                 if cat:
                     aliases.append(cat)
                 for alias in aliases:
-                    owners = claims.setdefault(alias, [])
-                    if name_lc not in owners:
-                        owners.append(name_lc)
+                    claimants = claims.setdefault(alias, [])
+                    if name_lc not in claimants:
+                        claimants.append(name_lc)
     except (OSError, json.JSONDecodeError, AttributeError, TypeError) as exc:
         print(f"[build-dispatch] warning: could not load trigger map: {exc}", file=sys.stderr)
-    return {alias: tuple(owners) for alias, owners in claims.items()}
+    return {alias: tuple(claimants) for alias, claimants in claims.items()}
 
 
 def _canonical_skill_for_trigger(name: str, known_skills: frozenset[str]) -> str | None:
@@ -818,13 +825,13 @@ def _canonical_skill_for_trigger(name: str, known_skills: frozenset[str]) -> str
     into a private modding skill and "infrastructure" into the browser driver,
     and the marker then recorded that pick as the route.
     """
-    owners = [skill for skill in _trigger_claims().get(name.lower(), ()) if skill in known_skills]
-    if len(owners) > 1:
+    claimants = [skill for skill in _trigger_claims().get(name.lower(), ()) if skill in known_skills]
+    if len(claimants) > 1:
         raise InputError(
-            f"skill call {name!r} is a trigger or category that {len(owners)} skills share "
-            f"({', '.join(sorted(owners))}); name the skill itself"
+            f"skill call {name!r} is a trigger or category that {len(claimants)} skills share "
+            f"({', '.join(sorted(claimants))}); name the skill itself"
         )
-    return owners[0] if owners else None
+    return claimants[0] if claimants else None
 
 
 def with_always_stack(stack: list[str]) -> list[str]:
@@ -1585,7 +1592,7 @@ def build_preamble(
             if d_verify_required(decision):
                 spec = decision.get("task_spec") if isinstance(decision.get("task_spec"), dict) else {}
                 extra.append(d_gate.verify_step(spec))
-        blocks = (marker, preset_banner, skill_calls, note, DECISIONS_BLOCK, *extra)
+        blocks = (marker, preset_banner, skill_calls, note, INJ_TELEMETRY, DECISIONS_BLOCK, *extra)
         return "\n\n".join(block for block in blocks if block) + "\n"
     if references:
         skill_calls += "\nRead these references before work: " + ", ".join(f"`{r}`" for r in references) + "."
@@ -1607,6 +1614,7 @@ def build_preamble(
         INJ_DENSE_COMPLETE,
         INJ_GOOGLE_DEVDOCS,
         INJ_BASE_INSTRUCTIONS,
+        INJ_TELEMETRY,
         INJ_ROUTE_FIT,
         DECISIONS_BLOCK,
         WORKTREE_RULES if flags.get("worktree") else "",

@@ -268,7 +268,7 @@ def handle_pre_tool_use(event: dict) -> None:
     _exit_if_disabled_by_grant(event)
 
     # Deliberate per-commit override — let the commit through. The session env
-    # works, and so does a prefix on the commit itself, so an agent the owner
+    # works, and so does a prefix on the commit itself, so an agent the user
     # told to skip needs no restart.
     gated = gated_by_regex(_GIT_COMMIT_RE)
     skip_via = bypass_source(_SKIP_ENV, command, gated, session_id=event.get("session_id"))

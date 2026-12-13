@@ -57,7 +57,7 @@ When a team needs to audit what players believe caused success and failure, begi
 
 1. Use `cue timing` as the first discriminating lens, because it is closest to the stated capability.
 2. Compare it against `rival or system blame` before selecting a fix; this prevents a single-dimension conclusion.
-3. Convert the result into `attribution trace and repair options` with an owner, a quality guard, and a stop rule.
+3. Convert the result into `attribution trace and repair options` with an assignee, a quality guard, and a stop rule.
 
 ## Validation
 
