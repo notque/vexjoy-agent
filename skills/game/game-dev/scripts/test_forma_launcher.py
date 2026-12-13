@@ -11,7 +11,7 @@ from pathlib import Path
 
 LAUNCHER = Path(__file__).with_name("forma.mjs")
 NODE = shutil.which("node")
-CACHE_NAME = "sculta-837361a985f4"
+CACHE_NAME = "sculta-ad920b892b0e"
 
 
 @unittest.skipUnless(NODE, "requires Node.js")
@@ -127,3 +127,53 @@ class TestFormaLauncher(unittest.TestCase):
         size = struct.unpack_from("<I", glb, 12)[0]
         scene = json.loads(glb[20 : 20 + size])
         self.assertIn("COLOR_0", scene["meshes"][0]["primitives"][0]["attributes"])
+
+    @unittest.skipUnless(os.getenv("SCULTA_HOME"), "requires pinned Sculta")
+    def test_group_hinge_keeps_both_parts_in_place(self):
+        self.env["SCULTA_HOME"] = os.environ["SCULTA_HOME"]
+        guide = (LAUNCHER.parents[1] / "references" / "forma.md").read_text(encoding="utf-8")
+        recipe = guide.split("## Hinge a group", 1)[1].split("```sculta\n", 1)[1].split("```", 1)[0]
+        result = subprocess.run(
+            [NODE, str(LAUNCHER), "eval", "--scene", "--strict", "--critique", "--json", "--out", "gate.glb"],
+            input=recipe,
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        report = json.loads(result.stdout)
+        self.assertEqual(report["parts"]["knob"]["tris"], 80)
+        self.assertEqual(report["lint"]["contacts"][0]["kind"], "FlushContact")
+        glb = (self.root / "gate.glb").read_bytes()
+        size = struct.unpack_from("<I", glb, 12)[0]
+        scene = json.loads(glb[20 : 20 + size])
+        gate = scene["nodes"][scene["scenes"][scene.get("scene", 0)]["nodes"][0]]
+        self.assertEqual(gate["name"], "gate")
+        self.assertAlmostEqual(gate["translation"][0], -0.1)
+        children = [scene["nodes"][i] for i in gate["children"]]
+        self.assertCountEqual([child["name"] for child in children], ["panel", "knob"])
+        for child in children:
+            attrs = scene["meshes"][child["mesh"]]["primitives"][0]["attributes"]
+            bounds = scene["accessors"][attrs["POSITION"]]
+            center = (bounds["min"][0] + bounds["max"][0]) / 2
+            world_x = gate["translation"][0] + child["translation"][0] + center
+            self.assertAlmostEqual(world_x, {"panel": 0, "knob": 0.08}[child["name"]])
+
+    @unittest.skipUnless(os.getenv("SCULTA_HOME"), "requires pinned Sculta")
+    def test_invalid_batch_extension_preserves_existing_asset(self):
+        self.env["SCULTA_HOME"] = os.environ["SCULTA_HOME"]
+        asset = self.root / "prop.glb"
+        asset.write_bytes(b"existing")
+        result = subprocess.run(
+            [NODE, str(LAUNCHER), "eval", "--json", "--out", "prop.glb", "--out", "prop.fbx"],
+            input="p=box(1,1,1)",
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(".glb", json.loads(result.stdout)["error"])
+        self.assertEqual(asset.read_bytes(), b"existing")

@@ -4,9 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameS
 import { delimiter, dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const revision = "837361a985f43249777c91a2c88776344735c15d";
-const wasmHash = "575dfd323c19b9a2ab8e6ad1bf5505b688a8775fb408783ad15245a5c30cb485";
-const entryHash = "b1b6a53e3aa6b7ac4555fda4e03011ab6bfffab384030b64f9b25d125bc6c2cf";
+const revision = "ad920b892b0e4db71b7876c4367418a1d02ffeca";
+const wasmHash = "46b7a6851bd8e3aec6633940816029bb3f15bd5986246428c42a84882ade3de7";
+const entryHash = "e2911024b808e10afae6db18adbd4dd0ebeb839f5eecc73eb7223d09a9af42b6";
 const cache = resolve(".tools", `sculta-${revision.slice(0, 12)}`);
 
 function compatible(root) {
