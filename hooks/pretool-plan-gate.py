@@ -17,7 +17,7 @@ Detection logic:
 Allow-through conditions:
 - Target file is NOT in agents/, skills/
 - task_plan.md exists in the project root and was modified within 24 h
-- PLAN_GATE_BYPASS=1 env var (for use by the planning skill itself)
+- PLAN_GATE_BYPASS=1 (session env, set by the planning skill itself, or session grant; lib/bypass.py)
 
 The gate never deletes or edits task_plan.md.
 """
@@ -51,6 +51,7 @@ from pathlib import Path
 from typing import NoReturn
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source
 from hook_utils import deny_tool_use, hook_error, record_governance
 from stdin_timeout import read_stdin
 
@@ -353,7 +354,7 @@ def _deny(reason: str, *, stderr_message: str, fix_with_planning: bool = False, 
         blocked=True,
         event=event,
     )
-    deny_tool_use("PreToolUse", reason)
+    deny_tool_use("PreToolUse", reason + "\n" + bypass_hint(_BYPASS_ENV, bash=False))
     sys.exit(0)
 
 
@@ -393,10 +394,22 @@ def main() -> None:
     # tool_name filter removed — matcher "Write|Edit" in settings.json prevents
     # this hook from spawning for non-matching tools.
 
-    # Bypass env var — set by the planning skill itself.
-    if os.environ.get(_BYPASS_ENV) == "1":
+    # Bypass: session env (set by the planning skill itself) or a session grant.
+    via = bypass_source(_BYPASS_ENV, session_id=event.get("session_id") if isinstance(event, dict) else None)
+    if via:
         if debug:
-            print(f"[plan-gate] Bypassed via {_BYPASS_ENV}=1", file=sys.stderr)
+            print(f"[plan-gate] Bypassed via {_BYPASS_ENV}=1 ({via})", file=sys.stderr)
+        if via != "env":
+            record_governance(
+                "hook_bypass",
+                hook_name="pretool-plan-gate",
+                tool_name=str(event.get("tool_name") or "Write"),
+                hook_phase="pre",
+                severity="medium",
+                blocked=False,
+                event=event,
+                sub_rule=via,
+            )
         sys.exit(0)
 
     if not isinstance(event, dict):

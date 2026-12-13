@@ -19,7 +19,7 @@ Allow-through conditions:
 - No .adr-session.json (no active ADR session)
 - Target file is outside agents/ and skills/ (hooks/, scripts/, adr/, commands/, docs, root files)
 - synthesis.md exists with explicit PROCEED verdict
-- SYNTHESIS_GATE_BYPASS=1 env var (for the consultation skill itself)
+- SYNTHESIS_GATE_BYPASS=1 (session env, set by the consultation skill itself, or session grant; lib/bypass.py)
 
 Block conditions:
 - synthesis.md is missing (verdict is None)
@@ -64,6 +64,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source
 from hook_utils import deny_tool_use, hook_error, record_governance
 from stdin_timeout import read_stdin
 
@@ -212,6 +213,10 @@ def _synthesis_verdict(synthesis_path: Path) -> str | None:
     return "UNKNOWN"
 
 
+def _deny(reason: str) -> None:
+    deny_tool_use("PreToolUse", reason + "\n" + bypass_hint(_BYPASS_ENV, bash=False))
+
+
 def main() -> None:
     debug = os.environ.get("CLAUDE_HOOKS_DEBUG")
 
@@ -224,10 +229,22 @@ def main() -> None:
     # tool_name filter removed — matcher "Write|Edit" in settings.json prevents
     # this hook from spawning for non-matching tools.
 
-    # Bypass env var — set by the consultation skill itself.
-    if os.environ.get(_BYPASS_ENV) == "1":
+    # Bypass: session env (set by the consultation skill itself) or a session grant.
+    via = bypass_source(_BYPASS_ENV, session_id=event.get("session_id") if isinstance(event, dict) else None)
+    if via:
         if debug:
-            print("[synthesis-gate] Bypassed via SYNTHESIS_GATE_BYPASS=1", file=sys.stderr)
+            print(f"[synthesis-gate] Bypassed via SYNTHESIS_GATE_BYPASS=1 ({via})", file=sys.stderr)
+        if via != "env":
+            record_governance(
+                "hook_bypass",
+                hook_name="pretool-synthesis-gate",
+                tool_name=str(event.get("tool_name") or "Write"),
+                hook_phase="pre",
+                severity="medium",
+                blocked=False,
+                event=event,
+                sub_rule=via,
+            )
         sys.exit(0)
 
     tool_input = event.get("tool_input", {})
@@ -286,8 +303,7 @@ def main() -> None:
             f"[synthesis-gate] Expected: {synthesis_path}{stale_note}",
             file=sys.stderr,
         )
-        deny_tool_use(
-            "PreToolUse",
+        _deny(
             f"ADR consultation required before implementing {adr_name}. "
             f"[fix-with-skill] adr-consultation\n"
             f"Call the Skill tool with `assessment`. The consultation must generate "
@@ -311,8 +327,7 @@ def main() -> None:
             f"[synthesis-gate] Review {synthesis_path} and resolve concerns before implementing.{stale_note}",
             file=sys.stderr,
         )
-        deny_tool_use(
-            "PreToolUse",
+        _deny(
             f"ADR consultation verdict is BLOCKED for {adr_name}. "
             f"Review {synthesis_path} and resolve all concerns before implementing.{stale_note}",
         )
@@ -336,8 +351,7 @@ def main() -> None:
             f"{stale_note}",
             file=sys.stderr,
         )
-        deny_tool_use(
-            "PreToolUse",
+        _deny(
             f"ADR synthesis.md for {adr_name} has no clear PROCEED or BLOCKED verdict. "
             f"The consultation may be incomplete or truncated. "
             f"Review {synthesis_path} and ensure it contains an explicit verdict.{stale_note}",

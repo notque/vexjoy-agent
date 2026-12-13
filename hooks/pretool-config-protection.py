@@ -12,7 +12,7 @@ Protected set: ESLint (12 variants), Prettier (10), Biome (2), Ruff (2),
 
 Outputs JSON permissionDecision:deny to block. Exit 0 always.
 Entire main() wrapped in try/except to fail OPEN.
-Bypass: CONFIG_PROTECTION_BYPASS=1 env var.
+Bypass: CONFIG_PROTECTION_BYPASS=1 (session env or session grant; lib/bypass.py).
 Performance: <50ms (no subprocess, pure set lookup).
 """
 
@@ -42,6 +42,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source
 from hook_utils import deny_tool_use, get_tool_input, hook_error, record_governance
 from stdin_timeout import read_stdin
 
@@ -149,7 +150,7 @@ def _block_reason(file_path: str, tool_name: str, reason: str, sub_rule: str, ev
         event=event,
         sub_rule=sub_rule,
     )
-    deny_tool_use("PreToolUse", reason)
+    deny_tool_use("PreToolUse", reason + "\n" + bypass_hint(_BYPASS_ENV, bash=False))
     sys.exit(0)
 
 
@@ -173,7 +174,7 @@ def _block(file_path: str, tool_name: str = "Write") -> None:
         "PreToolUse",
         f"Modifying linter/formatter config '{Path(file_path).name}' is blocked. "
         "Fix the source code to satisfy the linter rather than weakening the config. "
-        "Set CONFIG_PROTECTION_BYPASS=1 for legitimate config changes.",
+        "For a legitimate config change: " + bypass_hint(_BYPASS_ENV, bash=False),
     )
     sys.exit(0)
 
@@ -203,6 +204,23 @@ def main() -> None:
         sys.exit(0)
 
     if not isinstance(event, dict):
+        sys.exit(0)
+
+    # Session grant (env exits above; no Bash command to carry an inline prefix).
+    via = bypass_source(_BYPASS_ENV, session_id=event.get("session_id"))
+    if via:
+        if debug:
+            print(f"[config-protection] Bypassed via CONFIG_PROTECTION_BYPASS=1 ({via})", file=sys.stderr)
+        record_governance(
+            "hook_bypass",
+            hook_name="pretool-config-protection",
+            tool_name=str(event.get("tool_name") or ""),
+            hook_phase="pre",
+            severity="medium",
+            blocked=False,
+            event=event,
+            sub_rule=via,
+        )
         sys.exit(0)
 
     tool_name = event.get("tool_name") or event.get("tool", "")

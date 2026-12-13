@@ -20,7 +20,7 @@ Modes (env):
   with governance telemetry.
 - ``DISPATCH_SPEC_GATE_MODE=warn`` — downgrades missing-block enforcement to
   advisory ``additionalContext`` with the same reason.
-- ``DISPATCH_SPEC_GATE_BYPASS=1`` — disables the gate.
+- ``DISPATCH_SPEC_GATE_BYPASS=1`` — disables the gate (session env or session grant; lib/bypass.py).
 
 Budget: string checks only, no I/O, exit 0 on every path, under 50 ms on the
 silent path. stdin is read through ``lib/stdin_timeout`` (2 s bound, about
@@ -56,6 +56,7 @@ import json
 import os
 import sys
 
+_BYPASS_ENV = "DISPATCH_SPEC_GATE_BYPASS"
 EVENT_NAME = "PreToolUse"
 MARKER = "[do-route]"
 GATED_COMPLEXITY = ("medium", "complex")
@@ -101,8 +102,10 @@ def build_reason(complexity: str, missing: list[str]) -> str:
 def emit(reason: str, *, force_deny: bool = False, event: dict | None = None, sub_rule: str = "") -> None:
     """Print the warn or deny payload. Lazy import keeps the silent path fast."""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+    from bypass import bypass_hint
     from hook_utils import context_output, deny_tool_use, record_governance
 
+    reason += "\n" + bypass_hint(_BYPASS_ENV, bash=False)
     mode = os.environ.get("DISPATCH_SPEC_GATE_MODE", "deny").strip().lower()
     if force_deny or mode != "warn":
         record_governance(
@@ -163,8 +166,21 @@ def _check_effort_cap(tool_input: dict, prompt: str, event: dict) -> None:
     sys.exit(0)
 
 
+def _granted(event: dict) -> bool:
+    """True when this session holds a live grant (env exits earlier in main)."""
+    try:
+        from bypass import bypass_source
+
+        via = bypass_source(_BYPASS_ENV, session_id=event.get("session_id"))
+    except Exception:
+        return False
+    if via and os.environ.get("CLAUDE_HOOKS_DEBUG"):
+        print(f"[dispatch-spec-gate] Bypassed via {_BYPASS_ENV}=1 ({via})", file=sys.stderr)
+    return bool(via)
+
+
 def main() -> None:
-    if os.environ.get("DISPATCH_SPEC_GATE_BYPASS") == "1":
+    if os.environ.get(_BYPASS_ENV) == "1":
         return
     try:
         # Bounded read (about 1 ms to import): a pipe that never closes must not
@@ -176,6 +192,8 @@ def main() -> None:
     except Exception:
         return
     if not isinstance(event, dict) or event.get("tool_name") != "Agent":
+        return
+    if _granted(event):
         return
     tool_input = event.get("tool_input")
     if not isinstance(tool_input, dict):

@@ -25,7 +25,7 @@ Allow-through conditions:
 - Push target path cannot be resolved (shell variables, command substitution)
 - No changed Python files (Markdown and other languages are ignored)
 - ruff format --check passes for the changed Python files
-- RUFF_FORMAT_GATE_BYPASS=1 env var
+- RUFF_FORMAT_GATE_BYPASS=1 (session env, inline push prefix, or session grant; lib/bypass.py)
 
 Exit code semantics:
 - Always exits 0 (non-blocking requirement)
@@ -61,10 +61,17 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source, inline_bypass_check
 from hook_utils import deny_tool_use, hook_error, record_governance
 from stdin_timeout import read_stdin
 
 _BYPASS_ENV = "RUFF_FORMAT_GATE_BYPASS"
+
+
+def _gated(words: list[str]) -> bool:
+    """A shell segment this gate checks: one the hook's own push parser counts as a push."""
+    return bool(_push_cwds(shlex.join(words), "/"))
+
 
 _FORMAT_CMD_RE = re.compile(r"\bruff\s+format\b")
 _PRECOMMIT_FORMAT_RE = re.compile(r"^\s*-?\s*id:\s*['\"]?ruff-format\b", re.MULTILINE)
@@ -390,12 +397,30 @@ def main() -> None:
     # Bypass env var
     if os.environ.get(_BYPASS_ENV) == "1":
         if debug:
-            print("[ruff-format-gate] Bypassed via RUFF_FORMAT_GATE_BYPASS=1", file=sys.stderr)
+            print("[ruff-format-gate] Bypassed via RUFF_FORMAT_GATE_BYPASS=1 (env)", file=sys.stderr)
         sys.exit(0)
 
     default_cwd = event.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR")
     push_contexts = _push_cwds(command, default_cwd)
     if not push_contexts:
+        sys.exit(0)
+
+    # Inline prefix on every push, or a session grant (env exits above).
+    via = bypass_source(_BYPASS_ENV, command, _gated, session_id=event.get("session_id"))
+    if via:
+        if debug:
+            print(f"[ruff-format-gate] Bypassed via RUFF_FORMAT_GATE_BYPASS=1 ({via})", file=sys.stderr)
+        record_governance(
+            "hook_bypass",
+            hook_name="pretool-ruff-format-gate",
+            tool_name="Bash",
+            hook_phase="pre",
+            severity="medium",
+            blocked=False,
+            event=event,
+            command=command,
+            sub_rule=via,
+        )
         sys.exit(0)
 
     output = ""
@@ -429,8 +454,11 @@ def main() -> None:
     deny_reason = (
         "ruff format --check found formatting violations. "
         "Run `ruff format . --config pyproject.toml` to fix them, then push again. "
-        "Bypass with RUFF_FORMAT_GATE_BYPASS=1 if this is a false positive."
+        "If this is a false positive: " + bypass_hint(_BYPASS_ENV, bash=True)
     )
+    why_not = inline_bypass_check(command, _BYPASS_ENV, _gated)[1]
+    if why_not:
+        deny_reason += "\n" + why_not
     if output:
         # Include a snippet of ruff's output in the reason for visibility
         snippet = output[:300] + ("..." if len(output) > 300 else "")

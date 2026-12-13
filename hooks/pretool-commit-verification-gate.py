@@ -14,7 +14,8 @@ not checked because they carry or inherit their own verification history.
 Source: "How the Claude Code team thinks about verification"
 (https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/).
 
-Bypass: COMMIT_VERIFY_GATE_BYPASS=1 env var. Always exits 0.
+Bypass: COMMIT_VERIFY_GATE_BYPASS=1 (session env, inline commit prefix, or session grant;
+lib/bypass.py). Always exits 0.
 """
 
 import sys  # vexjoy-pyguard
@@ -44,6 +45,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source, gated_by_regex, inline_bypass_check
 from stdin_timeout import read_stdin
 
 _BYPASS_ENV = "COMMIT_VERIFY_GATE_BYPASS"
@@ -525,6 +527,29 @@ def main() -> None:
     if not missing_trailer:
         return
 
+    # Inline prefix on every gated commit, or a session grant (env exits above).
+    gated = gated_by_regex(_GIT_COMMIT_RE)
+    via = bypass_source(_BYPASS_ENV, command, gated, session_id=session_id)
+    if via:
+        print(f"[commit-verify-gate] BYPASSED ({via})", file=sys.stderr)
+        try:
+            from hook_utils import record_governance
+
+            record_governance(
+                "hook_bypass",
+                hook_name="pretool-commit-verification-gate",
+                tool_name="Bash",
+                hook_phase="pre",
+                severity="medium",
+                blocked=False,
+                event=event,
+                command=command,
+                sub_rule=via,
+            )
+        except Exception:
+            pass
+        return
+
     if mode == "observe":
         _log_observe(session_id, cwd, "missing Verified-By trailer")
         return
@@ -553,7 +578,7 @@ def main() -> None:
         )
     except Exception:
         pass
-    _deny(
+    reason = (
         "[commit-verify-gate] This commit is missing a Verified-By: trailer. "
         "Add one of these trailers at the end of the commit message:\n"
         "  Verified-By: tests\n"
@@ -562,8 +587,13 @@ def main() -> None:
         "  Verified-By: review\n"
         "  Verified-By: manual\n"
         "  Verified-By: none (reason)\n"
-        "The trailer goes on its own line after a blank line, before any Claude-Session: trailer."
+        "The trailer goes on its own line after a blank line, before any Claude-Session: trailer.\n"
+        + bypass_hint(_BYPASS_ENV, bash=True)
     )
+    why_not = inline_bypass_check(command, _BYPASS_ENV, gated)[1]
+    if why_not:
+        reason += "\n" + why_not
+    _deny(reason)
 
 
 if __name__ == "__main__":

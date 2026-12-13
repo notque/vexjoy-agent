@@ -136,7 +136,13 @@ The installer registers its hooks in `~/.claude/settings.json`, so they run in e
 | `pretool-synthesis-gate` | Writes during an ADR session that has no synthesis yet | `SYNTHESIS_GATE_BYPASS` |
 | `pretool-dispatch-spec-gate` | Medium/complex `[do-route]` Agent dispatches missing required handoff blocks (or requesting `xhigh`/`max` effort without override); set `DISPATCH_SPEC_GATE_MODE=warn` to downgrade missing-block enforcement to advisory | `DISPATCH_SPEC_GATE_BYPASS` |
 
-Turn a gate off by setting its variable to `1` in the environment that launches Claude Code, for example `BRANCH_SAFETY_BYPASS=1 claude`. Setting it inside a running session does not reach the hooks. Every hook reads such a variable; [hooks/README.md](../hooks/README.md#bypass) explains the names. To drop a hook for good, list it under `disabled.hooks` in `.local/profile.yaml` and rerun `./install.sh`.
+Turn a gate off by setting its variable to `1` in one of three ways. All of them work the same for every gate in this table:
+
+- In the environment that launches Claude Code, for example `BRANCH_SAFETY_BYPASS=1 claude`, for the whole session.
+- As a prefix on the gated Bash command, for example `BRANCH_SAFETY_BYPASS=1 git commit -m x`, for that command only (Bash gates only).
+- With a session grant, `python3 scripts/hook-bypass.py grant PLAN_GATE_BYPASS`, for the current session, 10 minutes by default.
+
+The prefix and the grant need no restart. Only the owner authorizes a bypass. [hooks/README.md](../hooks/README.md#bypass) explains the names. To drop a hook for good, list it under `disabled.hooks` in `.local/profile.yaml` and rerun `./install.sh`.
 
 `pretool-unified-gate` adds safety checks to every Bash, Write, Edit, and Read call. It blocks:
 

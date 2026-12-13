@@ -138,6 +138,17 @@ except Exception:  # pragma: no cover - lib import must never hard-fail the hook
             pass
 
 
+try:
+    from bypass import bypass_hint, bypass_source
+except Exception:  # pragma: no cover - lib import must never hard-fail the hook
+
+    def bypass_source(env_name: str, command: str | None = None, gated=None, session_id: str | None = None):
+        return "env" if os.environ.get(env_name) == "1" else None
+
+    def bypass_hint(env_name: str, bash: bool) -> str:
+        return f"Owner-approved override: {env_name}=1."
+
+
 _BYPASS_ENV = "WORKTREE_EDIT_GUARD_BYPASS"
 _WORKTREE_MARKERS = ("/.claude/worktrees/", "/.agents/worktrees/")
 # This hook is the SOLE PreToolUse guard covering MultiEdit and NotebookEdit
@@ -327,7 +338,7 @@ def _deny(target_real: str, main_repo_root: str, worktree_root: str, tool_name: 
     except Exception:
         pass
 
-    deny_tool_use("PreToolUse", reason)
+    deny_tool_use("PreToolUse", reason + "\n" + bypass_hint(_BYPASS_ENV, bash=False))
     sys.exit(0)
 
 
@@ -349,6 +360,13 @@ def main() -> None:
 
     tool_name = event.get("tool_name") or event.get("tool", "")
     if tool_name not in _GUARDED_TOOLS:
+        sys.exit(0)
+
+    # Session grant (env exits above; no Bash command to carry an inline prefix).
+    via = bypass_source(_BYPASS_ENV, session_id=event.get("session_id"))
+    if via:
+        if debug:
+            print(f"[worktree-edit-guard] Bypassed via WORKTREE_EDIT_GUARD_BYPASS=1 ({via})", file=sys.stderr)
         sys.exit(0)
 
     tool_input = event.get("tool_input", event.get("input", {}))

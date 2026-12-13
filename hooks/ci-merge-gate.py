@@ -34,6 +34,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source, gated_by_regex, inline_bypass_check
 from hook_utils import deny_tool_use, record_governance
 from stdin_timeout import read_stdin
 
@@ -62,6 +63,7 @@ _PULL_URL_RE = re.compile(r"https?://[^/\s]+/([^/\s]+/[^/\s]+)/pull/(\d+)")
 _PULL_PATH_RE = re.compile(r"/pull/(\d+)")
 
 _BYPASS_ENV = "CI_MERGE_GATE_BYPASS"
+_GATED = gated_by_regex(_MERGE_RE)
 
 _UNSAFE_SHELL_RE = re.compile(r"\$\(|`|(?<!\w)\$\w|\"\$|'\$|(?<!\w)eval\b|(?<!\w)bash\s+-c\b")
 
@@ -426,8 +428,8 @@ def _check_merge_state(
             blocked=True,
             command=command,
         )
-        deny_tool_use(
-            "PreToolUse",
+        _deny(
+            command,
             f"PR #{pr_number} has merge conflicts ({detail}). Rebase or resolve conflicts before merging.",
         )
         sys.exit(0)
@@ -438,6 +440,15 @@ def _check_merge_state(
             "Consider updating from base before merging.",
             file=sys.stderr,
         )
+
+
+def _deny(command: str, reason: str) -> None:
+    """Deny with the no-restart override hint, and say why an inline prefix was ignored."""
+    reason += "\n" + bypass_hint(_BYPASS_ENV, bash=True)
+    why_not = inline_bypass_check(command, _BYPASS_ENV, _GATED)[1]
+    if why_not:
+        reason += "\n" + why_not
+    deny_tool_use("PreToolUse", reason)
 
 
 def main() -> None:
@@ -470,6 +481,24 @@ def main() -> None:
         if not invocations:
             return
 
+    # Inline prefix on every merge segment, or a session grant (env exits above).
+    via = bypass_source(_BYPASS_ENV, command, _GATED, session_id=data.get("session_id"))
+    if via:
+        if os.environ.get("CLAUDE_HOOKS_DEBUG"):
+            print(f"[ci-merge-gate] Bypassed via CI_MERGE_GATE_BYPASS=1 ({via})", file=sys.stderr)
+        record_governance(
+            "hook_bypass",
+            hook_name="ci-merge-gate",
+            tool_name="Bash",
+            hook_phase="pre",
+            severity="medium",
+            blocked=False,
+            event=data,
+            command=command,
+            sub_rule=via,
+        )
+        sys.exit(0)
+
     merge_flags = _merge_segment_flags(command)
 
     # --- Block --admin before any CI check ---
@@ -478,7 +507,7 @@ def main() -> None:
             print("[ci-merge-gate] WARNING: --admin override allowed via ALLOW_ADMIN_MERGE=1", file=sys.stderr)
         else:
             print("[ci-merge-gate] BLOCKED: --admin bypasses branch protection", file=sys.stderr)
-            deny_tool_use("PreToolUse", "Use of --admin bypasses CI checks. Remove --admin and wait for CI to pass.")
+            _deny(command, "Use of --admin bypasses CI checks. Remove --admin and wait for CI to pass.")
             sys.exit(0)
 
     # --- Block --force before any CI check ---
@@ -487,7 +516,7 @@ def main() -> None:
             print("[ci-merge-gate] WARNING: --force override allowed via ALLOW_FORCE_MERGE=1", file=sys.stderr)
         else:
             print("[ci-merge-gate] BLOCKED: --force bypasses merge safeguards", file=sys.stderr)
-            deny_tool_use("PreToolUse", "Use of --force bypasses merge safeguards. Remove --force and merge normally.")
+            _deny(command, "Use of --force bypasses merge safeguards. Remove --force and merge normally.")
             sys.exit(0)
 
     # Verify CI status for every merge invocation (or a single fallback entry on parse failure).
@@ -578,8 +607,8 @@ def main() -> None:
                 blocked=True,
                 command=command,
             )
-            deny_tool_use(
-                "PreToolUse",
+            _deny(
+                command,
                 f"CI checks are failing for PR #{pr_number}: {names}. Fix the failing checks before merging.",
             )
             sys.exit(0)
@@ -597,8 +626,8 @@ def main() -> None:
                 blocked=True,
                 command=command,
             )
-            deny_tool_use(
-                "PreToolUse",
+            _deny(
+                command,
                 f"CI checks were cancelled for PR #{pr_number}: {names}. "
                 "Re-run cancelled checks and wait for them to pass before merging.",
             )
@@ -617,8 +646,8 @@ def main() -> None:
                 blocked=True,
                 command=command,
             )
-            deny_tool_use(
-                "PreToolUse",
+            _deny(
+                command,
                 f"CI checks are still running for PR #{pr_number}: {names}. "
                 "Wait for all checks to complete before merging.",
             )

@@ -17,7 +17,7 @@ Allow-through conditions:
 - Tool is not Bash
 - Command does not contain 'git commit'
 - Current branch is NOT main or master
-- BRANCH_SAFETY_BYPASS=1 env var
+- BRANCH_SAFETY_BYPASS=1 (session env, inline commit prefix, or session grant; lib/bypass.py)
 """
 
 import sys  # vexjoy-pyguard
@@ -46,6 +46,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source, gated_by_regex, inline_bypass_check
 from git_cmd import GIT_COMMIT_RE, clean_git_env, extract_commit_cwds, normalize_bash_path, repo_allows_direct_main
 from hook_utils import deny_tool_use, get_tool_input, hook_error, record_governance
 from stdin_timeout import read_stdin
@@ -118,10 +119,24 @@ def main() -> None:
     if not GIT_COMMIT_RE.search(command):
         sys.exit(0)
 
-    # Bypass env var — set when an explicit override is needed.
-    if os.environ.get(_BYPASS_ENV) == "1":
+    # Bypass: session env, inline prefix on every gated commit, or a session grant.
+    gated = gated_by_regex(GIT_COMMIT_RE)
+    via = bypass_source(_BYPASS_ENV, command, gated, session_id=event.get("session_id"))
+    if via:
         if debug:
-            print("[branch-safety] Bypassed via BRANCH_SAFETY_BYPASS=1", file=sys.stderr)
+            print(f"[branch-safety] Bypassed via BRANCH_SAFETY_BYPASS=1 ({via})", file=sys.stderr)
+        if via != "env":
+            record_governance(
+                "hook_bypass",
+                hook_name="pretool-branch-safety",
+                tool_name="Bash",
+                hook_phase="pre",
+                severity="medium",
+                blocked=False,
+                event=event,
+                command=command,
+                sub_rule=via,
+            )
         sys.exit(0)
 
     default_cwd = event.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR")
@@ -169,11 +184,15 @@ def main() -> None:
                 event=event,
                 command=command,
             )
-            deny_tool_use(
-                "PreToolUse",
+            reason = (
                 f"Cannot commit directly to {branch}. Create a feature branch first. "
-                "[fix-with-skill] pr-workflow\nCall the Skill tool with `pr-workflow`.",
+                "[fix-with-skill] pr-workflow\nCall the Skill tool with `pr-workflow`.\n"
+                + bypass_hint(_BYPASS_ENV, bash=True)
             )
+            why_not = inline_bypass_check(command, _BYPASS_ENV, gated)[1]
+            if why_not:
+                reason += "\n" + why_not
+            deny_tool_use("PreToolUse", reason)
             sys.exit(0)
 
         if debug:

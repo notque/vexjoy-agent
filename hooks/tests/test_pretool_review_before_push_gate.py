@@ -154,8 +154,11 @@ class Env:
         f = self.ghdir / "calls"
         return f.read_text().splitlines() if f.exists() else []
 
-    def run(self, command: str, cwd: Path, **kw) -> subprocess.CompletedProcess:
-        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)})
+    def run(self, command: str, cwd: Path, session_id: str | None = None, **kw) -> subprocess.CompletedProcess:
+        event = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd)}
+        if session_id:
+            event["session_id"] = session_id
+        payload = json.dumps(event)
         return subprocess.run(
             [sys.executable, str(HOOK)],
             input=payload,
@@ -307,7 +310,6 @@ class TestPushForms:
             "echo start; git push 2>&1 | tail -1",
             "git add a.txt\ngit push",
             "bash -c 'git push origin main'",
-            "REVIEW_PUSH_GATE_BYPASS=1 git push",
             "CLAUDE_GATE_BYPASS=1 git push -u origin main",
             "env FOO=1 command git push",
             # a redirect target must not be read as a local-path remote
@@ -459,6 +461,26 @@ class TestRecords:
         assert "BYPASSED" in proc.stderr
         log = (env.home / ".claude" / "state" / "review-gate" / "bypass.log").read_text()
         assert "git push" in log
+
+    def test_inline_bypass_prefix_allows_and_logs(self, env: Env, sapcc: Path):
+        proc = env.run("REVIEW_PUSH_GATE_BYPASS=1 git push", sapcc)
+        assert denied(proc) is None
+        log = (env.home / ".claude" / "state" / "review-gate" / "bypass.log").read_text()
+        assert '"via": "inline"' in log
+
+    def test_inline_bypass_on_one_of_two_pushes_still_denies(self, env: Env, sapcc: Path):
+        reason = denied(env.run("REVIEW_PUSH_GATE_BYPASS=1 git push && git push origin main", sapcc))
+        assert reason and "was ignored" in reason
+
+    def test_session_grant_allows_only_its_session(self, env: Env, sapcc: Path):
+        grants = env.tmp / "grants"
+        (grants / "grant-session-a").mkdir(parents=True)
+        (grants / "grant-session-a" / "REVIEW_PUSH_GATE_BYPASS.json").write_text(
+            json.dumps({"expires": time.time() + 300})
+        )
+        extra = {"VEXJOY_BYPASS_GRANT_DIR": str(grants)}
+        assert denied(env.run("git push", sapcc, session_id="grant-session-a", extra=extra)) is None
+        assert denied(env.run("git push", sapcc, session_id="grant-session-b", extra=extra))
 
 
 # --------------------------------------------------------------------------

@@ -85,8 +85,9 @@ Allow-through conditions:
 - PRIVATE_NAME_GATE_BYPASS=1 as an env var OR as an inline command prefix
   (`PRIVATE_NAME_GATE_BYPASS=1 git push ...`). The hook runs in the
   harness process, so an inline prefix never reaches os.environ — it is
-  detected in the command string itself. Owner approval only; every
-  bypass is logged to stderr.
+  detected in the command string itself. A session grant
+  (`scripts/hook-bypass.py grant PRIVATE_NAME_GATE_BYPASS`) also counts.
+  Owner approval only; every bypass is logged to stderr.
 """
 
 import sys  # vexjoy-pyguard
@@ -120,6 +121,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source
 from git_cmd import normalize_bash_path, split_shell_tokens
 from hook_utils import deny_tool_use, hook_error, record_governance
 from stdin_timeout import read_stdin
@@ -1181,10 +1183,23 @@ def main() -> None:
     if not command or not _CMD_RE.search(command):
         sys.exit(0)
 
-    bypass = _bypass_requested(command)
+    # Env or inline prefix (this hook's own parser), then a session grant.
+    bypass = _bypass_requested(command) or bypass_source(_BYPASS_ENV, session_id=event.get("session_id"))
     if bypass:
         # Always logged — a bypass is an audit event, not a debug detail.
         print(f"[private-name-leak-gate] BYPASSED ({bypass}) via {_BYPASS_ENV}=1", file=sys.stderr)
+        if bypass != "env":
+            record_governance(
+                "hook_bypass",
+                hook_name="pretool-private-name-leak-gate",
+                tool_name="Bash",
+                hook_phase="pre",
+                severity="medium",
+                blocked=False,
+                event=event,
+                command=command,
+                sub_rule=bypass,
+            )
         sys.exit(0)
 
     # Graceful no-op: no private tree on this machine (public install, CI).
@@ -1247,7 +1262,7 @@ def main() -> None:
                 "Private skill names and brand terms must not reach commits, pushes, or PR text. "
                 "Remove the reference and retry. "
                 f"Bypass with {_BYPASS_ENV}=1 (env var or inline command prefix) "
-                "only with explicit owner approval.",
+                "only with explicit owner approval.\n" + bypass_hint(_BYPASS_ENV, bash=True),
             )
             sys.exit(0)
 

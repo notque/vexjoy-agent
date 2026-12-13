@@ -34,7 +34,7 @@ Phase detection:
   If neither exists, the hook allows through (no active phase tracking).
 
 Environment overrides:
-  PIPELINE_PHASE_GATE_BYPASS=1   — bypass entirely (for skill own writes)
+  PIPELINE_PHASE_GATE_BYPASS=1   — bypass entirely (for skill own writes; session env or grant)
   PIPELINE_CURRENT_PHASE=N       — override detected phase (integer)
   CLAUDE_HOOKS_DEBUG=1           — verbose stderr output
 
@@ -75,6 +75,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_hint, bypass_source
 from hook_utils import hook_error, record_governance
 from stdin_timeout import read_stdin
 
@@ -148,6 +149,12 @@ def _debug(msg: str) -> None:
         print(f"[pipeline-phase-gate] {msg}", file=sys.stderr)
 
 
+def _exit_blocked() -> None:
+    """Name the no-restart override, then exit 2 (block)."""
+    print(f"[pipeline-phase-gate] {bypass_hint(_BYPASS_ENV, bash=False)}", file=sys.stderr)
+    sys.exit(2)
+
+
 def _block(reason: str, expected_path: str) -> None:
     """Print block output to stderr, record governance event, and exit 2."""
     record_governance(
@@ -160,7 +167,7 @@ def _block(reason: str, expected_path: str) -> None:
     )
     print(f"[pipeline-phase-gate] BLOCKED: {reason}", file=sys.stderr)
     print(f"[pipeline-phase-gate] Expected artifact: {expected_path}", file=sys.stderr)
-    sys.exit(2)
+    _exit_blocked()
 
 
 def _read_phase_sentinel(cwd: Path) -> tuple[str | None, int | None]:
@@ -225,6 +232,22 @@ def main() -> None:
     file_path = tool_input.get("file_path", "")
     if not file_path:
         _debug("No file_path in tool_input — allowing through")
+        sys.exit(0)
+
+    # Session grant (env exits above; no Bash command to carry an inline prefix).
+    via = bypass_source(_BYPASS_ENV, session_id=event.get("session_id"))
+    if via:
+        _debug(f"Bypassed via PIPELINE_PHASE_GATE_BYPASS=1 ({via})")
+        record_governance(
+            "hook_bypass",
+            hook_name="pipeline-phase-gate",
+            tool_name=str(event.get("tool_name") or "Write"),
+            hook_phase="pre",
+            severity="medium",
+            blocked=False,
+            event=event,
+            sub_rule=via,
+        )
         sys.exit(0)
 
     target_basename = Path(file_path).name
@@ -313,7 +336,7 @@ def main() -> None:
                 "when all 13 phases pass.",
                 file=sys.stderr,
             )
-            sys.exit(2)
+            _exit_blocked()
 
         # Validate marker contents
         try:
@@ -323,7 +346,7 @@ def main() -> None:
                 "[pipeline-phase-gate] BLOCKED: .voice-pipeline-complete exists but is unreadable or invalid JSON.",
                 file=sys.stderr,
             )
-            sys.exit(2)
+            _exit_blocked()
 
         # Check target_file basename match
         marker_target = marker.get("target_file", "")
@@ -335,7 +358,7 @@ def main() -> None:
                 f"Call the Skill tool with `writing`. Run it for this specific post.",
                 file=sys.stderr,
             )
-            sys.exit(2)
+            _exit_blocked()
 
         # Check pipeline completion: accept either Human Pipeline v3 (5 phases)
         # or legacy 13-phase voice pipeline markers.
@@ -371,7 +394,7 @@ def main() -> None:
                 f"{', '.join(sorted(missing))}. Pipeline incomplete.",
                 file=sys.stderr,
             )
-            sys.exit(2)
+            _exit_blocked()
 
         _debug(f"Voice pipeline complete for {target_basename} — allowing")
         sys.exit(0)

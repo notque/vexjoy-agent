@@ -46,6 +46,8 @@ Bypass / kill switches:
                                     itself (no restart): `VEXJOY_SECURITY_REVIEW_SKIP=1 git commit`.
                                     Either way the hook records a security_bypass governance event.
 - VEXJOY_SECURITY_REVIEW_DISABLE=1  disables the hook entirely (both events).
+- Both also accept a session grant, no restart:
+  `python3 scripts/hook-bypass.py grant VEXJOY_SECURITY_REVIEW_SKIP` (lib/bypass.py).
 
 Fail-open: any internal error allows the commit and prints a warning to stderr.
 A crashed hook never blocks a tool and never stalls a session. A scanner that
@@ -81,7 +83,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
-from bypass import bypass_source, gated_by_regex, inline_bypass_check
+from bypass import bypass_hint, bypass_source, gated_by_regex, inline_bypass_check
 from git_cmd import GIT_COMMIT_RE, extract_commit_cwds, normalize_bash_path
 from hook_utils import (
     context_output,
@@ -235,17 +237,41 @@ def _warn_unscanned(message: str) -> None:
     context_output("PreToolUse", text).print_and_exit()
 
 
+def _exit_if_disabled_by_grant(event: dict) -> None:
+    """Session grant for the full kill switch (the env form exits at the top of main).
+
+    Checked only after a handler's own early exit, so a gated no-op stays free of side effects.
+    """
+    via = bypass_source(_DISABLE_ENV, session_id=event.get("session_id"))
+    if not via:
+        return
+    if os.environ.get("CLAUDE_HOOKS_DEBUG"):
+        print(f"[security-review] Disabled via {_DISABLE_ENV}=1 ({via})", file=sys.stderr)
+    record_governance(
+        "hook_bypass",
+        hook_name="security-review-hook",
+        tool_name=str(event.get("tool_name") or ""),
+        hook_phase="pre" if event.get("hook_event_name") == "PreToolUse" else "post",
+        severity="medium",
+        blocked=False,
+        event=event,
+        sub_rule=via,
+    )
+    sys.exit(0)
+
+
 def handle_pre_tool_use(event: dict) -> None:
     """PreToolUse: block `git commit` when staged files have HIGH/CRITICAL findings."""
     command = (event.get("tool_input") or {}).get("command", "")
     if not isinstance(command, str) or not _GIT_COMMIT_RE.search(command):
         sys.exit(0)
+    _exit_if_disabled_by_grant(event)
 
     # Deliberate per-commit override — let the commit through. The session env
     # works, and so does a prefix on the commit itself, so an agent the owner
     # told to skip needs no restart.
     gated = gated_by_regex(_GIT_COMMIT_RE)
-    skip_via = bypass_source(_SKIP_ENV, command, gated)
+    skip_via = bypass_source(_SKIP_ENV, command, gated, session_id=event.get("session_id"))
     if skip_via:
         if os.environ.get("CLAUDE_HOOKS_DEBUG"):
             print(f"[security-review] Bypassed via {_SKIP_ENV}=1 ({skip_via})", file=sys.stderr)
@@ -309,8 +335,7 @@ def handle_pre_tool_use(event: dict) -> None:
         f"{critical_total} critical, {high_total} high finding(s) "
         f"in staged files.\n"
         f"{_format_findings(blocking)}\n"
-        f"Fix the findings. To override deliberately (owner's call), prefix the commit itself: "
-        f"`{_SKIP_ENV}=1 git commit ...`; no restart needed."
+        f"Fix the findings.\n" + bypass_hint(_SKIP_ENV, bash=True)
     )
     why_not = inline_bypass_check(command, _SKIP_ENV, gated)[1]
     if why_not:
@@ -377,6 +402,7 @@ def handle_post_tool_use(event: dict) -> None:
     same place. ADVISORY ONLY: PostToolUse runs after the tool, so it cannot block;
     it injects findings as additionalContext. The commit gate stays the only blocker.
     """
+    _exit_if_disabled_by_grant(event)
     tool_name = event.get("tool_name", "")
     if tool_name not in ("Edit", "Write", "MultiEdit"):
         empty_output("PostToolUse").print_and_exit()
