@@ -729,6 +729,25 @@ _LANDED_BASE_REFS = (
 _BAD_BRANCH_CHARS = frozenset(" ~^:?*[\\")
 
 
+_BRANCH_ARG_REDIRECT_RE = _rx(r"^(?:\d*|&)(?:>>?|<<?|>&|<&)(.*)$")
+
+
+def _strip_redirects(words: list[str]) -> list[str]:
+    """Drop shell redirections (`2>&1`, `>/dev/null`, `> out`) from argument words."""
+    out: list[str] = []
+    skip_next = False
+    for w in words:
+        if skip_next:
+            skip_next = False
+            continue
+        m = _BRANCH_ARG_REDIRECT_RE.match(w)
+        if m:
+            skip_next = m.group(1) == ""
+            continue
+        out.append(w)
+    return out
+
+
 def _branch_landed(name: str, cwd: str | None) -> bool:
     """Return True when local branch `name` has all its work on the default branch.
 
@@ -901,9 +920,8 @@ def _destructive_git_operation(
                 # Owner, 2026-12-10: "you have to be able to delete branches that are merged."
                 # Allow the force-delete only when every named local branch has its work on
                 # the default branch (merged or squash-merged); anything else stays blocked.
-                names = [a for a in option_args if not a.startswith("-")]
-                if "--" in args:
-                    names += args[args.index("--") + 1 :]
+                tail = args[args.index("--") + 1 :] if "--" in args else []
+                names = _strip_redirects([a for a in option_args if not a.startswith("-")] + tail)
                 remote = "r" in short_flags or "--remotes" in option_args
                 if remote or not names or not all(_branch_landed(n, segment_cwd) for n in names):
                     return "git branch -D (force-deletes a branch)"
