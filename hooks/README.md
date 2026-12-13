@@ -93,7 +93,7 @@ A grant is a file at `~/.claude/state/hook-bypass/<session id>/<NAME>.json` (mod
 
 Bypasses are owner-only: an agent uses one only when the owner says so for the current task, and reports which one it used (`/home/feedgen/AGENTS.md`, "Hook Contract").
 
-Non-blocking hooks (context injectors, recorders) stay env-only. `pretool-unified-gate.py` is not converted yet.
+Non-blocking hooks (context injectors, recorders) stay env-only. The seven `pretool-unified-gate.py` guards (`DANGEROUS_GUARD_BYPASS`, `SENSITIVE_FILE_GUARD_BYPASS`, `PUBLIC_SERVER_GUARD_BYPASS`, `SYSADMIN_GUARD_BYPASS`, `GUARD_INTEGRITY_BYPASS`, `CLAUDE_LINK_GATE_BYPASS`, `CREATION_GATE_BYPASS`) also stay env-only on purpose, so no agent can switch them off mid-session. Owner, 2026-12-13: "let's not do the seven built in safety guards for now." Do not convert them without a new owner instruction.
 
 A new hook must follow the same pattern: a module constant `_BYPASS_ENV = "<HOOK_NAME>_BYPASS"`, checked with `os.environ.get(_BYPASS_ENV) == "1"` at the top of `main()`. A new blocking hook also calls `bypass_source(_BYPASS_ENV, ..., session_id=event.get("session_id"))` after it parses the event and appends `bypass_hint()` to its deny reason. [`tests/test_every_hook_has_bypass.py`](tests/test_every_hook_has_bypass.py) fails when any `hooks/*.py` lacks a bypass, or when a listed blocking hook skips `bypass_source()`.
 
