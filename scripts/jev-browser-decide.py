@@ -309,8 +309,10 @@ def build_payload(request: dict) -> dict:
     for op in sorted(available_ops & TARGET_OPS):
         if targets.get(op):
             operation_criteria[op] = OPERATION_LABELS.get(op, op)
-    # Always include control and terminal operations
-    for op in sorted(CONTROL_OPS | TERMINAL_OPS):
+    # Always include control and terminal operations; scrolling only when the page can
+    # scroll (the agent passes `can_scroll`; a request without it keeps both).
+    control = CONTROL_OPS if request.get("can_scroll", True) else CONTROL_OPS - {"SCROLL_DOWN", "SCROLL_UP"}
+    for op in sorted(control | TERMINAL_OPS):
         operation_criteria[op] = OPERATION_LABELS.get(op, op)
 
     # Build questions: operation + per-operation target heads

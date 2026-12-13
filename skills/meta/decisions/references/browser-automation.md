@@ -50,6 +50,7 @@ One decisions call per decision cycle. Speculative fan-out: operation Choice + p
 | `--trace FILE` | Write every observed snapshot, decision, and verification (scrubbed) to FILE |
 | `--replay FILE` | Answer every decision and verification from a `--trace` FILE instead of calling Jev, at zero Jev cost; still drives a real browser |
 | `--fork N` | With `--replay`: replay steps 1..N for free, then resume live Jev calls from step N+1. The result's `replay` key reports any mismatch against the recorded path and how many live calls ran |
+| `--screenshot-dir DIR` | Save the viewport as `step-NNN.jpg` after every observe, for review. Not scrubbed |
 | `--headed` | Show the browser window |
 | `--max-steps` (60), `--max-requests` (120) | Budgets; requests count Jev calls including text picks and verifies |
 | `--json-compact` | Single-line output |
@@ -59,6 +60,8 @@ One decisions call per decision cycle. Speculative fan-out: operation Choice + p
 | `TYPESAFE_API_KEY` | Required |
 | `JEV_KEY_ONLY=1` | Skip the Claude Code plugin toggle check (cron, standalone) |
 | `CHROME_PATH` | Chromium binary; default is the newest Playwright cache build |
+| `JEV_BROWSER_LANG` | Browser language tag (`ja`, `es-ES`): sets `--lang` and `--accept-lang`, so the page sees a user in that language. Other values are ignored |
+| `JEV_BROWSER_STILL_LOADING` | `still_loading` hold threshold, above 0 and up to 1 (default 0.6). Raise it (0.9) when a page that animates forever, such as a game arena, holds every action |
 | `JEV_BROWSER_SANDBOX=1` | Forbid the `--no-sandbox` fallback |
 | `TEXT_MODEL` (`claude-opus-4-6`), `TEXT_MODEL_BACKEND` (`auto` \| `api` \| `claude-cli`), `TEXT_MODEL_BASE_URL` (`https://api.anthropic.com`), `TEXT_MODEL_API_KEY` (falls back to `ANTHROPIC_API_KEY`), `TEXT_MODEL_REASONING` (`none`) | Tier 3 text model. `auto` uses the API when a key is set, else `claude -p` (logged-in CLI, run from `/tmp`, no tools). Owner prefers opus 4.6 here |
 | `JEV_BROWSER_DEBUG=1` | Enables the driver's `debug_eval` command for development |
@@ -102,6 +105,7 @@ One browser per audit, one snapshot per page, one Jev call per goal (~100-200 ms
 - **Option order**: the element table is priority-sorted, and Jev leans toward the first option on some inputs. For a high-stakes target (submit, delete, pay), ask the target Choice twice in the same request, once with the options reversed, and act only when both orders agree. The top-to-second probability ratio is a cheaper check on a close pick; measure it against `LOW_CONFIDENCE` before replacing it.
 - **Pre-filter options**: offer only controls that are visible, enabled, and legal for the operation. Offered everything, Jev picks degenerate options repeatedly. A runner-up from `probabilities` is the retry after a no-effect action; never sample.
 - **Settle before judging**: `observe` waits for the DOM to be quiet (600 ms, capped at 3 s) and reports `quiet`; WAIT pauses 1.5 s then settles up to 8 s; a rejected DONE triggers a WAIT before the next decision. Jev sees `page.settled` and history notes when content was still changing.
+- **Scroll only when the page scrolls**: the agent passes `can_scroll` (the snapshot offered a scroll action); when false, decide drops SCROLL_DOWN and SCROLL_UP from the operation choice. A request without `can_scroll` keeps both.
 - **Whole-page element table**: rendered controls below the fold are offered too, marked `offscreen`; the driver scrolls them into view. Covered controls (modal backdrop, sticky header) are dropped at snapshot time, so an open modal leaves only its own controls.
 - **Links say where they go**: `navigates away to /path` or `leaves this site`, and decide's rules forbid them unless the goal names that page.
 

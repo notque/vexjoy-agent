@@ -578,6 +578,17 @@ def preflight(
     return secrets, None, headers
 
 
+def _save_screenshot(drv: Any, path: Path) -> None:
+    """Best effort: a failed capture never stops the run."""
+    import base64
+
+    shot = drv.call("screenshot")
+    if not shot.get("ok"):
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(base64.b64decode(shot["result"]["data"]))
+
+
 def _error(reason: str) -> dict:
     return {"status": "error", "reason": reason, "error": reason, "steps": 0, "requests": 0, "log": []}
 
@@ -590,7 +601,17 @@ LOW_CONFIDENCE = 0.45
 # adaptive stall tracking (must stay strictly above LOW_CONFIDENCE).
 UNCERTAIN_CONFIDENCE = 0.65
 # Jev's still_loading probability at or above this holds the action and WAITs.
+# JEV_BROWSER_STILL_LOADING overrides it (0 to 1): a page that animates forever (a
+# game arena) reads as loading to some providers, and the hold never ends.
 STILL_LOADING = 0.6
+
+
+def _still_loading_threshold() -> float:
+    try:
+        value = float(os.environ.get("JEV_BROWSER_STILL_LOADING", ""))
+    except ValueError:
+        return STILL_LOADING
+    return value if 0.0 < value <= 1.0 else STILL_LOADING
 
 
 def _is_loopback(url: str) -> bool:
@@ -683,8 +704,11 @@ def run(
     headers: dict[str, str] | None = None,
     header_hosts: list[str] | None = None,
     drop_env: set[str] | None = None,
+    screenshot_dir: str | None = None,
 ) -> dict:
-    """Run one goal. `decide_fn`, `verify_fn`, `text_fn`, `pick_fn`, `driver` are injectable for tests."""
+    """Run one goal. `decide_fn`, `verify_fn`, `text_fn`, `pick_fn`, `driver` are injectable for tests.
+
+    `screenshot_dir` saves the viewport as `step-NNN.jpg` after every observe, for review."""
     allow_hosts = allow_hosts or set()
     if not _host_allowed(url, allow_hosts, allow_remote):
         return _error("remote URL refused; pass --allow-host HOST or --allow-remote")
@@ -834,6 +858,8 @@ def run(
                 break
             snap = _scrub(obs["result"], typed_secrets)
             final_url = snap.get("url", final_url)
+            if screenshot_dir:
+                _save_screenshot(drv, Path(screenshot_dir) / f"step-{step:03d}.jpg")
 
             # Fingerprint-based stale and cycle detection
             fp = _compute_fingerprint(snap.get("elements", []))
@@ -913,7 +939,16 @@ def run(
                 if not settled:
                     history[-1]["note"] = "page still updating when observed"
 
-            decision = decide_fn({"goal": goal, "elements": snap.get("elements", []), "page": page, "history": history})
+            can_scroll = any(a.get("kind") == "scroll" for a in snap.get("actions", []))
+            decision = decide_fn(
+                {
+                    "goal": goal,
+                    "elements": snap.get("elements", []),
+                    "page": page,
+                    "history": history,
+                    "can_scroll": can_scroll,
+                }
+            )
             _account(decision)
             if trace_entry is not None:
                 trace_entry["decision"] = decision
@@ -1002,7 +1037,7 @@ def run(
                 last_marker = marker
                 continue
 
-            if op != "WAIT" and (decision.get("still_loading") or 0) >= STILL_LOADING:
+            if op != "WAIT" and (decision.get("still_loading") or 0) >= _still_loading_threshold():
                 # Jev judged the page mid-transition (reels, spinners). Acting or
                 # claiming DONE now would be premature: settle first.
                 entry["retry"] = "still-loading"
@@ -1415,6 +1450,11 @@ def main() -> int:
         metavar="N",
         help="With --replay: replay steps 1..N for free, then resume live Jev calls from step N+1.",
     )
+    p.add_argument(
+        "--screenshot-dir",
+        metavar="DIR",
+        help="Save a viewport screenshot (step-NNN.jpg) after every observe. Screenshots are not scrubbed.",
+    )
     p.add_argument("--json-compact", action="store_true")
     args = p.parse_args()
 
@@ -1467,6 +1507,7 @@ def main() -> int:
             headers=headers,
             header_hosts=[h.lower() for h in args.header_host],
             drop_env={spec.partition("=")[2] for spec in [*args.secret_env, *args.header]},
+            screenshot_dir=args.screenshot_dir,
         )
     except Exception as exc:
         result = _error(f"{type(exc).__name__}: {str(exc)[:200]}")
