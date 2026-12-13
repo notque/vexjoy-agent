@@ -1380,3 +1380,117 @@ def test_browser_calls_go_through_decisions_and_name_the_provider(monkeypatch):
     monkeypatch.setattr(decisions, "available", lambda *_a: (False, "no decisions provider configured"))
     blocked = decide.decide({"goal": "g", "page": PAGE, "elements": ELEMENTS})
     assert blocked["source"] == "unavailable" and "no decisions provider" in blocked["error"]
+
+
+# ---------------------------------------------------------------------------
+# --screenshot-dir, can_scroll, JEV_BROWSER_STILL_LOADING, JEV_BROWSER_LANG
+# ---------------------------------------------------------------------------
+
+
+def test_agent_screenshot_dir_saves_one_frame_per_step(tmp_path):
+    import base64
+
+    class ShotDriver(FakeDriver):
+        def call(self, cmd, **kw):
+            if cmd == "screenshot":
+                self.calls.append({"cmd": cmd})
+                return {"ok": True, "result": {"data": base64.b64encode(b"jpeg").decode()}}
+            return super().call(cmd, **kw)
+
+    r = agent.run(
+        "http://127.0.0.1:1/",
+        "press sign in",
+        decide_fn=_scripted([("CLICK", "4"), ("DONE", None)]),
+        verify_fn=lambda _req: {"goal_met": True, "source": "test", "usage": {}},
+        driver=ShotDriver(),
+        screenshot_dir=str(tmp_path / "shots"),
+    )
+    assert r["status"] == "done"
+    assert sorted(p.name for p in (tmp_path / "shots").iterdir()) == ["step-001.jpg", "step-002.jpg"]
+    assert (tmp_path / "shots" / "step-001.jpg").read_bytes() == b"jpeg"
+
+
+def test_agent_without_screenshot_dir_takes_no_screenshots():
+    drv = FakeDriver()
+    agent.run(
+        "http://127.0.0.1:1/",
+        "g",
+        decide_fn=_scripted([("DONE", None)]),
+        verify_fn=lambda _req: {"goal_met": True, "source": "test", "usage": {}},
+        driver=drv,
+    )
+    assert not any(c.get("cmd") == "screenshot" for c in drv.calls)
+
+
+def test_decide_offers_scroll_only_when_the_page_can_scroll():
+    base = {"goal": "g", "elements": ELEMENTS, "page": PAGE, "history": []}
+
+    def ops(req):
+        return set(decide.build_payload(req)["questions"]["operation"]["criteria"])
+
+    assert {"SCROLL_DOWN", "SCROLL_UP"} <= ops(base)
+    assert {"SCROLL_DOWN", "SCROLL_UP"} <= ops({**base, "can_scroll": True})
+    fixed = ops({**base, "can_scroll": False})
+    assert not {"SCROLL_DOWN", "SCROLL_UP"} & fixed
+    assert {"WAIT", "DONE", "BLOCKED", "CLICK"} <= fixed
+
+
+def test_agent_passes_can_scroll_from_observed_actions():
+    seen: list = []
+    plan = _scripted([("DONE", None)])
+
+    def decide_fn(req):
+        seen.append(req.get("can_scroll"))
+        return plan(req)
+
+    agent.run(
+        "http://127.0.0.1:1/",
+        "g",
+        decide_fn=decide_fn,
+        verify_fn=lambda _req: {"goal_met": True, "source": "test", "usage": {}},
+        driver=FakeDriver(),
+    )
+    assert seen == [True]  # ACTIONS holds scroll_down
+
+
+def test_still_loading_threshold_env_override(monkeypatch):
+    monkeypatch.delenv("JEV_BROWSER_STILL_LOADING", raising=False)
+    assert agent._still_loading_threshold() == agent.STILL_LOADING
+    monkeypatch.setenv("JEV_BROWSER_STILL_LOADING", "0.9")
+    assert agent._still_loading_threshold() == 0.9
+    for bad in ("nope", "0", "1.5", "-0.2"):
+        monkeypatch.setenv("JEV_BROWSER_STILL_LOADING", bad)
+        assert agent._still_loading_threshold() == agent.STILL_LOADING
+
+
+def test_browser_lang_accepts_only_language_tags():
+    src = (Path(__file__).resolve().parents[1] / "lib" / "jev_browser" / "cdp_driver.mjs").read_text()
+    m = re.search(
+        r"if \(/(\^.+?\$)/\.test\(lang\)\) args\.unshift\(`--lang=\$\{lang\}`, `--accept-lang=\$\{lang\}`\)", src
+    )
+    assert m, "JEV_BROWSER_LANG gate missing from cdp_driver.mjs"
+    assert "process.env.JEV_BROWSER_LANG" in src
+    tag = re.compile(m.group(1))
+    for ok in ("ja", "es-ES", "zh-Hant-TW", "fil"):
+        assert tag.match(ok), ok
+    for bad in ("", "j", "ja --no-sandbox", "en_US", "ja;rm", "--headless"):
+        assert not tag.match(bad), bad
+
+
+def test_still_loading_env_override_lets_the_loop_act(monkeypatch):
+    monkeypatch.setenv("JEV_BROWSER_STILL_LOADING", "0.95")
+    drv = FakeDriver()
+
+    def decide_fn(_req):
+        return {
+            "operation": "CLICK",
+            "target": "4",
+            "confidence": 0.9,
+            "needs_text": False,
+            "source": "test",
+            "still_loading": 0.9,
+        }
+
+    r = agent.run("http://127.0.0.1:1/", "g", decide_fn=decide_fn, driver=drv, max_steps=1)
+    assert [c["action"]["id"] for c in drv.calls if c["cmd"] == "act"] == ["e4:click"]
+    assert r["log"][0].get("retry") is None

@@ -80,6 +80,10 @@ function launchOnce(headless, noSandbox) {
     `--window-size=${VIEWPORT.width},${VIEWPORT.height}`,
     "about:blank",
   ];
+  // JEV_BROWSER_LANG=ja: browser UI language and Accept-Language, as a player in that
+  // language would have (navigator.languages). A language tag only; anything else is ignored.
+  const lang = process.env.JEV_BROWSER_LANG || "";
+  if (/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(lang)) args.unshift(`--lang=${lang}`, `--accept-lang=${lang}`);
   if (headless) args.unshift("--headless=new", "--disable-gpu", "--hide-scrollbars", "--mute-audio");
   if (noSandbox) args.unshift("--no-sandbox");
   const proc = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
