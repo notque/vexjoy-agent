@@ -237,11 +237,35 @@ def _warn_unscanned(message: str) -> None:
     context_output("PreToolUse", text).print_and_exit()
 
 
+def _exit_if_disabled_by_grant(event: dict) -> None:
+    """Session grant for the full kill switch (the env form exits at the top of main).
+
+    Checked only after a handler's own early exit, so a gated no-op stays free of side effects.
+    """
+    via = bypass_source(_DISABLE_ENV, session_id=event.get("session_id"))
+    if not via:
+        return
+    if os.environ.get("CLAUDE_HOOKS_DEBUG"):
+        print(f"[security-review] Disabled via {_DISABLE_ENV}=1 ({via})", file=sys.stderr)
+    record_governance(
+        "hook_bypass",
+        hook_name="security-review-hook",
+        tool_name=str(event.get("tool_name") or ""),
+        hook_phase="pre" if event.get("hook_event_name") == "PreToolUse" else "post",
+        severity="medium",
+        blocked=False,
+        event=event,
+        sub_rule=via,
+    )
+    sys.exit(0)
+
+
 def handle_pre_tool_use(event: dict) -> None:
     """PreToolUse: block `git commit` when staged files have HIGH/CRITICAL findings."""
     command = (event.get("tool_input") or {}).get("command", "")
     if not isinstance(command, str) or not _GIT_COMMIT_RE.search(command):
         sys.exit(0)
+    _exit_if_disabled_by_grant(event)
 
     # Deliberate per-commit override — let the commit through. The session env
     # works, and so does a prefix on the commit itself, so an agent the owner
@@ -378,6 +402,7 @@ def handle_post_tool_use(event: dict) -> None:
     same place. ADVISORY ONLY: PostToolUse runs after the tool, so it cannot block;
     it injects findings as additionalContext. The commit gate stays the only blocker.
     """
+    _exit_if_disabled_by_grant(event)
     tool_name = event.get("tool_name", "")
     if tool_name not in ("Edit", "Write", "MultiEdit"):
         empty_output("PostToolUse").print_and_exit()
@@ -433,13 +458,6 @@ def main() -> None:
     except (json.JSONDecodeError, ValueError):
         sys.exit(0)
     if not isinstance(event, dict):
-        sys.exit(0)
-
-    # Session grant for the full kill switch (env exits above).
-    disable_via = bypass_source(_DISABLE_ENV, session_id=event.get("session_id"))
-    if disable_via:
-        if os.environ.get("CLAUDE_HOOKS_DEBUG"):
-            print(f"[security-review] Disabled via {_DISABLE_ENV}=1 ({disable_via})", file=sys.stderr)
         sys.exit(0)
 
     hook_event_name = event.get("hook_event_name", "")

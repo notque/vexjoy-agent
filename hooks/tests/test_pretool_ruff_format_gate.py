@@ -556,3 +556,22 @@ class TestUnresolvablePushTargets:
         self._gated_repo(repo)
         code, _ = _run_with_failing_ruff(_make_bash_event(f"git -C {repo} push origin b", cwd="/"))
         assert code == 2
+
+
+class TestInlineBypass:
+    """The inline prefix must sit on every segment the hook's own parser counts as a push."""
+
+    def _gated_repo(self, tmp_path):
+        (tmp_path / "pyproject.toml").write_text("[tool.ruff]\n[tool.ruff.format]\nquote-style = 'double'\n")
+        return str(tmp_path)
+
+    def test_prefix_on_the_only_push_bypasses(self, tmp_path):
+        cwd = self._gated_repo(tmp_path)
+        code, _ = _run_with_failing_ruff(_make_bash_event("RUFF_FORMAT_GATE_BYPASS=1 command git push", cwd=cwd))
+        assert code == 0
+
+    def test_unprefixed_command_wrapped_push_still_blocks(self, tmp_path):
+        cwd = self._gated_repo(tmp_path)
+        payload = _make_bash_event("RUFF_FORMAT_GATE_BYPASS=1 git push && command git push", cwd=cwd)
+        code, _ = _run_with_failing_ruff(payload)
+        assert code == 2

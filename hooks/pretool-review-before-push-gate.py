@@ -956,10 +956,13 @@ def deny_message(inv: Invocation, v: Verdict) -> str:
 
 
 def _deny(reason: str, command: str) -> None:
-    reason += "\n" + bypass_hint(_BYPASS_ENV, bash=True)
-    why_not = inline_bypass_check(command, _BYPASS_ENV, gated_by_regex(_GATED_RE))[1]
-    if why_not:
-        reason += "\n" + why_not
+    try:
+        reason += "\n" + bypass_hint(_BYPASS_ENV, bash=True)
+        why_not = inline_bypass_check(command, _BYPASS_ENV, gated_by_regex(_GATED_RE))[1]
+        if why_not:
+            reason += "\n" + why_not
+    except Exception:
+        pass  # the hint is advice; never lose the deny over it
     print(
         json.dumps(
             {

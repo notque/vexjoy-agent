@@ -1188,6 +1188,18 @@ def main() -> None:
     if bypass:
         # Always logged — a bypass is an audit event, not a debug detail.
         print(f"[private-name-leak-gate] BYPASSED ({bypass}) via {_BYPASS_ENV}=1", file=sys.stderr)
+        if bypass != "env":
+            record_governance(
+                "hook_bypass",
+                hook_name="pretool-private-name-leak-gate",
+                tool_name="Bash",
+                hook_phase="pre",
+                severity="medium",
+                blocked=False,
+                event=event,
+                command=command,
+                sub_rule=bypass,
+            )
         sys.exit(0)
 
     # Graceful no-op: no private tree on this machine (public install, CI).

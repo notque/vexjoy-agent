@@ -61,7 +61,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
-from bypass import bypass_hint, bypass_source, inline_bypass_check, is_git_subcommand
+from bypass import bypass_hint, bypass_source, inline_bypass_check
 from hook_utils import deny_tool_use, hook_error, record_governance
 from stdin_timeout import read_stdin
 
@@ -69,8 +69,8 @@ _BYPASS_ENV = "RUFF_FORMAT_GATE_BYPASS"
 
 
 def _gated(words: list[str]) -> bool:
-    """A shell segment this gate checks: `git [global options] push`."""
-    return is_git_subcommand(words, "push")
+    """A shell segment this gate checks: one the hook's own push parser counts as a push."""
+    return bool(_push_cwds(shlex.join(words), "/"))
 
 
 _FORMAT_CMD_RE = re.compile(r"\bruff\s+format\b")

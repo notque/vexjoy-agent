@@ -92,8 +92,8 @@ def find_bypass_envs(source: str) -> list[str]:
 
 
 def find_bypass_source_names(source: str) -> list[str]:
-    """Bypass names passed to lib/bypass.py bypass_source()."""
-    return _calls(source, _is_bypass_source)
+    """Bypass names passed to lib/bypass.py bypass_source() with a session_id (so grants work)."""
+    return _calls(source, lambda n: _is_bypass_source(n) and any(k.arg == "session_id" for k in n.keywords))
 
 
 def _hook_files() -> list[Path]:
@@ -196,6 +196,11 @@ class TestDetector:
         src = '_BYPASS_ENV = "X_BYPASS"\ndef main():\n    bypass_source(_BYPASS_ENV, session_id="s")\n'
         assert find_bypass_envs(src) == ["X_BYPASS"]
         assert find_bypass_source_names(src) == ["X_BYPASS"]
+
+    def test_bypass_source_without_session_id_does_not_count_for_grants(self):
+        src = '_BYPASS_ENV = "X_BYPASS"\ndef main(cmd):\n    bypass_source(_BYPASS_ENV, cmd)\n'
+        assert find_bypass_envs(src) == ["X_BYPASS"]
+        assert find_bypass_source_names(src) == []
 
     def test_environ_read_is_not_a_bypass_source_call(self):
         src = 'import os\n_BYPASS_ENV = "X_BYPASS"\nif os.environ.get(_BYPASS_ENV) == "1":\n    pass\n'
