@@ -53,7 +53,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | `content` | Content operations: editorial calendar, marketing, publishing, social media management. | `/content` |
 | `image-gen` | Generate still images with AI (Gemini and Nano Banana backends): single, series, or batch, with prompts saved to disk. |  |
 | `session-reels` | Turn past Claude Code sessions into one local HTML feed of short animated reels, one session per reel, showing what was built. |  |
-| `video-editing` | Edit existing footage with FFmpeg and Remotion: cut and assemble clips, make videos from images and audio, and pull transcripts or subtitles. |  |
+| `video-editing` | Edit existing footage with FFmpeg and Remotion: cut and assemble clips, make videos from images and audio, pull transcripts or subtitles, and direc... |  |
 | `writing` | Writing: voice creation and validation, prose editing and condensing, interface copy cleanup, anti-AI cleanup, professional communication, translation. | `/writing` |
 
 ---

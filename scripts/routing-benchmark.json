@@ -2466,6 +2466,22 @@
       "notes": "Standards resolution: UI target loads frontend plus interaction-feel"
     },
     {
+      "request": "do a craftsmanship pass on our import flow and fix the worst friction",
+      "expected_agent": null,
+      "expected_skill": "craft",
+      "category": "standards-resolution",
+      "routing_tier": "llm_only",
+      "notes": "An explicit refinement pass includes implementation."
+    },
+    {
+      "request": "edit my screen recording into a product launch film that works on mute",
+      "expected_agent": null,
+      "expected_skill": "video-editing",
+      "category": "content",
+      "routing_tier": "candidate",
+      "notes": "A supplied recording anchors this edit."
+    },
+    {
       "request": "what should we improve in this repo, write plans",
       "expected_agent": null,
       "expected_skill": "improve",
