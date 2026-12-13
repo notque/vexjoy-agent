@@ -69,6 +69,16 @@ SESSION_CONTEXT_BYPASS=1 claude
 
 The default name is the hook filename in upper case, with `-` replaced by `_`, plus `_BYPASS`: `hooks/session-context.py` reads `SESSION_CONTEXT_BYPASS`. Older hooks keep their own names, such as `BRANCH_SAFETY_BYPASS`, `PLAN_GATE_BYPASS`, `VEXJOY_DRIFT_GUARD_DISABLE`, and `VEXJOY_SECURITY_REVIEW_SKIP`. Find the exact name with `grep -n "_BYPASS\|_DISABLE\|_SKIP" hooks/<hook>.py`. Set `CLAUDE_HOOKS_DEBUG=1` to print a line to stderr when a bypass fires.
 
+### Inline bypass (no restart)
+
+A hook that gates Bash commands also accepts its bypass as a prefix on the gated command itself, so an agent the owner told to bypass does not need a restart:
+
+```bash
+VEXJOY_SECURITY_REVIEW_SKIP=1 git commit -m "..."
+```
+
+The prefix counts only as a leading assignment of a shell segment, and only for that segment: `X=1 git commit -m a && git commit -m b` is not bypassed, because the second commit has no prefix. The name inside a quoted string, an `echo` or an `export` does not count. Hooks check both sources through `bypass_source()` in [`lib/bypass.py`](lib/bypass.py). Only the owner authorizes a bypass (`/home/feedgen/AGENTS.md`, "Hook Contract").
+
 A new hook must follow the same pattern: a module constant `_BYPASS_ENV = "<HOOK_NAME>_BYPASS"`, checked with `os.environ.get(_BYPASS_ENV) == "1"` at the top of `main()`. [`tests/test_every_hook_has_bypass.py`](tests/test_every_hook_has_bypass.py) fails when any `hooks/*.py` lacks one.
 
 ## Development

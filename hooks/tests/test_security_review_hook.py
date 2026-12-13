@@ -21,6 +21,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
 # ---------------------------------------------------------------------------
 # Import the module under test
 # ---------------------------------------------------------------------------
@@ -209,6 +211,36 @@ class TestBypass:
         )
         assert code == 0
         assert not _is_deny(out)
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "VEXJOY_SECURITY_REVIEW_SKIP=1 git commit -m 'x'",
+            "cd /tmp/repo && VEXJOY_SECURITY_REVIEW_SKIP=1 git commit -m 'x'",
+            "env VEXJOY_SECURITY_REVIEW_SKIP=1 git commit -m 'x'",
+            "FOO=bar VEXJOY_SECURITY_REVIEW_SKIP='1' git -C /tmp/repo commit -m 'x'",
+        ],
+    )
+    def test_inline_prefix_allows_commit_without_restart(self, command):
+        code, out, _ = _run(_pre_event(command), scanner_report=_HIGH_REPORT)
+        assert code == 0
+        assert not _is_deny(out)
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            "git commit -m 'VEXJOY_SECURITY_REVIEW_SKIP=1 git commit'",
+            "echo VEXJOY_SECURITY_REVIEW_SKIP=1 git commit && git commit -m x",
+            "VEXJOY_SECURITY_REVIEW_SKIP=0 git commit -m 'x'",
+            "export VEXJOY_SECURITY_REVIEW_SKIP=1; git commit -m 'x'",
+            "VEXJOY_SECURITY_REVIEW_SKIP=1 git status && git commit -m 'x'",
+            "VEXJOY_SECURITY_REVIEW_SKIP=1 git commit -m a && git commit -m b",
+            "VEXJOY_SECURITY_REVIEW_SKIP=1 git commit -m 'unbalanced",
+        ],
+    )
+    def test_inline_prefix_not_on_the_commit_does_not_bypass(self, command):
+        code, out, _ = _run(_pre_event(command), scanner_report=_HIGH_REPORT)
+        assert _is_deny(out)
 
     def test_skip_value_zero_does_not_bypass(self):
         code, out, _ = _run(

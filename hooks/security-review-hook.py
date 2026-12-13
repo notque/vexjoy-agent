@@ -41,7 +41,10 @@ Contracts:
   "permissionDecision": "deny", "permissionDecisionReason": ...}}`, exit 0.
 
 Bypass / kill switches:
-- VEXJOY_SECURITY_REVIEW_SKIP=1     disables the commit BLOCK (deliberate override).
+- VEXJOY_SECURITY_REVIEW_SKIP=1     disables the commit BLOCK (deliberate override). Set it in
+                                    the session env, or as a prefix on the commit command
+                                    itself (no restart): `VEXJOY_SECURITY_REVIEW_SKIP=1 git commit`.
+                                    Either way the hook records a security_bypass governance event.
 - VEXJOY_SECURITY_REVIEW_DISABLE=1  disables the hook entirely (both events).
 
 Fail-open: any internal error allows the commit and prints a warning to stderr.
@@ -78,6 +81,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+from bypass import bypass_source, gated_by_regex, inline_bypass_check
 from git_cmd import GIT_COMMIT_RE, extract_commit_cwds, normalize_bash_path
 from hook_utils import (
     context_output,
@@ -237,10 +241,24 @@ def handle_pre_tool_use(event: dict) -> None:
     if not isinstance(command, str) or not _GIT_COMMIT_RE.search(command):
         sys.exit(0)
 
-    # Deliberate per-commit override — let the commit through.
-    if os.environ.get(_SKIP_ENV) == "1":
+    # Deliberate per-commit override — let the commit through. The session env
+    # works, and so does a prefix on the commit itself, so an agent the owner
+    # told to skip needs no restart.
+    gated = gated_by_regex(_GIT_COMMIT_RE)
+    skip_via = bypass_source(_SKIP_ENV, command, gated)
+    if skip_via:
         if os.environ.get("CLAUDE_HOOKS_DEBUG"):
-            print(f"[security-review] Bypassed via {_SKIP_ENV}=1", file=sys.stderr)
+            print(f"[security-review] Bypassed via {_SKIP_ENV}=1 ({skip_via})", file=sys.stderr)
+        record_governance(
+            "security_bypass",
+            hook_name="security-review-hook",
+            tool_name="Bash",
+            hook_phase="pre",
+            severity="medium",
+            blocked=False,
+            event=event,
+            command=command,
+        )
         sys.exit(0)
 
     default_cwd = event.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR")
@@ -291,8 +309,12 @@ def handle_pre_tool_use(event: dict) -> None:
         f"{critical_total} critical, {high_total} high finding(s) "
         f"in staged files.\n"
         f"{_format_findings(blocking)}\n"
-        f"Fix the findings, or set {_SKIP_ENV}=1 to override deliberately."  # nosec: "set" = plain English, not SQL
+        f"Fix the findings. To override deliberately (owner's call), prefix the commit itself: "
+        f"`{_SKIP_ENV}=1 git commit ...`; no restart needed."
     )
+    why_not = inline_bypass_check(command, _SKIP_ENV, gated)[1]
+    if why_not:
+        reason += "\n" + why_not
     if incomplete:
         reason += "\nThe scan also did not finish; not scanned:\n" + _format_incomplete(incomplete)
     record_governance(

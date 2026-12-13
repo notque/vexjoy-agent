@@ -262,7 +262,7 @@ This skill is the on-demand (PULL) path. The same review also runs automatically
 
 | Env var | Effect |
 |---------|--------|
-| `VEXJOY_SECURITY_REVIEW_SKIP=1` | Allow a commit through despite findings (one-off override). |
+| `VEXJOY_SECURITY_REVIEW_SKIP=1` | Allow a commit through despite findings (one-off override). Prefix the commit itself, `VEXJOY_SECURITY_REVIEW_SKIP=1 git commit ...`, or set it in the session env; no restart needed. Owner's call only. |
 | `VEXJOY_SECURITY_REVIEW_DISABLE=1` | Disable the hook entirely (both events). |
 
 The hook fails open on any internal error — a hook crash never blocks a commit.

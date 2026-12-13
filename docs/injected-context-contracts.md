@@ -98,7 +98,7 @@ Action: Inspect the flagged file and remove hostile instructions or invisible Un
 
 Source: `hooks/security-review-hook.py` (PreToolUse on `git commit`, PostToolUse on `Edit|Write|MultiEdit`, Stop).
 Meaning: Covers three outputs backed by `scripts/security-review-scan.py`: PreToolUse `WARNING:` when the staged commit scan was unavailable or incomplete (fail-open), PostToolUse advisory findings on a just-edited source file, and Stop `Session security review` asyncRewake carrying the working-tree diff for an in-session security pass.
-Action: On PreToolUse `WARNING:`, run `python3 scripts/security-review-scan.py --staged` to check what was skipped. On PostToolUse findings, fix or document issues before committing (the commit gate blocks HIGH and CRITICAL findings). On Stop `Session security review`, invoke the `security` skill over the attached diff and report `BLOCK`, `FIX`, or `APPROVE`. Bypass with `VEXJOY_SECURITY_REVIEW_SKIP=1` (commit gate only) or `VEXJOY_SECURITY_REVIEW_DISABLE=1` (all events).
+Action: On PreToolUse `WARNING:`, run `python3 scripts/security-review-scan.py --staged` to check what was skipped. On PostToolUse findings, fix or document issues before committing (the commit gate blocks HIGH and CRITICAL findings). On Stop `Session security review`, invoke the `security` skill over the attached diff and report `BLOCK`, `FIX`, or `APPROVE`. Bypass with `VEXJOY_SECURITY_REVIEW_SKIP=1` (commit gate only; works as a prefix on the commit, `VEXJOY_SECURITY_REVIEW_SKIP=1 git commit ...`, with no restart) or `VEXJOY_SECURITY_REVIEW_DISABLE=1` (all events).
 
 ## Session-State Tags (injected at session start, shape behavior for the session)
 
