@@ -50,7 +50,7 @@ def test_extracted_span_holds_every_rule() -> None:
 def test_d_receives_the_game_geometry_handoff() -> None:
     text = rules.extract_rules(DO_SKILL.read_text(encoding="utf-8"))
     geometry = text.split("GAME GEOMETRY RULE", 1)[1].split("```", 1)[0]
-    for name in ("Sculta", "Forma", "`game-dev`", "`references/forma.md`"):
+    for name in ("Sculta", "Forma", "BoneDry", "`game-dev`", "`references/forma.md`", "`references/bonedry.md`"):
         assert name in geometry
 
 
