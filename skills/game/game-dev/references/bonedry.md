@@ -62,5 +62,7 @@ Use supported cape, skirt, panel or hair grids. In this build `tear=true` and `s
 
 ## Optional tools
 
+Use the [local engine guide](nebula.md) for preflight and tested Planner requests. For conditioned props follow the [hull and render workflow](mesh-and-render.md).
+
 - Use [Hullyeah](https://github.com/wrong-nebula/hullyeah) before rigging when a mesh needs convex collision proxies or LODs. Verify names and hulls after import. Use [Jolteon](https://github.com/wrong-nebula/jolteon) for lit renders when available.
 - Sculta and BoneDry have separate MCP servers. Each exposes `eval`, `inspect`, `tx` and `export`. Pass files explicitly between them. For multi-engine jobs, [Planner](https://github.com/wrong-nebula/planner) exposes `achieve` and needs Python 3.10+ and the selected engine binaries. Check availability first. The direct examples need none of these optional tools.

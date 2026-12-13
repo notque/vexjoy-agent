@@ -19,6 +19,15 @@ routing:
     - sculta
     - forma
     - bonedry
+    - hullyeah
+    - jolteon
+    - caulker
+    - clipen
+    - hypbr
+    - rootcause terrain
+    - sprite stacking
+    - convex collision hulls
+    - nebula game tools
     - animate a hinged prop
     - XPBD cloth
     - hinge pivot
@@ -208,6 +217,11 @@ Route by asset type:
 
 | Asset | Reference |
 |-------|-----------|
+| Choose engines or run a multi-stage game asset build using Planner | `references/nebula.md` |
+| Collision hulls, LODs or lit previews with Hullyeah and Jolteon | `references/mesh-and-render.md` |
+| Level blockouts and navigation with Caulker, procedural nature with Rootcause | `references/world-tools.md` |
+| Vector decals or profiles with Clipen, tileable materials with hypbr | `references/vector-and-materials.md` |
+| Mesh-derived 2.5D sprite stacks | `references/sprite-stacking.md` |
 | Create or revise rigid props, modular kits and static GLB parts. Use Sculta for CSG cuts, extrusions, sweeps, assembly previews, transparent prop cutouts, simplification, part and group pivots, weighted normals, automatic UV0 and tangents, vertex colors and decal anchors | `references/forma.md` |
 | Author UV seams or lightmaps, bake texture maps, or edit an existing Blender modifier stack | `references/blender-headless-pipeline.md` |
 | Animate named GLB parts, build procedural rigs, solve authored IK or simulate a cape, skirt or hair with XPBD | `references/bonedry.md` |
@@ -215,7 +229,7 @@ Route by asset type:
 | Find an existing 3D model or determine the asset workflow | `references/game-asset-generator.md` |
 | Sprite, pixel art, tile | Load Sprite mode below |
 | Image, texture, concept art | `references/fal-ai-image.md` |
-| Environment, gaussian splat | `references/worldlabs.md` |
+| Image-derived environment, gaussian splat | `references/worldlabs.md` |
 | Free assets, Sketchfab | `references/asset-sources.md` |
 | Motion data, BVH, mocap | `references/motion-pipeline.md` |
 
@@ -242,6 +256,8 @@ Automated testing, visual regression, Playwright, canvas seams. Load `references
 ---
 
 ## Sprite Mode
+
+For a 3D model sliced into rotating 2.5D layers, load `references/sprite-stacking.md` and skip image generation.
 
 AI sprite generation: portrait, portrait-loop, spritesheet, per-row animated
 sheets. Load `references/game-sprite-pipeline.md` for the full pipeline.
@@ -347,6 +363,7 @@ Load when the task needs detailed patterns, catalogs, or specifications.
 | Signal | Reference |
 |--------|-----------|
 | Full phase steps, entry detection, engine handoffs | `references/game-pipeline.md` |
+| Local engine selection and multi-stage game asset jobs | `references/nebula.md` |
 | Game asset generator | `references/game-asset-generator.md` |
 | BoneDry for rigged props, procedural clips, cloth previews and optional engine handoffs | `references/bonedry.md` |
 | Sculta (formerly Forma) for rigid game props, static GLB edits and finishing | `references/forma.md` |

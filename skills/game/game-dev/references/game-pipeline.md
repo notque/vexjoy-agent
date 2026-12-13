@@ -18,10 +18,11 @@ This skill orchestrates the full game development lifecycle: SCAFFOLD → ASSETS
 | `references/promo-video.md` | `promo-video.md` | DEPLOY |
 | `references/deploy.md` | `deploy.md` | DEPLOY |
 | `references/capacitor-ios.md` | `capacitor-ios.md` | DEPLOY |
+| Convex collision, LODs, lit previews, level checks, procedural nature, vector profiles, PBR synthesis, sprite stacks or Planner | `nebula.md` | Pick only the needed local stages |
 | Static hard-surface prop, modular kit, measured variant, Sculta or Forma | `forma.md` | Author rigid geometry locally |
 | Rig a mechanism, author procedural IK, animate GLB parts or preview XPBD cloth | `bonedry.md` | Build and inspect a motion clip |
 | Organic model, existing character rig, stock asset | `game-asset-generator.md` | Choose the character or sourcing workflow |
-| "environment", "gaussian splat", "world labs" | `game-asset-generator.md`, `worldlabs.md` | Environment generation |
+| "image-derived environment", "gaussian splat", "world labs" | `game-asset-generator.md`, `worldlabs.md` | Environment generation |
 | "sprite", "pixel art", "tile", "palette quantize" | `game-asset-generator.md`, `pixel-art-sprites.md` | 2D sprite / pixel art |
 | "image", "texture", "concept art", fal.ai | `game-asset-generator.md`, `fal-ai-image.md` | Image / texture generation |
 | "free asset", "find model", "sketchfab" | `game-asset-generator.md`, `asset-sources.md` | Existing asset sources |
@@ -280,6 +281,7 @@ grep -r 'src="/' dist/ && echo "WARN: absolute paths" || echo "OK"
 | `references/deploy.md` | DEPLOY | GitHub Pages, Vercel, static hosting, pre-deploy checklist |
 | `references/capacitor-ios.md` | DEPLOY | Capacitor 5+ iOS: SPM setup, asset contracts, touch controls, debugging |
 | `references/game-asset-generator.md` | ASSETS | Game asset generation: 3D models, environments, sprites, textures, free sources |
+| `references/nebula.md` | ASSETS | Engine selection, installation and verified multi-stage outputs |
 | `references/bonedry.md` | ASSETS | Named parts to animated GLB, rig checks and XPBD previews |
 | `references/forma.md` | ASSETS | Sculta rigid meshes, pivots, shading, fit checks and GLB export |
 | `references/worldlabs.md` | ASSETS | World Labs Marble API: SPZ generation, SplatMesh renderer, Y-flip |

@@ -1,0 +1,32 @@
+{
+  "goals": [
+    "motion",
+    "studio"
+  ],
+  "products": {
+    "shape": {
+      "engine": "sculta",
+      "code": "units(\"cm\")\npost = box(4,4,80) | move(-3,0,40)\npanel = box(60,2,70) | move(30,0,40)",
+      "output": "gate.glb"
+    },
+    "motion": {
+      "engine": "bonedry",
+      "code": "rig = load(\"${hulls}\") | rig_from_parts(root=\"post\", name=\"gate\")\n  | joint(\"hinge\", parent=\"post\", child=\"panel\", type=\"hinge\", anchor=(0,0,0.4), axis=(0,0,1))\nclip = rig | animate(name=\"open\", duration=1, fps=30, loop=false)\n  | actuate(\"hinge\", from=0, to=75)\n  | lint(swept_collision=true)",
+      "output": "open.glb"
+    },
+    "hulls": {
+      "engine": "hullyeah",
+      "code": "gate = load(\"${shape}\") | weld(eps=0.000001, preserve_parts=true) | decompose(max_hulls=2, max_verts=32, per_part=true)",
+      "output": "conditioned.glb"
+    },
+    "studio": {
+      "engine": "jolteon",
+      "code": "import(\"${motion}\")\ncamera(fov=36) | frame(fill=0.70,az=32,el=25)\nenv(\"studio_3point\",bg_ev=-2)\narea_light(\"key\",size=(1,1),power=36,pos=(1,-2,2)) | aim((0.3,0,0.4))\nrender(engine=\"fast\",res=(512,512),tone=\"agx\")",
+      "output": "studio.png",
+      "png_size": [
+        512,
+        512
+      ]
+    }
+  }
+}

@@ -52,6 +52,8 @@ def test_d_receives_the_game_geometry_handoff() -> None:
     geometry = text.split("GAME GEOMETRY RULE", 1)[1].split("```", 1)[0]
     for name in ("Sculta", "Forma", "BoneDry", "`game-dev`", "`references/forma.md`", "`references/bonedry.md`"):
         assert name in geometry
+    for name in ("Hullyeah", "Jolteon", "Clipen", "hypbr", "Caulker", "Rootcause", "Planner", "references/nebula.md"):
+        assert name in geometry
 
 
 def test_extracted_span_is_verbatim_do_text() -> None:

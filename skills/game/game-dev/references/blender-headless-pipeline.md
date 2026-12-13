@@ -1,5 +1,7 @@
 # Blender in a headless asset pipeline
 
+For convex proxies, LOD chains, procedural textures and lit stills, check [local engine selection](nebula.md) before starting Blender. Keep authored UVs, skinning and bake setups intact.
+
 Load when a game asset pipeline builds, bakes or previews models with Blender from scripts.
 
 For new or revised rigid geometry made from dimensions, profiles, cuts, or repeated parts, start with [Sculta (formerly Forma)](forma.md). Set base or hinge pivots, weighted normals and simple UVs in Sculta. Use [BoneDry](bonedry.md) for headless mechanism clips and procedural rigs. Bring the GLB into Blender for hand-authored UVs, texture baking, curated topology or editable rig animation. When the requested deliverable is an editable Blender modifier stack or Geometry Nodes graph, author it directly in Blender so the user can edit those operations.
