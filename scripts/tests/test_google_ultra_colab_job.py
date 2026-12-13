@@ -25,22 +25,48 @@ def _ledger(monkeypatch, tmp_path):
 USAGE = "Current balance: {b} compute units\nUsage rate: {r}/hr\nActive assignments: {a}\n"
 
 
-def fake_colab(monkeypatch, balances=(100.0, 97.5), exec_rc=0, sessions_after="No active sessions found"):
+def sub(cmd: list[str]) -> str:
+    """The subcommand, after the global flags (--auth=..., --config PATH)."""
+    rest = cmd[2:]
+    if rest[:1] == ["--config"]:
+        rest = rest[2:]
+    return rest[0]
+
+
+def status_line(exit_code=None, new="", size=None, count=None) -> str:
+    size = len(new.encode()) if size is None else size
+    st = {"exit": exit_code, "size": size, "read": len(new.encode()), "new": new, "count": count}
+    return "COLAB_JOB_STATUS " + json.dumps(st)
+
+
+def fake_colab(monkeypatch, balances=(100.0, 97.5), exec_rc=0, sessions_after="No active sessions found", polls=()):
+    """Mock `colab`. *polls* scripts the detached status replies in order: a str is the
+    exec stdout, None is a dropped poll (local timeout)."""
     calls: list[list[str]] = []
-    state = {"usage": 0}
+    state = {"usage": 0, "poll": 0}
 
     def run(cmd, timeout=None, capture=True):
         calls.append(cmd)
-        sub = cmd[2]
+        name = sub(cmd)
         out = ""
         rc = 0
-        if sub == "usage":
+        if name == "usage":
             b = balances[min(state["usage"], len(balances) - 1)]
             state["usage"] += 1
             out = USAGE.format(b=b, r="2.00", a=0)
-        elif sub == "exec":
-            rc = exec_rc
-        elif sub == "sessions":
+        elif name == "exec":
+            src = Path(cmd[cmd.index("-f") + 1]).read_text()
+            if "COLAB_JOB_LAUNCHED" in src:
+                out = "COLAB_JOB_LAUNCHED\n"
+            elif "COLAB_JOB_STATUS" in src:
+                reply = polls[min(state["poll"], len(polls) - 1)]
+                state["poll"] += 1
+                if reply is None:
+                    raise subprocess.TimeoutExpired(cmd, timeout)
+                out = reply
+            else:
+                rc = exec_rc
+        elif name == "sessions":
             out = sessions_after
         return subprocess.CompletedProcess(cmd, rc, out, "")
 
@@ -84,26 +110,26 @@ def test_full_lifecycle_measures_units_and_always_stops(monkeypatch, tmp_path):
     rep = tmp_path / "r.json"
     rc = cj.main(
         [str(job(tmp_path)), "--gpu", "L4", "--yes", "--session", "s1", "--upload", f"{up}=/content/d.jsonl",
-         "--download", f"/content/o.tgz={tmp_path / 'o.tgz'}", "--report", str(rep)]
+         "--download", f"/content/o.tgz={tmp_path / 'o.tgz'}", "--report", str(rep), "--no-detach"]
     )  # fmt: skip
     assert rc == 0
-    subs = [c[2] for c in calls if c[2] != "usage"]
+    subs = [sub(c) for c in calls if sub(c) != "usage"]
     assert subs == ["new", "upload", "exec", "download", "stop", "sessions"]
     assert all(c[1] == "--auth=adc" for c in calls)
-    assert calls[1][5:7] == ["--gpu", "L4"]
+    assert calls[1][-2:] == ["--gpu", "L4"]
     r = json.loads(rep.read_text())
     assert r["units_used"] == 2.5 and r["session_left_running"] is False
 
 
 def test_job_failure_still_stops_and_returns_1(monkeypatch, tmp_path):
     calls = fake_colab(monkeypatch, exec_rc=7)
-    assert cj.main([str(job(tmp_path)), "--yes", "--session", "s2"]) == 1
-    assert ["colab", "--auth=adc", "stop", "-s", "s2"] in calls
+    assert cj.main([str(job(tmp_path)), "--yes", "--session", "s2", "--no-detach"]) == 1
+    assert ["colab", "--auth=adc", "--config", cj.session_config("s2"), "stop", "-s", "s2"] in calls
 
 
 def test_session_left_running_exits_6(monkeypatch, tmp_path):
     fake_colab(monkeypatch, sessions_after="s3  L4  RUNNING")
-    assert cj.main([str(job(tmp_path)), "--yes", "--session", "s3"]) == 6
+    assert cj.main([str(job(tmp_path)), "--yes", "--session", "s3", "--no-detach"]) == 6
 
 
 def test_job_args_follow_double_dash(monkeypatch, tmp_path):
@@ -116,7 +142,7 @@ def test_job_args_follow_double_dash(monkeypatch, tmp_path):
         return real(script, args, joins)
 
     monkeypatch.setattr(cj, "wrapped_source", spy)
-    assert cj.main([str(job(tmp_path)), "--yes", "--", "--holdout", "A title", "--epochs", "3"]) == 0
+    assert cj.main([str(job(tmp_path)), "--yes", "--no-detach", "--", "--holdout", "A title", "--epochs", "3"]) == 0
     assert seen["args"] == ["--holdout", "A title", "--epochs", "3"]
 
 
@@ -160,21 +186,190 @@ def test_busy_gpu_is_retried_then_runs(monkeypatch, tmp_path):
     tries = {"n": 0}
 
     def run(cmd, timeout=None, capture=True):
-        if cmd[2] == "new" and tries["n"] < 2:
+        if sub(cmd) == "new" and tries["n"] < 2:
             tries["n"] += 1
             return subprocess.CompletedProcess(cmd, 1, "", "Backend returned HTTP 503 while allocating L4.")
         return real(cmd, timeout, capture)
 
     monkeypatch.setattr(cj, "run", run)
-    assert cj.main([str(job(tmp_path)), "--gpu", "L4", "--yes", "--session", "s4"]) == 0
-    assert tries["n"] == 2 and [c[2] for c in calls].count("new") == 1
+    assert cj.main([str(job(tmp_path)), "--gpu", "L4", "--yes", "--session", "s4", "--no-detach"]) == 0
+    assert tries["n"] == 2 and [sub(c) for c in calls].count("new") == 1
     assert not list((tmp_path / "ledger").glob("*.json"))
 
 
 def test_ledger_and_cleanup_stop_a_leftover(monkeypatch, tmp_path):
     monkeypatch.setattr(cj, "LEDGER", tmp_path / "ledger")
     calls = fake_colab(monkeypatch)
-    cj.ledger_add("orphan1", {"gpu": "L4"})
+    cj.ledger_add("orphan1", {"gpu": "L4"})  # an entry from before per-session configs
+    cfg = cj.session_config("orphan2")
+    cj.ledger_add("orphan2", {"gpu": "L4", "config": cfg})
     assert cj.main(["--cleanup"]) == 0
     assert ["colab", "--auth=adc", "stop", "-s", "orphan1"] in calls
+    assert ["colab", "--auth=adc", "--config", cfg, "stop", "-s", "orphan2"] in calls
+    assert ["colab", "--auth=adc", "--config", cfg, "sessions"] in calls
     assert not list((tmp_path / "ledger").glob("*.json"))
+
+
+def test_cleanup_reports_a_session_still_listed(monkeypatch, tmp_path):
+    fake_colab(monkeypatch, sessions_after="orphan3  L4  RUNNING")
+    cj.ledger_add("orphan3", {"gpu": "L4", "config": cj.session_config("orphan3")})
+    assert cj.main(["--cleanup"]) == 6
+    assert (cj.LEDGER / "orphan3.json").exists()
+
+
+# --- per-session CLI state ---
+
+
+def test_every_session_call_passes_its_own_config(monkeypatch, tmp_path):
+    calls = fake_colab(monkeypatch, polls=[status_line("0")])
+    assert cj.main([str(job(tmp_path)), "--gpu", "L4", "--yes", "--session", "s5", "--max-minutes", "60"]) == 0
+    cfg = cj.session_config("s5")
+    assert cfg.startswith(str(cj.LEDGER / "cli"))  # never matched by the ledger's *.json glob
+    session_calls = [c for c in calls if sub(c) != "usage"]
+    assert session_calls and all(c[2:4] == ["--config", cfg] for c in session_calls)
+    assert not Path(cfg).exists() and not list(cj.LEDGER.glob("*.json"))
+
+
+# --- allocation refused ---
+
+
+@pytest.mark.parametrize(
+    "err",
+    [
+        "Backend returned HTTP 503 while allocating H100.",
+        "Assignment failed (assign failed). This can mean too many active sessions, or a temporary usage or "
+        "capacity limit.",
+    ],
+)
+def test_refused_allocation_exits_4_and_still_stops(monkeypatch, tmp_path, err):
+    calls = fake_colab(monkeypatch)
+    real = cj.run
+
+    def run(cmd, timeout=None, capture=True):
+        if sub(cmd) == "new":
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 1, "", err)
+        return real(cmd, timeout, capture)
+
+    monkeypatch.setattr(cj, "run", run)
+    rep = tmp_path / "r.json"
+    assert cj.main([str(job(tmp_path)), "--gpu", "H100", "--yes", "--session", "s6", "--retries", "2",
+                    "--report", str(rep)]) == 4  # fmt: skip
+    subs = [sub(c) for c in calls if sub(c) != "usage"]
+    assert subs == ["new", "new", "new", "stop", "sessions"]
+    assert json.loads(rep.read_text())["job_exit"] == "allocation_refused"
+
+
+def test_other_new_failure_exits_1_without_retry(monkeypatch, tmp_path):
+    calls = fake_colab(monkeypatch)
+    real = cj.run
+
+    def run(cmd, timeout=None, capture=True):
+        if sub(cmd) == "new":
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 1, "", "HTTP 401 Unauthorized")
+        return real(cmd, timeout, capture)
+
+    monkeypatch.setattr(cj, "run", run)
+    assert cj.main([str(job(tmp_path)), "--gpu", "L4", "--yes", "--session", "s7"]) == 1
+    assert [sub(c) for c in calls].count("new") == 1
+
+
+# --- detached mode ---
+
+
+def test_long_jobs_detach_by_default_and_short_ones_attach(monkeypatch, tmp_path, capsys):
+    fake_colab(monkeypatch)
+    assert cj.main([str(job(tmp_path)), "--gpu", "L4"]) == 3  # default --max-minutes 90
+    assert json.loads(capsys.readouterr().out)["mode"] == "detach"
+    assert cj.main([str(job(tmp_path)), "--gpu", "L4", "--max-minutes", "15"]) == 3
+    assert json.loads(capsys.readouterr().out)["mode"] == "attach"
+    assert cj.main([str(job(tmp_path)), "--gpu", "L4", "--no-detach"]) == 3
+    assert json.loads(capsys.readouterr().out)["mode"] == "attach"
+
+
+def test_detached_job_uploads_launches_polls_and_downloads(monkeypatch, tmp_path, capsys):
+    polls = [status_line(None, "loading model\n", count=0), status_line(None, "item 1\n", size=21, count=1),
+             status_line("0", "done\n", size=26, count=2)]  # fmt: skip
+    calls = fake_colab(monkeypatch, polls=polls)
+    rep = tmp_path / "r.json"
+    rc = cj.main([str(job(tmp_path)), "--gpu", "A100", "--yes", "--session", "d1", "--report", str(rep),
+                  "--download", f"/content/out.tgz={tmp_path / 'out.tgz'}", "--progress-glob", "/content/out/*"])  # fmt: skip
+    assert rc == 0
+    subs = [sub(c) for c in calls if sub(c) != "usage"]
+    assert subs == ["new", "upload", "exec", "exec", "exec", "exec", "download", "stop", "sessions"]
+    assert next(c for c in calls if sub(c) == "upload")[-1] == cj.VM_JOB
+    assert all("--timeout" in c and c[c.index("--timeout") + 1] != "0" for c in calls if sub(c) == "exec")
+    assert capsys.readouterr().out == "loading model\nitem 1\ndone\n"
+    r = json.loads(rep.read_text())
+    assert r["mode"] == "detach" and r["job_exit"] == 0 and r["progress_count"] == 2
+
+
+def test_detached_poll_offsets_advance(monkeypatch, tmp_path):
+    fake_colab(monkeypatch, polls=[status_line(None, "abc"), status_line("0", "de", size=5)])
+    srcs = []
+    real = cj.status_source
+    monkeypatch.setattr(cj, "status_source", lambda off, g="": srcs.append(off) or real(off, g))
+    assert cj.main([str(job(tmp_path)), "--yes", "--session", "d2"]) == 0
+    assert srcs == [0, 3]
+
+
+def test_missed_polls_are_tolerated_then_recover(monkeypatch, tmp_path):
+    calls = fake_colab(monkeypatch, polls=[None, "", None, status_line("0")])
+    assert cj.main([str(job(tmp_path)), "--yes", "--session", "d3"]) == 0
+    assert [sub(c) for c in calls].count("exec") == 5  # launch + 4 polls
+
+
+def test_vm_lost_after_max_misses_returns_1_skips_downloads_and_stops(monkeypatch, tmp_path):
+    calls = fake_colab(monkeypatch, polls=[None])
+    rep = tmp_path / "r.json"
+    rc = cj.main([str(job(tmp_path)), "--yes", "--session", "d4", "--max-misses", "3", "--report", str(rep),
+                  "--download", f"/content/out.tgz={tmp_path / 'out.tgz'}"])  # fmt: skip
+    assert rc == 1
+    subs = [sub(c) for c in calls if sub(c) != "usage"]
+    assert subs.count("exec") == 4 and "download" not in subs and subs[-2:] == ["stop", "sessions"]
+    assert json.loads(rep.read_text())["job_exit"] == "lost"
+
+
+def test_detached_job_failure_returns_1(monkeypatch, tmp_path):
+    fake_colab(monkeypatch, polls=[status_line("3", "Traceback\n")])
+    rep = tmp_path / "r.json"
+    assert cj.main([str(job(tmp_path)), "--yes", "--session", "d5", "--report", str(rep)]) == 1
+    assert json.loads(rep.read_text())["job_exit"] == 3
+
+
+def test_launch_failure_returns_1_and_stops(monkeypatch, tmp_path):
+    calls = fake_colab(monkeypatch)
+    real = cj.run
+
+    def run(cmd, timeout=None, capture=True):
+        if sub(cmd) == "exec":
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 1, "", "Connection was lost.")
+        return real(cmd, timeout, capture)
+
+    monkeypatch.setattr(cj, "run", run)
+    assert cj.main([str(job(tmp_path)), "--yes", "--session", "d6"]) == 1
+    assert [sub(c) for c in calls if sub(c) != "usage"][-2:] == ["stop", "sessions"]
+
+
+def test_launcher_and_status_scripts_work_locally(monkeypatch, tmp_path):
+    """Run the real VM-side sources against a local folder: the job outlives the launcher."""
+    monkeypatch.setattr(cj, "VM_JOB", str(tmp_path / "colab_job.py"))
+    monkeypatch.setattr(cj, "VM_LOG", str(tmp_path / "colab_job.log"))
+    monkeypatch.setattr(cj, "VM_EXIT", str(tmp_path / "colab_job.exit"))
+    (tmp_path / "out").mkdir()
+    Path(cj.VM_JOB).write_text("import sys, pathlib\nprint('hello')\npathlib.Path(sys.argv[0]).with_name('out')"
+                               ".joinpath('a.png').write_text('x')\nsys.exit(5)\n")  # fmt: skip
+    launched = subprocess.run([sys.executable, "-c", cj.launch_source()], capture_output=True, text=True, timeout=30)
+    assert "COLAB_JOB_LAUNCHED" in launched.stdout
+    import time as _t
+
+    for _ in range(100):
+        if Path(cj.VM_EXIT).exists() and Path(cj.VM_EXIT).read_text().strip():
+            break
+        _t.sleep(0.1)
+    src = cj.status_source(0, str(tmp_path / "out" / "*.png"))
+    out = subprocess.run([sys.executable, "-c", src], capture_output=True, text=True, timeout=30).stdout
+    st = json.loads(out.removeprefix("COLAB_JOB_STATUS "))
+    assert st["exit"] == "5" and st["new"] == "hello\n" and st["count"] == 1

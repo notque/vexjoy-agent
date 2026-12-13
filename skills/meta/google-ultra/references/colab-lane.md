@@ -52,6 +52,11 @@ python3 scripts/colab_job.py job.py --gpu L4 --yes \
 | Uploads near 100 MB fail with a 400 | Handled: uploads over 40 MB are split and rejoined |
 | `colab` error text can include a URL with a runtime token | Handled: `colab_job.py` strips URLs from errors; don't paste raw CLI errors elsewhere |
 | The balance lags the stop by seconds | Read `units_used` with `units_estimated_from_rate`; trust the larger |
+| Colab warns `Error while fetching HF_TOKEN secret` | Harmless for public models; never pass a token with `--env` |
+| A tool renames its outputs (SeedVR2 did) and a prefix match silently overwrote another file | Rename inputs to fixed-width indices before the job and map back by index |
+| Printing the tail of a CLI's `--help` cut the option list, and a guessed model name exited with code 2 | Save `--help` to a file under `/content/out/` and download it |
+| Measured image rounds: T4 SwinIR/ESRGAN about 0.06 units; L4 SeedVR2 3B 0.6 to 1.4 units | Cheap models on a T4; `references/image-upscale-climb.md` has the details |
+| A detached run needs a completion signal | Start `colab_job.py` in the background and wait with `until [ -f report.json ] \|\| ! pgrep -f JOB; do sleep 30; done` |
 
 ## Writing the job script
 
