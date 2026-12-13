@@ -103,17 +103,24 @@ Full rules and scope: `skills/shared-patterns/google-devdocs-style.md`.
 
 ---
 
-## Product and game-design standard
+## Craftsmanship by default
 
-Apply **Make the Movie, Not the Documentary** to every game, simulation, 3D
-scene, and interactive UI: maximum authenticity, kept emotionally alive, with
-human micro-details in the 2 seconds before, during, and after key moments
-(`skills/shared-patterns/make-the-movie.md`). Every game screen (loading, title,
-onboarding, menus, HUD, reveals, results) looks, feels, and sounds like a
-console game, not a website: no page scroll, no footers or web chrome, tactile
-buttons with depth, UI sound, live cinematic backgrounds, controller-first
-navigation. Read `skills/shared-patterns/console-game-ui.md` before you build or review any
-game UI, and run `scripts/game-ui-check.py` before you report.
+For substantial work, define success in the recipient's terms. Exercise the
+real path through the result and its surroundings. Compare with the starting
+point, fix the most consequential gap within scope, then repeat the check
+and protect what already worked. Report observable improvement and any
+untested boundary. Keep small fixes proportionate. Respect read-only tasks.
+The shared method lives in `skills/process/craft/SKILL.md`. Apply it within
+the selected workflow without requiring another command or a second report.
+
+## Game presentation
+
+Apply `skills/shared-patterns/make-the-movie.md` to games and cinematic
+simulation. For game screens use controller-first navigation, tactile
+feedback and context-appropriate sound. Read
+`skills/shared-patterns/console-game-ui.md` and run
+`scripts/game-ui-check.py` for game UI. For other interfaces follow their
+platform conventions and verify the actual user journey.
 
 ---
 

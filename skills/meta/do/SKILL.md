@@ -234,7 +234,7 @@ Marker records requested selection, not observed identity; use scripts for deter
 
 **Lazy-completion check.** "Done" on enumerable scope → compare; short → reject, re-dispatch (`references/lazy-completion-detector.md`). Re-dispatch → route failure.
 
-**Gate**: Work executed or dispatched, results delivered.
+**Gate**: Verify the delivered result in context. For substantial work apply `skills/process/craft/SKILL.md` within the chosen route. Compare the real outcome and an adjacent case, resolve material gaps in scope and report evidence. The coordinator checks the integrated result after fan-out.
 
 ---
 

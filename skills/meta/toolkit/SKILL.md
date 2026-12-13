@@ -98,6 +98,8 @@ routing:
 
 # Toolkit
 
+When creating skills, specify how a practitioner can judge the result in context. Reuse the shared craft method and add only domain-specific evidence.
+
 Fourteen modes covering the full toolkit lifecycle: creating and improving skills
 and agents; evaluating agents; maintaining routing tables; generating AGENTS.md;
 composing multi-skill DAGs; running the evolution loop; governance; system upgrades; hook development; GitHub profile rule extraction; and model-aware prompt engineering. Classify the request

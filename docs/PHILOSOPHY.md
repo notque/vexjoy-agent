@@ -15,9 +15,28 @@ Read requests in context. `/do` finds the right capability, so users never need 
 
 Carry the goal, constraints, authorization, and prior decisions through to delivery. Ask only when the answer changes correctness, scope, or authority. A plan or intermediate artifact is not completion.
 
+## Spend the productivity gain on craft
+
+Use the time AI saves to improve judgment, design and execution. A smaller
+product with a coherent journey can serve people better than another set
+of features. Remove friction, consider alternatives when they matter and
+look closely at the details people experience between steps.
+
+Start with a concrete promise. Watch someone complete a task, read the
+document as its intended recipient or run the service through failure and
+recovery. Compare the result with the starting point. Keep changes that
+improve that promise while preserving correctness, accessibility and trust.
+A convincing demonstration and a repeatable check answer different questions.
+
+When a defect recurs, improve the generator, default, test or instruction
+that allowed it. Keep the lesson at the narrowest useful scope. Stop when
+the outcome holds and further changes would be speculative. The
+[craft workflow](../skills/process/craft/SKILL.md) applies automatically
+during substantial work and supports a dedicated refinement pass.
+
 ## Make the movie, not the documentary
 
-For games, simulations, 3D scenes, and interactive UI, accuracy is the floor, not the finish line. Keep simulation and domain truth intact without arcade shortcuts, then layer the subtle human micro-details, secondary reactions, and broadcast-grade presentation that make key moments feel alive while routine flow stays fast. Full standards and review checklist: [Make the Movie, Not the Documentary](../skills/shared-patterns/make-the-movie.md).
+For games, cinematic simulations and 3D scenes, accuracy is the floor, not the finish line. Keep simulation and domain truth intact without arcade shortcuts, then layer the subtle human micro-details, secondary reactions, and broadcast-grade presentation that make key moments feel alive while routine flow stays fast. Full standards and review checklist: [Make the Movie, Not the Documentary](../skills/shared-patterns/make-the-movie.md).
 
 ## Pick the simplest reliable method
 

@@ -87,6 +87,8 @@ routing:
 
 # Frontend Skill
 
+Walk the actual task from entry through error recovery at narrow and wide widths. Verify focus order, readability, hierarchy and feedback with realistic content. Compare the hardest step after refinement.
+
 Four modes: **Design** (UX copy, design systems, critique, accessibility, handoff,
 research), **Distinctive** (surface check, then brand-led visual direction for
 landing and campaign pages), **HTML-Artifact** (self-contained HTML generation with 8 shapes), and

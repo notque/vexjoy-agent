@@ -16,7 +16,7 @@ Skills are invoked via `/do [request]` (routed automatically) or directly as `/s
 Regenerate: `python3 scripts/generate-skills-doc.py`.
 CI check: `python3 scripts/generate-skills-doc.py --check`.
 
-42 routed skills.
+43 routed skills.
 
 ---
 
@@ -129,6 +129,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
+| `craft` | Refine an existing result in its real context, compare alternatives, correct the most consequential flaw and demonstrate the improvement. | `/craft` |
 | `debugging` | Debugging: guided diagnosis of application bugs, and post-mortem of failed agent sessions. |  |
 | `improve` | Advisor mode: audit a codebase, rank what is worth doing, and write self-contained handoff plans a fresh agent executes, then run or reconcile those plans; never edits source itself. | `/improve` |
 | `plant-seed` | Capture forward-looking idea as a seed for future feature design. |  |

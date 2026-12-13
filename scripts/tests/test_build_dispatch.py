@@ -1069,6 +1069,14 @@ def _main_decision(**overrides):
     return base
 
 
+@pytest.mark.parametrize("factory", [_main_decision, _decision])
+@pytest.mark.parametrize("level", ["simple", "medium", "complex"])
+def test_craft_check_tracks_scope_without_extra_dispatch(factory, level):
+    output = _preamble(factory(complexity=level))
+    assert output.count(bd.INJ_CRAFT) == int(level != "simple")
+    assert "Call the Skill tool with `craft`" not in output
+
+
 def test_main_thread_marker_records_agent_main_and_exec_token():
     """Main-thread routes keep a valid, recorder-parseable marker with no fallback."""
     marker = bd.build_marker(_main_decision())

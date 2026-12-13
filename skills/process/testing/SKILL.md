@@ -62,6 +62,8 @@ routing:
 
 # Testing
 
+Exercise the actual consumer, an adjacent case and a failure that the check must detect. Distinguish isolated success from observed integration.
+
 Eight modes. Match the request to one mode and follow its section. Read
 repository AGENTS.md first -- project conventions override defaults here.
 

@@ -58,6 +58,8 @@ routing:
 
 # Workflow Skill
 
+Plan around the recipient’s observable outcome. Establish a baseline and reserve a final integrated comparison across work packages. Reuse evidence gathered during execution.
+
 Five modes for structured multi-phase work. Match the request, follow that
 mode's instructions.
 
