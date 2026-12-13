@@ -56,6 +56,14 @@ def test_d_receives_the_game_geometry_handoff() -> None:
         assert name in geometry
 
 
+def test_d_receives_live_game_rules() -> None:
+    text = rules.extract_rules(DO_SKILL.read_text(encoding="utf-8"))
+    runtime = text.split("GAME RUNTIME RULE", 1)[1].split("GAME GEOMETRY RULE", 1)[0]
+    for term in ("game-dev", "references/live-game.md", "multiplayer", "explicit approval", "asset-only"):
+        assert term in runtime
+    assert (DO_SKILL.parents[2] / "game/game-dev/references/live-game.md").is_file()
+
+
 def test_extracted_span_is_verbatim_do_text() -> None:
     do_text = DO_SKILL.read_text(encoding="utf-8")
     assert rules.extract_rules(do_text).strip() in do_text

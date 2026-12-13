@@ -187,6 +187,7 @@ names exactly; `build-dispatch.py` rejects names absent from
 |---|---|
 | `JEV_RESULT.stack` (pre-route, e.g. a `.go` file with PR or security work) | its entries, first |
 | Domain floor: your decision's `stack` | e.g. `programming` for Go, Kotlin, PHP, and Swift work; `kubernetes`; `frontend` |
+| Playable game, runtime tuning, live scene editing, mobile controls or multiplayer | Attach `game-dev` and load `references/live-game.md`. Keep project ownership and the approval gate for major rewrites. |
 | Local collision, LOD, rendering, PBR, vectors, game worlds, sprite stacking or multi-engine game asset jobs | Attach `game-dev` and load `references/nebula.md` for stage selection and Planner checks. Keep the owning project route. |
 | Game motion step calls for a mechanism clip, procedural rig, IK or XPBD cloth preview | Attach `game-dev` and load `references/bonedry.md` for BoneDry. Keep project rigs and validation gates intact. |
 | Shared geometry rule selects Sculta (formerly Forma) within another route | Attach `game-dev` and load its `references/forma.md` for the rigid prop step |
