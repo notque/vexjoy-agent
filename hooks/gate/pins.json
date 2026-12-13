@@ -88,11 +88,12 @@
   },
   "security-review-hook.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
+    "lib/bypass.py": "5b94b1b34dcf6f2f0d6b26fe998caaa328f5245671a115dfef8f489bd164f05f",
     "lib/git_cmd.py": "ac90826d3b2fb7e6ab4ad02d832d730a8949c725371addd319dd428f3a6486fd",
     "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
     "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
     "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
-    "security-review-hook.py": "1845389341bd7cf03736a0d5fa6ef7846439536df706de847309f99f985f49ab"
+    "security-review-hook.py": "173385893a24cc7329a2747aadc49dd064ce0d85025944b22b613a34095e2650"
   }
 }
