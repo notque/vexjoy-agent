@@ -123,7 +123,7 @@ The installer registers its hooks in `~/.claude/settings.json`, so they run in e
 | Hook | Blocks | Turn off |
 |---|---|---|
 | `pretool-branch-safety` | `git commit` on `main` or `master` | `BRANCH_SAFETY_BYPASS` |
-| `pretool-review-before-push-gate` | `git push`, `git subtree push`, `gh pr create`, and `gh pr edit --base` until `/pr-review` records the commit (`scripts/review-record.py mark`). It applies to every repo except non-fork `github.com/notque` ones, and blocks when it cannot tell. Bypasses are logged to `~/.claude/state/review-gate/bypass.log`. | `REVIEW_PUSH_GATE_BYPASS` |
+| `pretool-review-before-push-gate` | `git push`, `git subtree push`, `gh pr create`, and `gh pr edit --base` until `/pr-review` records the commit (`scripts/review-record.py mark`). It applies to every repo except non-fork ones under your configured GitHub account (`VEXJOY_GH_ACCOUNT`, set by `install.sh`), and blocks when it cannot tell. Bypasses are logged to `~/.claude/state/review-gate/bypass.log`. | `REVIEW_PUSH_GATE_BYPASS` |
 | `ci-merge-gate` | `gh pr merge` while CI checks fail or are pending | `CI_MERGE_GATE_BYPASS` |
 | `security-review-hook` | `git commit` when the staged changes have HIGH or CRITICAL findings | `VEXJOY_SECURITY_REVIEW_SKIP` |
 | `pretool-ruff-format-gate` | `git push` when changed Python files fail `ruff format`, in repos that enforce ruff format | `RUFF_FORMAT_GATE_BYPASS` |

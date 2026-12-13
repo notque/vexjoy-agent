@@ -76,12 +76,13 @@
   "pretool-review-before-push-gate.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
     "lib/bypass.py": "b56924e75b714623c2dc305e79f4f0b9ef0a02bd292007e5ad67a21c3eebbef4",
+    "lib/gh_account.py": "9dd5a28fcf3d0e4952661b84c2490678d2339e5019281e312e6a82d910fb65ed",
     "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
     "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
     "lib/review_record.py": "e42e7cdfac9462910e90ca63e0cd600f7328f6689461298d76e95bc03dcd2b30",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
     "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
-    "pretool-review-before-push-gate.py": "51d621d0ca9cde9a855dc3aacff35880d85d91e4c0c32a211703f25c76540936"
+    "pretool-review-before-push-gate.py": "d339dbee3a98d5ca5abbc0711a9bdd71f11e64c46868cfa18953314131d8abfe"
   },
   "pretool-ruff-format-gate.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",

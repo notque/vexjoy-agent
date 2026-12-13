@@ -183,7 +183,7 @@
           {
             "type": "command",
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/pretool-review-before-push-gate.py\"",
-            "description": "Review-before-push gate: blocks git push and gh pr create/edit/ready to repos that are not non-fork notque repos until /pr-review recorded the commit",
+            "description": "Review-before-push gate: blocks git push and gh pr create/edit/ready to repos that are not non-fork repos under your GitHub account (VEXJOY_GH_ACCOUNT, set by install.sh) until /pr-review recorded the commit",
             "timeout": 10
           },
           {

@@ -1,5 +1,5 @@
---- /tmp/claude-1000/-home-feedgen-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/same-ctx/T07/src.orig	2026-07-04 20:19:46.763901924 -0700
-+++ /tmp/claude-1000/-home-feedgen-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/same-ctx/T07/src/csv_writer.py	2026-07-04 20:21:43.072576147 -0700
+--- /tmp/claude-1000/-home-user-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/same-ctx/T07/src.orig	2026-07-04 20:19:46.763901924 -0700
++++ /tmp/claude-1000/-home-user-vexjoy-agent/9538a47f-e10b-4469-a9f7-e83fbe2f2c21/scratchpad/trials/same-ctx/T07/src/csv_writer.py	2026-07-04 20:21:43.072576147 -0700
 @@ -17,7 +17,7 @@
          with open(self.path, "a") as f:
              if not self._header_written:

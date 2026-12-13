@@ -1085,7 +1085,7 @@ _SENSITIVE_EXCEPTIONS: list[re.Pattern[str]] = [
 
 # Directory exceptions: safe ONLY inside the repo worktree (audit S4). These say
 # "this is test data", which is a claim about a project's own tree. Matched
-# anywhere, `/fixtures/` excused `/home/feedgen/fixtures/.env` — a real
+# anywhere, `/fixtures/` excused `/home/user/fixtures/.env` — a real
 # credential file in the home directory — from every sensitive-file check.
 _SENSITIVE_DIR_EXCEPTIONS: list[re.Pattern[str]] = [
     _rx(r"/testdata/"),

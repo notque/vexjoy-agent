@@ -10,11 +10,14 @@ written by /pr-review. A `git` word followed by `push` under a wrapper this
 hook does not know still counts as a push. A push it cannot judge (unresolvable
 `cd`/`GIT_DIR` target, `git $SUB push`) is denied.
 
-Mine = every push URL of the target is github.com/notque/<repo> AND the repo
-is not a fork. Fork: any configured remote points at another account or host;
-otherwise `gh repo view --json isFork` (disk cache, memoized per run). Unknown
-counts as not mine, so a notque repo with a mirror or colleague remote, or an
-ssh host alias, needs a review too (fail closed on purpose). Pushes to a local
+Mine = every push URL of the target is github.com/<account>/<repo> for one of
+the user's own GitHub accounts AND the repo is not a fork. The accounts come
+from lib/gh_account.py: VEXJOY_GH_ACCOUNT, else the value install.sh wrote to
+~/.claude/vexjoy/config.json; with none, no repo is mine. Fork: any configured
+remote points at another account or host; otherwise `gh repo view --json
+isFork` (disk cache, memoized per run). Unknown counts as not mine, so a repo
+under your account with a mirror or colleague remote, or an ssh host alias,
+needs a review too (fail closed on purpose). Pushes to a local
 path (`/x`, `./x`, `file://`) reach no remote and pass.
 
 Commit checked: each pushed refspec source (default HEAD); `gh pr create
@@ -67,11 +70,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 import review_record
 from bypass import bypass_hint, bypass_source, gated_by_regex, inline_bypass_check
+from gh_account import ENV_VAR as GH_ACCOUNT_ENV
+from gh_account import configured_accounts
 from stdin_timeout import read_stdin
 
 _BYPASS_ENV = "REVIEW_PUSH_GATE_BYPASS"
 HOOK = "review-before-push-gate"
-MY_GH_ACCOUNT = "notque"
 MY_HOST = "github.com"
 FORK_CACHE_TTL = 7 * 24 * 3600
 GH_TIMEOUT = 4
@@ -538,8 +542,18 @@ def parse_repo_flag(value: str) -> tuple[str, str, str] | None:
     return None
 
 
+_ACCOUNTS: list[frozenset[str]] = []
+
+
+def my_accounts() -> frozenset[str]:
+    """The user's GitHub accounts, read once per run (env var, then installed config)."""
+    if not _ACCOUNTS:
+        _ACCOUNTS.append(frozenset(configured_accounts()))
+    return _ACCOUNTS[0]
+
+
 def _is_my_slug(slug: tuple[str, str, str] | None) -> bool:
-    return bool(slug) and slug[0] == MY_HOST and slug[1].lower() == MY_GH_ACCOUNT
+    return bool(slug) and slug[0] == MY_HOST and slug[1].lower() in my_accounts()
 
 
 def _norm_key(key: str) -> str:
@@ -676,22 +690,27 @@ def _gh_is_fork_uncached(key: str) -> bool | None:
 
 def classify(target_urls: list[str], config: RepoConfig) -> tuple[bool, str]:
     """(mine, reason). Not mine on any doubt."""
+    if not my_accounts():
+        return (
+            False,
+            f"no GitHub account is configured ({GH_ACCOUNT_ENV} or rerun install.sh), so no repo counts as yours",
+        )
     slugs = [parse_slug(u) for u in target_urls]
     if not target_urls or not all(_is_my_slug(s) for s in slugs):
-        return False, "target is not a github.com/notque repo"
+        return False, "target is not a github.com repo under your GitHub account"
     repos = {(s[1].lower(), s[2].lower()) for s in slugs if s}
     if len(repos) != 1:
-        return False, "target has push URLs for several notque repos"
+        return False, "target has push URLs for several of your repos"
     for url in config.all_urls():
         if not is_local_path(url) and not _is_my_slug(parse_slug(url)):
-            return False, f"the repo also has a non-notque remote ({url}), so it is a fork"
+            return False, f"the repo also has a remote outside your GitHub account ({url}), so it is a fork"
     owner, repo = next(iter(repos))
     is_fork = _gh_is_fork(owner, repo)
     if is_fork is None:
         return False, f"could not confirm {owner}/{repo} is not a fork"
     if is_fork:
         return False, f"{owner}/{repo} is a fork"
-    return True, "notque non-fork"
+    return True, "your non-fork repo"
 
 
 # --------------------------------------------------------------------------

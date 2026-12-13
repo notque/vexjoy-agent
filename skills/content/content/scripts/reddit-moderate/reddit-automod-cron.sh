@@ -10,7 +10,7 @@
 #   ./skills/content/content/scripts/reddit-moderate/reddit-automod-cron.sh --execute
 #
 # Cron example (twice daily at 8am and 8pm):
-#   0 8,20 * * * /home/feedgen/vexjoy-agent/skills/content/content/scripts/reddit-moderate/reddit-automod-cron.sh --execute >> /home/feedgen/vexjoy-agent/reddit-data/sap/cron-log/cron.log 2>&1
+#   0 8,20 * * * $HOME/vexjoy-agent/skills/content/content/scripts/reddit-moderate/reddit-automod-cron.sh --execute >> $HOME/vexjoy-agent/reddit-data/sap/cron-log/cron.log 2>&1
 
 # Ensure claude CLI and venv python are in PATH (cron doesn't inherit user PATH)
 # Venv python first so `python3` resolves to the venv with praw installed

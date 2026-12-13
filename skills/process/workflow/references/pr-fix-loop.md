@@ -44,7 +44,7 @@ Use this pipeline to fix, implement, or address review on one or more pull reque
 
 ### Phase 0: GROUND RULES (always on)
 
-**Check ownership first.** The `pretool-review-before-push-gate.py` hook treats every repo that is not a non-fork `github.com/notque` repo as one you don't own. Check the PR's base repo: `gh api repos/OWNER/REPO --jq '.fork, .owner.login'`. If it is a non-fork `notque` repo, stop and hand the work back to `pr-workflow`.
+**Check ownership first.** The `pretool-review-before-push-gate.py` hook treats every repo that is not a non-fork repo under your configured GitHub account (`VEXJOY_GH_ACCOUNT`, set by `install.sh`) as one you don't own. Check the PR's base repo: `gh api repos/OWNER/REPO --jq '.fork, .owner.login'`. If it is a non-fork repo under your account, stop and hand the work back to `pr-workflow`.
 
 Apply these rules for the whole run, in every agent brief:
 

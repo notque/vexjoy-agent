@@ -68,7 +68,7 @@ keep `CLAUDE.md` as the import stub.
 and any doc, test, or script that the "Find references" grep shows depends on
 the moved headings or text.
 
-**Out of scope:** `CLAUDE.md` (stays the 159 B stub), `/home/feedgen/CLAUDE.md`,
+**Out of scope:** `CLAUDE.md` (stays the 159 B stub), `/home/user/CLAUDE.md`,
 `~/.claude/CLAUDE.md`, every other `AGENTS.md` section, and any skill content
 beyond the agy reference.
 

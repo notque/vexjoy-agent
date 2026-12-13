@@ -67,7 +67,7 @@ def _project_hash(cwd: str) -> str:
 
     Mirrors the convention Claude Code uses for project-specific directories:
     replace '/' with '-', then strip the leading '-'.
-    Example: /home/feedgen/vexjoy-agent -> home-feedgen-vexjoy-agent
+    Example: /home/user/vexjoy-agent -> home-user-vexjoy-agent
     """
     return cwd.replace("/", "-").lstrip("-")
 

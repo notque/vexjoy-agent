@@ -6,11 +6,11 @@
 #
 # Job:         outcome-eval (weekly task-outcome monitor)
 # Account:     the crontab of the user that runs this checkout
-# Command:     /home/feedgen/vexjoy-agent/scripts/outcome-eval-cron.sh
+# Command:     $HOME/vexjoy-agent/scripts/outcome-eval-cron.sh
 #              which runs, at nice 10:
 #              python3 scripts/trajectory-ab-test.py monitor --protocol <evals>/protocol.json
 #                  --arm baseline --suite smoke --max-total-usd 16 --jobs 2 --out-dir <out>
-# Working dir: /home/feedgen/vexjoy-agent (the checkout that holds this script)
+# Working dir: $HOME/vexjoy-agent (the checkout that holds this script)
 # Env:         PATH gains $HOME/.local/bin for the claude CLI. Optional, all non-secret:
 #              OUTCOME_EVAL_DIR      evals dir (default <repo>/evals/agent-trajectory-ab)
 #              OUTCOME_EVAL_OUT_DIR  results and log dir (default ~/.claude/learning/outcome-eval)
@@ -26,7 +26,7 @@
 #              kill the process group of this script.
 #
 # Cron example (Wednesdays at 14:23):
-#   23 14 * * 3 /home/feedgen/vexjoy-agent/scripts/outcome-eval-cron.sh
+#   23 14 * * 3 $HOME/vexjoy-agent/scripts/outcome-eval-cron.sh
 #
 # Exit codes: 0 OK or skipped, 1 completion regressed or a hard gate failed,
 # 2 error, 3 truncated by the budget cap.

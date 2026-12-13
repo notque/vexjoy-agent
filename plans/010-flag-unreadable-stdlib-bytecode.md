@@ -27,7 +27,7 @@ of them before each Bash, Write, or Edit call and 4 to 7 after. On this host,
 four standard-library `__pycache__` directories are owned by root with mode
 700: `/usr/lib/python3.12/{importlib,re,encodings,collections}/__pycache__`
 (dated 2026-09-12 06:02, likely written by root under a 077 umask during a
-package upgrade). User `feedgen` cannot read them, so every Python process
+package upgrade). The hook user cannot read them, so every Python process
 recompiles those four packages from source.
 
 Measured on 2026-11-26 (medians, `nice -n 10`, isolated HOME):

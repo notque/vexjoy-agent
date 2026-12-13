@@ -64,9 +64,9 @@ Template the prompt with `${VARIABLE}` placeholders; substitute at runtime:
 
 ```bash
 # Export all variables the prompt template needs
-export DREAM_MEMORY_DIR="/home/feedgen/.claude/projects/$(echo "$PWD" | tr '/' '-')/memory"
-export DREAM_LEARNING_DB="/home/feedgen/.claude/learning.db"
-export DREAM_STATE_DIR="/home/feedgen/.claude/state"
+export DREAM_MEMORY_DIR="$HOME/.claude/projects/$(echo "$PWD" | tr '/' '-')/memory"
+export DREAM_LEARNING_DB="$HOME/.claude/learning.db"
+export DREAM_STATE_DIR="$HOME/.claude/state"
 export DREAM_REPO_DIR="${SCRIPT_DIR}"
 export DREAM_PROJECT_HASH=$(echo "${DREAM_REPO_DIR}" | md5sum | cut -c1-8)
 export DREAM_DATE=$(date +%Y-%m-%d)

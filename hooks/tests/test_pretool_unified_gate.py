@@ -2236,7 +2236,7 @@ class TestCheckSysadminSecurity:
         """A NOPASSWD:ALL heredoc piped to `tee /etc/sudoers.d/…` is the write payload → BLOCK (round-14)."""
         assert (
             _run_main(
-                _make_bash_event("sudo tee /etc/sudoers.d/dev >/dev/null <<'EOF'\nfeedgen ALL=(ALL) NOPASSWD:ALL\nEOF")
+                _make_bash_event("sudo tee /etc/sudoers.d/dev >/dev/null <<'EOF'\ndev ALL=(ALL) NOPASSWD:ALL\nEOF")
             )
             == 2
         )

@@ -35,7 +35,7 @@ You do not need to memorize skill names or slash commands. `/do` reads the live 
 **What `./install.sh` changes on your machine:**
 - Installs skills, hooks, and scripts into `~/.claude/` and every other detected runtime home (`~/.codex/`, `~/.gemini/`, `~/.factory/`, `~/.hermes/`, `~/.reasonix/`, and `~/.cline/` when present). Uses symlinks in a Linux/macOS git checkout (`--copy` is default on Windows) and re-syncs automatically on `git pull` and `SessionStart`.
 - Merges toolkit hook registrations and `env` defaults into `~/.claude/settings.json` (after backing up your existing file), installs `requirements.txt` with `pip`, writes `post-merge` and `pre-commit` git hooks into this checkout, and adds a managed block to `~/.bashrc`.
-- Turns on blocking safety gates across repos: no `git commit` on `main` or `master`, no `git push` or `gh pr create` before `/pr-review` records the commit (except non-fork `github.com/notque` repos), and no `gh pr merge` before CI passes.
+- Turns on blocking safety gates across repos: no `git commit` on `main` or `master`, no `git push` or `gh pr create` before `/pr-review` records the commit (except non-fork repos under your configured GitHub account: `VEXJOY_GH_ACCOUNT`, set by `install.sh`), and no `gh pr merge` before CI passes.
 
 Full details, opt-outs, and how to disable any gate: [What the installer changes](docs/start-here.md#what-the-installer-changes).
 
@@ -191,7 +191,7 @@ VexJoy separates **hard hooks** (code that blocks an action with a non-zero exit
 
 **Hooks that actually block** (coverage depends on runtime and tool path; full list in [Gates in every repo](docs/start-here.md#gates-in-every-repo)):
 - Committing directly to `main` or `master`
-- Pushing or creating a PR before `/pr-review` records the commit (in every repo except non-fork `github.com/notque` ones)
+- Pushing or creating a PR before `/pr-review` records the commit (in every repo except non-fork ones under your configured GitHub account)
 - Merging a PR (`gh pr merge`) while GitHub Actions checks are failing or still running
 - Destructive commands, credential/secret writes, and skipping required pipeline phase artifacts
 - Incomplete Medium/Complex agent dispatches (`pretool-dispatch-spec-gate` blocks dispatches missing the verbatim request, acceptance criteria, or repo-state handoff block by default; set `DISPATCH_SPEC_GATE_MODE=warn` to downgrade)

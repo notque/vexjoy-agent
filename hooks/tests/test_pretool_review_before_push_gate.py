@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 HOOK = ROOT / "hooks" / "pretool-review-before-push-gate.py"
 SCRIPT = ROOT / "scripts" / "review-record.py"
 GIT_DIR = str(Path(shutil.which("git") or "/usr/bin/git").parent)
+# Fake GitHub account the tests treat as the user's own (set through VEXJOY_GH_ACCOUNT).
+ACCOUNT = "example-user"
 
 FAKE_GH = """#!/bin/sh
 echo "$@" >> "$FAKE_GH_DIR/calls"
@@ -118,7 +120,9 @@ class Env:
             gh.write_text(FAKE_GH)
             gh.chmod(0o755)
 
-    def env(self, *, with_gh: bool = True, extra: dict[str, str] | None = None) -> dict[str, str]:
+    def env(
+        self, *, with_gh: bool = True, account: str | None = ACCOUNT, extra: dict[str, str] | None = None
+    ) -> dict[str, str]:
         if os.name == "nt":
             parts = ([str(self.bin)] if with_gh else []) + [
                 GIT_DIR,
@@ -136,6 +140,8 @@ class Env:
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_NOSYSTEM": "1",
         }
+        if account is not None:
+            env["VEXJOY_GH_ACCOUNT"] = account
         if os.name == "nt":
             for key in ("SYSTEMROOT", "COMSPEC", "PATHEXT", "WINDIR"):
                 if key in os.environ:
@@ -221,7 +227,7 @@ def sapcc(env: Env) -> Path:
 @pytest.fixture
 def mine(env: Env) -> Path:
     env.fork_answer("false")
-    return make_repo(env.tmp / "mine-repo", {"origin": "git@github.com:notque/vexjoy-agent.git"})
+    return make_repo(env.tmp / "mine-repo", {"origin": "git@github.com:example-user/vexjoy-agent.git"})
 
 
 # --------------------------------------------------------------------------
@@ -232,38 +238,38 @@ def mine(env: Env) -> Path:
 class TestClassification:
     def test_sapcc_target_is_denied_without_calling_gh(self, env: Env, sapcc: Path):
         reason = denied(env.run("git push", sapcc))
-        assert reason and "not a github.com/notque repo" in reason
-        assert env.gh_calls() == []  # no network for clearly non-notque remotes
+        assert reason and "not a github.com repo under your GitHub account" in reason
+        assert env.gh_calls() == []  # no network for remotes outside the account
 
-    def test_notque_non_fork_is_allowed_and_cached(self, env: Env, mine: Path):
+    def test_own_account_non_fork_is_allowed_and_cached(self, env: Env, mine: Path):
         assert denied(env.run("git push", mine)) is None
         assert denied(env.run("git push origin main", mine)) is None
-        assert env.gh_calls() == ["repo view notque/vexjoy-agent --json isFork --jq .isFork"]
+        assert env.gh_calls() == ["repo view example-user/vexjoy-agent --json isFork --jq .isFork"]
 
     def test_fork_detected_from_other_remote_without_gh(self, env: Env):
         repo = make_repo(
             env.tmp / "ceph",
-            {"origin": "https://github.com/ceph/ceph.git", "fork": "https://github.com/notque/ceph.git"},
+            {"origin": "https://github.com/ceph/ceph.git", "fork": "https://github.com/example-user/ceph.git"},
         )
         reason = denied(env.run("git push fork HEAD", repo))
-        assert reason and "non-notque remote" in reason and "fork" in reason
+        assert reason and "remote outside your GitHub account" in reason and "fork" in reason
         assert env.gh_calls() == []
 
     def test_fork_detected_by_gh(self, env: Env):
         env.fork_answer("true")
-        repo = make_repo(env.tmp / "perses", {"origin": "https://github.com/notque/perses"})
+        repo = make_repo(env.tmp / "perses", {"origin": "https://github.com/example-user/perses"})
         reason = denied(env.run("git push", repo))
-        assert reason and "notque/perses is a fork" in reason
+        assert reason and "example-user/perses is a fork" in reason
 
     def test_unknown_fork_status_is_not_mine_and_not_cached(self, env: Env):
         env.fork_answer(None)  # fake gh exits 1
-        repo = make_repo(env.tmp / "x", {"origin": "https://github.com/notque/x.git"})
+        repo = make_repo(env.tmp / "x", {"origin": "https://github.com/example-user/x.git"})
         assert "could not confirm" in denied(env.run("git push", repo))
         denied(env.run("git push", repo))
         assert len(env.gh_calls()) == 2
 
     def test_missing_gh_binary_is_not_mine(self, env: Env):
-        repo = make_repo(env.tmp / "x", {"origin": "https://github.com/notque/x.git"})
+        repo = make_repo(env.tmp / "x", {"origin": "https://github.com/example-user/x.git"})
         assert "could not confirm" in denied(env.run("git push", repo, with_gh=False))
 
     def test_disabled_push_url_is_not_mine(self, env: Env, mine: Path):
@@ -273,7 +279,7 @@ class TestClassification:
     def test_insteadof_rewrite_is_followed(self, env: Env, mine: Path):
         _git(mine, "remote", "set-url", "origin", "gh:sapcc/limes")
         _git(mine, "config", "url.https://github.com/.insteadOf", "gh:")
-        assert "not a github.com/notque" in denied(env.run("git push", mine))
+        assert "not a github.com repo under your GitHub account" in denied(env.run("git push", mine))
 
     def test_local_path_push_is_allowed(self, env: Env, sapcc: Path):
         bare = env.tmp / "bare.git"
@@ -282,16 +288,48 @@ class TestClassification:
     @pytest.mark.parametrize(
         ("url", "slug"),
         [
-            ("https://github.com/notque/x.git", ("github.com", "notque", "x")),
-            ("git@github.com:notque/x", ("github.com", "notque", "x")),
+            ("https://github.com/example-user/x.git", ("github.com", "example-user", "x")),
+            ("git@github.com:example-user/x", ("github.com", "example-user", "x")),
             ("ssh://git@github.com:22/sapcc/limes.git", ("github.com", "sapcc", "limes")),
             ("git@github.wdf.sap.corp:cc/secrets.git", ("github.wdf.sap.corp", "cc", "secrets")),
-            ("github-alias:notque/x", ("github-alias", "notque", "x")),
+            ("github-alias:example-user/x", ("github-alias", "example-user", "x")),
             ("DISABLED", None),
         ],
     )
     def test_parse_slug(self, url, slug):
         assert gate.parse_slug(url) == slug
+
+
+class TestAccountResolution:
+    """Which account counts as the user's own: env var, then installed config, then none."""
+
+    def _write_config(self, env: Env, value: object) -> None:
+        cfg = env.home / ".claude" / "vexjoy" / "config.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text(json.dumps({"engine_targets": ["claude"], "github_account": value}), encoding="utf-8")
+
+    def test_no_account_means_nothing_is_mine(self, env: Env, mine: Path):
+        reason = denied(env.run("git push", mine, account=None))
+        assert reason and "no GitHub account is configured" in reason and "VEXJOY_GH_ACCOUNT" in reason
+        assert env.gh_calls() == []
+
+    def test_installed_config_is_used_when_env_is_unset(self, env: Env, mine: Path):
+        self._write_config(env, ACCOUNT)
+        assert denied(env.run("git push", mine, account=None)) is None
+
+    def test_env_var_wins_over_config(self, env: Env, mine: Path):
+        self._write_config(env, ACCOUNT)
+        reason = denied(env.run("git push", mine, account="someone-else"))
+        assert reason and "not a github.com repo under your GitHub account" in reason
+
+    def test_env_var_takes_several_accounts(self, env: Env, mine: Path):
+        assert denied(env.run("git push", mine, account=f"someone-else, {ACCOUNT.upper()}")) is None
+
+    def test_malformed_config_means_nothing_is_mine(self, env: Env, mine: Path):
+        cfg = env.home / ".claude" / "vexjoy" / "config.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text("{not json", encoding="utf-8")
+        assert "no GitHub account is configured" in denied(env.run("git push", mine, account=None))
 
 
 # --------------------------------------------------------------------------
@@ -372,17 +410,17 @@ class TestGhPr:
         assert reason and "gh pr create" in reason and "sapcc/limes" in reason
 
     def test_create_with_repo_flag_for_mine(self, env: Env, mine: Path):
-        assert denied(env.run("gh pr create --repo notque/vexjoy-agent --fill", mine)) is None
+        assert denied(env.run("gh pr create --repo example-user/vexjoy-agent --fill", mine)) is None
 
     def test_create_head_checks_that_branch(self, env: Env, sapcc: Path):
         assert env.mark(sapcc).returncode == 0
         _git(sapcc, "checkout", "-q", "-b", "feat")
         feat = commit(sapcc, "two")
         _git(sapcc, "checkout", "-q", "main")
-        reason = denied(env.run("gh pr create --repo sapcc/limes --head notque:feat --fill", sapcc))
+        reason = denied(env.run("gh pr create --repo sapcc/limes --head example-user:feat --fill", sapcc))
         assert reason and feat[:12] in reason
         assert env.mark(sapcc, sha="feat").returncode == 0
-        assert denied(env.run("gh pr create --repo sapcc/limes --head notque:feat --fill", sapcc)) is None
+        assert denied(env.run("gh pr create --repo sapcc/limes --head example-user:feat --fill", sapcc)) is None
 
     @pytest.mark.parametrize(
         "command",
@@ -657,7 +695,7 @@ class TestDeadline:
     def test_hanging_gh_is_called_once_and_denies_in_time(self, env: Env, sapcc: Path):
         assert gate.GH_TIMEOUT + 0.5 < gate.DEADLINE_SECONDS < 8
         (env.bin / "gh").write_text('#!/bin/sh\necho "$@" >> "$FAKE_GH_DIR/calls"\nsleep 30\n')
-        repo = make_repo(env.tmp / "x", {"origin": "https://github.com/notque/x.git"})
+        repo = make_repo(env.tmp / "x", {"origin": "https://github.com/example-user/x.git"})
         assert env.mark(repo).returncode == 0  # unknown fork status, so each push needs the record and passes
         command = f"git push origin main; git push origin main; git push origin main; git -C {sapcc} push origin main"
         driver = (
@@ -745,7 +783,7 @@ class TestSuggestions:
 
     def test_gh_pr_create_follows_insteadof(self, env: Env, mine: Path):
         """S5: gh sees the same rewritten URL as git push."""
-        _git(mine, "remote", "set-url", "origin", "gh:notque/vexjoy-agent")
+        _git(mine, "remote", "set-url", "origin", "gh:example-user/vexjoy-agent")
         _git(mine, "config", "url.https://github.com/.insteadOf", "gh:")
         assert denied(env.run("git push", mine)) is None
         assert denied(env.run("gh pr create --fill", mine)) is None

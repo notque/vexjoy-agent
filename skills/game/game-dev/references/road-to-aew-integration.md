@@ -163,7 +163,7 @@ python3 portrait_pipeline.py \
 
 ### Signal: Hard-coding the road-to-aew path
 
-**What it looks like:** `output_path = Path("/home/feedgen/road-to-aew/...")` hard-coded into the skill scripts.
+**What it looks like:** `output_path = Path("/home/user/road-to-aew/...")` hard-coded into the skill scripts.
 
 **Why wrong:** Other users / environments have road-to-aew checked out elsewhere. The skill becomes unportable.
 

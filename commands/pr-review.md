@@ -20,7 +20,7 @@ This command accepts either a PR reference or a local branch diff. You do not ne
 | `/pr-review` (no argument) | Uncommitted and committed local changes against the base branch (`HEAD` vs base) |
 | `/pr-review 123` or `/pr-review https://github.com/org/repo/pull/123` | The diff of the specified open PR |
 
-**Review the local commit before any push.** In a repo that is not a non-fork `github.com/notque` repo (sapcc, SAP-cloud-infrastructure, cloudoperators, perses, ceph, every github.wdf.sap.corp org, other upstreams, and notque forks), nothing reaches a remote before this review passes: no push, remote branch, or draft PR. Commit first, review the local commit, fix, review the fix delta, then push. The `pretool-review-before-push-gate` hook enforces this with the record from Phase 6b.
+**Review the local commit before any push.** In a repo that is not a non-fork repo under your configured GitHub account (`VEXJOY_GH_ACCOUNT`, set by `install.sh`): upstreams, other orgs and hosts, and your forks, nothing reaches a remote before this review passes: no push, remote branch, or draft PR. Commit first, review the local commit, fix, review the fix delta, then push. The `pretool-review-before-push-gate` hook enforces this with the record from Phase 6b.
 
 When no argument is provided, the command reads `git diff` to determine changed files. When a PR number or URL is provided, it fetches the PR diff via `gh pr view`. All review phases and retro learning apply in both cases.
 
