@@ -116,6 +116,44 @@ def _check_target(ctx: Context, target: str, findings: list[Finding]) -> None:
             add(Finding(WARN, "index-missing", target, str(idx)))
         elif idx.stat().st_mtime < index_mod.newest_source_mtime(ctx.ledger, target):
             add(Finding(WARN, "index-stale", target, str(idx), "older than newest source SKILL.md"))
+        if idx.is_file():
+            _check_index_routing(ctx, target, idx, findings)
+
+
+ROUTING_FIELDS = ("triggers", "force_route", "category")
+
+
+def _routed(skills: dict) -> int:
+    return sum(1 for e in skills.values() if isinstance(e, dict) and any(e.get(k) for k in ROUTING_FIELDS))
+
+
+def _check_index_routing(ctx: Context, target: str, idx: Path, findings: list[Finding]) -> None:
+    """ERROR when the installed skills index lists skills but none carries routing fields while
+    the same skills, built fresh from their SKILL.md files, do: every force-routed skill stops routing."""
+    try:
+        skills = json.loads(idx.read_text(encoding="utf-8")).get("skills")
+    except (OSError, ValueError, AttributeError):
+        findings.append(Finding(ERROR, "index-unreadable", target, str(idx)))
+        return
+    if not isinstance(skills, dict) or not skills or _routed(skills):
+        return
+    problems: list = []
+    fresh = index_mod.build(ctx.home, target, ctx.ledger, problems).get("skills", {}).get("skills", {})
+    if problems:
+        return  # run_doctor reports index-generator-unavailable once
+    routed = _routed(fresh)
+    if routed:
+        forced = sum(1 for e in fresh.values() if e.get("force_route"))
+        findings.append(
+            Finding(
+                ERROR,
+                "index-no-routing",
+                target,
+                str(idx),
+                f"{len(skills)} skill(s), none with triggers/force_route/category; source has {routed} routed"
+                f" ({forced} force-routed); run ./install.sh",
+            )
+        )
 
 
 def _check_scan_roots(ctx: Context, findings: list[Finding]) -> None:
@@ -354,6 +392,8 @@ def run_doctor(opts: Options) -> Result:
     _check_agy_roots(ctx, findings)
     _check_git_hooks(ctx, findings)
     _check_source_fresh(ctx, findings)
+    for name, error in index_mod.generator_errors().items():
+        findings.append(Finding(ERROR, "index-generator-unavailable", "all", name, error))
     errors = sum(1 for f in findings if f.level == ERROR)
     warns = sum(1 for f in findings if f.level == WARN)
     out = [f"[doctor] {errors} error(s), {warns} warning(s) across {', '.join(targets)}"]

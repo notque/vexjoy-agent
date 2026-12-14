@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import importlib
 import os
+import sys
 from collections.abc import Iterable, Iterator
 from datetime import datetime, timezone
 from enum import IntEnum
@@ -203,3 +205,30 @@ def expand_home(value: str, home: Path) -> Path:
         if value.startswith(prefix + "/"):
             return home / value[len(prefix) + 1 :]
     return Path(value)
+
+
+def pin_scripts_package(scripts_dir: Path) -> bool:
+    """Make ``import scripts`` resolve to *scripts_dir*; returns True when a foreign one was evicted.
+
+    ``python3 -m vexinstall`` puts the caller's cwd first on ``sys.path``. A cwd holding its own
+    ``scripts/`` dir (most projects have one) then binds ``scripts`` to that dir, and the index
+    generators' ``from scripts.lib... import`` fails. Evict that package and its submodules and put
+    the repo root first, so the generators import this checkout's ``scripts.lib``.
+    """
+    ours = os.path.realpath(scripts_dir)
+    repo = str(Path(scripts_dir).parent)
+    mod = sys.modules.get("scripts")
+    evicted = False
+    if mod is not None:
+        paths = [os.path.realpath(p) for p in list(getattr(mod, "__path__", None) or [])]
+        if paths[:1] != [ours]:
+            for name in [n for n in sys.modules if n == "scripts" or n.startswith("scripts.")]:
+                del sys.modules[name]
+            evicted = True
+    if mod is None or evicted:
+        if repo in sys.path:
+            sys.path.remove(repo)
+        sys.path.insert(0, repo)
+    if evicted:
+        importlib.invalidate_caches()
+    return evicted
