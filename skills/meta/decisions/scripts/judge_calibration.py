@@ -9,7 +9,7 @@ Subcommands:
         Run the battery and write summary.json, summary.md, and results.jsonl under
         DIR/<provider>-<model>-<date>/.
 
-Config (paths absolute or relative to the config file):
+Config (paths absolute, ~-prefixed, or relative to the config file):
     {
       "context": {"user_request": "...", "product": "..."},
       "identical": ["a.png", "b.png"],
@@ -144,7 +144,7 @@ def plant(image: str | Path, out_dir: str | Path) -> dict[str, str]:
 
 
 def _resolve(base: Path, p: str) -> str:
-    q = Path(p)
+    q = Path(p).expanduser()
     return str(q if q.is_absolute() else (base / q).resolve())
 
 
@@ -342,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "plant":
         print(json.dumps(plant(args.image, args.out_dir), indent=1))
         return 0
-    cfg_path = Path(args.config)
+    cfg_path = Path(args.config).expanduser()
     cfg = json.loads(cfg_path.read_text())
     summary, rows = run_battery(cfg, cfg_path.parent, vc.default_ask(args.provider, args.resolution), args.workers)
     model = (summary.get("models") or ["unknown"])[0].replace("/", "_")
