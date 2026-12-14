@@ -72,12 +72,6 @@ var rules = map[string]rule{
 		env:   []string{"VEXJOY_SECURITY_REVIEW_DISABLE", "VEXJOY_SECURITY_REVIEW_SKIP"},
 		check: securityReviewPreNoop,
 	},
-	// main(): `"git" not in command or "commit" not in command` returns.
-	// The bypass branch prints to stderr before reading stdin.
-	"pretool-commit-verification-gate.py": {
-		env:   []string{"COMMIT_VERIFY_GATE_BYPASS"},
-		check: bashCommandLacksAny("git", "commit"),
-	},
 	// _command_has_merge(): `"merge" not in command` -> False, so main()
 	// prints empty_output(EVENT_NAME).
 	"adr-lifecycle-on-merge.py": {

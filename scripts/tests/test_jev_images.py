@@ -371,7 +371,8 @@ def test_split_sends_each_part_only_the_assets_it_references(wire: list[Any], tm
         "q3": {"type": "noul", "instructions": "state only " + filler},
     }
     # ~3.3k (state image) + 3 x 15k text > 32k limit, so the request splits.
-    result = jev_transport.evaluate({"frame": state_img}, questions, timeout=5, images={"a": only_q1, "b": only_q2})
+    with pytest.warns(UserWarning, match="resends the state images"):
+        result = jev_transport.evaluate({"frame": state_img}, questions, timeout=5, images={"a": only_q1, "b": only_q2})
     assert set(result["answers"]) == {"q1", "q2", "q3"}
     assert len(wire) >= 2
     by_question: dict[str, int] = {}

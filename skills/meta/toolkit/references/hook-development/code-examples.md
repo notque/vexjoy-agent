@@ -221,7 +221,6 @@ Require golden fixtures in both directions: every acceptance marker fires, every
 
 ---
 
-
 ## Performance-Optimized Telemetry Read
 
 Hook read optimized for sub-50ms execution with lazy connection and early exit.
@@ -291,7 +290,6 @@ if __name__ == "__main__":
 **Why `busy_timeout` is not optional**: hooks fire on every tool call and share this database with read-only CLI queries. Without a timeout, a concurrent writer raises `SQLITE_BUSY`; a hook that lets that propagate exits non-zero and blocks the tool.
 
 ---
-
 
 ## Hook Registration in settings.json
 

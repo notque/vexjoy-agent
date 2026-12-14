@@ -14,7 +14,7 @@
 {"command": "GIT COMMIT -m x", "response": {"stdout": "ok\n", "is_error": false}}
 {"command": "echo commit", "response": {"stdout": "ok\n", "is_error": false}}
 {"command": "git add -A && git commit -m wip", "response": {"stdout": "ok\n", "is_error": false}}
-{"command": "git commit -m \"$(cat <<'EOF'\nsubject\n\nVerified-By: tests\nEOF\n)\"", "response": {"stdout": "ok\n", "is_error": false}}
+{"command": "git commit -m \"$(cat <<'EOF'\nsubject\n\nbody line\nEOF\n)\"", "response": {"stdout": "ok\n", "is_error": false}}
 {"command": "git push", "response": {"stdout": "ok\n", "is_error": false}}
 {"command": "git push origin feat/x", "response": {"stdout": "ok\n", "is_error": false}}
 {"command": "git -C /tmp push", "response": {"stdout": "ok\n", "is_error": false}}

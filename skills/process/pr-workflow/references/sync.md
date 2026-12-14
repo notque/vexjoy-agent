@@ -92,7 +92,6 @@ git commit -m "type(scope): description"
 
 If no uncommitted changes exist, skip to Step 4.
 
-
 ### Step 3b: Review before push (repos that are not mine)
 
 Repos that are not non-fork repos under your configured GitHub account (`VEXJOY_GH_ACCOUNT`, set by `install.sh`): run `ruff check`/`ruff format` and the repo's own formatters and linters before the Step 3 commit, then run `/pr-review` on the local commit, fix and commit, and re-run `/pr-review` on each fix commit until it records the SHA. Only then go to Step 4. Skip Step 4b; this review replaces it.
@@ -107,7 +106,6 @@ CLAUDE_GATE_BYPASS=1 git push -u origin "$CURRENT_BRANCH"
 ```
 
 If the user requested a rebase before push, run `git pull --rebase origin $MAIN_BRANCH` first, but this is off by default.
-
 
 ### Step 4a: ADR Decision Coverage (conditional -- ADR-094)
 
@@ -145,7 +143,6 @@ fi
 If the user requested a draft PR, add `--draft` to `gh pr create`. If auto-assign reviewers was requested, assign based on CODEOWNERS.
 
 Always show the PR URL after creation for easy access.
-
 
 ### Step 6: Post-Merge ADR Status Update (conditional -- ADR-095)
 

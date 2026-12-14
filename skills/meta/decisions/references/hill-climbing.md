@@ -166,6 +166,5 @@ next_q = {"next": {"type": "choice", "instructions": "Which open gap should the 
 decisions.evaluate_packed(state, compare_q, timeout=90)  # x4: both orders, roles as given and swapped
 ```
 
-
 ## Escalating an undecided answer (moved from ~/.claude/CLAUDE.md)
 When Jev stays undecided after one sharpening (Noul 0.4–0.6, split Choice or Score), escalate that decision to a stronger model instead of looping, but only when the split options differ in consequence. First merge equivalent options and drop illegal ones, and read the Choice margin (`p_max / p_second`; below 2 is unstable, per `scripts/jev_choice.py`) rather than a fixed top-p bar. A split between harmless, interchangeable options is fine: take the argmax.

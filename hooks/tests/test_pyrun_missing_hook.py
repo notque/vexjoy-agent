@@ -1,6 +1,6 @@
 """pyrun.sh on a hook file that is not deployed exits 1, never 2.
 
-Scenario: settings registered pretool-commit-verification-gate.py before the file reached
+Scenario: settings registered a hook before the file reached
 ~/.claude/hooks. pyrun.sh ran ``python3 <missing file>``, python exited 2, and Claude Code
 read that PreToolUse exit as a block on every Bash call, the install included.
 """
@@ -13,7 +13,7 @@ import subprocess
 from pathlib import Path
 
 PYRUN = Path(__file__).resolve().parents[1] / "lib" / "pyrun.sh"
-HOOK = "pretool-commit-verification-gate.py"
+HOOK = "pretool-example-gate.py"
 
 
 def _run(home: Path, hook: Path) -> subprocess.CompletedProcess[str]:

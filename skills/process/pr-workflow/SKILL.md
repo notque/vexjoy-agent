@@ -198,14 +198,6 @@ Do not treat an earlier green run or "no checks reported" as success.
 
 Check GraphQL quota with `gh api rate_limit --jq .resources.graphql`. If GraphQL quota is exhausted, switch to REST endpoints (`gh api repos/OWNER/REPO/pulls/<num>`, `.../commits/<sha>/check-runs`, `.../commits/<sha>/status`) or run `python3 ~/.claude/scripts/pr-wait.py`, which polls REST first.
 
-### Commit verification trailer
-
-Every commit carries a `Verified-By:` trailer: `tests`, `ci-local`, `e2e`,
-`review`, `manual`, or `none (<reason>)`. Place it on its own line after a
-blank line, before any `Claude-Session:` trailer. The
-`pretool-commit-verification-gate` hook checks this in observe mode by default.
-To find unverified commits: `git log --grep='^Verified-By: none'`.
-
 ### Worktree Inventory
 
 Before removing branches or worktrees in cleanup mode, run `python3 ~/.claude/scripts/worktree-inventory.py` for a read-only classification of dirty, unpushed, merged, and missing worktrees.

@@ -292,3 +292,38 @@ def test_tilde_fence_blank_lines_not_flagged(tmp_path: Path) -> None:
     p = write(tmp_path, "tilde.md", content)
     violations = check_file(p)
     assert not any(v.kind == "consecutive_blank_lines" for v in violations)
+
+
+# ---------------------------------------------------------------------------
+# Vendored upstream copies are skipped
+# ---------------------------------------------------------------------------
+
+
+def test_vendored_dirs_are_skipped(tmp_path: Path) -> None:
+    vendored = tmp_path / "vendor" / "guide"
+    (vendored / "sub").mkdir(parents=True)
+    (vendored / "UPSTREAM_REVISION").write_text("abc123\n", encoding="utf-8")
+    bad = "a\n\n\nb   \n"
+    (vendored / "sub" / "doc.md").write_text(bad, encoding="utf-8")
+    own = write(tmp_path, "own.md", bad)
+    assert _mod.is_vendored(vendored / "sub" / "doc.md")
+    assert not _mod.is_vendored(own)
+    assert _mod._collect_paths([str(tmp_path)]) == [own]
+    assert _mod._collect_paths([str(vendored / "sub" / "doc.md")]) == []
+
+
+# ---------------------------------------------------------------------------
+# CLI exit codes
+# ---------------------------------------------------------------------------
+
+
+def test_cli_exits_1_on_violations_and_0_when_clean(tmp_path: Path) -> None:
+    import subprocess
+
+    bad = write(tmp_path, "bad.md", "a\n\n\nb\n")
+    good = write(tmp_path, "good.md", "a\n\nb\n")
+    dirty = subprocess.run([sys.executable, str(_SCRIPT_PATH), str(bad)], capture_output=True, text=True)
+    assert dirty.returncode == 1
+    assert "consecutive_blank_lines" in dirty.stdout
+    clean = subprocess.run([sys.executable, str(_SCRIPT_PATH), str(good)], capture_output=True, text=True)
+    assert clean.returncode == 0

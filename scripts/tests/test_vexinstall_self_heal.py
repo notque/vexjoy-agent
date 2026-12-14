@@ -30,7 +30,7 @@ CATEGORY_DIR_REASON = plan.CATEGORY_DIR_REASON
 CATEGORY_LINK_REASON = plan.CATEGORY_LINK_REASON
 DANGLING_REASON = plan.DANGLING_REASON
 
-GATE = "pretool-commit-verification-gate.py"
+GATE = "pretool-example-gate.py"
 GATE_CMD = f'sh "$HOME/.claude/hooks/lib/pyrun.sh" "$HOME/.claude/hooks/{GATE}"'
 
 __all__ = ["world"]

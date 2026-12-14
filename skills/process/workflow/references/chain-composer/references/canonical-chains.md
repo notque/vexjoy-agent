@@ -326,7 +326,7 @@ When to use: Large-scale migrations where testing on a subset first reduces risk
 ```
 ADR -> CHARACTERIZE -> PLAN -> GUARD -> SNAPSHOT -> EXECUTE -> DIFF -> VALIDATE -> OUTPUT
 ```
-When to use: When migration correctness is verified by comparing old vs. new state.
+When to use: When migration correctness is checked by comparing old vs. new state.
 
 ---
 

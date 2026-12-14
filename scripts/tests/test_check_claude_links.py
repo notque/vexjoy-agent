@@ -24,7 +24,7 @@ def _cli(*args: str, stdin: str = "", cwd: Path | None = None) -> subprocess.Com
 
 def test_message_with_session_trailer_fails(tmp_path: Path) -> None:
     msg = tmp_path / "msg"
-    msg.write_text(f"fixed it\n\nVerified-By: tests\nClaude-Session: {LINK}\n")
+    msg.write_text(f"fixed it\n\nClaude-Session: {LINK}\n")
     res = _cli("--message-file", str(msg))
     assert res.returncode == 1
     assert LINK not in res.stderr  # reports where, never the URL
@@ -37,7 +37,7 @@ def test_attribution_lines_fail() -> None:
 
 def test_clean_message_and_rule_text_pass(tmp_path: Path) -> None:
     msg = tmp_path / "msg"
-    msg.write_text("moved to agents.md only and never post a claude.ai link\n\nVerified-By: tests\n")
+    msg.write_text("moved to agents.md only and never post a claude.ai link\n")
     assert _cli("--message-file", str(msg)).returncode == 0
     assert _cli("--text-file", "-", stdin="plain pr body").returncode == 0
 

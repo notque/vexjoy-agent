@@ -67,8 +67,8 @@ LLMs generate confident-sounding references to accounting standards that do not 
 
 **Why**: The model has seen many ASC citations in training data and generates plausible-looking ones. The topic-level code (e.g., ASC 842 for leases) is usually correct. The sub-paragraph is often wrong.
 
-**Mitigation**: 
-- Cite at the topic level only: "Per ASC 842 (Leases)..." 
+**Mitigation**:
+- Cite at the topic level only: "Per ASC 842 (Leases)..."
 - Never cite specific paragraph numbers unless verified against the actual codification
 - When uncertain: "Consult the relevant ASC guidance for [topic]"
 - Flag all standard citations for professional verification
@@ -87,7 +87,7 @@ LLMs generate confident-sounding references to accounting standards that do not 
 
 **Why**: Training data includes both frameworks. The model does not maintain framework boundaries.
 
-**Mitigation**: 
+**Mitigation**:
 - Default to US GAAP unless the user specifies IFRS
 - State which framework is being applied
 - Never blend rules from different frameworks without explicit callout
@@ -117,7 +117,7 @@ LLMs generate confident-sounding references to accounting standards that do not 
 
 **Why**: These are common account codes in training data. The model generates plausible defaults rather than acknowledging it lacks the information.
 
-**Mitigation**: 
+**Mitigation**:
 - Never generate account codes unless provided by the user
 - Use descriptive placeholders: `[Revenue Account]`, `[Salary Expense Account]`
 - If the user provides a partial chart, use only the codes given and flag gaps
@@ -148,7 +148,7 @@ LLMs generate confident-sounding references to accounting standards that do not 
 
 **Why**: The model does not consistently match the benchmark to the financial statement element.
 
-**Mitigation**: 
+**Mitigation**:
 
 | Financial Statement | Typical Benchmark |
 |--------------------|-------------------|

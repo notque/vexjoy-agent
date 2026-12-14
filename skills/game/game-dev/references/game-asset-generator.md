@@ -68,7 +68,6 @@ mixer.update(deltaTime);
 
 **Gate**: Asset visible in scene. No console errors. Animations play if applicable.
 
-
 ## Error Handling
 
 ### Error: "GLB loads but model is in T-pose"

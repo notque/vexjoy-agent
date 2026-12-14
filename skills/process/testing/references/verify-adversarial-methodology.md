@@ -186,7 +186,7 @@ Not every artifact needs Level 4 verification. Apply only the minimum level requ
 | Artifact Type | Minimum Level | Rationale |
 |---------------|---------------|-----------|
 | Core feature code (new modules, handlers, logic) | Level 4 | Must prove data flows end-to-end |
-| Configuration files, YAML, env | Level 1 | Existence is sufficient — content verified by build/tests |
+| Configuration files, YAML, env | Level 1 | Existence is sufficient — content checked by build/tests |
 | Test files | Level 2 | Must be substantive (not empty test stubs), but wiring is implicit |
 | Documentation, README, comments | Level 1 | Existence check only |
 | Integration glue (imports, routing, wiring) | Level 3 | Must be wired, but data flow verified through the module it connects |

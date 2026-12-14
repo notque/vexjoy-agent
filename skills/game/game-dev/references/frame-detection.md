@@ -309,7 +309,7 @@ python3 skills/game/game-dev/scripts/test_slice_grid_cells.py
 ```
 
 This is the deterministic gate the toolkit philosophy demands — algorithms
-verified by code, not eyeballs.
+checked by code, not eyeballs.
 
 ### v8 mega-component fallback (asset 19 painted-veteran)
 

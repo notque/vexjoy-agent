@@ -294,7 +294,6 @@ zsh -i -c 'zmodload zsh/zprof; compinit; zprof' 2>&1 | head -20
 
 **NULL_GLOB vs no-match error**: Without `NULL_GLOB`, `rm *.tmp` fails with "no matches" when no `.tmp` files exist. With `NULL_GLOB`, `rm *.tmp` expands to `rm` with no arguments (also an error). Use glob qualifier `(N)` for conditional expansion: `rm -- *.tmp(N)` silently does nothing when there are no matches.
 
-
 ## References
 
 | Task Signal | Load | Why |
