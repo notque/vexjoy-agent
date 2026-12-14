@@ -167,7 +167,7 @@ Before moving to the next subdomain, verify the chain satisfies the composition 
 - [ ] Pipeline Summary is terminal (nothing after OUTPUT/REPORT)
 - [ ] No duplicate steps (except VALIDATE, VERIFY, CHECKPOINT)
 
-*Constraint: Chain correctness is verified by `python3 ~/.claude/scripts/artifact-utils.py validate-chain`, not by LLM self-assessment. The script checks type compatibility, composition rules, ADR-first, and terminal steps. If the script says INVALID, the chain is invalid regardless of how logical it looks.*
+*Constraint: Chain correctness is checked by `python3 ~/.claude/scripts/artifact-utils.py validate-chain`, not by LLM self-assessment. The script checks type compatibility, composition rules, ADR-first, and terminal steps. If the script says INVALID, the chain is invalid regardless of how logical it looks.*
 
 **Gate**: Every subdomain has a complete chain. All chains follow composition rules. All Step objects have valid family, output_schema, and consumes fields. Proceed to Phase 3.
 

@@ -331,7 +331,7 @@ Run this before delivery. Every item is a pass/fail check, not a judgment call.
 ## Performance
 - [ ] > 30fps on target hardware at target resolution
 - [ ] No memory leaks after 5 minutes of play (Chrome DevTools > Memory > Heap snapshot)
-- [ ] `Math.min(delta, MAX_DELTA)` applied — verified by pausing tab and resuming
+- [ ] `Math.min(delta, MAX_DELTA)` applied — checked by pausing the tab and resuming
 
 ## Audio (if applicable)
 - [ ] Audio plays on first user interaction

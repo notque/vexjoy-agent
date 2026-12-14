@@ -53,16 +53,6 @@
     "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
     "pretool-branch-safety.py": "14fc71f459d4c1e6bfd531d47efa8d2a5cc30f9ebad5c1c60d8ad48f439fccc9"
   },
-  "pretool-commit-verification-gate.py": {
-    "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
-    "lib/bypass.py": "b56924e75b714623c2dc305e79f4f0b9ef0a02bd292007e5ad67a21c3eebbef4",
-    "lib/git_cmd.py": "ac90826d3b2fb7e6ab4ad02d832d730a8949c725371addd319dd428f3a6486fd",
-    "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
-    "lib/learning_db_v2.py": "f15342408994565428c1cbdd3d8f4f7a578097612432dbc9b9ff2bccd5bacfed",
-    "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
-    "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
-    "pretool-commit-verification-gate.py": "537d3f77ab1f89358d96be98628ad7df61e95ad5d4f3d85127b7e2de1e500857"
-  },
   "pretool-private-name-leak-gate.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
     "lib/bypass.py": "b56924e75b714623c2dc305e79f4f0b9ef0a02bd292007e5ad67a21c3eebbef4",

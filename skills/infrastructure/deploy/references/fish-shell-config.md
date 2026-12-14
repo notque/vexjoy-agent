@@ -211,7 +211,6 @@ end
 3. **Interactive guards** — verify `status is-interactive` guards on abbreviations and key bindings in `conf.d/`
 4. **Clean environment test** — run `fish --no-config` then `source <file>` to confirm isolated correctness
 
-
 ## Error Handling
 
 ### Error: "Unknown command" for new function

@@ -189,7 +189,7 @@ Produce a structured finding report:
 - Proposed fix: concrete and implementable
 - Confidence: HIGH | MEDIUM | LOW with one-sentence reasoning
 
-Do not report findings you have not verified by reading the source file.
+Do not report findings you have not confirmed by reading the source file.
 ```
 
 **Save all wave outputs to disk before dispatching the next wave** — findings must
@@ -365,7 +365,7 @@ For each ADR:
 1. Find the next available number:
    `ls /home/user/vexjoy-agent/adr/ | grep -E '^[0-9]' | sort | tail -1`
 2. Read the actual source files referenced in the findings before writing the ADR — do
-   not describe issues you have not verified by reading the file
+   not describe issues you have not confirmed by reading the file
 3. Include both the original finding and the critique disposition in the Context section
 4. Write a concrete Decision section — vague direction is not implementable
 5. Write concrete Validation Requirements — exact runnable commands with expected

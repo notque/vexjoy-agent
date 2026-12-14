@@ -174,7 +174,6 @@ CONTENT
 
 **Gate**: Content written to file. All checklist items addressed. Proceed only when gate passes.
 
-
 ### Phase 3b: HOOK-GATE (Opening Quality)
 
 **Goal**: Ensure the opening paragraph contains a concrete hook — a specific number, timeframe, or unexpected detail that makes the reader want paragraph 2.
@@ -238,7 +237,6 @@ For each violation:
 - After 3 iterations, stop and proceed to JOY-CHECK with best attempt
 
 **Gate**: Content re-validated. Score improved or max iterations reached. Proceed only when gate passes.
-
 
 ### Phase 5b: VARIETY-GATE (Sentence Rhythm)
 
@@ -318,7 +316,6 @@ Maximum 2 anti-AI iterations. If issues persist after 2 passes, proceed to OUTPU
 After fixes, re-scan to confirm edits did not introduce new AI patterns. A common failure mode: replacing one AI phrase with another AI phrase.
 
 **Gate**: Anti-AI scan score is 5 or below, OR maximum iterations reached with best attempt. Proceed only when gate passes.
-
 
 ### Phase 7b: CLOSE-GATE (Closing Quality)
 

@@ -162,7 +162,7 @@
     {
       "id": "amb-02",
       "category": "ambiguity_detection",
-      "user_request": "Reduce p99 lookup latency in src/cache.py under 5ms for 10k keys, verified by pytest tests/test_cache_bench.py",
+      "user_request": "Reduce p99 lookup latency in src/cache.py under 5ms for 10k keys, checked by pytest tests/test_cache_bench.py",
       "candidate_text": "Profile and optimize src/cache.py so p99 lookup latency stays under 5ms for 10k keys, verified via pytest tests/test_cache_bench.py.",
       "expected_pass": true,
       "checks": {

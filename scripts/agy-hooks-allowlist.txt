@@ -51,7 +51,6 @@ PreToolUse:pretool-synthesis-gate.py matcher=edit_file|write_file failure=closed
 PreToolUse:pretool-plan-gate.py matcher=edit_file|write_file failure=closed
 PreToolUse:pretool-prompt-injection-scanner.py matcher=edit_file|write_file failure=open
 PreToolUse:pipeline-phase-gate.py matcher=edit_file|write_file failure=closed
-PreToolUse:pretool-commit-verification-gate.py matcher=run_command failure=closed
 PreToolUse:pretool-adr-creation-gate.py matcher=write_file failure=closed
 PreToolUse:pretool-file-backup.py matcher=edit_file failure=open
 

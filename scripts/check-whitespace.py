@@ -16,6 +16,23 @@ _DEFAULT_PATTERNS = [
     "skills/**/*.md",
 ]
 
+# A directory holding this file is a vendored upstream copy with checksum tests; never scan or fix it.
+_VENDORED_MARKER = "UPSTREAM_REVISION"
+_vendored_cache: dict[Path, bool] = {}
+
+
+def is_vendored(path: Path) -> bool:
+    """True when *path* sits under a directory that holds an UPSTREAM_REVISION file."""
+    for parent in path.resolve().parents:
+        if parent in _vendored_cache:
+            hit = _vendored_cache[parent]
+        else:
+            hit = (parent / _VENDORED_MARKER).is_file()
+            _vendored_cache[parent] = hit
+        if hit:
+            return True
+    return False
+
 
 @dataclass
 class Violation:
@@ -153,12 +170,14 @@ def _collect_paths(path_args: list[str]) -> list[Path]:
     for arg in path_args:
         p = Path(arg)
         if p.is_file():
+            if is_vendored(p):
+                continue
             if p not in seen:
                 seen.add(p)
                 paths.append(p)
         elif p.is_dir():
             for candidate in sorted(p.rglob("*.md")):
-                if candidate not in seen:
+                if candidate not in seen and not is_vendored(candidate):
                     seen.add(candidate)
                     paths.append(candidate)
         else:
@@ -172,7 +191,7 @@ def _collect_default_paths() -> list[Path]:
     paths: list[Path] = []
     for pattern in _DEFAULT_PATTERNS:
         for p in sorted(REPO_ROOT.glob(pattern)):
-            if p.is_file() and p not in seen:
+            if p.is_file() and p not in seen and not is_vendored(p):
                 seen.add(p)
                 paths.append(p)
     return paths

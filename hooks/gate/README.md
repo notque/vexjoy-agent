@@ -69,7 +69,6 @@ gated hook writes a file, runs a subprocess, or prints, except where the table s
 | `pretool-ruff-format-gate.py` | Pre Bash | `_push_cwds()` finds no shlex token equal to `push` | no `push` after removing `'`, `"`, `\` (shlex drops them); no `~` in the command; `cwd` (or `CLAUDE_PROJECT_DIR`) is plain and does not start with `~` | none | none |
 | `pretool-private-name-leak-gate.py` | Pre Bash | `_CMD_RE` does not match; each branch holds `commit`, `push`, or `gh` | no `commit`, `push`, or `gh` | none | none |
 | `security-review-hook.py` | Pre Bash | `hook_event_name == "PreToolUse"` and `GIT_COMMIT_RE` does not match | `hook_event_name` is `PreToolUse` and no `commit` | none | none |
-| `pretool-commit-verification-gate.py` | Pre Bash | `"git" not in command or "commit" not in command` | no `git` or no `commit` | none | none |
 | `adr-lifecycle-on-merge.py` | Post Bash | `_command_has_merge()`: `"merge" not in command` | no `merge` | `empty_output("PostToolUse")` line | none |
 | `posttool-rename-sweep.py` | Post Bash | `"git mv" not in command` | no `git mv` (exact) | none | none |
 | `posttool-bash-injection-scan.py` | Post Bash | no `_WRITE_PATTERNS` match; each needs `>`, `tee`, or `cp` | no `>`, `tee`, or `cp` | `empty_output("PostToolUse")` line | none |

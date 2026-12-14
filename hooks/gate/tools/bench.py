@@ -43,7 +43,6 @@ PRE_BASH = [
     "pretool-ruff-format-gate.py",
     "pretool-private-name-leak-gate.py",
     "security-review-hook.py",
-    "pretool-commit-verification-gate.py",
     "pretool-unified-gate.py",
 ]
 POST_BASH = ["adr-lifecycle-on-merge.py", "posttool-rename-sweep.py", "posttool-bash-injection-scan.py"]

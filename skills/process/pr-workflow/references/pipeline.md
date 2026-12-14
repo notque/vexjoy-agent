@@ -170,7 +170,6 @@ CLAUDE_GATE_BYPASS=1 git push -u origin $(git branch --show-current)
 
 Confirm push succeeded by checking output. If push fails (e.g., rejected), report error and stop.
 
-
 **Gate**: Changes pushed to remote. Branch tracks upstream. (protected-org: authorization checked.)
 
 ### Phase 4b: REVIEW-FIX (non-fork repos under your account)
@@ -230,7 +229,6 @@ CLAUDE_GATE_BYPASS=1 gh pr create --title "$PR_TITLE" --body-file "$PR_BODY_FILE
 ```
 
 Add `--draft` flag if draft mode was requested via `--draft`.
-
 
 **Step 3: Capture PR URL**
 

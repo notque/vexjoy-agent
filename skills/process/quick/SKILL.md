@@ -92,7 +92,6 @@ Use for `--trivial` or a clearly mechanical one-line change identified by the ro
 
 Use discussion for `--discuss` or material uncertainty about the requested change, approach, or acceptance criteria. Batch independent questions using the DISCUSS template. Wait for answers needed to proceed; do not ask again about decisions or actions already authorized.
 
-
 For `--research` or unfamiliar code, read relevant source, tests, and configuration. Establish current behavior, where the change fits, and what could break. Summarize findings and their effect on the plan in 3–5 lines.
 
 ### 2. Plan and assign an ID

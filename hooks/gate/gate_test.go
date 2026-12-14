@@ -61,9 +61,6 @@ func TestRulesSendTriggersToPython(t *testing.T) {
 		{"pretool-private-name-leak-gate.py", "git -C x push", false},
 		{"security-review-hook.py", "ls", true},
 		{"security-review-hook.py", "git Commit", false},
-		{"pretool-commit-verification-gate.py", "git status", true},
-		{"pretool-commit-verification-gate.py", "echo commit", true},
-		{"pretool-commit-verification-gate.py", "git commit -m x", false},
 		{"adr-lifecycle-on-merge.py", "ls", true},
 		{"adr-lifecycle-on-merge.py", "gh pr merge 3", false},
 		{"posttool-rename-sweep.py", "git status", true},
@@ -122,15 +119,15 @@ func TestOddInputGoesToPython(t *testing.T) {
 
 func TestEnvForcesPython(t *testing.T) {
 	in := stdinResult{buf: bashEvent(t, "ls"), complete: true}
-	hook := filepath.Join("..", "pretool-commit-verification-gate.py")
+	hook := filepath.Join("..", "pretool-private-name-leak-gate.py")
 	if why := decide(hook, nil, in); why != "" {
 		t.Fatalf("plain ls not skipped: %s", why)
 	}
-	t.Setenv("COMMIT_VERIFY_GATE_BYPASS", "1")
+	t.Setenv("PRIVATE_NAME_GATE_BYPASS", "1")
 	if decide(hook, nil, in) == "" {
 		t.Fatal("bypass env set (python prints BYPASSED) but call was skipped")
 	}
-	t.Setenv("COMMIT_VERIFY_GATE_BYPASS", "")
+	t.Setenv("PRIVATE_NAME_GATE_BYPASS", "")
 	t.Setenv("CLAUDE_HOOKS_DEBUG", "1")
 	if decide(hook, nil, in) == "" {
 		t.Fatal("CLAUDE_HOOKS_DEBUG set but call was skipped")

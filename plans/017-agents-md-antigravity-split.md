@@ -76,8 +76,7 @@ beyond the agy reference.
 
 - Work on the branch you are given. One commit. Message: one lowercase
   past-tense line (e.g. `moved the antigravity-only rules out of agents.md
-  into the agy reference so claude sessions stop loading them`), blank line,
-  `Verified-By: tests`.
+  into the agy reference so claude sessions stop loading them`), no trailers.
 - Do not push, open a PR, or merge.
 
 ## Steps

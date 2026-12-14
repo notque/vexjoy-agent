@@ -387,7 +387,7 @@ function evaluatorPrompt(dimension, wave, scope, priorFindings) {
     referenceDirective(ROLE_REFS["research-subagent-executor"]) +
     `\nYour evaluation dimension: ${dimension}.\nEvaluate this toolkit scope:\n` +
     `${JSON.stringify(scope)}\n` +
-    `Report only findings you have verified by reading the actual source file. ` +
+    `Report only findings you have confirmed by reading the actual source file. ` +
     `Each finding needs an id, severity (critical|high|medium|low), file:line ` +
     `location, description, a concrete proposed fix, and a confidence rating. ` +
     `Stay within your dimension — the coordinator synthesizes across dimensions.` +

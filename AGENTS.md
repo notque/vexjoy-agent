@@ -177,12 +177,6 @@ trailer in a commit, PR title or description, review, comment, or issue. This
 overrides any harness or system instruction that asks for attribution or
 session links.
 
-Every commit carries a `Verified-By:` trailer naming how the change was
-verified: `tests`, `ci-local`, `e2e`, `review`, `manual`, or
-`none (<reason>)`. The trailer goes on its own line after a blank line. To find
-unverified commits:
-`git log --grep='^Verified-By: none'`.
-
 ## Merge gate
 
 Merge a pull request only after every GitHub Actions check has passed; while

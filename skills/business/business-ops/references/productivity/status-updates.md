@@ -130,7 +130,7 @@ The universal format that works for any audience with adjustment to detail level
 
 - State commitments with confidence levels:
   - **Committed**: "Will ship by Friday" (90%+ confidence)
-  - **Planned**: "Targeting next week" (70% confidence)  
+  - **Planned**: "Targeting next week" (70% confidence)
   - **Stretch**: "If capacity allows" (< 50% confidence)
 - Include dependencies: "Shipping the integration depends on API access from Platform team, expected Wednesday."
 - Flag timeline changes with reasons: "Originally targeting March 1, now March 8 due to [specific reason]."

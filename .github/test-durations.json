@@ -41,7 +41,6 @@
  "hooks/tests/test_pretool_adr_creation_gate_lookup.py": 1.06,
  "hooks/tests/test_pretool_adr_creation_gate_mutants.py": 0.14,
  "hooks/tests/test_pretool_branch_safety.py": 2.26,
- "hooks/tests/test_pretool_commit_verification_gate.py": 1.9,
  "hooks/tests/test_pretool_config_protection.py": 1.15,
  "hooks/tests/test_pretool_dispatch_spec_gate.py": 1.49,
  "hooks/tests/test_pretool_dispatch_spec_gate_marker_line.py": 0.14,

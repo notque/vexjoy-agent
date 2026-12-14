@@ -7,7 +7,7 @@ allowed-tools: [Read, Write, Bash, Grep, Glob, Edit, Task]
 success-criteria:
   - "Bug is reproducible with a specific test or command"
   - "Root cause identified with evidence (not speculation)"
-  - "Fix verified by running the reproduction step"
+  - "Fix confirmed by running the reproduction step"
   - "No regressions in related test suite"
   - "Debug pattern recorded to the knowledge base"
 routing:

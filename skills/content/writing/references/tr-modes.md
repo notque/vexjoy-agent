@@ -101,7 +101,7 @@ When dispatching chunks as parallel subagents, structure each subagent call with
 
 ```
 System: You are a professional translator. Translate from {source-language} to {target-language}.
-Context: This is chunk {N} of {M} from a {document-type}. Register: {register}. 
+Context: This is chunk {N} of {M} from a {document-type}. Register: {register}.
 
 Session glossary (use these translations consistently):
 {glossary-table}

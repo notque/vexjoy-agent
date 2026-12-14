@@ -194,7 +194,7 @@ Residual risk = risk that remains after mitigations are applied. Every mitigatio
 Initial Risk Level: High (Likely x Major)
 Mitigation: Add read replica; implement automated failover
 Residual Risk Level: Medium (Unlikely x Major)
-Rationale: Failover eliminates single-point-of-failure. Impact unchanged 
+Rationale: Failover eliminates single-point-of-failure. Impact unchanged
   because any DB outage during failover still causes brief disruption.
 Acceptance: Medium is within risk appetite. Reviewed by [Name] on [Date].
 ```

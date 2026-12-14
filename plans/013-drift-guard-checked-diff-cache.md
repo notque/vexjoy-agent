@@ -126,7 +126,7 @@ diff runs the checks again.
 
 - Branch: `perf/drift-guard-checked-diff-cache`.
 - One commit. Message: one lowercase past-tense sentence, no type prefix, no
-  trailing period, then a blank line and `Verified-By: tests`. Example from
+  trailing period, no trailers. Example from
   `git log`: `dropped the trivial intent skip so every /d route runs the intent check again, trivial ones included, as a deliberate choice`.
 - Do not push, open a PR, merge, deploy, or tag.
 

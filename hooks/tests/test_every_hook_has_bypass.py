@@ -112,7 +112,6 @@ CONVENTION_HOOKS = [p for p in HOOKS if _bypass_constant(p)]
 BLOCKING_HOOKS = {
     "pretool-branch-safety.py": {"BRANCH_SAFETY_BYPASS"},
     "ci-merge-gate.py": {"CI_MERGE_GATE_BYPASS"},
-    "pretool-commit-verification-gate.py": {"COMMIT_VERIFY_GATE_BYPASS"},
     "pretool-review-before-push-gate.py": {"REVIEW_PUSH_GATE_BYPASS"},
     "pretool-ruff-format-gate.py": {"RUFF_FORMAT_GATE_BYPASS"},
     "pretool-private-name-leak-gate.py": {"PRIVATE_NAME_GATE_BYPASS"},

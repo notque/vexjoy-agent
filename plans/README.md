@@ -199,7 +199,7 @@ The user asked for every listed issue to be fixed. Work was cut from
 | `fix/hooks-audit-findings` | Plan 005; `quality_gate.py` registry cache; `ci-merge-gate.py` shell-aware flag check; private-name gate reads git with a cleaned environment |
 | `fix/skills-script-findings` | Plan 007; media-upload header file name; scraper title and image size cap; env loaders strip quotes; `fal_queue_image_run.py` imports without its key; dead paths in the Reddit moderation script |
 | `fix/scripts-docs-findings` | Plan 008; `feature-state.py` checks the `git branch` result; tests for `validate-threat-model.py` and `validate-decomposition.py`; `CONTRIBUTING.md` and the `dev` extra gain `pillow` and `numpy`; two timing sleeps replaced with a patched clock |
-| `feat/verification-layer` | `REVIEW.md` with a diff-triggered checklist, read from the base branch by the AI review workflow; `Verified-By:` trailer and an observe-mode gate; flaky-test and three-round policies |
+| `feat/verification-layer` | `REVIEW.md` with a diff-triggered checklist, read from the base branch by the AI review workflow; flaky-test and three-round policies |
 | `feat/voice-triad-eval` | `scripts/voice-triad-eval.py`, its reference, and writing-skill edits |
 
 `feat/verification-layer` and `feat/voice-triad-eval` both edit the counts in

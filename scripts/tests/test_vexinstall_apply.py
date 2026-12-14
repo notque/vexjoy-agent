@@ -322,7 +322,7 @@ def test_data_dirs_are_never_touched(world: Env) -> None:
 def test_source_root_change_needs_adopt_source(world: Env) -> None:
     _ok(world.run("apply", "--target", "claude"))
     clone = world.work / "clone"
-    shutil.copytree(world.repo, clone, symlinks=True)
+    shutil.copytree(world.repo, clone, symlinks=True, ignore=shutil.ignore_patterns("*.lock"))
     assert world.run("apply", "--target", "claude", source=clone).code == 6
     _ok(world.run("apply", "--target", "claude", "--adopt-source", source=clone))
     assert os.readlink(world.skills("claude") / "alpha").startswith(str(clone))

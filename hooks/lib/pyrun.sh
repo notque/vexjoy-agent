@@ -57,8 +57,8 @@ if [ -z "$VEXJOY_GATE_INNER" ]; then
     case ${1##*/} in
         pretool-branch-safety.py | ci-merge-gate.py | pretool-review-before-push-gate.py | \
             pretool-ruff-format-gate.py | pretool-private-name-leak-gate.py | security-review-hook.py | \
-            pretool-commit-verification-gate.py | adr-lifecycle-on-merge.py | posttool-rename-sweep.py | \
-            posttool-bash-injection-scan.py | posttool-session-reads.py)
+            adr-lifecycle-on-merge.py | posttool-rename-sweep.py | posttool-bash-injection-scan.py | \
+            posttool-session-reads.py)
             for g in "$HOME/.claude/vexjoy/bin/vexgate" "$HOME/.claude/vexjoy/bin/vexgate.exe"; do
                 if [ -f "$g" ] && [ -x "$g" ]; then
                     if [ -n "$py" ]; then

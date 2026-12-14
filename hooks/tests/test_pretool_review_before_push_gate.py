@@ -60,8 +60,18 @@ gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gate)
 
 
+# Background auto-maintenance creates and removes .git/objects/maintenance.lock while copytree walks the repo.
+NO_MAINTENANCE_ENV = {
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "maintenance.auto",
+    "GIT_CONFIG_VALUE_0": "false",
+    "GIT_CONFIG_KEY_1": "gc.auto",
+    "GIT_CONFIG_VALUE_1": "0",
+}
+
+
 def _git(cwd: Path, *args: str) -> str:
-    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", **NO_MAINTENANCE_ENV}
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True, env=env).stdout.strip()
 
 
@@ -78,6 +88,8 @@ def _template_repo() -> Path:
         _git(path, "init", "-q", "-b", "main")
         _git(path, "config", "user.email", "t@example.com")
         _git(path, "config", "user.name", "t")
+        _git(path, "config", "maintenance.auto", "false")
+        _git(path, "config", "gc.auto", "0")
         (path / "a.txt").write_text("one\n")
         _git(path, "add", "a.txt")
         _git(path, "commit", "-q", "-m", "one")
@@ -87,7 +99,7 @@ def _template_repo() -> Path:
 
 def make_repo(path: Path, remotes: dict[str, str]) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(_template_repo(), path, symlinks=True)
+    shutil.copytree(_template_repo(), path, symlinks=True, ignore=shutil.ignore_patterns("*.lock"))
     for name, url in remotes.items():
         _git(path, "remote", "add", name, url)
     return path

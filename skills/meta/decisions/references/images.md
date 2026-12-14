@@ -81,7 +81,6 @@ A broad "is something broken here" Noul over-flags: on 4 clean synthetic pages w
 - A flag is not a verdict on a person's photo: use a deterministic allow-list or a "was this intended?" step for unexpected-but-real content, audit false positives by subgroup, and never act automatically on a Jev flag of a person.
 - Fine pose or near-miss identity in stylised art is at chance on 1.14 (20 of 36 correct, AUC 0.554, with confident errors); use it only as a labeled re-test benchmark.
 
-
 A literal, single-condition image Noul works. "Is the bottom cut off?" on labeled crops: clean 0.03 to 0.05, cropped 0.99, 10 of 10 (the pixel measure was also 10 of 10); 58 real 1200x630 cards all read 0.02 to 0.05 with the edge measure at 0; 2.4 to 4.6k tokens per card. Scope: crop-style cutoffs only. Pair it with the pixel edge measure.
 
 **Per-kind Nouls on Gemini** (`gemini-decision-1`, 2026-12-07; 4 real 360 px phone screens, each clean, with one planted defect, and "wiped": the lower screen cleared with no defect; one image per request; `judge_calibration.py plant` makes these variants):
