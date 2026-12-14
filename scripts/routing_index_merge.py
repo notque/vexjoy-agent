@@ -11,7 +11,9 @@ uses, first match wins:
    and the file is missing, step 2 is skipped (tests use this to pin the
    repo fallback).
 2. ``~/.<target>/vexjoy/index/<kind>.json``, the installed index written by
-   ``vexinstall`` (public + overlays), when it lists at least one item.
+   ``vexinstall`` (public + overlays), when it lists at least one item. A skills
+   index whose entries carry no routing fields (triggers, force_route, category)
+   while the repo index has some is skipped as degraded.
 3. The repo public index ``<repo>/<kind>/INDEX.json``. Backward compatibility:
    on this step readers still overlay a legacy gitignored ``INDEX.local.json``
    when one exists, so routing keeps working until the engine installs an index.
@@ -182,16 +184,36 @@ def installed_index_path(kind: str, target: str = "claude", home: Path | None = 
     return (home if home is not None else Path.home()) / root_dir / "vexjoy" / "index" / f"{kind}.json"
 
 
-def _lists_items(path: Path, kind: str) -> bool:
+def _items(path: Path, kind: str) -> dict:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
+        return {}
+    items = raw.get(kind) if isinstance(raw, dict) else None
+    return items if isinstance(items, dict) else {}
+
+
+ROUTING_FIELDS = ("triggers", "force_route", "category")
+
+
+def _has_routing(items: dict) -> bool:
+    return any(isinstance(e, dict) and any(e.get(k) for k in ROUTING_FIELDS) for e in items.values())
+
+
+def _routing_less(items: dict, kind: str, repo_index: Path) -> bool:
+    """True for a skills index whose entries carry no routing fields while the repo index has some.
+
+    An installer that could not load its generator once wrote such an index: every skill
+    listed, none routable. The repo index is read only in that rare case.
+    """
+    if kind != "skills" or _has_routing(items):
         return False
-    return isinstance(raw, dict) and isinstance(raw.get(kind), dict) and bool(raw[kind])
+    return _has_routing(_items(repo_index, kind))
 
 
 def _resolve(kind: str, target: str, repo_root: Path | None, home: Path | None) -> tuple[Path, bool]:
     """(path, installed) where installed is False for the repo fallback."""
+    repo_index = (repo_root if repo_root is not None else REPO_ROOT) / kind / "INDEX.json"
     env = os.environ.get(INDEX_DIR_ENV)
     if env:
         candidate = Path(env).expanduser() / f"{kind}.json"
@@ -199,9 +221,10 @@ def _resolve(kind: str, target: str, repo_root: Path | None, home: Path | None) 
             return candidate, True
     else:
         candidate = installed_index_path(kind, target, home)
-        if _lists_items(candidate, kind):
+        items = _items(candidate, kind)
+        if items and not _routing_less(items, kind, repo_index):
             return candidate, True
-    return (repo_root if repo_root is not None else REPO_ROOT) / kind / "INDEX.json", False
+    return repo_index, False
 
 
 def resolve_index(kind: str, target: str = "claude", repo_root: Path | None = None, home: Path | None = None) -> Path:

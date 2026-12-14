@@ -431,10 +431,13 @@ def apply_settings(ctx: Context, ledger: Ledger, guard: Guard, *, desired: dict 
     }
 
 
-def _write_indexes(ctx: Context, ledger: Ledger, targets: list[str], guard: Guard) -> list[str]:
+def _write_indexes(
+    ctx: Context, ledger: Ledger, targets: list[str], guard: Guard, problems: list[dict] | None = None
+) -> list[str]:
+    """Write each target's installed indexes; an index whose generator failed to load goes to *problems*."""
     written: list[str] = []
     for t in targets:
-        written.extend(index_mod.write(ctx.home, t, ledger, guard))
+        written.extend(index_mod.write(ctx.home, t, ledger, guard, problems))
     return written
 
 
@@ -517,8 +520,14 @@ def _apply_locked(ctx: Context, opts: Options, sync: bool, guard: Guard, label: 
     if opts.index_only:
         # A target with no owned entries has never been applied: writing its
         # index would publish an empty catalog that shadows the repo fallback.
-        written = _write_indexes(ctx, ledger, [t for t in targets if ledger.for_target(t)], guard)
-        return Result(code=0, out=[] if sync else [f"[{label}] indexes: {len(written)} written"])
+        problems: list[dict] = []
+        written = _write_indexes(ctx, ledger, [t for t in targets if ledger.for_target(t)], guard, problems)
+        return Result(
+            code=0,
+            out=[] if sync else [f"[{label}] indexes: {len(written)} written"],
+            err=[index_mod.problem_line(label, p) for p in problems],
+            data={"index_problems": problems} if problems else {},
+        )
     plan = build_plan(
         ctx, targets, full_adoption=state != "ok", takeover=opts.takeover and not sync, legacy_dirs=not sync
     )
@@ -623,7 +632,11 @@ def _apply_locked(ctx: Context, opts: Options, sync: bool, guard: Guard, label: 
             guard_hit = guard_hit or exc
         if guard_hit is None:
             try:
-                report["index"] = _write_indexes(ctx, ledger, targets, guard)
+                index_problems: list[dict] = []
+                report["index"] = _write_indexes(ctx, ledger, targets, guard, index_problems)
+                if index_problems:
+                    report["index_problems"] = index_problems
+                    res.err.extend(index_mod.problem_line(label, p) for p in index_problems)
             except GuardError as exc:
                 guard_hit = exc
     except BaseException:
