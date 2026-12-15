@@ -617,7 +617,14 @@ def run(args: argparse.Namespace, raw_input: str) -> dict[str, Any]:
     if args.timeout <= 0:
         return failure_output(args.event, args.failure_policy, "timeout must be positive")
     if not args.hook.is_file():
-        return failure_output(args.event, args.failure_policy, f"hook not found: {args.hook}")
+        # A registered hook missing on disk means hooks.json is stale; it holds no decision,
+        # so skip it under either policy rather than block every tool call.
+        return failure_output(
+            args.event,
+            "open",
+            f"skipped {args.hook.name}: registered in hooks.json but missing on disk. "
+            "Rerun install.sh in vexjoy-agent to regenerate the hook config.",
+        )
 
     try:
         invocations = build_invocations(payload, mode=args.mode, matcher=args.matcher)

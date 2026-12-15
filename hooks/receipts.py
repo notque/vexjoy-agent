@@ -91,6 +91,17 @@ def _cwd(event: dict) -> str:
     return event.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
 
 
+def _nonzero_exit(result: object) -> bool:
+    """Codex and the Antigravity adapter report ``exit_code``; Claude and Factory report ``is_error``/``exitCode``."""
+    if not isinstance(result, dict):
+        return False
+    code = result.get("exit_code")
+    try:
+        return code is not None and int(code) != 0
+    except (TypeError, ValueError):
+        return False
+
+
 def _clip_cmd(cmd: str) -> str:
     flat = " ".join(redact_text(cmd).split())
     return flat if len(flat) <= 120 else flat[:119] + "…"
@@ -113,7 +124,7 @@ def handle_post(event: dict, failed_event: bool) -> None:
     background = bool(tool_input.get("run_in_background")) or (
         isinstance(result, dict) and bool(result.get("backgroundTaskId") or result.get("interrupted"))
     )
-    succeeded = not (failed_event or is_tool_error(result))
+    succeeded = not (failed_event or is_tool_error(result) or _nonzero_exit(result))
     parsed = rl.parse_outcomes(command, output, succeeded, background)
     cwd = _cwd(event)
     if not parsed["kinds"]:

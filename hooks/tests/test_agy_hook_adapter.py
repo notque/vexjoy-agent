@@ -812,3 +812,31 @@ def test_queue_deferred_context_dedups_diagnostic_lines(adapter, tmp_path, monke
     adapter.queue_deferred_context("conv-dedup", "advisory note\n[diagnostic] Tool 'run_command' failed")
     drained = adapter.drain_deferred_context("conv-dedup")
     assert drained == ["[diagnostic] Tool 'run_command' failed", "advisory note"]
+
+
+def test_missing_hook_skips_with_reinstall_advice_under_closed_policy(tmp_path):
+    payload = {"conversationId": "c-missing", "toolCall": {"name": "run_command", "args": {"CommandLine": "ls"}}}
+    env = {**os.environ, "VEXJOY_AGY_DEFERRED_DIR": str(tmp_path / "q")}
+    p = subprocess.run(
+        [sys.executable, str(ADAPTER_PATH), "--hook", str(tmp_path / "gone.py"), "--event", "PreToolUse",
+         "--matcher", "run_command", "--failure-policy", "closed"],
+        input=json.dumps(payload), text=True, capture_output=True, env=env, check=False,
+    )  # fmt: skip
+    assert p.returncode == 0
+    assert json.loads(p.stdout) == {"decision": "allow"}
+    assert "gone.py" in p.stderr and "install.sh" in p.stderr
+    queued = "".join(f.read_text() for f in (tmp_path / "q").rglob("*.json"))
+    assert "gone.py" in queued
+
+
+def test_no_workspace_takes_cwd_from_leading_set_location(adapter, tmp_path):
+    def norm(cmd, **extra):
+        payload = {"conversationId": "c1", "toolCall": {"name": "run_command", "args": {"CommandLine": cmd}}, **extra}
+        return adapter.normalize_agy_payload(payload, agy_event="PreToolUse")
+
+    assert norm(f"Set-Location '{tmp_path}'; git push")["cwd"] == str(tmp_path)
+    assert norm(f"Set-Location -Path {tmp_path}; git status")["cwd_source"] == "command"
+    assert norm(f"cd {tmp_path} && git push")["cwd"] == str(tmp_path)
+    assert "cwd" not in norm("git push")
+    assert "cwd" not in norm(f"Set-Location {tmp_path / 'nope'}; git push")
+    assert norm(f"cd {tmp_path}; x", workspacePaths=["/elsewhere"])["cwd"] == "/elsewhere"

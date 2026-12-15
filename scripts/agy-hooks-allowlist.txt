@@ -31,7 +31,7 @@ PreInvocation:jev-route-injector-userprompt.py failure=open
 PreInvocation:gemini-turn-gate-userprompt.py failure=open
 PreInvocation:jev-model-route-userprompt.py failure=open
 
-# PreToolUse run_command -> Bash enforcement (8)
+# PreToolUse run_command -> Bash enforcement and advisories (9)
 PreToolUse:pretool-routing-gate.py matcher=run_command failure=closed
 PreToolUse:pretool-branch-safety.py matcher=run_command failure=closed
 PreToolUse:ci-merge-gate.py matcher=run_command failure=closed
@@ -40,6 +40,7 @@ PreToolUse:pretool-ruff-format-gate.py matcher=run_command failure=closed
 PreToolUse:pretool-private-name-leak-gate.py matcher=run_command failure=closed
 PreToolUse:security-review-hook.py matcher=run_command failure=closed
 PreToolUse:pretool-unified-gate.py matcher=run_command failure=closed
+PreToolUse:receipts.py matcher=run_command failure=open
 
 # PreToolUse edit_file|write_file -> Edit|Write enforcement (11)
 PreToolUse:pretool-routing-gate.py matcher=edit_file|write_file failure=closed
@@ -59,11 +60,12 @@ PreToolUse:pretool-routing-gate.py matcher=invoke_subagent|run_workflow|swarm fa
 PreToolUse:pretool-section-integrity-validator.py matcher=invoke_subagent failure=open
 PreToolUse:pretool-dispatch-spec-gate.py matcher=invoke_subagent|run_workflow|swarm failure=closed
 
-# PostToolUse run_command -> Bash observers (4)
+# PostToolUse run_command -> Bash observers (5)
 PostToolUse:adr-lifecycle-on-merge.py matcher=run_command failure=open
 PostToolUse:posttool-bash-injection-scan.py matcher=run_command failure=open
 PostToolUse:posttool-rename-sweep.py matcher=run_command failure=open
 PostToolUse:posttool-session-reads.py matcher=run_command|read_file failure=open
+PostToolUse:receipts.py matcher=run_command failure=open
 
 # PostToolUse edit_file|write_file -> Edit|Write observers (4)
 PostToolUse:posttool-skill-frontmatter-check.py matcher=edit_file|write_file failure=open
@@ -75,6 +77,7 @@ PostToolUse:security-review-hook.py matcher=edit_file|write_file failure=open
 PostToolUse:routing-decision-recorder.py matcher=invoke_subagent|run_workflow|swarm failure=open
 PostToolUse:session-task-registry.py matcher=invoke_subagent failure=open
 
-# Stop (2) — flat handler list
+# Stop (3) — flat handler list
 Stop:stop-drift-guard.py failure=open
 Stop:routing-outcome-stop-fallback.py failure=open
+Stop:receipts.py failure=open

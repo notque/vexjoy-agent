@@ -72,7 +72,7 @@
     "lib/review_record.py": "e42e7cdfac9462910e90ca63e0cd600f7328f6689461298d76e95bc03dcd2b30",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
     "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
-    "pretool-review-before-push-gate.py": "d339dbee3a98d5ca5abbc0711a9bdd71f11e64c46868cfa18953314131d8abfe"
+    "pretool-review-before-push-gate.py": "7747a7be0845ee47dafb09884bf5f75d1d6e8e14d87af56fa5674df1c9d4bb8d"
   },
   "pretool-ruff-format-gate.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",

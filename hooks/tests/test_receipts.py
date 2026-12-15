@@ -227,3 +227,86 @@ def test_hook_ignores_non_check_commands(tmp_path, repo):
     home.mkdir()
     _post(home, repo, "ls -la", "total 0")
     assert not (home / ".claude" / "state" / "receipts" / "s1.jsonl").exists()
+
+
+# ---------- other harnesses ----------
+
+
+def test_last_assistant_text_reads_codex_and_antigravity_transcripts():
+    codex = [
+        {"type": "session_meta", "payload": {}},
+        {"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [
+            {"type": "output_text", "text": "old"}]}},
+        {"type": "response_item", "payload": {"type": "message", "role": "assistant", "content": [
+            {"type": "output_text", "text": "All tests pass."}]}},
+        {"type": "event_msg", "payload": {"type": "token_count"}},
+    ]  # fmt: skip
+    assert rl.transcript_format(codex) == "codex"
+    assert rl.last_assistant_text(codex) == "All tests pass."
+    assert rl.unknown_record_types(codex) == {}
+    agy = [
+        {"step_index": 1, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "fix it"},
+        {"step_index": 2, "type": "PLANNER_RESPONSE", "source": "MODEL", "content": "Lint is clean.", "tool_calls": []},
+        {"step_index": 3, "type": "GENERIC", "source": "MODEL", "content": "tool output"},
+        {"step_index": 4, "type": "PLANNER_RESPONSE", "source": "MODEL", "tool_calls": [{}]},
+    ]
+    assert rl.transcript_format(agy) == "antigravity"
+    assert rl.last_assistant_text(agy) == "Lint is clean."
+    assert rl.unknown_record_types(agy) == {}
+
+
+def _adapter(home: Path, adapter: str, args: list[str], payload: dict) -> dict:
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "VEXJOY_AGY_DEFERRED_DIR": str(home / "q")}
+    env.pop("VEXJOY_RECEIPTS_DISABLE", None)
+    p = subprocess.run(
+        [sys.executable, str(HOOKS / adapter), "--hook", str(HOOK), *args],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+    )
+    assert p.returncode == 0, p.stderr
+    return json.loads(p.stdout or "{}")
+
+
+def test_codex_adapter_records_failure_by_exit_code_and_blocks_stop(tmp_path, repo):
+    home = tmp_path / "home"
+    home.mkdir()
+    base = {"session_id": "cx1", "cwd": str(repo), "transcript_path": None}
+    post = {**base, "hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": "ruff check ."}}
+    post["tool_response"] = {"output": "", "exit_code": 1}
+    args = ["--event", "PostToolUse", "--matcher", "Bash", "--mode", "native", "--failure-policy", "open"]
+    _adapter(home, "codex-hook-adapter.py", args, post)
+    row = json.loads((home / ".claude/state/receipts/cx1.jsonl").read_text().splitlines()[-1])
+    assert row["kinds"] == {"lint": "failed"}
+
+    stop = {**base, "hook_event_name": "Stop", "stop_hook_active": False, "last_assistant_message": "Lint is clean."}
+    args = ["--event", "Stop", "--matcher", "", "--mode", "stop", "--failure-policy", "open"]
+    out = _adapter(home, "codex-hook-adapter.py", args, stop)
+    assert out.get("decision") == "block" and "lint" in out.get("reason", "")
+
+
+def test_antigravity_adapter_records_advises_and_continues_stop(tmp_path, repo):
+    home = tmp_path / "home"
+    home.mkdir()
+    base = {"conversationId": "agy1", "workspacePaths": [str(repo)]}
+    post = {**base, "toolCall": {"name": "run_command", "args": {"CommandLine": "python3 -m pytest -q"}}}
+    post["toolResult"] = {"output": "4 passed in 0.2s", "exitCode": 0}
+    assert _adapter(home, "agy-hook-adapter.py", ["--event", "PostToolUse", "--matcher", "run_command"], post) == {}
+    row = json.loads((home / ".claude/state/receipts/agy1.jsonl").read_text().splitlines()[-1])
+    assert row["kinds"] == {"test": "passed"}
+
+    (repo / "app.py").write_text("x = 9\n")
+    pre = {**base, "toolCall": {"name": "run_command", "args": {"CommandLine": "git commit -am 'tests pass'"}}}
+    out = _adapter(home, "agy-hook-adapter.py", ["--event", "PreToolUse", "--matcher", "run_command"], pre)
+    assert out == {"decision": "allow"}
+    queued = "".join(p.read_text() for p in (home / "q").rglob("*") if p.is_file())
+    assert "[receipts]" in queued and "app.py" in queued  # delivered on the next PreInvocation
+
+    transcript = tmp_path / "transcript.jsonl"
+    rows = [{"step_index": 5, "type": "PLANNER_RESPONSE", "source": "MODEL", "content": "Done, all tests pass."}]
+    transcript.write_text("\n".join(json.dumps(r) for r in rows))
+    stop = {**base, "transcriptPath": str(transcript), "continuationActive": False}
+    out = _adapter(home, "agy-hook-adapter.py", ["--event", "Stop"], stop)
+    assert out.get("decision") == "continue" and "app.py" in out.get("reason", "")
