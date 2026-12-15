@@ -1,6 +1,6 @@
 ---
 name: toolkit
-description: "Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, apply Claude updates and retros, and generate AGENTS.md."
+description: "Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, audit toolkit drift, apply Claude updates and retros, and generate AGENTS.md."
 user-invocable: true
 allowed-tools:
   - Read
@@ -86,6 +86,12 @@ routing:
     - "extract references"
     - "prompt engineering"
     - "prompt skeletons"
+    - "audit toolkit drift"
+    - "factory drift audit"
+    - "stale cli flags"
+    - "broken skill references"
+    - "token cost of a skill change"
+    - "efficiency telemetry"
   category: meta-tooling
   pairs_with:
     - review
@@ -100,9 +106,9 @@ routing:
 
 When creating skills, specify how a practitioner can judge the result in context. Reuse the shared craft method and add only domain-specific evidence.
 
-Fourteen modes covering the full toolkit lifecycle: creating and improving skills
+Fifteen modes covering the full toolkit lifecycle: creating and improving skills
 and agents; evaluating agents; maintaining routing tables; generating AGENTS.md;
-composing multi-skill DAGs; running the evolution loop; governance; system upgrades; hook development; GitHub profile rule extraction; and model-aware prompt engineering. Classify the request
+composing multi-skill DAGs; running the evolution loop; governance; drift audits; system upgrades; hook development; GitHub profile rule extraction; and model-aware prompt engineering. Classify the request
 and follow the matching section.
 
 ## Mode Selection
@@ -119,6 +125,7 @@ and follow the matching section.
 | **Toolkit Evolution** | evolve toolkit, self-improve, discover gaps | Evolve Toolkit |
 | **Generate AGENTS.md** | generate agents.md, create agents.md, generate claude.md, create claude.md, init | Generate AGENTS.md |
 | **Governance** | edit skill, routing governance, ADR lifecycle, hook standardization, consistency check | Load `references/toolkit-governance.md` |
+| **Drift Audit** | audit toolkit drift, broken skill references, stale CLI flags, doc count drift | Audit Toolkit Drift |
 | **System Upgrade** | claude update, upgrade skills, apply update, apply retro | Load `references/system-upgrade.md` |
 | **Hook Development** | create hook, PreToolUse, PostToolUse, SessionStart, hook registration | Load `references/hook-development.md` |
 | **GitHub Profile Rules** | github rules, profile analysis, coding style extraction | Load `references/github-profile-rules.md` |
@@ -167,7 +174,7 @@ Improve a skill, agent, or shared guide until a weaker model produces strong out
 1. **Pick the target from data.** Query `~/.claude/learning/usage.db` and `learning.db` for heavily used or failing skills.
 2. **Build tasks and checks first.** 4–8 tasks plus 1–2 held-out tasks; deterministic checks and a yes/no rubric written before any run.
 3. **Run the arms.** No guidance and current guidance, two samples per task minimum, with `python3 scripts/weak_model_run.py`.
-4. **Score and look.** Checks, rubric, your own review of every artifact, optional Jev questions on extracted facts.
+4. **Score and look.** Checks, rubric, your own review of every artifact, optional Jev questions on extracted facts. Compare token and turn cost per arm with `python3 scripts/efficiency-report.py compare`.
 5. **Turn failures into rules.** Concrete values, before/after examples, runnable checks; delete stale instructions; examples from unrelated products.
 6. **Rerun** the guided arm and held-out tasks; stop when gains flatten or after three rounds.
 7. **Report and ship** a per-round table with held-out results, cost, and caveats in the PR body.
@@ -180,8 +187,8 @@ Controlled benchmarks comparing agent variants on identical tasks.
 
 1. **Select variants.** Identify the agents to compare (2-4 variants).
 2. **Design benchmark.** Load `references/agent-comparison/benchmark-tasks.md`. Select 5-10 representative tasks covering the agent's domain. When the result decides a ship, also load `references/blind-ab-tests.md` and pass its difficulty pilot before the main run.
-3. **Execute.** Run each task with each variant. Collect: output quality, token usage, tool calls, time.
-4. **Grade.** Apply rubric from `references/agent-comparison/grading-rubric.md`. Score each dimension.
+3. **Execute.** Run each task with each variant. Collect: output quality, time, and efficiency (turns, tool calls, tokens, cache-read ratio) with `python3 scripts/efficiency-report.py extract <transcript>`.
+4. **Grade.** Apply rubric from `references/agent-comparison/grading-rubric.md`. Score each dimension. Judge cost with `python3 scripts/efficiency-report.py compare`: a variant that leaves pass rate flat and raises tokens or turns past 10% is flagged `cost_up_no_gain`. Load `references/efficiency-telemetry.md`.
 5. **Report.** Use `references/agent-comparison/report-template.md`. Include: methodology, per-task scores, aggregate rankings, cost analysis, recommendation.
 6. **Optimize.** Load `references/agent-comparison/optimize-phase.md` to improve the winning variant further.
 
@@ -248,6 +255,19 @@ Load `references/toolkit-evolution.md` for the full pipeline.
 
 ---
 
+## Audit Toolkit Drift
+
+One command runs every drift check: broken repo paths in skills/ code spans, broken markdown links, script flags that argparse rejects, wrong "N skills" counts, and skills missing from the index or routing manifest.
+
+1. **Run.** `python3 scripts/audit-factory-drift.py` (advisory, exit 0). Add `--json` for the full list, `--check <name>` for one check, `--strict` to exit 1 on findings.
+2. **Fix by reason.** `folded`: rewrite the path to the suggestion. `same-name`: confirm the candidate before rewriting. `missing`: delete or repair the sentence. Count drift on files you add: report the expected change and let the coordinator update the counts.
+3. **Allowlist only by design.** A path that lives outside this repo (a user's project, a template example) goes in `scripts/factory-drift-allowlist.txt` with a reason.
+4. **Rerun** until the checks you touched report zero.
+
+Load `references/drift-audit.md` for checks, reason codes, and allowlist rules.
+
+---
+
 ## Generate AGENTS.md
 
 4-phase pipeline: SCAN -> DETECT -> GENERATE -> VALIDATE.
@@ -275,6 +295,8 @@ Load when the task needs detailed schemas, templates, or methodology.
 | Agent Creator | `references/agent-creator.md`, `references/agent-creator/{agent-design-patterns,agent-frontmatter-template,agent-eval-design}.md` |
 | Weak-Model Uplift | `references/weak-model-uplift.md` |
 | Agent Comparison | `references/agent-comparison.md`, `references/agent-comparison/{methodology,grading-rubric,benchmark-tasks,report-template,optimize-phase}.md` |
+| Efficiency Telemetry | `references/efficiency-telemetry.md`: metric definitions, runtime coverage, where A/B rows carry them, the token/turn judging rule |
+| Drift Audit | `references/drift-audit.md`: checks, reason codes, allowlist, fix order |
 | Blind A/B Tests | `references/blind-ab-tests.md`: difficulty pilot, real-bug corpus, arm parity, grader validation, position bias, power, pre-registration, recompute audit |
 | Agent Evaluation | `references/agent-evaluation.md`, `references/agent-evaluation/{scoring-rubric,report-templates,batch-evaluation}.md` |
 | Skill Composer | `references/skill-composer.md`, `references/skill-composer/{compatibility-matrix,composition-patterns,skill-patterns,examples}.md` |
@@ -294,6 +316,8 @@ Load when the task needs detailed schemas, templates, or methodology.
 | Skill Creator | `skills/meta/toolkit/scripts/skill-creator/` | `skills/meta/toolkit/agents/skill-creator/` |
 | Skill Composer | `skills/meta/toolkit/scripts/skill-composer/` | -- |
 | Weak-Model Uplift | `scripts/weak_model_run.py` (repo root) | -- |
+| Agent Comparison, Skill Creator | `scripts/efficiency-report.py` (repo root) | -- |
+| Drift Audit | `scripts/audit-factory-drift.py` (repo root) | -- |
 | Routing Tables | `skills/meta/toolkit/scripts/routing-table-updater/` | -- |
 | Agent Comparison | `skills/meta/toolkit/scripts/agent-comparison/` | -- |
 | Prompt Engineering | `scripts/prompt_presets.py` (repo root) | -- |

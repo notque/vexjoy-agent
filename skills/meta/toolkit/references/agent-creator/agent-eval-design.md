@@ -33,7 +33,7 @@ Every agent needs cases in all three columns. Three each is the floor; five each
 | **should-not-trigger** | Phrases that look related but belong to a different agent | Confirms the boundary clause excludes off-domain work |
 | **near-miss** | Phrases on the edge — same words, different intent | Confirms the description disambiguates rather than triggering on keyword overlap |
 
-### Worked example: `kubernetes` skill, `references/kubernetes-helm.md`
+### Worked example: `kubernetes` skill, `skills/infrastructure/kubernetes/references/kubernetes-helm.md`
 
 Loading-table signal: *"Kubernetes deployments and Helm charts: manifest authoring, values overrides, release upgrades, RBAC. Not for cluster diagnostics — see kubernetes-troubleshooter."*
 

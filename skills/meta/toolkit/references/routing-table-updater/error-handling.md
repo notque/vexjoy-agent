@@ -6,7 +6,7 @@ Solution: Fix YAML syntax (missing colons, bad indentation, unquoted special cha
 
 ### Error: "Routing Conflict -- High Severity"
 Cause: Same trigger phrase maps to incompatible routes (e.g., "deploy" to both Docker and Kubernetes)
-Solution: Add domain context to patterns ("deploy Docker" vs "deploy K8s"), update skill descriptions, document resolution in `references/conflict-resolution.md`
+Solution: Add domain context to patterns ("deploy Docker" vs "deploy K8s"), update skill descriptions, document resolution in `references/routing-table-updater/conflict-resolution.md`
 
 ### Error: "Manual Entry Overwrite Detected"
 Cause: Bug in manual entry detection logic

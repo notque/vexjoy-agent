@@ -16,7 +16,7 @@ Compare agent variants through controlled A/B benchmarks. Runs identical tasks o
 
 ## Instructions
 
-> See `references/examples-and-errors.md` for error handling. See `references/optimize-phase.md` for Phase 5 OPTIMIZE full procedure. See `references/methodology.md` for December 2024 benchmark data.
+> See `references/examples-and-errors.md` for error handling. See `references/agent-comparison/optimize-phase.md` for Phase 5 OPTIMIZE full procedure. See `references/agent-comparison/methodology.md` for December 2024 benchmark data.
 
 ### Phase 1: PREPARE
 
@@ -92,7 +92,7 @@ Run in parallel to avoid caching effects or system load variance skewing results
 
 **Step 2: Run complex task benchmark (1-2 tasks)**
 
-Use production-style problems that require concurrency, error handling, edge case anticipation — these are where quality differences emerge because simple tasks mask differences in edge case handling. See `references/benchmark-tasks.md` for standard tasks.
+Use production-style problems that require concurrency, error handling, edge case anticipation — these are where quality differences emerge because simple tasks mask differences in edge case handling. See `references/agent-comparison/benchmark-tasks.md` for standard tasks.
 
 Recommended complex tasks:
 - **Worker Pool**: Rate limiting, graceful shutdown, panic recovery
@@ -130,7 +130,7 @@ Use `-count=1` to disable test caching. All generated code must pass the same te
 
 **Step 1: Create quality checklist BEFORE reviewing code**
 
-Define criteria before seeing results to prevent bias — inventing criteria after seeing one agent's output skews the comparison. See `references/grading-rubric.md` for standard rubrics.
+Define criteria before seeing results to prevent bias — inventing criteria after seeing one agent's output skews the comparison. See `references/agent-comparison/grading-rubric.md` for standard rubrics.
 
 | Criterion | 5/5 | 3/5 | 1/5 |
 |-----------|-----|-----|-----|
@@ -188,7 +188,7 @@ An agent using 194k tokens with 0 bugs has better economics than one using 119k 
 
 **Step 1: Generate comparison report**
 
-Use the report template from `references/report-template.md`. Include:
+Use the report template from `references/agent-comparison/report-template.md`. Include:
 - Executive summary with clear winner per metric
 - Per-task results with metrics tables
 - Token economics analysis (one-time prompt cost vs session cost)
@@ -221,7 +221,7 @@ The verdict must be backed by data. Include:
 - Effective cost comparison (with bug penalty)
 - Clear recommendation for when to use each variant
 
-See `references/methodology.md` for the complete testing methodology with December 2024 data.
+See `references/agent-comparison/methodology.md` for the complete testing methodology with December 2024 data.
 
 **Step 5: Clean up**
 
@@ -235,7 +235,7 @@ Remove temporary benchmark files and debug outputs. Keep only the comparison rep
 
 Invoke when the user says "optimize this skill", "optimize the description", or "run autoresearch". The existing manual A/B comparison (Phases 1-4) remains the path for full agent benchmarking.
 
-> See `references/optimize-phase.md` for the full 9-step procedure, all CLI flags, recommended modes, live eval defaults, current reality check, and optional extensions.
+> See `references/agent-comparison/optimize-phase.md` for the full 9-step procedure, all CLI flags, recommended modes, live eval defaults, current reality check, and optional extensions.
 
 **Gate**: Optimization complete. Results reviewed. Cherry-picked improvements applied and verified against full task set. Results recorded.
 

@@ -4,7 +4,7 @@ Schedulable (nightly) or manually-invoked 7-phase pipeline for continuous toolki
 
 Nightly sibling of `auto-dream` (2:07 AM consolidates memories; 3:07 AM this skill diagnoses and builds). They feed each other: dream's consolidated memories and injection payload inform evolution's diagnosis; evolution's results become dream's next input.
 
-Invoke: `/evolve`, `/evolve routing`, `/evolve hooks`, `/evolve --discover`. Cron setup in `references/evolve-preferred-patterns.md` § Scheduling.
+Invoke: `/evolve`, `/evolve routing`, `/evolve hooks`, `/evolve --discover`. Cron setup in `references/toolkit-evolution/evolve-preferred-patterns.md` § Scheduling.
 
 ## Reference Loading Table
 
@@ -26,21 +26,21 @@ Invoke: `/evolve`, `/evolve routing`, `/evolve hooks`, `/evolve --discover`. Cro
 - `--discover` flag is passed explicitly, OR
 - It has been 30+ days since the last discovery run
 
-Check the last discovery run date using the frequency check command from `references/diagnose-scripts.md` § Discovery Frequency Check.
+Check the last discovery run date using the frequency check command from `references/toolkit-evolution/diagnose-scripts.md` § Discovery Frequency Check.
 
 If neither condition is met, skip directly to Phase 1.
 
 **Step 1: Gather briefing data**
 
-Collect current toolkit state using the briefing data commands from `references/diagnose-scripts.md` § DISCOVER Step 1. Brief all 5 perspective agents with the same baseline.
+Collect current toolkit state using the briefing data commands from `references/toolkit-evolution/diagnose-scripts.md` § DISCOVER Step 1. Brief all 5 perspective agents with the same baseline.
 
 **Step 2: Dispatch 5 perspective agents in parallel**
 
-See `references/evolve-preferred-patterns.md` § Phase 0 DISCOVER for the full agent table and proposal format. Dispatch all 5 simultaneously.
+See `references/toolkit-evolution/evolve-preferred-patterns.md` § Phase 0 DISCOVER for the full agent table and proposal format. Dispatch all 5 simultaneously.
 
 **Step 2b: Mine merged-PR history**
 
-Read-only `gh` queries over the last 30 merged PRs plus their review-comment threads surface recurring friction, repeated fix patterns, and skill/agent gaps that perspective agents miss because they read current state, not history. Commands and interpretation guide: `references/diagnose-scripts.md` § DISCOVER Step 2b. Tag every surviving proposal `[PR-HISTORY]`.
+Read-only `gh` queries over the last 30 merged PRs plus their review-comment threads surface recurring friction, repeated fix patterns, and skill/agent gaps that perspective agents miss because they read current state, not history. Commands and interpretation guide: `references/toolkit-evolution/diagnose-scripts.md` § DISCOVER Step 2b. Tag every surviving proposal `[PR-HISTORY]`.
 
 **Step 3: Deduplicate and filter** -- remove duplicates of existing skills (check `skills/INDEX.json`), remove proposals with no evidence (require at least one concrete data point), group similar proposals and note convergent evidence.
 
@@ -58,39 +58,39 @@ Read-only `gh` queries over the last 30 merged PRs plus their review-comment thr
 
 **Step 1: Read routing telemetry for weak and failing routes**
 
-Run the queries from `references/diagnose-scripts.md` § DIAGNOSE Step 1.
+Run the queries from `references/toolkit-evolution/diagnose-scripts.md` § DIAGNOSE Step 1.
 
 Look for: routes with many dispatches and a high error rate, skills that consistently underperform, and components carrying zero routes over a long window.
 
 **Step 2: Scan recent git history for patterns**
 
-Run the git history commands from `references/diagnose-scripts.md` § DIAGNOSE Step 2.
+Run the git history commands from `references/toolkit-evolution/diagnose-scripts.md` § DIAGNOSE Step 2.
 
 **Step 3: Check auto-dream reports for accumulated insights**
 
-Run the dream report check from `references/diagnose-scripts.md` § DIAGNOSE Step 3, then read the most recent dream-analysis file.
+Run the dream report check from `references/toolkit-evolution/diagnose-scripts.md` § DIAGNOSE Step 3, then read the most recent dream-analysis file.
 
 **Step 3b: Cross-validate dream insights against current state**
 
-Before treating any dream insight as a proposal signal, verify it still reflects the current repo. Use the cross-validation commands from `references/diagnose-scripts.md` § DIAGNOSE Step 3b.
+Before treating any dream insight as a proposal signal, verify it still reflects the current repo. Use the cross-validation commands from `references/toolkit-evolution/diagnose-scripts.md` § DIAGNOSE Step 3b.
 
 Mark an insight as STALE if: (a) it names a file that no longer exists, OR (b) it claims recent activity but `git log` shows nothing in the past 7 days.
 
 **Step 4: Check routing-table drift**
 
-Skills present in `skills/INDEX.json` but absent from the routing manifest represent a documentation gap. Run the routing-drift check from `references/diagnose-scripts.md` § DIAGNOSE Step 4.
+Skills present in `skills/INDEX.json` but absent from the routing manifest represent a documentation gap. Run the routing-drift check from `references/toolkit-evolution/diagnose-scripts.md` § DIAGNOSE Step 4.
 
 **Step 4b: Check for orphaned ADR session files**
 
-Run the orphaned session check from `references/diagnose-scripts.md` § DIAGNOSE Step 4b. Flag any found -- do not remove automatically.
+Run the orphaned session check from `references/toolkit-evolution/diagnose-scripts.md` § DIAGNOSE Step 4b. Flag any found -- do not remove automatically.
 
 **Step 4c: Scan for registered stub hooks**
 
-Run the stub hook audit from `references/diagnose-scripts.md` § DIAGNOSE Step 4c. Flag any stub hook as a cleanup opportunity.
+Run the stub hook audit from `references/toolkit-evolution/diagnose-scripts.md` § DIAGNOSE Step 4c. Flag any stub hook as a cleanup opportunity.
 
 **Step 4d: Check usage and governance signals**
 
-Run the usage and governance commands from `references/diagnose-scripts.md` § DIAGNOSE Step 4d. Feed dormant skills/agents into gap discovery (tag `[USAGE]`) and cluster unresolved governance events into the "what's failing" diagnosis (tag `[GOVERNANCE]`).
+Run the usage and governance commands from `references/toolkit-evolution/diagnose-scripts.md` § DIAGNOSE Step 4d. Feed dormant skills/agents into gap discovery (tag `[USAGE]`) and cluster unresolved governance events into the "what's failing" diagnosis (tag `[GOVERNANCE]`).
 
 **Step 4e: Run the skill sprawl audit**
 
@@ -102,7 +102,7 @@ Reads `skills/INDEX.json` and reports prompt-budget cost, over-long descriptions
 
 **Step 5: Dedup against prior proposals**
 
-Load `references/evolution-history.md`. Check each opportunity against: (a) Rejected Proposals -- do not re-propose unless the reopen condition is met, (b) Shelved Proposals -- re-propose only if the reactivation condition is now satisfied, (c) Distilled Lessons -- apply the learned criteria to filter weak proposals early.
+Load `references/toolkit-evolution/evolution-history.md`. Check each opportunity against: (a) Rejected Proposals -- do not re-propose unless the reopen condition is met, (b) Shelved Proposals -- re-propose only if the reactivation condition is now satisfied, (c) Distilled Lessons -- apply the learned criteria to filter weak proposals early.
 
 **Step 6: Narrow by focus area (if provided)**
 
@@ -172,7 +172,7 @@ Call the Skill tool with `assessment` and run its Multi-Persona Critique mode. P
 
 **Step 2b: If NOT available -- use inline fallback**
 
-See `references/evolve-preferred-patterns.md` § Phase 3 Inline Critique Fallback for the 3-agent dispatch prompts and scoring table.
+See `references/toolkit-evolution/evolve-preferred-patterns.md` § Phase 3 Inline Critique Fallback for the 3-agent dispatch prompts and scoring table.
 
 **Step 3: Synthesize consensus**
 
@@ -183,7 +183,7 @@ For each proposal, average persona scores (STRONG=3, MODERATE=2, WEAK=1):
 
 **Gate**: All personas have reported. Synthesis complete. At least 1 proposal rated STRONG. If no STRONG proposals, revisit Phase 2 with the critique feedback, or report to user that no high-confidence improvements were found this cycle.
 
-**On early exit (no STRONG proposals): always record to the learning DB before stopping.** See `references/evolve-scripts.md` § Early Exit Record for the learning-db command template.
+**On early exit (no STRONG proposals): always record to the learning DB before stopping.** See `references/toolkit-evolution/evolve-scripts.md` § Early Exit Record for the learning-db command template.
 
 ---
 
@@ -199,7 +199,7 @@ Take the top 1-3 proposals rated STRONG by consensus. Do not pad with MODERATE p
 
 **Step 2: Dispatch implementation agents**
 
-For each winner, dispatch an implementation agent in an isolated context. See `references/evolve-scripts.md` § Build Dispatch for the proposal-type to implementation-approach table.
+For each winner, dispatch an implementation agent in an isolated context. See `references/toolkit-evolution/evolve-scripts.md` § Build Dispatch for the proposal-type to implementation-approach table.
 
 Each implementation must create a feature branch `feat/evolve-{proposal-slug}` and commit with a descriptive message.
 
@@ -219,7 +219,7 @@ For each implementation, create 3-5 realistic test prompts that exercise the cha
 
 **Step 2: Run comparisons**
 
-See `references/evolve-scripts.md` § Validate Run for the comparison pattern.
+See `references/toolkit-evolution/evolve-scripts.md` § Validate Run for the comparison pattern.
 
 **Step 3: Evaluate results**
 
@@ -238,25 +238,25 @@ Win condition for each implementation:
 
 **Step 1: Handle winners (WIN status)**
 
-For each winning implementation, create a PR using the template from `references/evolve-scripts.md` § Step 1, then merge. After creating the PR, run /pr-review to validate, then merge.
+For each winning implementation, create a PR using the template from `references/toolkit-evolution/evolve-scripts.md` § Step 1, then merge. After creating the PR, run /pr-review to validate, then merge.
 
 The multi-persona critique + A/B testing gate is the review. Auto-merge is safe because the validation happened before this step.
 
 **Step 1b: Clean up the feature branch after merge**
 
-Use the cleanup commands from `references/evolve-scripts.md` § Step 1b.
+Use the cleanup commands from `references/toolkit-evolution/evolve-scripts.md` § Step 1b.
 
 **Step 2: Handle losers (LOSS status)**
 
-Record what was tried and why it failed using the failure template from `references/evolve-scripts.md` § Step 2.
+Record what was tried and why it failed using the failure template from `references/toolkit-evolution/evolve-scripts.md` § Step 2.
 
 **Step 3: Record the full cycle**
 
-Record using the full cycle template from `references/evolve-scripts.md` § Step 3.
+Record using the full cycle template from `references/toolkit-evolution/evolve-scripts.md` § Step 3.
 
 **Step 4: Write evolution report**
 
-Write the dated report to `evolution-reports/evolution-report-{YYYY-MM-DD}.md` using the template in `references/evolution-report-template.md`. See setup command in `references/evolve-scripts.md` § Step 4.
+Write the dated report to `evolution-reports/evolution-report-{YYYY-MM-DD}.md` using the template in `references/toolkit-evolution/evolution-report-template.md`. See setup command in `references/toolkit-evolution/evolve-scripts.md` § Step 4.
 
 **Gate**: Winners merged. Learnings recorded for all proposals (wins and losses). Evolution report written. Cycle complete.
 
@@ -266,24 +266,24 @@ Write the dated report to `evolution-reports/evolution-report-{YYYY-MM-DD}.md` u
 
 | Signal | Load |
 |--------|------|
-| Running Phase 0 DISCOVER (frequency check, briefing data commands needed) | `references/diagnose-scripts.md` |
-| Running Phase 1 DIAGNOSE (Steps 1-4c commands needed) | `references/diagnose-scripts.md` |
-| Phase 0 perspective agent table, proposal format | `references/evolve-preferred-patterns.md` |
-| Phase 3 inline critique fallback (multi-persona not available) | `references/evolve-preferred-patterns.md` |
-| Failure modes, error handling, cost estimate, cron scheduling | `references/evolve-preferred-patterns.md` |
-| Running Phase 6 EVOLVE (PR template, merge, cleanup, learning DB commands) | `references/evolve-scripts.md` |
-| Writing or reading the evolution report | `references/evolution-report-template.md` |
-| Running Phase 1 DIAGNOSE (dedup against prior proposals) or Phase 2 PROPOSE | `references/evolution-history.md` |
+| Running Phase 0 DISCOVER (frequency check, briefing data commands needed) | `references/toolkit-evolution/diagnose-scripts.md` |
+| Running Phase 1 DIAGNOSE (Steps 1-4c commands needed) | `references/toolkit-evolution/diagnose-scripts.md` |
+| Phase 0 perspective agent table, proposal format | `references/toolkit-evolution/evolve-preferred-patterns.md` |
+| Phase 3 inline critique fallback (multi-persona not available) | `references/toolkit-evolution/evolve-preferred-patterns.md` |
+| Failure modes, error handling, cost estimate, cron scheduling | `references/toolkit-evolution/evolve-preferred-patterns.md` |
+| Running Phase 6 EVOLVE (PR template, merge, cleanup, learning DB commands) | `references/toolkit-evolution/evolve-scripts.md` |
+| Writing or reading the evolution report | `references/toolkit-evolution/evolution-report-template.md` |
+| Running Phase 1 DIAGNOSE (dedup against prior proposals) or Phase 2 PROPOSE | `references/toolkit-evolution/evolution-history.md` |
 
 ---
 
 ## References
 
-- `references/evolution-report-template.md` -- Template for the evolution report
-- `references/diagnose-scripts.md` -- Phase 0 and Phase 1 bash/Python commands
-- `references/evolve-scripts.md` -- Phase 6 PR, merge, cleanup, and outcome-recording steps
-- `references/evolve-preferred-patterns.md` -- Failure modes, error handling, cost, critique fallback, scheduling
-- `references/evolution-history.md` -- Shipped proposal ledger, shelved conditions, rejected proposals, cycle summaries
+- `references/toolkit-evolution/evolution-report-template.md` -- Template for the evolution report
+- `references/toolkit-evolution/diagnose-scripts.md` -- Phase 0 and Phase 1 bash/Python commands
+- `references/toolkit-evolution/evolve-scripts.md` -- Phase 6 PR, merge, cleanup, and outcome-recording steps
+- `references/toolkit-evolution/evolve-preferred-patterns.md` -- Failure modes, error handling, cost, critique fallback, scheduling
+- `references/toolkit-evolution/evolution-history.md` -- Shipped proposal ledger, shelved conditions, rejected proposals, cycle summaries
 - `skills/meta/auto-dream/SKILL.md` -- Nightly sibling: memory consolidation
 - `skills/analysis/assessment/SKILL.md` -- Multi-Persona Critique mode (inline fallback in references)
 - `skills/meta/toolkit/references/skill-creator.md` -- Skill creation methodology

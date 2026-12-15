@@ -1,0 +1,9 @@
+{"type":"session_meta","payload":{"id":"s"}}
+{"type":"event_msg","payload":{"type":"task_started"}}
+{"type":"response_item","payload":{"type":"function_call","name":"shell","call_id":"c1"}}
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":600,"output_tokens":50,"total_tokens":1050}}}}
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":600,"output_tokens":50,"total_tokens":1050}}}}
+{"type":"response_item","payload":{"type":"custom_tool_call","name":"apply_patch","call_id":"c2"}}
+{"type":"response_item","payload":{"type":"function_call_output","call_id":"c1"}}
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":2500,"cached_input_tokens":2000,"output_tokens":120,"total_tokens":2620}}}}
+{"type":"event_msg","payload":{"type":"token_count","info":null}}

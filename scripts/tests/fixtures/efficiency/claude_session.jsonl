@@ -1,0 +1,9 @@
+{"type":"summary","summary":"synthetic"}
+{"type":"user","message":{"role":"user","content":"rename the helper"}}
+{"type":"assistant","message":{"id":"msg_1","role":"assistant","model":"m","content":[{"type":"text","text":"looking"}],"usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":100,"cache_creation_input_tokens":20}}}
+{"type":"assistant","message":{"id":"msg_1","role":"assistant","model":"m","content":[{"type":"tool_use","id":"tu_1","name":"Read","input":{}}],"usage":{"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":100,"cache_creation_input_tokens":20}}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu_1","content":"x"}]}}
+{"type":"assistant","message":{"id":"msg_2","role":"assistant","model":"m","content":[{"type":"tool_use","id":"tu_2","name":"Edit","input":{}},{"type":"tool_use","id":"tu_3","name":"Bash","input":{}}],"usage":{"input_tokens":4,"output_tokens":15,"cache_read_input_tokens":200,"cache_creation_input_tokens":0}}}
+{"type":"user","isMeta":true,"message":{"role":"user","content":"<command-name>meta</command-name>"}}
+{"type":"user","message":{"role":"user","content":[{"type":"text","text":"now run tests"}]}}
+{"type":"assistant","message":{"id":"msg_3","role":"assistant","model":"m","content":[{"type":"text","text":"done"}],"usage":{"input_tokens":6,"output_tokens":10,"cache_read_input_tokens":300,"cache_creation_input_tokens":0}}}

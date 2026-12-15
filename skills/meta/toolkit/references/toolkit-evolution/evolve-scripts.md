@@ -66,11 +66,11 @@ done
 
 ## Step 2: Record the cycle summary
 
-Append the cycle result to `references/evolution-history.md`: `{N}` proposals evaluated, `{M}` built, `{W}` winners, `{L}` losses, top win `{description}`, focus `{area or 'general'}`.
+Append the cycle result to `references/toolkit-evolution/evolution-history.md`: `{N}` proposals evaluated, `{M}` built, `{W}` winners, `{L}` losses, top win `{description}`, focus `{area or 'general'}`.
 
 ## Early exit record
 
-When no STRONG proposals are found, append to `references/evolution-history.md` before stopping: `{N}` proposals evaluated (`{list of titles}`), top score `{top_score}`, and what prevented STRONG consensus. Recording the shelved titles is what stops the next cycle re-proposing them.
+When no STRONG proposals are found, append to `references/toolkit-evolution/evolution-history.md` before stopping: `{N}` proposals evaluated (`{list of titles}`), top score `{top_score}`, and what prevented STRONG consensus. Recording the shelved titles is what stops the next cycle re-proposing them.
 
 ## Build Dispatch
 
@@ -96,4 +96,4 @@ Run each test prompt manually with and without the change, then use a grader age
 mkdir -p evolution-reports
 ```
 
-Read `references/evolution-report-template.md`, fill in all sections with cycle data, write the dated report.
+Read `references/toolkit-evolution/evolution-report-template.md`, fill in all sections with cycle data, write the dated report.

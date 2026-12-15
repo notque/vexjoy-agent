@@ -85,6 +85,9 @@ def aggregate(workspace: Path, skill_name: str) -> dict:
     without_skill_durations = []
 
     eval_results = []
+    # Efficiency rows: pass rate plus token/turn metrics from timing.json (written by run_eval.py).
+    with_rows: list[dict] = []
+    without_rows: list[dict] = []
 
     for eval_dir in eval_dirs:
         grading = load_grading(eval_dir)
@@ -101,10 +104,12 @@ def aggregate(workspace: Path, skill_name: str) -> dict:
         without_timing = load_timing(eval_dir, "without_skill")
 
         if config == "with_skill":
+            with_rows.append({"passed": pass_rate, "metrics": _timing_metrics(with_timing)})
             with_skill_pass_rates.append(pass_rate)
             with_skill_tokens.append(float(with_timing.get("tokens_total", 0)))
             with_skill_durations.append(float(with_timing.get("duration_seconds", 0)))
         else:
+            without_rows.append({"passed": pass_rate, "metrics": _timing_metrics(without_timing)})
             without_skill_pass_rates.append(pass_rate)
             without_skill_tokens.append(float(without_timing.get("tokens_total", 0)))
             without_skill_durations.append(float(without_timing.get("duration_seconds", 0)))
@@ -117,6 +122,7 @@ def aggregate(workspace: Path, skill_name: str) -> dict:
             try:
                 paired = json.loads(paired_grading_path.read_text())
                 without_pass_rate = float(paired.get("pass_rate", 0.0))
+                without_rows.append({"passed": without_pass_rate, "metrics": _timing_metrics(without_timing)})
                 without_skill_pass_rates.append(without_pass_rate)
                 without_skill_tokens.append(float(without_timing.get("tokens_total", 0)))
                 without_skill_durations.append(float(without_timing.get("duration_seconds", 0)))
@@ -186,8 +192,17 @@ def aggregate(workspace: Path, skill_name: str) -> dict:
         },
         "eval_results": eval_results,
     }
+    efficiency = _load_efficiency()
+    if efficiency is not None:
+        # Advisory: flags a skill that costs more tokens or turns without raising pass rate.
+        benchmark["efficiency"] = efficiency.compare_arms(without_rows, with_rows)
 
     return benchmark
+
+
+def _timing_metrics(timing: dict) -> dict:
+    record = timing.get("efficiency")
+    return record.get("metrics") or {} if isinstance(record, dict) else {}
 
 
 def render_markdown(benchmark: dict) -> str:
@@ -226,7 +241,35 @@ def render_markdown(benchmark: dict) -> str:
             f"| {er['eval_id']} | {er['configuration']} | {er['pass_rate']:.1%} | {er['pass_count']} | {er['fail_count']} |\n"
         )
 
+    eff = benchmark.get("efficiency")
+    if eff:
+        lines.append("\n## Efficiency (advisory)\n\n")
+        lines.append("| Metric | without_skill (median) | with_skill (median) | Delta |\n")
+        lines.append("|--------|------------------------|---------------------|-------|\n")
+        for name, delta in eff["relative_deltas"].items():
+            shown = f"{delta:+.1%}" if delta is not None else "n/a"
+            lines.append(f"| {name} | {eff['baseline'][name]} | {eff['candidate'][name]} | {shown} |\n")
+        lines.append(f"\n**Verdict**: {eff['verdict']} (threshold {eff['threshold']:.0%})\n")
+
     return "".join(lines)
+
+
+def _load_efficiency():
+    """Import scripts/lib/efficiency.py from the repo (or ~/.claude/scripts); None when absent."""
+    import importlib.util
+
+    here = Path(__file__).resolve()
+    candidates = [here.parents[5] / "scripts" / "lib" / "efficiency.py"] if len(here.parents) > 5 else []
+    candidates.append(Path.home() / ".claude" / "scripts" / "lib" / "efficiency.py")
+    for path in candidates:
+        if path.is_file():
+            spec = importlib.util.spec_from_file_location("toolkit_efficiency", path)
+            if spec and spec.loader:
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                return module
+    print("[efficiency] reason=efficiency_module_missing; token/turn metrics skipped", file=sys.stderr)
+    return None
 
 
 def main() -> int:

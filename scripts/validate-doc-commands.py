@@ -759,8 +759,8 @@ def resolve_script(target: str, md: Path, root: Path = REPO_ROOT) -> Path | None
     return _Resolver(root).script(target, md, None)
 
 
-def collect_toolkit_markdown(root: Path = REPO_ROOT) -> list[Path]:
-    """Markdown under skills/, agents/ and commands/; tracked plus untracked-not-ignored files in a git checkout."""
+def collect_toolkit_markdown(root: Path = REPO_ROOT, dirs: tuple[str, ...] = TOOLKIT_DIRS) -> list[Path]:
+    """Markdown under ``dirs`` (default skills/, agents/, commands/); tracked plus untracked-not-ignored in a git checkout."""
     try:
         listed = subprocess.run(
             [
@@ -773,7 +773,7 @@ def collect_toolkit_markdown(root: Path = REPO_ROOT) -> list[Path]:
                 "--others",
                 "--exclude-standard",
                 "--",
-                *(f"{d}/*.md" for d in TOOLKIT_DIRS),
+                *(f"{d}/*.md" for d in dirs),
             ],
             capture_output=True,
             text=True,
@@ -786,7 +786,7 @@ def collect_toolkit_markdown(root: Path = REPO_ROOT) -> list[Path]:
         # A tracked file deleted in the working tree (an unstaged move) is skipped.
         return sorted(root / name for name in listed.split("\0") if name and (root / name).is_file())
     files: list[Path] = []
-    for name in TOOLKIT_DIRS:
+    for name in dirs:
         if (root / name).is_dir():
             files.extend(sorted((root / name).rglob("*.md")))
     return files
@@ -821,8 +821,13 @@ def load_allowlist(path: Path) -> list[AllowEntry]:
     return entries
 
 
-def check_toolkit(root: Path = REPO_ROOT, allowlist: Path | None = None) -> tuple[int, list[dict[str, object]]]:
+def check_toolkit(
+    root: Path = REPO_ROOT, allowlist: Path | None = None, dirs: tuple[str, ...] = TOOLKIT_DIRS
+) -> tuple[int, list[dict[str, object]]]:
     """Check every toolkit markdown script call. Returns (calls checked, findings).
+
+    ``dirs`` widens the scan; scripts/audit-factory-drift.py adds docs/ so doc
+    examples get the same argparse check.
 
     An allowlist entry that no longer covers a finding is itself a finding, so the list cannot go stale.
     """
@@ -833,7 +838,7 @@ def check_toolkit(root: Path = REPO_ROOT, allowlist: Path | None = None) -> tupl
     interfaces: dict[Path, ScriptInterface] = {}
     findings: list[dict[str, object]] = []
     checked = 0
-    for md in collect_toolkit_markdown(root):
+    for md in collect_toolkit_markdown(root, dirs):
         rel = md.relative_to(root).as_posix()
         for snippet in shell_snippets(md.read_text(encoding="utf-8", errors="replace")):
             base: Path | None = None

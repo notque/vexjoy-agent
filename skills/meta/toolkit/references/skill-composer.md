@@ -47,7 +47,7 @@ Choose only skills directly needed for the stated goals. This prevents over-comp
 - Can 2 skills handle this? Prefer that over 3+.
 - Is a skill being added "for quality" or "just in case"? Remove it.
 
-Cross-reference selections against `references/compatibility-matrix.md` to confirm chaining is valid before proceeding.
+Cross-reference selections against `references/skill-composer/compatibility-matrix.md` to confirm chaining is valid before proceeding.
 
 **Gate**: Task goals identified. Available skills indexed. Selected skills directly address stated goals with no extras. Proceed only when gate passes.
 
@@ -67,7 +67,7 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/skill-composer/build_dag.py skill-index.json
 
 Validate the execution graph before moving to execution. Validation checks:
 - **Acyclic**: No circular dependencies exist between skills
-- **Compatibility**: Output types from each skill match input requirements of downstream skills (consult `references/compatibility-matrix.md`)
+- **Compatibility**: Output types from each skill match input requirements of downstream skills (consult `references/skill-composer/compatibility-matrix.md`)
 - **Availability**: All referenced skills exist in the skill index
 - **Ordering**: Dependencies satisfy topological ordering
 
@@ -131,7 +131,7 @@ For parallel phases:
 Verify output/input compatibility between chained skills before passing context:
 
 1. Capture output from completed skill
-2. Transform to format expected by next skill (validate using `references/compatibility-matrix.md`)
+2. Transform to format expected by next skill (validate using `references/skill-composer/compatibility-matrix.md`)
 3. Inject as context when invoking next skill
 4. Verify transformation succeeded
 
@@ -221,7 +221,7 @@ Solution:
 ### Error: "Skill output incompatible with next skill input"
 Cause: Output type from one skill does not match expected input of the next
 Solution:
-1. Consult `references/compatibility-matrix.md` for valid chains
+1. Consult `references/skill-composer/compatibility-matrix.md` for valid chains
 2. Add an intermediate transformation skill if one exists
 3. Choose a different skill combination that has compatible types
 4. Re-validate after changes

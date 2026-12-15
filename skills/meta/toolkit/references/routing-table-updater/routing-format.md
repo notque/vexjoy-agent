@@ -86,7 +86,7 @@ python3 scripts/generate-skill-index.py    # rebuilds skills/INDEX.json
 python3 scripts/generate-agent-index.py    # rebuilds agents/INDEX.json
 ```
 
-PostToolUse hooks (`hooks/posttooluse-sync-skill-index.py`, `hooks/posttooluse-sync-agent-index.py`) run these automatically when a SKILL.md or agent file is written or edited. Manual regeneration covers bulk changes, deletes outside the harness, and corrupted index files.
+The PostToolUse hook `hooks/posttooluse-sync-skill-index.py` runs these automatically when a SKILL.md is written or edited. Manual regeneration covers bulk changes, deletes outside the harness, and corrupted index files.
 
 ## Validity Rules
 

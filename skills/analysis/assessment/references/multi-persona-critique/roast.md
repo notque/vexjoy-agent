@@ -112,7 +112,7 @@ Launch 5 general-purpose agents in parallel via Task tool. Each prompt starts: "
 - Provide concrete evidence for every claim — vague critiques are worthless and must be rejected during validation
 - Search for actual implementation details rather than analyzing verbal descriptions
 
-See `references/personas.md` for full prompt template and claim format.
+See `references/multi-persona-critique/personas.md` for full prompt template and claim format.
 
 **CRITICAL**: Wait for all 5 agents to complete before proceeding to Phase 4. Do not begin validation on partial results. Every persona must contribute before synthesis can happen.
 

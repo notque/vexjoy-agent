@@ -164,7 +164,14 @@ def run_eval(args: argparse.Namespace) -> int:
     except (json.JSONDecodeError, AttributeError):
         pass
 
-    _write_timing(output_dir, duration=duration, tokens=tokens, timed_out=False)
+    efficiency = _load_efficiency()
+    efficiency_record = None
+    if efficiency is not None:
+        changed = sum(1 for path in outputs_dir.rglob("*") if path.is_file())
+        extracted = efficiency.extract_text(result.stdout or "", runtime="claude-code", changed_files=changed)
+        efficiency_record = {"metrics": extracted["metrics"], "unknown": extracted["unknown"]}
+
+    _write_timing(output_dir, duration=duration, tokens=tokens, timed_out=False, efficiency=efficiency_record)
     _write_metrics(output_dir, tool_counts=count_tools(result.stdout + result.stderr))
 
     if result.returncode != 0:
@@ -178,12 +185,16 @@ def run_eval(args: argparse.Namespace) -> int:
     return 0
 
 
-def _write_timing(output_dir: Path, duration: float, tokens: int, timed_out: bool) -> None:
+def _write_timing(
+    output_dir: Path, duration: float, tokens: int, timed_out: bool, efficiency: dict | None = None
+) -> None:
     timing = {
         "duration_seconds": round(duration, 3),
         "tokens_total": tokens,
         "timed_out": timed_out,
     }
+    if efficiency is not None:
+        timing["efficiency"] = efficiency
     (output_dir / "timing.json").write_text(json.dumps(timing, indent=2))
 
 
@@ -193,6 +204,24 @@ def _write_metrics(output_dir: Path, tool_counts: dict) -> None:
         "total_tool_calls": sum(tool_counts.values()),
     }
     (output_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
+
+
+def _load_efficiency():
+    """Import scripts/lib/efficiency.py from the repo (or ~/.claude/scripts); None when absent."""
+    import importlib.util
+
+    here = Path(__file__).resolve()
+    candidates = [here.parents[5] / "scripts" / "lib" / "efficiency.py"] if len(here.parents) > 5 else []
+    candidates.append(Path.home() / ".claude" / "scripts" / "lib" / "efficiency.py")
+    for path in candidates:
+        if path.is_file():
+            spec = importlib.util.spec_from_file_location("toolkit_efficiency", path)
+            if spec and spec.loader:
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
+                return module
+    print("[efficiency] reason=efficiency_module_missing; token/turn metrics skipped", file=sys.stderr)
+    return None
 
 
 def main() -> int:
