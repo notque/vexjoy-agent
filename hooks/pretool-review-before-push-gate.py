@@ -299,6 +299,9 @@ def _skip_options(argv: list[str], values: frozenset[str]) -> tuple[int, list[tu
     return i, seen
 
 
+_PS_CD = frozenset({"set-location", "sl", "push-location", "chdir"})
+
+
 def _exe_name(token: str) -> str:
     """Return the lowercased executable basename without a Windows `.exe` suffix."""
     return token.replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
@@ -385,6 +388,11 @@ def parse_invocations(command: str, cwd: str | None, depth: int = 0, env: dict |
             return
         if name in {"cd", "pushd"}:
             state["where"] = _resolve_dir(state["where"], argv[1] if len(argv) > 1 else "~", name)
+            return
+        if name in _PS_CD:
+            # PowerShell: Set-Location [-Path|-LiteralPath] <dir>; Antigravity on Windows runs commands this way.
+            args = [a for a in argv[1:] if a.lower() not in {"-path", "-literalpath"}]
+            state["where"] = _resolve_dir(state["where"], args[0] if args else "~", argv[0])
             return
         if name == "export":
             for word in argv[1:]:

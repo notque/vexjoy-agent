@@ -19,8 +19,12 @@ they are checkpoints, not fourteen mandatory agent calls or tracking tasks.
   approach, affected files, material risks, and telemetry signals (structured logs, counters, timings, or reason codes) to observe failure modes, retries, and fallbacks. Use it to resume longer work and
   check the result against the request. Do not create a separate task for every
   checkpoint.
-- **2 — Implement:** Use one feature branch and worktree (or `invoke_subagent(..., Workspace="branch")` in Antigravity parallel subagent mode). Before creating a git worktree manually, run
-  `worktree_capacity.py --strict` as described in `references/worktree-rules.md`.
+- **2 — Implement:** Work in the user's checkout on one feature branch. Add a
+  worktree only when parallel workers edit at once: use the runtime's own isolation
+  (Claude Code `isolation: "worktree"`, Antigravity `Workspace="branch"`), or create it
+  under `<repo>/.claude/worktrees/<branch>`, never as a sibling folder or a fresh clone.
+  Before creating a git worktree manually, run `worktree_capacity.py --strict` as
+  described in `references/worktree-rules.md`, and remove it after the merge.
   Reuse the checkout for fixes; preserve unrelated work. Give the selected agent
   the task, domain references, worktree rules, and instruction to commit its changes.
   Instrument new behavior, bug fixes, retries, fallbacks, and error boundaries with

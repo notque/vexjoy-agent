@@ -578,3 +578,11 @@ def test_patch_shares_single_wall_clock_deadline_across_files(adapter, tmp_path,
     assert seen_timeouts == [1.0, 0.4]
     assert output["hookSpecificOutput"]["permissionDecision"] == "deny"
     assert "timed out" in output["hookSpecificOutput"]["permissionDecisionReason"].lower()
+
+
+def test_missing_hook_skips_instead_of_denying_under_closed_policy(tmp_path):
+    p = _run_cli(tmp_path / "gone.py", "PreToolUse", "native", "closed", _event(), matcher="Bash")
+    out = json.loads(p.stdout)
+    assert p.returncode == 0
+    assert "hookSpecificOutput" not in out
+    assert "gone.py" in out["systemMessage"] and "install.sh" in out["systemMessage"]

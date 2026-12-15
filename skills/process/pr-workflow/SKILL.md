@@ -155,10 +155,11 @@ conversation.
 
 State validation only from runs that saw the final code. When files changed
 after the last passing check, say so ("not rerun after the last edit") instead
-of "tests pass". On Claude Code the receipts hook (`hooks/receipts.py`) adds
-this evidence before `git commit` and `gh pr create`. On other runtimes, run
-`python3 ~/.claude/scripts/receipts.py status` and
-`python3 ~/.claude/scripts/receipts.py check-text <body file>` first.
+of "tests pass". On Claude Code, Codex, Factory, and Antigravity CLI the
+receipts hook (`hooks/receipts.py`) adds this evidence before `git commit` and
+`gh pr create`. On Hermes and Reasonix, which have no tool hooks, run checks
+through `python3 <scripts dir>/receipts.py run -- <command>`, then run
+`receipts.py status` and `receipts.py check-text <body file>` first.
 
 ### Body Ownership
 

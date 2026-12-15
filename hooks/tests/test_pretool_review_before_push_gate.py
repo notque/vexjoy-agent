@@ -415,6 +415,17 @@ class TestPushForms:
             ("gh-create", str(tmp_path / "sub"), ""),
         ]
 
+    def test_parse_invocations_follows_powershell_set_location(self, tmp_path: Path):
+        (tmp_path / "repo").mkdir()
+        for cmd in (
+            f"Set-Location {tmp_path / 'repo'}; git push",
+            f"Set-Location -Path '{tmp_path / 'repo'}'; git push",
+            f"sl -LiteralPath {tmp_path / 'repo'}; git push",
+            "Push-Location repo; git push",
+        ):
+            invs = gate.parse_invocations(cmd, str(tmp_path))
+            assert [(i.cwd, i.problem) for i in invs] == [(str(tmp_path / "repo"), "")], cmd
+
 
 class TestGhPr:
     def test_create_with_repo_flag_targets_that_repo(self, env: Env, mine: Path):

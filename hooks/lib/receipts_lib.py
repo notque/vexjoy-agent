@@ -570,7 +570,7 @@ KNOWN_RECORD_TYPES = {
     "user", "assistant", "system", "summary", "attachment", "progress", "file-history-snapshot",
     "file-history-delta", "queue-operation", "mode", "permission-mode", "session-owner", "bridge-session",
     "api-request", "api-request-route", "api-request-blob", "api-request-shape", "atis-latch", "last-prompt",
-    "ai-title", "tools-used", "data-flow-records", "custom-title", "tag",
+    "ai-title", "tools-used", "data-flow-records", "custom-title", "tag", "pr-link",
 }  # fmt: skip
 
 
@@ -597,8 +597,20 @@ def read_tail(path: str | Path, max_bytes: int = 512_000) -> list[dict]:
     return rows
 
 
-def last_assistant_text(rows: list[dict]) -> str:
-    """Text of the final assistant message (all its text blocks), skipping sidechains."""
+def transcript_format(rows: list[dict]) -> str:
+    """Name the harness that wrote ``rows``: claude, codex, antigravity, or unknown."""
+    for row in reversed(rows[-50:]):
+        t = row.get("type")
+        if t in ("PLANNER_RESPONSE", "USER_INPUT", "GENERIC", "SYSTEM_MESSAGE") and "step_index" in row:
+            return "antigravity"
+        if t in ("response_item", "event_msg", "session_meta", "turn_context"):
+            return "codex"
+        if t in ("assistant", "user") and isinstance(row.get("message"), dict):
+            return "claude"
+    return "unknown"
+
+
+def _claude_last_text(rows: list[dict]) -> str:
     last_id = None
     texts: dict[str, list[str]] = {}
     for row in rows:
@@ -617,8 +629,45 @@ def last_assistant_text(rows: list[dict]) -> str:
     return "\n".join(texts.get(last_id, [])) if last_id else ""
 
 
+def _codex_last_text(rows: list[dict]) -> str:
+    for row in reversed(rows):
+        payload = row.get("payload")
+        if row.get("type") != "response_item" or not isinstance(payload, dict):
+            continue
+        if payload.get("type") != "message" or payload.get("role") != "assistant":
+            continue
+        content = payload.get("content")
+        if isinstance(content, list):
+            parts = [b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "output_text"]
+            if any(parts):
+                return "\n".join(parts)
+    return ""
+
+
+def _antigravity_last_text(rows: list[dict]) -> str:
+    for row in reversed(rows):
+        if row.get("type") == "PLANNER_RESPONSE" and row.get("source") == "MODEL":
+            content = row.get("content")
+            if isinstance(content, str) and content.strip():
+                return content
+    return ""
+
+
+def last_assistant_text(rows: list[dict]) -> str:
+    """Text of the final assistant message in a Claude, Codex, or Antigravity transcript."""
+    fmt = transcript_format(rows)
+    if fmt == "codex":
+        return _codex_last_text(rows)
+    if fmt == "antigravity":
+        return _antigravity_last_text(rows)
+    return _claude_last_text(rows)
+
+
 def unknown_record_types(rows: list[dict]) -> dict[str, int]:
+    """Claude record types this module has not seen; other harnesses' transcripts report none."""
     counts: dict[str, int] = {}
+    if transcript_format(rows) not in ("claude", "unknown"):
+        return counts
     for row in rows:
         t = row.get("type")
         if isinstance(t, str) and t not in KNOWN_RECORD_TYPES:

@@ -362,6 +362,27 @@ def map_claude_updated_input_to_agy(
     return merged
 
 
+_LEADING_CD_RE = re.compile(
+    r"""^\s*(?:set-location|sl|push-location|pushd|cd|chdir)\s+(?:-(?:literal)?path\s+)?"""
+    r"""(?:'([^']+)'|"([^"]+)"|([^\s;&|]+))\s*(?:;|&&|\r?\n)""",
+    re.IGNORECASE,
+)
+
+
+def _leading_cd_dir(payload: dict[str, Any]) -> str:
+    """Return the existing directory a command's leading `Set-Location`/`cd` moves to, else ''."""
+    tool_call = payload.get("toolCall")
+    args = tool_call.get("args") if isinstance(tool_call, dict) else None
+    command = args.get("CommandLine") if isinstance(args, dict) else None
+    if not isinstance(command, str):
+        return ""
+    m = _LEADING_CD_RE.match(command)
+    if not m:
+        return ""
+    path = os.path.expanduser(next(g for g in m.groups() if g))
+    return path if os.path.isabs(path) and os.path.isdir(path) else ""
+
+
 def normalize_agy_payload(payload: dict[str, Any], *, agy_event: str) -> dict[str, Any]:
     """Convert an Antigravity camelCase hook payload into a Claude-compatible event dict."""
     claude_event = CLAUDE_EVENT_FOR_AGY.get(agy_event, agy_event)
@@ -379,6 +400,12 @@ def normalize_agy_payload(payload: dict[str, Any], *, agy_event: str) -> dict[st
         cwd = workspaces[0]
     elif isinstance(payload.get("cwd"), str):
         cwd = payload["cwd"]
+    if not cwd:
+        # No workspace attached: gates would inspect the CLI's startup folder. Use the
+        # folder a leading `Set-Location`/`cd` in the command moves to, when it exists.
+        cwd = _leading_cd_dir(payload)
+        if cwd:
+            normalized["cwd_source"] = "command"
     if cwd:
         normalized["cwd"] = cwd
 
@@ -770,7 +797,17 @@ def run_adapter(args: argparse.Namespace, raw_input: str) -> dict[str, Any]:
     if args.timeout <= 0:
         return failure_output(args.event, args.failure_policy, "timeout must be positive")
     if not args.hook.is_file():
-        return failure_output(args.event, args.failure_policy, f"hook not found: {args.hook}")
+        # A registered hook missing on disk means the hook config is stale (often a pull
+        # removed the hook before install regenerated hooks.json). It holds no decision, so
+        # skip it under either policy: failing closed here blocks every tool call.
+        detail = (
+            f"[agy-hook-adapter] skipped {args.hook.name}: registered in hooks.json but missing on disk. "
+            "Rerun install.sh in vexjoy-agent to regenerate the hook config."
+        )
+        sys.stderr.write(detail + "\n")
+        conv_id = str(payload.get("conversationId") or payload.get("session_id") or "default")
+        queue_deferred_context(conv_id, detail)
+        return failure_output(args.event, "open", f"hook not found: {args.hook}")
 
     normalized = normalize_agy_payload(payload, agy_event=args.event)
     cwd = normalized.get("cwd") if isinstance(normalized.get("cwd"), str) and normalized.get("cwd") else os.getcwd()

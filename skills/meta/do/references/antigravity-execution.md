@@ -79,7 +79,8 @@ Respect the hard boundary between **agent-callable tools** and **user-only slash
 
 Antigravity loads declarative custom subagents from `~/.gemini/config/agents/*.md` and `.agents/agents/*.md` (shipped: `vexjoy-implementer.md`, `vexjoy-reviewer.md`, `vexjoy-scout.md`), alongside built-ins (`self`, `research`, `image-generator`) and runtime `define_subagent` personas (`python3 scripts/build-subagent-spec.py --skill <skill> --format define_subagent`).
 
-- **`Workspace="branch"`**: Isolated clone/branch. Mandatory for parallel implementers editing files concurrently.
+- **Main thread**: work in the attached workspace folder. With none attached, ask for the repo path, then start each `run_command` with `Set-Location <repo>` (PowerShell) or `cd <repo> &&`; keep edits in that checkout, never in a new sibling folder or clone.
+- **`Workspace="branch"`**: Isolated clone/branch. Use only for parallel implementers editing files concurrently.
 - **`Workspace="share"`**: Isolated working copy sharing repo storage. Use for lightweight parallel builds/edits.
 - **`Workspace="inherit"`**: Parent workspace. Default for read-only reviewers (`review`, `security`), scouts (`research`), and sequential single-worker tasks.
 
