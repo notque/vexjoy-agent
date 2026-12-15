@@ -33,6 +33,8 @@ def _isolate_jev_state(tmp_path, monkeypatch):
     monkeypatch.setenv("JEV_STATE_DIR", str(state_dir))
     # /d intent receipts (scripts/d_gate.py) stay inside the test's temp dir.
     monkeypatch.setenv("VEXJOY_D_RECEIPT_DIR", str(tmp_path / "d_receipts"))
+    # learning.db writers (hooks and scripts) stay off the live ~/.claude/learning.
+    monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
 
     # Clear in-process breaker so a previous test's trip does not leak.
     scripts_dir = Path(__file__).resolve().parents[1]

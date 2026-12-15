@@ -67,11 +67,11 @@ The `{repo-slug}` is derived from the repository name: lowercase, hyphens for se
 #### Tasks
 
 1. **Fetch the repository**: If a URL is given, clone or read via the web. If a local path is given, read directly.
-2. **Identify stack**: Language(s), primary framework, package manager. See `references/analysis-checklist.md` → Stack Identification.
-3. **Discover API surface**: REST endpoints, CLI commands, exported functions/classes. See `references/analysis-checklist.md` → API Surface Discovery.
-4. **Identify auth mechanisms**: What credentials does this service require? (env vars, API key, OAuth, JWT). See `references/analysis-checklist.md` → Auth Pattern Recognition.
+2. **Identify stack**: Language(s), primary framework, package manager. See `references/mcp-pipeline-builder/references/analysis-checklist.md` → Stack Identification.
+3. **Discover API surface**: REST endpoints, CLI commands, exported functions/classes. See `references/mcp-pipeline-builder/references/analysis-checklist.md` → API Surface Discovery.
+4. **Identify auth mechanisms**: What credentials does this service require? (env vars, API key, OAuth, JWT). See `references/mcp-pipeline-builder/references/analysis-checklist.md` → Auth Pattern Recognition.
 5. **Map data entities**: What "nouns" does this system manage? (users, issues, events, records)
-6. **Classify operations as read or write**: Apply the explicit heuristic from `references/analysis-checklist.md` → Read/Write Classification. Every operation gets a classification. By default, only read operations are mapped to tools unless the user passes `--allow-destructive`.
+6. **Classify operations as read or write**: Apply the explicit heuristic from `references/mcp-pipeline-builder/references/analysis-checklist.md` → Read/Write Classification. Every operation gets a classification. By default, only read operations are mapped to tools unless the user passes `--allow-destructive`.
 7. **Detect transport signal**: Does the repo describe or expose a running HTTP server? If yes, note "HTTP transport candidate" in analysis.
 8. **Estimate tool count**: Count meaningful read operations. If > 20, identify grouping opportunities.
 
@@ -86,7 +86,7 @@ The `{repo-slug}` is derived from the repository name: lowercase, hyphens for se
 
 #### Output Format
 
-Write `mcp-design/{repo-slug}/analysis.md` with the schema from `references/analysis-checklist.md` → Output Format.
+Write `mcp-design/{repo-slug}/analysis.md` with the schema from `references/mcp-pipeline-builder/references/analysis-checklist.md` → Output Format.
 
 **Gate**: `analysis.md` must exist and contain all seven sections (`Service Purpose`, `Stack`, `Auth`, `Entities`, `Operations`, `Tool Count Signal`, `Notes`) before Phase 2 begins.
 
@@ -102,15 +102,15 @@ Write `mcp-design/{repo-slug}/analysis.md` with the schema from `references/anal
 1. **Select target language**: TypeScript (default) or Python if `--python` is set. Record the decision and rationale in design.md.
 2. **Select transport**: stdio (default) or HTTP if Phase 1 flagged the target as a service. Record decision.
 3. **Filter destructive operations**: If `--allow-destructive` is NOT set, exclude all write/update/delete operations. This is the default read-only constraint. Log each exclusion with clear reasoning.
-4. **Assign operations to primitives**: Use the heuristic table from `references/design-rules.md` → Primitive Selection. In brief: tools for operations requiring parameters or having side effects; resources for stable, URI-addressable reference data; prompts only if clearly high-value.
-5. **Name each tool**: Follow `{service}_{verb}_{noun}` snake_case convention. See `references/design-rules.md` → Tool Naming.
-6. **Apply workflow-tool heuristic**: If two tools would always be called in sequence, merge them. Enforce the 5–15 tool granularity target. Operations that would always be called together must be merged. See `references/design-rules.md` → Tool Granularity.
+4. **Assign operations to primitives**: Use the heuristic table from `references/mcp-pipeline-builder/references/design-rules.md` → Primitive Selection. In brief: tools for operations requiring parameters or having side effects; resources for stable, URI-addressable reference data; prompts only if clearly high-value.
+5. **Name each tool**: Follow `{service}_{verb}_{noun}` snake_case convention. See `references/mcp-pipeline-builder/references/design-rules.md` → Tool Naming.
+6. **Apply workflow-tool heuristic**: If two tools would always be called in sequence, merge them. Enforce the 5–15 tool granularity target. Operations that would always be called together must be merged. See `references/mcp-pipeline-builder/references/design-rules.md` → Tool Granularity.
 7. **Write tool descriptions and parameter schemas in prose**: Pre-code specification. Each tool entry must have: name, description (2–3 sentences), parameters (name, type, required/optional, description), expected response format, annotations (readOnlyHint, destructiveHint, idempotentHint).
 8. **Write resource definitions** (if any): URI template, description, mime type.
 
 #### Output Format
 
-Write `mcp-design/{repo-slug}/design.md` with the schema from `references/design-rules.md` → Output Format.
+Write `mcp-design/{repo-slug}/design.md` with the schema from `references/mcp-pipeline-builder/references/design-rules.md` → Output Format.
 
 #### MANDATORY GATE — Human Review
 
@@ -155,7 +155,7 @@ The `{server-name}` comes from the design.md header (e.g., `github-mcp-server`).
   README.md
 ```
 
-Follow patterns from `references/ts-scaffold-template.md`:
+Follow patterns from `references/mcp-pipeline-builder/references/ts-scaffold-template.md`:
 - Tool annotations: set `readOnlyHint: true` on all read tools
 - Error handling: always return text content on error; return error messages instead of throwing
 - Auth pattern: read from `process.env.SERVICE_API_KEY`; throw if missing
@@ -172,7 +172,7 @@ Follow patterns from `references/ts-scaffold-template.md`:
   README.md
 ```
 
-Follow patterns from `references/python-scaffold-template.md`:
+Follow patterns from `references/mcp-pipeline-builder/references/python-scaffold-template.md`:
 - Tool decorator: `@mcp.tool` with Pydantic v2 model for parameters
 - Error handling: raise with clear message; FastMCP converts to MCP error
 - Startup: `mcp.run(transport="stdio")`
@@ -224,11 +224,11 @@ After 3 failures:
 
 #### Generate Q&A Pairs
 
-Produce 10 evaluation question-answer pairs using the rules from `references/evaluation-guide.md`. Requirements:
+Produce 10 evaluation question-answer pairs using the rules from `references/mcp-pipeline-builder/references/evaluation-guide.md`. Requirements:
 - Read-only (preserve all state)
 - Independently verifiable (answers exist in the repo data)
 - Stable (answers remain consistent between runs)
-- Format: `{"question": "...", "expected_answer_contains": "...", "tool_hints": ["tool_name"], "category": "get_single|list_filtered|search|metadata", "entity_type": "..."}` — see `references/evaluation-guide.md` → Q&A Pair Format for full field definitions
+- Format: `{"question": "...", "expected_answer_contains": "...", "tool_hints": ["tool_name"], "category": "get_single|list_filtered|search|metadata", "entity_type": "..."}` — see `references/mcp-pipeline-builder/references/evaluation-guide.md` → Q&A Pair Format for full field definitions
 
 Use the heuristic: 2 Q&A pairs per major entity type from analysis.md.
 
@@ -239,7 +239,7 @@ Use the heuristic: 2 Q&A pairs per major entity type from analysis.md.
 3. Score each response: exact match = 1.0, partial = 0.5, wrong/missing = 0
 4. Record tool call counts and timing per question
 
-See `references/evaluation-guide.md` for the evaluation harness design and subprocess launch pattern.
+See `references/mcp-pipeline-builder/references/evaluation-guide.md` for the evaluation harness design and subprocess launch pattern.
 
 #### Write Report
 

@@ -75,7 +75,7 @@ For each subdomain in the Component Manifest, execute Steps 1-5:
 
 **Step 1: Select the canonical chain template**
 
-Use the subdomain's `task_type` to select the starting template from `references/canonical-chains.md`:
+Use the subdomain's `task_type` to select the starting template from `references/chain-composer/references/canonical-chains.md`:
 
 | Task Type | Canonical Chain |
 |-----------|----------------|

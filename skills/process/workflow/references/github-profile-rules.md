@@ -136,7 +136,7 @@ python3 ~/.claude/scripts/github-api-fetcher.py pr-reviews \
 - Count how many repos it appears in
 - Check if it's reinforced by review comments (adds 2x weight)
 - Assign confidence: high (3+ repos OR 2+ repos + review signal), medium (2 repos), low (1 repo)
-- Categorize using the taxonomy from `references/rule-categories.md`
+- Categorize using the taxonomy from `references/github-profile-rules/references/rule-categories.md`
 
 **Step 3**: Deduplicate similar patterns:
 - Merge "uses camelCase for variables" and "prefers camelCase naming" into one rule

@@ -156,7 +156,7 @@ echo "Resuming from: $IMPROVE_DIR"
 agents organized into three waves. Run all three by default; drop Waves 2 and 3 only per
 "Defaults" above. Each agent reads actual source files — not summaries.
 
-Read `references/agent-roster.md` for the complete agent personas, their focus areas,
+Read `references/toolkit-improvement/references/agent-roster.md` for the complete agent personas, their focus areas,
 the files each agent should read, and their output format. The roster is the authoritative
 dispatch guide for this phase.
 
@@ -173,7 +173,7 @@ for true parallelism:
   newcomer perspective, meta-process auditor. Wave 3 challenges Wave 1+2 consensus —
   these agents push back, not pile on.
 
-**Standard agent prompt** (fill in per-agent values from `references/agent-roster.md`):
+**Standard agent prompt** (fill in per-agent values from `references/toolkit-improvement/references/agent-roster.md`):
 
 ```
 You are [persona].
@@ -568,6 +568,6 @@ Exit cleanly. The comparison report can inform future manual decisions.
 
 ## References
 
-- `references/agent-roster.md` — Evaluation agent personas, focus areas, file targets,
+- `references/toolkit-improvement/references/agent-roster.md` — Evaluation agent personas, focus areas, file targets,
   and dispatch prompts organized by wave
 - `../adr-template.md` — Standard ADR format (`skills/process/workflow/references/adr-template.md`)
