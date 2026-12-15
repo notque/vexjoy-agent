@@ -63,6 +63,14 @@ MOCK_INPUTS: dict[str, dict] = {
     "PostCompact": {"type": "PostCompact"},
     "Stop": {"type": "Stop", "stop_hook_active": False, "session_id": "smoke-test-session"},
     "StopFailure": {"type": "StopFailure"},
+    "PostToolUseFailure": {
+        "type": "PostToolUseFailure",
+        "hook_event_name": "PostToolUseFailure",
+        "tool_name": "Bash",
+        "tool_input": {"command": "echo smoke"},
+        "error": "exit 1",
+        "session_id": "smoke-test-session",
+    },
     "SessionEnd": {
         "type": "SessionEnd",
         "hook_event_name": "SessionEnd",

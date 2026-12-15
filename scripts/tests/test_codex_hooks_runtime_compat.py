@@ -93,6 +93,7 @@ def _semantic_contracts() -> dict[tuple[str, str], str]:
         "pretool-prompt-injection-scanner.py",
         "pipeline-phase-gate.py",
         "pretool-adr-creation-gate.py",
+        "receipts.py",
     )
     add("PreToolUse", "state:compact", "suggest-compact.py")
     add("PreToolUse", "state:backup", "pretool-file-backup.py")
@@ -112,6 +113,9 @@ def _semantic_contracts() -> dict[tuple[str, str], str]:
     add("SubagentStop", "state:task-registry", "session-task-registry.py")
     add("Stop", "deny:Toolkit drift detected", "stop-drift-guard.py")
     add("Stop", "state:routing-kept", "routing-outcome-stop-fallback.py")
+    # receipts.py records only check commands and speaks only with run records in the session.
+    add("PostToolUse", "noaction:receipts-non-check", "receipts.py")
+    add("Stop", "noaction:receipts-no-records", "receipts.py")
     return contracts
 
 
@@ -558,11 +562,11 @@ def _cleanup_global_state(session_id: str) -> None:
 
 
 def test_runtime_inventory_contains_all_supported_registrations() -> None:
-    # 45 entries for 44 Claude registrations: the unified gate runs on Bash and apply_patch.
-    assert len(REGISTRATIONS) == 45, "runtime matrix must execute every supported registration"
-    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 45
+    # 48 entries for 47 Claude registrations: the unified gate runs on Bash and apply_patch.
+    assert len(REGISTRATIONS) == 48, "runtime matrix must execute every supported registration"
+    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 48
     registrations = {(item["event"], item["filename"]) for item in REGISTRATIONS}
-    assert len(registrations) == 44
+    assert len(registrations) == 47
     assert set(SEMANTIC_CONTRACTS) == registrations, "every registration needs one explicit semantic contract"
 
 

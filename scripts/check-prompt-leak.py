@@ -69,6 +69,8 @@ ALLOW_RES = [
 PATH_ALLOW_RES = [
     # Claude Code plugin marketplace.json: the schema's required top-level "<W>" object.
     (".claude-plugin/marketplace.json", re.compile(rf"^\s*\"{_W}\"\s*:\s*\{{\s*$")),
+    # Claude Code transcript record type "session-<W>", listed by the receipts drift probe.
+    ("hooks/lib/receipts_lib.py", re.compile(rf"\"session-{_W}\"")),
 ]
 
 # Personal identifiers, assembled so this file does not match its own scan.

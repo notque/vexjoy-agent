@@ -60,7 +60,7 @@ python3 ~/.claude/scripts/install-doctor.py inventory
 
 ### Codex users
 
-Codex integration requires v0.144.1 or later. Codex runs 44 of the 52 Python hook registrations; 8 are unsupported. A registration is one hook file on one event. Some run on native Codex events and the rest through `hooks/codex-hook-adapter.py`, so this is not full Claude Code parity.
+Codex integration requires v0.144.1 or later. Codex runs 47 of the 56 Python hook registrations; 9 are unsupported. A registration is one hook file on one event. Some run on native Codex events and the rest through `hooks/codex-hook-adapter.py`, so this is not full Claude Code parity.
 
 After installation or a hook update, run `/hooks` in Codex and approve changed definitions. Codex does not run changed hook commands until they are trusted.
 
@@ -157,7 +157,7 @@ The prefix and the grant need no restart. Only the user authorizes a bypass. [ho
 
 It fails open if it crashes. Its overrides are documented only in the hook source, on purpose: a deny that turns out to be a false positive should not teach anyone, or any agent, to switch the guard off.
 
-Everything else is advisory. `pretool-dispatch-spec-gate` denies by default (`DISPATCH_SPEC_GATE_MODE=warn` downgrades missing-block checks to warn-only), and `pretool-routing-gate` runs only on Antigravity CLI. No Stop or SubagentStop hook blocks: `stop-drift-guard` can wake a stopped session in this checkout to report drift.
+Everything else is advisory. `pretool-dispatch-spec-gate` denies by default (`DISPATCH_SPEC_GATE_MODE=warn` downgrades missing-block checks to warn-only), and `pretool-routing-gate` runs only on Antigravity CLI. No Stop or SubagentStop hook blocks: `stop-drift-guard` can wake a stopped session in this checkout to report drift, and `receipts` can wake one whose final message claims a check passed when the session's own run records show it failed last or files changed after it.
 
 ## Where Next
 

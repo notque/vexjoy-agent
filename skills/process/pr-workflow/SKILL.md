@@ -153,6 +153,21 @@ Use **Summary -> Changes -> Notes**, following `.github/pull_request_template.md
 Keep command dumps out of the body. Describe the final change, not the
 conversation.
 
+State validation only from runs that saw the final code. When files changed
+after the last passing check, say so ("not rerun after the last edit") instead
+of "tests pass". On Claude Code the receipts hook (`hooks/receipts.py`) adds
+this evidence before `git commit` and `gh pr create`. On other runtimes, run
+`python3 ~/.claude/scripts/receipts.py status` and
+`python3 ~/.claude/scripts/receipts.py check-text <body file>` first.
+
+### Body Ownership
+
+Wrap the agent-written body in markers so later updates keep what a person
+wrote: `python3 ~/.claude/scripts/pr_body_region.py wrap /tmp/pr-body.md`.
+To update a PR body, fetch it to a file and replace only the marked region with
+`pr_body_region.py merge --current <fetched> --new <new>`. If `merge` refuses
+(no markers, or more than one region), edit the body by hand.
+
 ### Body Safety (`gh` commands)
 
 Write bodies to a temp file with a quoted heredoc, then pass `--body-file`.
