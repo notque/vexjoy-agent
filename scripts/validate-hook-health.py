@@ -59,6 +59,7 @@ KNOWN_EVENTS = {
     "UserPromptSubmit",
     "PreToolUse",
     "PostToolUse",
+    "PostToolUseFailure",
     "PreCompact",
     "PostCompact",
     "Stop",
@@ -688,6 +689,13 @@ _EVENT_BASE = {
         "cwd": tempfile.gettempdir(),
     },
     "StopFailure": {"hook_event_name": "StopFailure"},
+    "PostToolUseFailure": {
+        "hook_event_name": "PostToolUseFailure",
+        "tool_name": "Bash",
+        "tool_input": {"command": "echo hh"},
+        "error": "exit 1",
+        "session_id": "hh",
+    },
     "SessionEnd": {"hook_event_name": "SessionEnd", "reason": "other", "session_id": "hh"},
     "SubagentStart": {
         "hook_event_name": "SubagentStart",

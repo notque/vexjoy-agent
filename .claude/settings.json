@@ -203,6 +203,12 @@
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/security-review-hook.py\"",
             "description": "Security review gate: blocks git commit when staged files have HIGH/CRITICAL findings (VEXJOY_SECURITY_REVIEW_SKIP=1 to override)",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/receipts.py\"",
+            "description": "Receipts (advisory): before commit/PR/issue text, note files changed after the last passing check, failed last runs, contradicted claims, and local-path leaks",
+            "timeout": 10
           }
         ]
       },
@@ -331,6 +337,12 @@
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/posttool-scope-claims-check.py\"",
             "description": "When this worktree holds a scope claim, report files a Bash command changed outside the claim; advisory unless the claim used --enforce",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/receipts.py\"",
+            "description": "Receipts: record test/lint/typecheck/build outcomes with a git fingerprint (regex fast-exit for other commands)",
+            "timeout": 10
           }
         ]
       },
@@ -451,6 +463,15 @@
             "asyncRewake": true,
             "rewakeMessage": "Toolkit drift guard found drift in this session's changes \u2014 fix the drift below (or acknowledge it), then continue with the user's original request or continue waiting for their reply. This is supplementary, not a replacement for your previous response:",
             "rewakeSummary": "Toolkit drift guard found drift to review"
+          },
+          {
+            "type": "command",
+            "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/receipts.py\"",
+            "description": "Receipts (advisory): re-wake once when the final message claims a check passed that run records contradict or later edits made stale",
+            "timeout": 10,
+            "asyncRewake": true,
+            "rewakeMessage": "A verification claim in your last message doesn't match this session's run records. Rerun the check or correct the claim, then continue with the user's request or keep waiting for their reply. This is supplementary, not a replacement for your previous response:",
+            "rewakeSummary": "A verification claim doesn't match the run records"
           }
         ]
       }
@@ -463,6 +484,19 @@
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/routing-outcome-stop-fallback.py\"",
             "description": "Resolve every still-pending routing outcome at session end",
             "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/receipts.py\"",
+            "description": "Receipts: record failed check runs",
+            "timeout": 10
           }
         ]
       }

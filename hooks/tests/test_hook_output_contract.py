@@ -318,13 +318,15 @@ def _payloads(event: str, matcher: str, project: Path, transcript: Path, session
         "hook_event_name": event,
         "permission_mode": "default",
     }
-    if event in ("PreToolUse", "PostToolUse"):
+    if event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
         cases = []
         for tool_name, tool_input, tool_response in _tool_payloads(project):
             if _matches(matcher, tool_name):
                 payload = {**base, "tool_name": tool_name, "tool_input": tool_input, "tool_use_id": "toolu_contract"}
                 if event == "PostToolUse":
                     payload["tool_response"] = tool_response
+                if event == "PostToolUseFailure":
+                    payload["error"] = "Exit code 1"
                 cases.append(payload)
         return cases
     variants = {

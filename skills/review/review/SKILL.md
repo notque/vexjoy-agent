@@ -101,6 +101,10 @@ routing:
     - "user experience"
     - "system design review"
     - "indispensable component"
+    - "review eval"
+    - "eval the reviewer"
+    - "measure review quality"
+    - "code review eval"
   category: code-review
   pairs_with:
     - security
@@ -130,6 +134,7 @@ Three modes. Pick one by request shape, default to systematic.
 | Dispatching full-repo wave agents | `references/audit-playbook.md` | 8-category checklists with evidence requirements |
 | Disproving findings before report (Systematic Phase 3.5, Parallel Step 3) | `references/disprove-pass.md` | Refuter dispatch, drop rule, fail-open cases, model choice |
 | Receiving review feedback | `references/receiving-feedback.md` | Feedback-handling patterns |
+| Measuring the reviewer on past PRs, tuning `REVIEW.md`, "review eval" | `references/review-eval.md` | Agent-driven eval loop with `scripts/review_eval.py`: prepare, review, judge, score, compare |
 | Code-quality review: conventions, naming, dead code, comments, performance, types, tests, config | `references/reviewer-code.md` | Code-quality reviewer method; dimension files in `references/reviewer-code/` |
 | System review: security, concurrency, silent failures, errors, observability, API contracts, migrations, dependencies, docs | `references/reviewer-system.md` | System reviewer method; domain files in `references/reviewer-system/` |
 | Domain review: ADR compliance, business logic, SAP CC structural, pragmatic builder | `references/reviewer-domain.md` | Domain reviewer method; files in `references/reviewer-domain/` |
