@@ -32,7 +32,7 @@ Record counts in `enrichment-workspace/audit.json`:
 ```
 
 **Baseline runs** — run the skill against 2–3 prompts that exercise its core domain.
-Use `scripts/run_eval.py` with `--skill-path` pointing at the skill directory.
+Use `skills/meta/toolkit/scripts/skill-creator/run_eval.py` with `--skill-path` pointing at the skill directory.
 Save each output to `enrichment-workspace/baseline/eval-N/output.md`.
 
 Capture what is missing from baseline outputs: generic advice, no domain idioms,
@@ -61,7 +61,7 @@ List what knowledge would change a model's output if it had it:
 - Validation rules that are non-obvious
 
 **Step 2 — consult domain-research-targets.md**
-Look up the skill's domain in `references/domain-research-targets.md`.
+Look up the skill's domain in `references/skill-creator/domain-research-targets.md`.
 It lists primary sources (highest authority), secondary sources (patterns and
 examples), and what to extract from each.
 
@@ -193,7 +193,7 @@ enrichment-workspace/
 Goal: determine objectively whether the enriched version is better.
 
 **Dispatch comparator** for each test prompt pair.
-Load `agents/comparator.md` (bundled with skill-creator). Feed it both outputs
+Load `skills/meta/toolkit/agents/skill-creator/comparator.md` (bundled with skill-creator). Feed it both outputs
 labeled "Output A" and "Output B" — do not reveal which is enriched. The comparator:
 - Scores both on depth, accuracy, actionability, domain idioms (0–10 each)
 - Picks a winner with cited evidence
@@ -205,7 +205,7 @@ labeled "Output A" and "Output B" — do not reveal which is enriched. The compa
 - Baseline wins majority → run analyzer, then **RETRY**
 
 **Run analyzer on loss/tie**:
-Load `agents/analyzer.md`. Feed it: the comparison results, the enrichment content
+Load `skills/meta/toolkit/agents/skill-creator/analyzer.md`. Feed it: the comparison results, the enrichment content
 added, and the baseline outputs. Ask it to identify specifically what the enriched
 version lacked. Common findings:
 - Content was added but never referenced in SKILL.md phases (the skill doesn't know to load it)

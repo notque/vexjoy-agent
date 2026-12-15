@@ -1878,3 +1878,46 @@ def test_telemetry_injection_present_on_dispatch_and_main_routes():
         _main_decision(complexity="trivial", skill="-"),
     ):
         assert bd.INJ_TELEMETRY in _preamble(main_decision)
+
+
+# ---------------------------------------------------------------------------
+# Fan-out and turn ceilings.
+# ---------------------------------------------------------------------------
+
+WORKFLOW_DISPATCH = REPO_ROOT / "skills" / "meta" / "do" / "references" / "workflow-dispatch.md"
+
+
+def test_ceiling_numbers_match_the_roster_rule_doc():
+    text = WORKFLOW_DISPATCH.read_text(encoding="utf-8")
+    assert f"**Dispatch at most {bd.MAX_PARALLEL_WORKERS} agents in one parallel barrier.**" in text
+    turns = bd.MAX_WORKER_TURNS
+    assert (
+        f"At {turns['simple']} model turns for Trivial or Simple work, {turns['medium']} for Medium, "
+        f"or {turns['complex']} for Complex" in text
+    )
+    assert turns["trivial"] == turns["simple"]
+
+
+def test_preamble_carries_ceilings_after_the_token_line():
+    preamble = _preamble(_decision(complexity="complex"))
+    token = preamble.find("tokens available for this task")
+    ceiling = preamble.find("Ceilings: at most 10 parallel workers in one barrier if you fan out; at 400 model turns")
+    assert 0 < token < ceiling < preamble.find("## Task Specification")
+
+
+def test_ceilings_scale_with_complexity_and_accept_overrides():
+    assert "at 200 model turns" in bd.build_ceiling_line({"complexity": "medium"})
+    assert "at 50 model turns" in bd.build_ceiling_line({"complexity": "simple"})
+    line = bd.build_ceiling_line({"complexity": "complex", "max_workers": 3, "max_turns": 90})
+    assert line.startswith("Ceilings: at most 3 parallel workers") and "at 90 model turns" in line
+
+
+@pytest.mark.parametrize("bad", [0, -1, "10", True, 2.5])
+def test_ceiling_overrides_must_be_positive_integers(bad):
+    with pytest.raises(bd.InputError, match="max_turns"):
+        bd.build_ceiling_line({"complexity": "medium", "max_turns": bad})
+
+
+def test_main_thread_route_has_no_ceiling_line():
+    decision = {"execution": "main", "skill": "testing", "complexity": "simple", "task_spec": {"intent": "fix a typo"}}
+    assert "Ceilings:" not in _preamble(decision)

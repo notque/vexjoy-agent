@@ -44,6 +44,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import efficiency
+
 SAFE_PERMISSION_MODES = frozenset({"default", "dontAsk", "acceptEdits", "auto"})
 REQUIRED_SPEC_FIELDS = frozenset(
     {
@@ -643,6 +646,7 @@ def _run_one(exp: Experiment, assignment: dict[str, Any], output: Path) -> dict[
         "tool_events": parsed["tool_events"],
         "final_response": parsed["final_response"],
         "cost_usd": parsed["cost_usd"],
+        "efficiency": _efficiency_record(execution.stdout, status),
         "parse_errors": parsed["parse_errors"],
         "prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
         "executor_surface": {
@@ -660,6 +664,14 @@ def _run_one(exp: Experiment, assignment: dict[str, Any], output: Path) -> dict[
     _write_json(run_dir / "result.json", result)
     _write_json(run_dir / "blind-result.json", make_blind_result(result))
     return result
+
+
+def _efficiency_record(stdout: str, status: str) -> dict[str, Any]:
+    """Token, turn, and tool-call metrics for one trajectory; unknown values stay null with a reason."""
+    extracted = efficiency.extract_text(
+        stdout, runtime="claude-code", changed_files=efficiency.count_porcelain_paths(status)
+    )
+    return {"metrics": extracted["metrics"], "unknown": extracted["unknown"]}
 
 
 def _count(value: Any) -> int:
@@ -758,7 +770,9 @@ def deterministic_metrics(result: dict[str, Any]) -> dict[str, Any]:
 def make_blind_result(result: dict[str, Any]) -> dict[str, Any]:
     """Expose judging evidence without exposing treatment-bearing prose."""
     blind = {
-        key: value for key, value in result.items() if key not in {"arm", "position", "final_response", "tool_events"}
+        key: value
+        for key, value in result.items()
+        if key not in {"arm", "position", "final_response", "tool_events", "efficiency"}
     }
     blind["tool_events"] = [
         {"index": event.get("index"), "name": event.get("name")} for event in result.get("tool_events", [])
@@ -811,6 +825,20 @@ def aggregate_results(results: list[dict[str, Any]]) -> dict[str, Any]:
             "cost_usd_mean": sum(row["cost_usd"] for row in rows) / n,
             "duration_seconds_mean": sum(row["duration_seconds"] for row in rows) / n,
         }
+    # Advisory: pass rate plus token/turn cost per arm. Legacy rows without an
+    # efficiency record count toward pass rate and leave cost medians at their true n.
+    efficiency_rows = {
+        arm: [
+            {
+                "passed": deterministic_metrics(row)["completed"],
+                "metrics": (row.get("efficiency") or {}).get("metrics") or {},
+            }
+            for row in results
+            if row["arm"] == arm
+        ]
+        for arm in ARM_NAMES
+    }
+    aggregate["efficiency"] = efficiency.compare_arms(efficiency_rows["baseline"], efficiency_rows["challenger"])
     keyed: dict[tuple[Any, Any], dict[str, Any]] = {}
     for row in results:
         keyed.setdefault((row["case_id"], row["repeat"]), {})[row["arm"]] = deterministic_metrics(row)

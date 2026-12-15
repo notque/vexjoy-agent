@@ -74,8 +74,8 @@ def test_migration_from_v17_creates_v18_tables_and_indexes(fresh_db) -> None:
         ev_cols = {r[1] for r in conn.execute("PRAGMA table_info(jev_eval_outcomes)")}
         indexes = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index'")}
 
-    assert version == 18
-    assert fresh_db._CURRENT_SCHEMA_VERSION == 18
+    assert version == fresh_db._CURRENT_SCHEMA_VERSION
+    assert fresh_db._CURRENT_SCHEMA_VERSION >= 18
     assert mig_row is not None
     assert {
         "id",

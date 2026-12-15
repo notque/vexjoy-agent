@@ -32,7 +32,7 @@ from hook_utils import append_hook_debug_log, ensure_owner_only_file
 
 _DEFAULT_DB_DIR = Path.home() / ".claude" / "learning"
 
-_CURRENT_SCHEMA_VERSION = 18
+_CURRENT_SCHEMA_VERSION = 19
 
 CATEGORY_DEFAULTS = {
     "error": 0.55,
@@ -375,6 +375,19 @@ def _run_migrations(conn: sqlite3.Connection) -> None:
             "VALUES (18, 'add jev_model_routing_signals and jev_eval_outcomes tables')"
         )
 
+    if current < 19:
+        # v18 -> v19: efficiency columns on telemetry_runs (scripts/lib/efficiency.py).
+        # Nullable and additive: rows written before v19 read back with NULLs.
+        telemetry_columns = {row[1] for row in conn.execute("PRAGMA table_info(telemetry_runs)").fetchall()}
+        for column, sql_type in _TELEMETRY_EFFICIENCY_COLUMNS:
+            if column not in telemetry_columns:
+                conn.execute(f"ALTER TABLE telemetry_runs ADD COLUMN {column} {sql_type}")
+        conn.execute("PRAGMA user_version = 19")
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations (version, description) "
+            "VALUES (19, 'add efficiency columns to telemetry_runs')"
+        )
+
     conn.commit()
 
 
@@ -463,6 +476,21 @@ CREATE INDEX IF NOT EXISTS idx_telemetry_git_sha ON telemetry_runs(git_sha);
 CREATE INDEX IF NOT EXISTS idx_telemetry_topic_key ON telemetry_runs(topic, key);
 CREATE INDEX IF NOT EXISTS idx_telemetry_batch ON telemetry_runs(batch_id);
 """
+
+
+# Efficiency columns added to telemetry_runs in schema v19. Written by
+# scripts/efficiency-report.py --record; NULL means the runtime did not report it.
+_TELEMETRY_EFFICIENCY_COLUMNS = (
+    ("turn_count", "INTEGER"),
+    ("tool_call_count", "INTEGER"),
+    ("input_tokens", "INTEGER"),
+    ("output_tokens", "INTEGER"),
+    ("cache_read_tokens", "INTEGER"),
+    ("cache_read_ratio", "REAL"),
+    ("changed_files", "INTEGER"),
+    ("cost_usd", "REAL"),
+    ("runtime", "TEXT"),
+)
 
 
 # Per-route outcome-basis counters (schema v6). Labels each finalized routing
@@ -1192,33 +1220,57 @@ def record_telemetry_run(
     token_count: int | None = None,
     wall_clock_ms: int | None = None,
     tool_errors: bool = False,
+    **efficiency: int | float | str | None,
 ) -> None:
     """Append one per-run telemetry envelope row. Pure INSERT, never upsert.
 
     Best-effort fields stay NULL when the caller has no value (ADR:
     learning-telemetry-envelope). NULL is the honest value — it is never
     coerced to 0, so a query that averages tokens can report its true n.
+
+    ``efficiency`` takes the v19 columns named in ``_TELEMETRY_EFFICIENCY_COLUMNS``
+    (turn_count, tool_call_count, input_tokens, ...); any other name is an error.
     """
+    allowed = {name for name, _ in _TELEMETRY_EFFICIENCY_COLUMNS}
+    unknown = sorted(set(efficiency) - allowed)
+    if unknown:
+        raise TypeError(f"record_telemetry_run: unknown efficiency field(s): {', '.join(unknown)}")
+    extra = [(name, efficiency[name]) for name, _ in _TELEMETRY_EFFICIENCY_COLUMNS if name in efficiency]
+    columns = [
+        "run_id",
+        "batch_id",
+        "topic",
+        "key",
+        "session_id",
+        "git_sha",
+        "model_id",
+        "skill_version",
+        "token_count",
+        "wall_clock_ms",
+        "tool_errors",
+        "source",
+        *(name for name, _ in extra),
+    ]
+    values = [
+        run_id,
+        batch_id,
+        topic,
+        key,
+        session_id,
+        git_sha,
+        model_id,
+        skill_version,
+        token_count,
+        wall_clock_ms,
+        1 if tool_errors else 0,
+        source,
+        *(value for _, value in extra),
+    ]
     init_db()
     with get_connection() as conn:
         conn.execute(
-            "INSERT INTO telemetry_runs (run_id, batch_id, topic, key, session_id, "
-            "git_sha, model_id, skill_version, token_count, wall_clock_ms, tool_errors, source) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (
-                run_id,
-                batch_id,
-                topic,
-                key,
-                session_id,
-                git_sha,
-                model_id,
-                skill_version,
-                token_count,
-                wall_clock_ms,
-                1 if tool_errors else 0,
-                source,
-            ),
+            f"INSERT INTO telemetry_runs ({', '.join(columns)}) VALUES ({', '.join('?' * len(columns))})",  # security-review: ignore — columns come from a fixed allowlist
+            values,
         )
         conn.commit()
 

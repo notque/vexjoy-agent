@@ -4,17 +4,17 @@
 
 The `agents/` directory contains prompts for specialized subagents used by this skill. Read them when you need to spawn the relevant subagent.
 
-- `agents/grader.md` -- Evaluate assertions against outputs with cited evidence
-- `agents/comparator.md` -- Blind A/B comparison of two outputs
-- `agents/analyzer.md` -- Post-hoc analysis of why one version beat another
+- `skills/meta/toolkit/agents/skill-creator/grader.md` -- Evaluate assertions against outputs with cited evidence
+- `skills/meta/toolkit/agents/skill-creator/comparator.md` -- Blind A/B comparison of two outputs
+- `skills/meta/toolkit/agents/skill-creator/analyzer.md` -- Post-hoc analysis of why one version beat another
 
 ## Bundled Scripts
 
-- `scripts/run_eval.py` -- Execute a skill against a test prompt via `claude -p`
-- `scripts/aggregate_benchmark.py` -- Compute pass rate statistics across runs
-- `scripts/optimize_description.py` -- Train/test description optimization loop
-- `scripts/package_results.py` -- Consolidate iteration artifacts into a report
-- `scripts/eval_compare.py` -- Generate blind comparison HTML viewer
+- `skills/meta/toolkit/scripts/skill-creator/run_eval.py` -- Execute a skill against a test prompt via `claude -p`
+- `skills/meta/toolkit/scripts/skill-creator/aggregate_benchmark.py` -- Compute pass rate statistics across runs
+- `skills/meta/toolkit/scripts/skill-creator/optimize_description.py` -- Train/test description optimization loop
+- `skills/meta/toolkit/scripts/skill-creator/package_results.py` -- Consolidate iteration artifacts into a report
+- `skills/meta/toolkit/scripts/skill-creator/eval_compare.py` -- Generate blind comparison HTML viewer
 
 ## Workspace Layout
 

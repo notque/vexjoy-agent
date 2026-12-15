@@ -120,7 +120,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | `do` | Classify user requests and route to the correct skill, pipeline, and stack. | `/do` |
 | `docs-sync-checker` | Detect documentation drift against filesystem state. |  |
 | `google-ultra` | Spend Google AI Ultra benefits: Gemini text tasks (second opinions, web search, reading files, images, video) on the signed-in CLI quota, GPU jobs ... |  |
-| `toolkit` | Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, apply Claude updates and retros, and generate AGENTS.md. | `/toolkit` |
+| `toolkit` | Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, audit toolkit drift, apply Claude updates and retros, and generate AGENTS.md. | `/toolkit` |
 | `workflow-help` | Interactive guide to this toolkit: agents, skills, routing, and execution patterns. | `/workflow-help` |
 
 ---

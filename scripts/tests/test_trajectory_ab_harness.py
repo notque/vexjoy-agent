@@ -437,6 +437,29 @@ def test_scoring_is_invariant_to_run_order_and_blind_position(harness: ModuleTyp
     assert harness.aggregate_results(rows) == harness.aggregate_results(swapped)
 
 
+def _with_efficiency(row: dict[str, Any], tokens: int, turns: int) -> dict[str, Any]:
+    return {**row, "efficiency": {"metrics": {"total_tokens": tokens, "turn_count": turns, "tool_call_count": 1}}}
+
+
+def test_score_flags_challenger_that_costs_more_without_accuracy_gain(harness: ModuleType) -> None:
+    rows = [
+        _with_efficiency(result("baseline", 1), tokens=1000, turns=10),
+        _with_efficiency(result("challenger", 1), tokens=1500, turns=10),
+    ]
+    score = harness.aggregate_results(rows)
+    assert score["efficiency"]["verdict"] == "cost_up_no_gain"
+    assert score["efficiency"]["relative_deltas"]["total_tokens"] == 0.5
+    assert score["efficiency"]["flag"] is True
+
+
+def test_legacy_rows_without_efficiency_still_score(harness: ModuleType) -> None:
+    score = harness.aggregate_results([result("baseline", 4), result("challenger", 1)])
+    eff = score["efficiency"]
+    assert eff["baseline"]["pass_rate"] == 1.0
+    assert eff["baseline"]["total_tokens"] is None and eff["baseline"]["total_tokens_n"] == 0
+    assert eff["verdict"] == "neutral"
+
+
 def test_full_suite_is_cumulative(harness: ModuleType) -> None:
     assert harness._case_in_suite({"suite": "holdout"}, "full")
     assert harness._case_in_suite({}, "smoke")
@@ -495,6 +518,10 @@ def test_run_isolates_fixture_captures_artifacts_and_uses_identical_limits(
         assert "SECRET-ARM-PROSE" not in blind and '"arm"' not in blind
     baseline_row = next(row for row in raw if row["arm"] == "baseline")
     assert [item["path"] for item in baseline_row["untracked_files"]] == ["extra.txt"]
+    # Every raw row carries efficiency metrics from its transcript; blind files omit them.
+    assert all(row["efficiency"]["metrics"]["cost_usd"] == 0.25 for row in raw)
+    assert all(row["efficiency"]["metrics"]["changed_files"] >= 1 for row in raw)
+    assert all('"efficiency"' not in (out / "runs" / r["execution_id"] / "blind-result.json").read_text() for r in raw)
     gate = json.loads((out / "gate.json").read_text(encoding="utf-8"))
     assert gate["verdict"] == "INCONCLUSIVE" and all(gate["checks"].values())
     assert gate["semantic_review"]["judged"] is False

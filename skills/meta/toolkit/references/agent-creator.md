@@ -41,9 +41,9 @@ Decide the reference's home and loading contract before writing a single line.
 | Signal craft | Intent verb + domain object, 2–3 adjacent terms, one false-positive boundary with redirect |
 | Activation cases | 3 should-trigger / 2 should-not-trigger / 2 near-miss phrases drafted now, saved at scaffold time |
 
-Load `references/agent-design-patterns.md` for operator context structure, hook design, routing design, authority/trust framing, and smells-to-rewrite guidance.
+Load `references/agent-creator/agent-design-patterns.md` for operator context structure, hook design, routing design, authority/trust framing, and smells-to-rewrite guidance.
 
-Load `references/agent-eval-design.md` when drafting the signals and activation cases — the case classes and worked example live there.
+Load `references/agent-creator/agent-eval-design.md` when drafting the signals and activation cases — the case classes and worked example live there.
 
 Gate 2: All nine decisions answered before writing reference content.
 
@@ -122,7 +122,7 @@ Gate 5: All scripts exit 0. No phantom related-reference entries. No positive-fr
 **Manual review** (the scripts cannot check these):
 
 - **Signal craft**: read the loading-table signals aloud. Do they state intent, name 2–3 adjacent terms, mark one false-positive boundary? See `references/agent-creator/agent-frontmatter-template.md` Description Craft.
-- **Activation cases checked**: mental-pass 3 should-trigger / 2 should-not-trigger / 2 near-miss phrases against the skill's triggers and the loading-table signals. See `references/agent-eval-design.md`.
+- **Activation cases checked**: mental-pass 3 should-trigger / 2 should-not-trigger / 2 near-miss phrases against the skill's triggers and the loading-table signals. See `references/agent-creator/agent-eval-design.md`.
 
 ---
 
@@ -138,7 +138,7 @@ Solution: Add or sharpen the row. Re-run the activation cases.
 
 ### Reference loading table missing from validation
 Cause: The reference has a `references/<slug>/` directory but no `| Signal | Load These Files | Why |` table.
-Solution: Add a reference loading table with at least one row. See `references/agent-design-patterns.md` for the required format.
+Solution: Add a reference loading table with at least one row. See `references/agent-creator/agent-design-patterns.md` for the required format.
 
 ### YAML parse error (new skill or overlay agent)
 Cause: Unquoted colon in description, or bad indentation in routing block.
@@ -197,6 +197,6 @@ Use this path only when the user asks for an agent file. Overlay agents never sh
 
 | Signal | Load These Files | Why |
 |--------|-----------------|-----|
-| operator context structure, reference loading table format, phase/gate pattern, hook design, routing design, authority/trust framing, smells to rewrite | `references/agent-design-patterns.md` | Vexjoy-specific architecture patterns, instruction hierarchy, and rewrite catalog for vague framing |
-| overlay agent frontmatter fields, YAML template, complexity tiers, INDEX.local.json registration, description craft | `references/agent-frontmatter-template.md` | Complete annotated template with all required fields, valid values, and description-writing guide |
-| activation eval, output eval, should-trigger / should-not-trigger / near-miss, routing failure, signal tuning | `references/agent-eval-design.md` | How to design activation and output evals at scaffold time so the right reference gets loaded and produces correct work |
+| operator context structure, reference loading table format, phase/gate pattern, hook design, routing design, authority/trust framing, smells to rewrite | `references/agent-creator/agent-design-patterns.md` | Vexjoy-specific architecture patterns, instruction hierarchy, and rewrite catalog for vague framing |
+| overlay agent frontmatter fields, YAML template, complexity tiers, INDEX.local.json registration, description craft | `references/agent-creator/agent-frontmatter-template.md` | Complete annotated template with all required fields, valid values, and description-writing guide |
+| activation eval, output eval, should-trigger / should-not-trigger / near-miss, routing failure, signal tuning | `references/agent-creator/agent-eval-design.md` | How to design activation and output evals at scaffold time so the right reference gets loaded and produces correct work |

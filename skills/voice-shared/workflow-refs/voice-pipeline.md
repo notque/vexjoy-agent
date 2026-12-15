@@ -69,7 +69,7 @@ ls $HOME/.claude/skills/voice-{name}/
 
 Load `SKILL.md`, `profile.json`, and `config.json` from `skills/voice-{name}/`. Also load 1-2 samples from `references/samples/` if available.
 
-See `references/voice-infrastructure.md` for file table, schema details, and threshold parsing.
+See `skills/voice-shared/workflow-refs/voice-pipeline/references/voice-infrastructure.md` for file table, schema details, and threshold parsing.
 
 **Step 3: Verify file presence**
 
@@ -101,7 +101,7 @@ Grounding prevents over-engineered output. Only write what was explicitly reques
 
 **Step 5: Structure planning** (if blog post or article) — Plan opening pattern, sections, closing pattern, and callback element. Draft Hugo frontmatter if applicable.
 
-See `references/grounding-guide.md` for full question tables, templates, and content type selection.
+See `skills/voice-shared/workflow-refs/voice-pipeline/references/grounding-guide.md` for full question tables, templates, and content type selection.
 
 **Important constraint**: This grounding is mandatory, not optional. Content generated without emotional anchor and mode selection sounds mechanical regardless of metrics match. The validator catches style mismatches but cannot fix a hollow emotional foundation. Do not skip this step even briefly — complete it fully before moving to GENERATE.
 
@@ -156,7 +156,7 @@ Default thresholds: `--min-primary 3` and `--max-agent-share 0.75`. Override per
 
 **Step 4b: Apply architectural patterns** from the voice skill's `## Architectural Patterns` section (if present): argument flow direction, concession pivot markers, analogy domains, and bookend moves. Skip if no such section exists.
 
-See `references/generation-checklist.md` for the full 12-item generation checklist, architectural patterns application rules, and em-dash prohibition details.
+See `skills/voice-shared/workflow-refs/voice-pipeline/references/generation-checklist.md` for the full 12-item generation checklist, architectural patterns application rules, and em-dash prohibition details.
 
 **Step 4c: Apply writing quality patterns** -- Load and enforce during generation:
 - `skills/shared-patterns/anti-rhetorical-pivot.md` -- eliminate "It's not X. It's Y" negation-contrast structures; state claims directly
@@ -202,9 +202,9 @@ Check for at least one of:
 
 This phase is non-negotiable. Do not skip validation for "good enough" content. Human perception drifts. Deterministic validation catches patterns you miss. Self-assessment is not validation. Use `--skip-validation` only for true drafts the user explicitly requests as drafts.
 
-**Step 1: Execute validation** — Run `voice-validator.py validate` against the draft. See `references/validation-scripts.md` for full command syntax and output schema.
+**Step 1: Execute validation** — Run `voice-validator.py validate` against the draft. See `skills/voice-shared/workflow-refs/voice-pipeline/references/validation-scripts.md` for full command syntax and output schema.
 
-**Step 2: Decision logic** — Pass → JOY-CHECK. Fail + iterations < 3 → REFINE. Fail + iterations ≥ 3 → JOY-CHECK with failure report. See `references/validation-scripts.md` for the full decision table.
+**Step 2: Decision logic** — Pass → JOY-CHECK. Fail + iterations < 3 → REFINE. Fail + iterations ≥ 3 → JOY-CHECK with failure report. See `skills/voice-shared/workflow-refs/voice-pipeline/references/validation-scripts.md` for the full decision table.
 
 **Important constraints**:
 - **Trust the validator, not intuition**: Do not rationalize validator strictness — it catches real AI patterns humans miss. If the validator rejects content, fix violations or adjust the profile through calibration.
@@ -223,7 +223,7 @@ Refinement is targeted, surgical fixing — not wholesale rewriting. Each iterat
 
 For each violation:
 1. Read line number, text, type, and suggested fix
-2. Apply targeted fix — see `references/voice-infrastructure.md` for fix strategies by violation type
+2. Apply targeted fix — see `skills/voice-shared/workflow-refs/voice-pipeline/references/voice-infrastructure.md` for fix strategies by violation type
 3. Keep the edit scoped to the requested voice issue
 
 **Step 2: Write updated content to temp file**
@@ -283,7 +283,7 @@ If the script is unavailable, skip the regex pre-filter and proceed directly to 
 
 **Step 4: Rewrite GRIEVANCE paragraphs** — Rewrite preserving substance, shifting framing toward curiosity/generosity/earned satisfaction. Maximum 3 joy-check iterations.
 
-See `references/joy-check-rubric.md` for the full rubric table, scoring system, rewrite rules, and the important constraint about facts arranged as prosecution.
+See `skills/voice-shared/workflow-refs/voice-pipeline/references/joy-check-rubric.md` for the full rubric table, scoring system, rewrite rules, and the important constraint about facts arranged as prosecution.
 
 **Gate**: No GRIEVANCE paragraphs remain. Joy-check passes. Proceed only when gate passes.
 
@@ -345,7 +345,7 @@ After fixes, re-scan to confirm edits did not introduce new AI patterns. A commo
 
 Display content followed by a validation report showing status, score, iterations, per-check results, metrics comparison table, and joy-check summary. Always include validation metrics — do not ship without showing the measurements. Show target file path if writing to file. Await user approval before writing unless Direct Write Mode is enabled.
 
-See `references/output-format.md` for the full report template and status indicators.
+See `skills/voice-shared/workflow-refs/voice-pipeline/references/output-format.md` for the full report template and status indicators.
 
 **Gate**: Output displayed with validation report. Proceed only when gate passes.
 
@@ -362,7 +362,7 @@ rm -f /tmp/voice-content-draft-*.md
 
 **Step 2**: Confirm final content is saved to user-specified location (if requested)
 
-**Step 3**: Report pipeline completion with final status. See `references/output-format.md` for the completion report template.
+**Step 3**: Report pipeline completion with final status. See `skills/voice-shared/workflow-refs/voice-pipeline/references/output-format.md` for the completion report template.
 
 **Gate**: No orphaned temp files. Pipeline complete.
 
@@ -418,7 +418,7 @@ Result: Voice-consistent technical piece with full validation
 | Error | Cause | Solution |
 |-------|-------|----------|
 | Voice Not Found | Misspelled name or missing directory | Check spelling; `ls $HOME/.claude/skills/voice-*/`; use `writing` (Voice Creation mode) |
-| Profile or Config Missing | Files absent from voice directory | Run `voice-calibrator`; see `references/voice-infrastructure.md` for schema |
+| Profile or Config Missing | Files absent from voice directory | Run `voice-calibrator`; see `skills/voice-shared/workflow-refs/voice-pipeline/references/voice-infrastructure.md` for schema |
 | Validator Script Failed (Exit Code 2) | File not found, invalid JSON, or Python issue | Verify paths; check `python3 --version`; test with `--help` flag |
 | Validation Failed After 3 Iterations | Content cannot meet threshold | Output best attempt with failure report; user edits flagged lines; recalibrate if systemic |
 | Regex Scanner Fails or Not Found | `scan-negative-framing.py` missing or error | Skip regex pre-filter; proceed to LLM-based joy-check analysis — it's an optimization, not a requirement |
