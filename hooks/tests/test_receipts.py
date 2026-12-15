@@ -149,7 +149,7 @@ def test_last_assistant_text_and_probe(tmp_path):
 
 
 def _hook(home: Path, payload: dict) -> subprocess.CompletedProcess:
-    env = {**os.environ, "HOME": str(home)}
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home)}
     env.pop("VEXJOY_RECEIPTS_DISABLE", None)
     return subprocess.run(
         [sys.executable, str(HOOK)], input=json.dumps(payload), capture_output=True, text=True, env=env, timeout=30
@@ -216,7 +216,7 @@ def test_stop_silent_without_receipts_and_when_disabled(tmp_path, repo):
     stop = {"hook_event_name": "Stop", "session_id": "s9", "cwd": str(repo), "last_assistant_message": "Tests pass."}
     assert _hook(home, stop).returncode == 0
     _post(home, repo, "pytest -q", "1 failed", failed=True)
-    env = {**os.environ, "HOME": str(home), "VEXJOY_RECEIPTS_DISABLE": "1"}
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "VEXJOY_RECEIPTS_DISABLE": "1"}
     stop["session_id"] = "s1"
     p = subprocess.run([sys.executable, str(HOOK)], input=json.dumps(stop), capture_output=True, text=True, env=env)
     assert p.returncode == 0

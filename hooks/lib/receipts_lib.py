@@ -493,14 +493,15 @@ def check_claims(text: str, receipts: list[dict], root: str) -> list[dict]:
 # ---------- outgoing text: leaks ----------
 
 _ABS_PATH = re.compile(r"(?<![\w.~/])/(?:Users|home|private|var|tmp|mnt|srv|opt|root)/[^\s'\"`<>|)\]]*")
+_WIN_ABS_PATH = re.compile(r"(?<![\w])[A-Za-z]:[\\/][^\s'\"`<>|)\]]*")
 
 
 def path_leaks(text: str, home: str | None = None, repo: str | None = None) -> list[str]:
     """Home paths, the username, and absolute paths outside the repo, as they appear."""
     home = home or str(Path.home())
-    user = Path(home).name
+    user = re.split(r"[\\/]", home.rstrip("\\/"))[-1]
     hits: list[str] = []
-    for m in _ABS_PATH.finditer(text or ""):
+    for m in [*_ABS_PATH.finditer(text or ""), *_WIN_ABS_PATH.finditer(text or "")]:
         p = m.group(0).rstrip(".,:;")
         if repo and (p == repo or p.startswith(repo.rstrip("/") + "/")):
             hits.append(p)  # the repo's own absolute path is still a home path

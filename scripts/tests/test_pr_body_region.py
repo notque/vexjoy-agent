@@ -50,7 +50,12 @@ def test_receipts_cli_run_and_status(tmp_path):
     (repo / "a.py").write_text("x = 1\n")
     subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(repo), "-c", "commit.gpgsign=false", "commit", "-qm", "i"], check=True)
-    env = {**os.environ, "HOME": str(tmp_path / "home"), "VEXJOY_SESSION_ID": "cli1"}
+    env = {
+        **os.environ,
+        "HOME": str(tmp_path / "home"),
+        "USERPROFILE": str(tmp_path / "home"),
+        "VEXJOY_SESSION_ID": "cli1",
+    }
     cli = [sys.executable, str(REPO / "scripts" / "receipts.py")]
     run = subprocess.run(
         [*cli, "run", "--", sys.executable, "-c", "print('3 passed in 0.1s')", "pytest"],
