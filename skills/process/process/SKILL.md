@@ -151,7 +151,7 @@ this mode owns dispatch and integration.
 1. Read the plan once. Extract tasks with text, files, dependencies, and verify commands.
 2. Track tasks as pending/in-progress/complete.
 3. Capture `BASE_SHA` (`git rev-parse HEAD`), project conventions, and relevant context.
-4. Check scope overlap: `python3 scripts/check-scope-overlap.py --tasks '<json>'`. Serialize overlapping writes; parallelize independent groups.
+4. Check scope overlap: `python3 scripts/check-scope-overlap.py --tasks '<json>'`. Serialize overlapping writes; parallelize independent groups. Each writer claims its scope with `scripts/scope-claims.py claim` before editing (`skills/meta/do/references/scope-claims.md`).
 
 Gate: tasks, BASE_SHA, context, and scope checks ready.
 

@@ -98,6 +98,10 @@ git -C <worktree-path> checkout
 
 Record any full-checkout reason in the dispatch handoff.
 
+## Rule 12: Claim your scope in shared fan-outs
+
+When other writers share the repository, or the task runs under `--strict-scope`, claim the paths you will edit before the first edit and release them when done. Commands and the post-Bash check: `scope-claims.md`.
+
 ## Post-Merge Cleanup
 
 After integration or a PR merge, the dispatcher confirms the task is inactive and the checkout is clean, then runs:
