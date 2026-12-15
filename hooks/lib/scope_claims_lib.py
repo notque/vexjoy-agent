@@ -265,12 +265,13 @@ def pid_alive(pid: int) -> bool:
         try:
             import ctypes
 
-            handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
+            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+            handle = kernel32.OpenProcess(0x1000, False, pid)
             if not handle:
                 return False
             code = ctypes.c_ulong()
-            ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
-            ctypes.windll.kernel32.CloseHandle(handle)
+            kernel32.GetExitCodeProcess(handle, ctypes.byref(code))
+            kernel32.CloseHandle(handle)
             return code.value == 259  # STILL_ACTIVE
         except Exception:
             return True
@@ -350,7 +351,7 @@ class LedgerLock:
         try:
             import fcntl
         except ImportError:  # pragma: no cover - non-POSIX fallback
-            fcntl = None
+            fcntl = None  # type: ignore[assignment]
         if fcntl is not None:
             self._fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
             while True:

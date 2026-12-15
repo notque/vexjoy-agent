@@ -225,11 +225,13 @@ def _parse_codex(events: list[dict[str, Any]]) -> tuple[dict[str, Any], dict[str
     task_starts = 0
     user_messages = 0
     for event in events:
-        payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
+        raw_payload = event.get("payload")
+        payload: dict[str, Any] = raw_payload if isinstance(raw_payload, dict) else {}
         kind = event.get("type")
         sub = payload.get("type")
         if kind == "event_msg" and sub == "token_count":
-            info = payload.get("info") if isinstance(payload.get("info"), dict) else {}
+            raw_info = payload.get("info")
+            info: dict[str, Any] = raw_info if isinstance(raw_info, dict) else {}
             total = info.get("total_token_usage")
             if isinstance(total, dict):
                 last_total = total  # cumulative: the last row is the session total
