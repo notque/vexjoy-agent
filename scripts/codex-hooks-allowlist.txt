@@ -12,8 +12,8 @@
 # entry is explicit; generator legacy parsing exists only for upgrade errors.
 #
 # Accounting against .claude/settings.json:
-#   51 Python hook registrations = 43 mirrored here + 8 unsupported.
-#   44 entries = 23 native + 21 adapted: pretool-unified-gate.py has one Claude
+#   52 Python hook registrations = 44 mirrored here + 8 unsupported.
+#   45 entries = 24 native + 21 adapted: pretool-unified-gate.py has one Claude
 #   registration (Bash|Write|Edit|MultiEdit|Read) and two entries here, Bash and apply_patch.
 
 # Native SessionStart (7)
@@ -58,10 +58,11 @@ PreToolUse:pipeline-phase-gate.py matcher=Edit|Write class=adapted mode=patch fa
 PreToolUse:pretool-adr-creation-gate.py matcher=Edit|Write class=adapted mode=patch failure=closed
 PreToolUse:pretool-file-backup.py matcher=Edit|Write class=adapted mode=patch failure=open
 
-# Native PostToolUse Bash observers (4)
+# Native PostToolUse Bash observers (5)
 PostToolUse:adr-lifecycle-on-merge.py matcher=Bash class=native mode=native failure=open
 PostToolUse:posttool-bash-injection-scan.py matcher=Bash class=native mode=native failure=open
 PostToolUse:posttool-rename-sweep.py matcher=Bash class=native mode=native failure=open
+PostToolUse:posttool-scope-claims-check.py matcher=Bash class=native mode=native failure=open
 PostToolUse:posttool-session-reads.py matcher=Bash class=native mode=native failure=open
 
 # Adapted PostToolUse apply_patch/Edit|Write observers (4)

@@ -76,6 +76,12 @@ Source: `hooks/posttool-rename-sweep.py` (PostToolUse, matcher `Bash`).
 Meaning: A `git mv` succeeded, and grep found `.py`, `.json`, `.md`, `.yaml`, or `.yml` references to the old filename stem outside the renamed file (up to 20 shown plus an overflow count).
 Action: Inspect the listed lines and update broken imports, links, or paths before committing. Advisory only (exits 0). Bypass with `POSTTOOL_RENAME_SWEEP_BYPASS=1`.
 
+### `[scope-claims] Changes outside this worktree's scope claims after a Bash command:`
+
+Source: `hooks/posttool-scope-claims-check.py` (PostToolUse, matcher `Bash`).
+Meaning: This worktree holds a live claim from `scripts/scope-claims.py`, and `git status` shows files changed outside every claim (`out-of-scope`) or inside another worker's claim (`claimed-by-other`). Files dirty before the claim and findings already reported for the same modification time stay quiet.
+Action: Inspect the listed files. Undo unintended edits yourself, or extend the claim when the change belongs to the task. Advisory (exits 0) unless the claim used `--enforce`, which adds `decision: block`. The hook never reverts files. Bypass with `POSTTOOL_SCOPE_CLAIMS_CHECK_BYPASS=1`.
+
 ### `[skill-frontmatter] Validation failed for {filename}:`
 
 Source: `hooks/posttool-skill-frontmatter-check.py` (PostToolUse, matcher `Write|Edit`).

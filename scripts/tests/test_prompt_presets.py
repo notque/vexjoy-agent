@@ -33,7 +33,10 @@ bd = _load(BUILD_DISPATCH_SCRIPT, "build_dispatch")
 EXPECTED_CONSTRAINTS = {
     "strict-scope": (
         "Touch only the files and symbols required for the stated outcome; "
-        "make zero opportunistic refactors or unrelated edits."
+        "make zero opportunistic refactors or unrelated edits. "
+        "Claim those paths first with `scope-claims.py claim <paths>` from the toolkit scripts directory. "
+        "A single-pass Python or shell script may make a multi-file mechanical edit inside the claim; "
+        "the post-Bash scope check reports any file it changes outside the claim."
     ),
     "spike": (
         "Time-boxed prototype or investigation; prioritize answering the question "
