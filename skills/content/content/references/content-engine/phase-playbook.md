@@ -71,7 +71,7 @@ Subject line options:
 
 ## Phase 3: Platform-Specific Rules (Full Detail)
 
-See also `references/platform-specs.md` for additional character limits and posting norms.
+See also `references/content-engine/platform-specs.md` for additional character limits and posting norms.
 
 ### X (Twitter)
 

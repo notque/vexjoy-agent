@@ -24,7 +24,7 @@ The scaffolder provides a component list (from the Pipeline Spec):
 2. **EXTRACT**: Read YAML frontmatter from each listed skill file (verify they exist)
 3. **GENERATE**: Create routing entries for ALL N skills in one pass. Check for inter-batch conflicts (skills within the same batch that share triggers).
 4. **UPDATE**:
-   - Add all N routing entries to `skills/meta/do/references/routing-tables.md` in one write
+   - Regenerate `skills/INDEX.json` once for all N skills: `python3 scripts/generate-skill-index.py`
    - If agent is new (`is_new: true`), add to `agents/INDEX.json`
    - Update `skills/meta/do/SKILL.md` if force-route triggers are needed
    - Create `commands/{domain}-pipeline.md` manifest

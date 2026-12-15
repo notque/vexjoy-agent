@@ -37,7 +37,7 @@ The skill MUST read and follow repository AGENTS.md files before execution (proj
 
 **Step 1**: Read the Pipeline Spec JSON. This is typically saved by `chain-composer` at a known path (passed as input to this skill or found in the ADR).
 
-**Step 2**: Validate the spec against `references/pipeline-spec-format.md`. The spec is the only valid input contract—pass invalid specs back to `chain-composer` for correction rather than fixing them here. Check:
+**Step 2**: Validate the spec against `references/pipeline-scaffolder/references/pipeline-spec-format.md`. The spec is the only valid input contract—pass invalid specs back to `chain-composer` for correction rather than fixing them here. Check:
 
 Top-level:
 - [ ] Exactly one of `new_agent` or `reuse_agent` is non-null; `reuse_agent` is `general-purpose` unless the user named a private overlay agent
@@ -140,9 +140,9 @@ If `adr_hash` field is absent from the spec: Log a warning and continue (older p
 
 ### Phase 3: SCAFFOLD SKILLS (Fan-Out—one per subdomain)
 
-**Goal**: Create all N subdomain skills using the generated-skill-template, plus their reference files and scripts. Template compliance ensures every skill MUST be generated from `references/generated-skill-template.md`.
+**Goal**: Create all N subdomain skills using the generated-skill-template, plus their reference files and scripts. Template compliance ensures every skill MUST be generated from `references/pipeline-scaffolder/references/generated-skill-template.md`.
 
-**Step 0: Load the template**. Read `references/generated-skill-template.md` once. This contains:
+**Step 0: Load the template**. Read `references/pipeline-scaffolder/references/generated-skill-template.md` once. This contains:
 - The SKILL.md template with `{{variable}}` placeholders
 - The chain-to-phase mapping (how each step family becomes a phase section)
 - Task type default errors and failure modes
@@ -346,7 +346,7 @@ To invoke each generated skill:
 
 ### Error: Template Section Missing
 **Cause**: A generated skill is missing a required section (frontmatter field, Phase 0 ADR, gate between phases).
-**Solution**: Re-read `references/generated-skill-template.md` and regenerate the skill. If the issue is in the chain-to-phase mapping (unsupported step family), add a mapping entry and regenerate.
+**Solution**: Re-read `references/pipeline-scaffolder/references/generated-skill-template.md` and regenerate the skill. If the issue is in the chain-to-phase mapping (unsupported step family), add a mapping entry and regenerate.
 
 ### Error: Script Syntax Invalid
 **Cause**: A generated Python script fails `ast.parse()`.

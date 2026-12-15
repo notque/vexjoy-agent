@@ -325,6 +325,12 @@
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/posttool-bash-injection-scan.py\"",
             "description": "Advisory scan of files written by Bash commands for prompt-injection patterns (ADR-121); never blocks",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/posttool-scope-claims-check.py\"",
+            "description": "When this worktree holds a scope claim, report files a Bash command changed outside the claim; advisory unless the claim used --enforce",
+            "timeout": 5
           }
         ]
       },

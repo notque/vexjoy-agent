@@ -175,7 +175,7 @@ Rule of thumb: if a future contributor reading the trigger list could reasonably
 ask "did the user mean *this* or *that*?", leave `force_route` off and rely on
 multiple triggers for confidence.
 
-> See `references/skill-template.md` for the complete frontmatter template with all fields and valid values.
+> See `references/skill-creator/skill-template.md` for the complete frontmatter template with all fields and valid values.
 
 **Frontmatter validation (mandatory post-write gate):** After writing SKILL.md,
 validate YAML frontmatter:
@@ -253,7 +253,7 @@ only fires when there are patterns to verdict.
 **Progressive disclosure** -- SKILL.md is the routing target, not the reference
 library. It stays lean so it loads fast when Claude considers invoking it, then
 reads `references/` on demand as phases execute. See
-`references/progressive-disclosure.md` for the full model, economics, and
+`references/skill-creator/progressive-disclosure.md` for the full model, economics, and
 extraction decision tree.
 
 Key rules:
@@ -268,7 +268,7 @@ Key rules:
 
 The most effective complex skills (`sapcc-review`, `writing`) keep SKILL.md under 600 lines and put operational depth in `references/` and `agents/`. Rich `references/` content adds depth at zero routing cost; deterministic `scripts/` ensure consistency; bundled `agents/` prompts enable specialized dispatch without routing overhead.
 
-> See `references/progressive-disclosure.md` for the real numbers and extraction decision tree.
+> See `references/skill-creator/progressive-disclosure.md` for the real numbers and extraction decision tree.
 
 ### Bundled scripts
 
@@ -409,7 +409,7 @@ python3 scripts/validate-references.py --check-do-framing
 
 ### Post-scaffold: condense
 
-After creation and validation, maximize the new SKILL.md's information density. Call the Skill tool with `writing` (Condense mode, `references/condense.md`). Condense mode strips prose filler while
+After creation and validation, maximize the new SKILL.md's information density. Call the Skill tool with `writing` (Condense mode, `skills/content/writing/references/condense.md`). Condense mode strips prose filler while
 preserving every instruction, rule, gate, and code block — because new skills
 tend to ship verbose and the condense pass catches what the author's eye skips.
 
@@ -432,7 +432,7 @@ is below 10%."`
 
 Share prompts with the user for review before running them.
 
-> See `references/bundled-components.md` for the evals.json format and workspace directory layout.
+> See `references/skill-creator/bundled-components.md` for the evals.json format and workspace directory layout.
 
 ### Run test prompts
 
@@ -453,7 +453,7 @@ Evaluation has three tiers, applied in order:
 - Do tests pass? (`go test -race`, `pytest`, `vitest`)
 - Does the linter pass? (`go vet`, `ruff`, `biome`)
 
-**Tier 2: Agent blind review** -- dispatch using `agents/comparator.md`:
+**Tier 2: Agent blind review** -- dispatch using `skills/meta/toolkit/agents/skill-creator/comparator.md`:
 - Comparator receives both outputs labeled "Output 1" / "Output 2"
 - It does NOT know which is the skill version
 - Scores on relevant dimensions, picks a winner with reasoning
@@ -477,12 +477,12 @@ criteria. Good assertions are discriminating -- they fail when the skill doesn't
 help and pass when it does. Non-discriminating assertions ("file exists") provide
 false confidence.
 
-Run the grader (`agents/grader.md`) to evaluate assertions against outputs:
+Run the grader (`skills/meta/toolkit/agents/skill-creator/grader.md`) to evaluate assertions against outputs:
 - PASS requires genuine substance, not surface compliance
 - The grader also critiques the assertions themselves -- flagging ones that would
   pass regardless of skill quality
 
-Aggregate results with `scripts/aggregate_benchmark.py` to get pass rates,
+Aggregate results with `skills/meta/toolkit/scripts/skill-creator/aggregate_benchmark.py` to get pass rates,
 timing, and token usage with mean/stddev across runs.
 
 ---
@@ -519,7 +519,7 @@ Stop iterating when:
 
 After the skill works well, optimize the description for triggering accuracy.
 
-> See `references/bundled-components.md` for the full optimization loop: eval query format, train/test split, `optimize_description.py` usage, and overfitting guards.
+> See `references/skill-creator/bundled-components.md` for the full optimization loop: eval query format, train/test split, `optimize_description.py` usage, and overfitting guards.
 
 ---
 
@@ -541,32 +541,32 @@ Indicators this mode is appropriate:
 
 Six phases: AUDIT (measure current depth), RESEARCH (find gaps), ENRICH (add reference content), TEST (A/B vs baseline), EVALUATE (blind comparator), PUBLISH (branch + PR). Max 3 iterations before escalating to the user. Each retry uses a different research angle: iteration 1 = official docs, iteration 2 = common mistakes, iteration 3 = advanced patterns.
 
-> See `references/enrichment-workflow.md` for the full phase-by-phase checklist, scoring details, retry logic, and exact commit/PR flow.
+> See `references/skill-creator/enrichment-workflow.md` for the full phase-by-phase checklist, scoring details, retry logic, and exact commit/PR flow.
 
 ---
 
 ## Bundled agents and scripts
 
-> See `references/bundled-components.md` for the full list of bundled agents (`grader.md`, `comparator.md`, `analyzer.md`), bundled scripts, workspace layout, and evals.json format.
+> See `references/skill-creator/bundled-components.md` for the full list of bundled agents (`grader.md`, `comparator.md`, `analyzer.md`), bundled scripts, workspace layout, and evals.json format.
 
 ---
 
 ## Reference files
 
-- `references/progressive-disclosure.md` -- The disclosure model: economics, size
+- `references/skill-creator/progressive-disclosure.md` -- The disclosure model: economics, size
   gates, what to extract, real examples from the toolkit, script and agent patterns
-- `references/skill-template.md` -- Complete SKILL.md template with all sections
-- `references/artifact-schemas.md` -- JSON schemas for eval artifacts (evals.json,
+- `references/skill-creator/skill-template.md` -- Complete SKILL.md template with all sections
+- `references/skill-creator/artifact-schemas.md` -- JSON schemas for eval artifacts (evals.json,
   grading.json, benchmark.json, comparison.json, timing.json, metrics.json)
-- `references/complexity-tiers.md` -- Skill examples by complexity tier
-- `references/workflow-patterns.md` -- Reusable phase structures and gate patterns
-- `references/error-catalog.md` -- Common skill creation errors with solutions
-- `references/enrichment-workflow.md` -- Deep reference for the enrichment loop:
+- `references/skill-creator/complexity-tiers.md` -- Skill examples by complexity tier
+- `references/skill-creator/workflow-patterns.md` -- Reusable phase structures and gate patterns
+- `references/skill-creator/error-catalog.md` -- Common skill creation errors with solutions
+- `references/skill-creator/enrichment-workflow.md` -- Deep reference for the enrichment loop:
   AUDIT checklist, RESEARCH strategy, ENRICH structuring, TEST/EVALUATE/PUBLISH phases,
   and retry logic in detail
-- `references/domain-research-targets.md` -- Lookup table: given a skill's domain,
+- `references/skill-creator/domain-research-targets.md` -- Lookup table: given a skill's domain,
   which primary sources, secondary sources, and extraction targets to use during RESEARCH
-- `references/bundled-components.md` -- Bundled agents, scripts, workspace layout,
+- `references/skill-creator/bundled-components.md` -- Bundled agents, scripts, workspace layout,
   evals.json format, and description optimization procedure
 
 ---
@@ -576,7 +576,7 @@ Six phases: AUDIT (measure current depth), RESEARCH (find gaps), ENRICH (add ref
 ### Skill doesn't trigger when it should
 Cause: Description is too vague or missing trigger phrases
 Solution: Add explicit "Use for" phrases matching what users actually say.
-Test with `scripts/optimize_description.py`.
+Test with `skills/meta/toolkit/scripts/skill-creator/optimize_description.py`.
 
 ### Test run produces empty output
 Cause: The `claude -p` subprocess didn't load the skill, or the skill path is wrong

@@ -119,7 +119,7 @@ For each imperfection found, classify as one of:
 - **ERROR** (FIX): Actual voice violation, banned pattern, or content that contradicts the authentic voice.
 - **WARNING** (REVIEW): Minor rhythm issue or pattern inconsistency worth documenting but not blocking.
 
-Use `references/wabi-sabi-classification.md` for the full decision tree. Do not flag typos, run-ons, or fragments as errors automatically — evaluate them against the writer's authentic voice patterns first.
+Use `references/article-evaluation-pipeline/references/wabi-sabi-classification.md` for the full decision tree. Do not flag typos, run-ons, or fragments as errors automatically — evaluate them against the writer's authentic voice patterns first.
 
 **Step 3: Check for suspicious perfection**
 Zero wabi-sabi markers is itself a red flag. If no imperfections found, note as suspicious — authentic writing always contains natural imperfections. Over-polished content suggests synthetic generation.
@@ -131,7 +131,7 @@ Zero wabi-sabi markers is itself a red flag. If no imperfections found, note as 
 **Goal**: Generate comprehensive evaluation report with verdict and recommendations.
 
 **Step 1: Compile findings**
-Aggregate validation scores, wabi-sabi markers, errors, and warnings into the structured report format defined in `references/report-template.md`. All findings must include line numbers and context.
+Aggregate validation scores, wabi-sabi markers, errors, and warnings into the structured report format defined in `references/article-evaluation-pipeline/references/report-template.md`. All findings must include line numbers and context.
 
 **Step 2: Determine verdict**
 

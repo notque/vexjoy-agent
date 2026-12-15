@@ -4,7 +4,7 @@
 
 This skill maintains the /do routing indices when skills or agents are added, modified, or removed. It implements a **Phase-Gated Pipeline** -- scan, extract, generate, update, verify -- with deterministic script execution at each phase.
 
-The skill reads metadata from all skills and agents (never modifies them) and validates and repairs the generated routing indices `skills/INDEX.json` and `agents/INDEX.json`. PostToolUse hooks (`hooks/posttooluse-sync-skill-index.py`, `hooks/posttooluse-sync-agent-index.py`) regenerate the indices automatically on every SKILL.md or agent-file edit; this skill covers drift those hooks miss (bulk changes, deletes outside the harness, corrupted index files).
+The skill reads metadata from all skills and agents (never modifies them) and validates and repairs the generated routing indices `skills/INDEX.json` and `agents/INDEX.json`. The PostToolUse hook `hooks/posttooluse-sync-skill-index.py` regenerates the skill index on every SKILL.md edit; this skill covers drift those hooks miss (bulk changes, deletes outside the harness, corrupted index files).
 
 ---
 
@@ -42,7 +42,7 @@ Expected output is JSON with `skills_found`, `agents_found`, `skills` (array of 
 
 Compare discovered count against expected. If missing, check directory naming, agent file naming, or file permissions.
 
-**Gate**: All skill directories and agent files are discovered without permission errors. Proceed to Phase 2 only after the gate passes. See `references/error-handling.md` for gate failure recovery.
+**Gate**: All skill directories and agent files are discovered without permission errors. Proceed to Phase 2 only after the gate passes. See `references/routing-table-updater/error-handling.md` for gate failure recovery.
 
 ---
 
@@ -50,7 +50,7 @@ Compare discovered count against expected. If missing, check directory naming, a
 
 **Goal**: Extract YAML frontmatter, trigger patterns, complexity, and routing table targets from every discovered file.
 
-**Constraints**: YAML frontmatter must be valid; required fields (`name`, `description`) must be present; trigger patterns extracted from description text; complexity inference must follow `references/extraction-patterns.md`.
+**Constraints**: YAML frontmatter must be valid; required fields (`name`, `description`) must be present; trigger patterns extracted from description text; complexity inference must follow `references/routing-table-updater/extraction-patterns.md`.
 
 **Step 1: Run extraction script**
 
@@ -64,11 +64,11 @@ For each capability, confirm extracted fields: `name`, `description`, `trigger_p
 
 **Step 3: Validate trigger pattern quality**
 
-Review against `references/extraction-patterns.md`. Patterns must be specific enough to avoid false matches, broad enough to catch common phrasings, and free of generic terms.
+Review against `references/routing-table-updater/extraction-patterns.md`. Patterns must be specific enough to avoid false matches, broad enough to catch common phrasings, and free of generic terms.
 
 **Description trimming**: skill descriptions trim safely to ≤40 router-line tokens when the frontmatter `routing.triggers` array stays untouched — triggers carry routing weight independently of the description. Verify trims with `scripts/skill-sprawl-audit.py` plus the routing-benchmark and trigger-ambiguity CI jobs (evidence: PR #801, 11 trims, routing-benchmark 68/68).
 
-**Gate**: All YAML parsed successfully, required fields are present, trigger patterns are extracted for skills, and domain keywords are extracted for agents. Proceed to Phase 3 only after the gate passes. See `references/error-handling.md` for gate failure recovery.
+**Gate**: All YAML parsed successfully, required fields are present, trigger patterns are extracted for skills, and domain keywords are extracted for agents. Proceed to Phase 3 only after the gate passes. See `references/routing-table-updater/error-handling.md` for gate failure recovery.
 
 ---
 
@@ -87,14 +87,14 @@ python3 ~/.claude/skills/toolkit/scripts/routing-table-updater/generate_routes.p
 **Step 2: Understand the generation process**
 
 1. Group each capability by the routing classification extracted in Phase 2
-2. Detect pattern conflicts (see `references/conflict-resolution.md`)
+2. Detect pattern conflicts (see `references/routing-table-updater/conflict-resolution.md`)
 3. Sort entries alphabetically within groups
 
 **Step 3: Review conflict detection output**
 
 Low-severity conflicts: script applies specificity rules automatically. High-severity conflicts: script blocks gate passage and requires manual resolution.
 
-**Gate**: All capabilities are mapped, conflicts are documented, and no duplicates remain within the same group. Proceed to Phase 4 only after the gate passes. See `references/error-handling.md` for gate failure recovery.
+**Gate**: All capabilities are mapped, conflicts are documented, and no duplicates remain within the same group. Proceed to Phase 4 only after the gate passes. See `references/routing-table-updater/error-handling.md` for gate failure recovery.
 
 ---
 
@@ -150,13 +150,13 @@ Validates skill package structure, SKILL.md frontmatter, and script executabilit
 2. **Content**: No duplicate triggers, every index entry's `file` path exists (Phase 4 Step 2 check)
 3. **Conflicts**: Overlapping patterns documented, priority rules applied
 
-**Gate**: All checks pass. Task complete ONLY if final gate passes. See `references/error-handling.md` for gate failure recovery.
+**Gate**: All checks pass. Task complete ONLY if final gate passes. See `references/routing-table-updater/error-handling.md` for gate failure recovery.
 
 ---
 
 ## Examples
 
-See `references/skill-examples.md` for worked examples (new skill created, agent description updated, conflict detection, manual entry preserved).
+See `references/routing-table-updater/skill-examples.md` for worked examples (new skill created, agent description updated, conflict detection, manual entry preserved).
 
 ---
 
@@ -164,7 +164,7 @@ See `references/skill-examples.md` for worked examples (new skill created, agent
 
 When invoked by `pipeline-scaffolder` Phase 4 (INTEGRATE), this skill operates in batch mode to register N skills and 0-1 agents in a single pass.
 
-See `references/batch-mode.md` for batch input format, batch process, and the batch vs single mode comparison table.
+See `references/routing-table-updater/batch-mode.md` for batch input format, batch process, and the batch vs single mode comparison table.
 
 ---
 
@@ -185,7 +185,7 @@ The skill reads metadata from all skills and agents but never modifies them. Its
 
 ## Error Handling
 
-See `references/error-handling.md` for the full error matrix (YAML parse errors, routing conflicts, manual entry overwrites, markdown validation failures) and per-phase gate failure recovery.
+See `references/routing-table-updater/error-handling.md` for the full error matrix (YAML parse errors, routing conflicts, manual entry overwrites, markdown validation failures) and per-phase gate failure recovery.
 
 ---
 

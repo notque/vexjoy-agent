@@ -141,7 +141,7 @@ After writing, run a mental should-trigger / should-not-trigger pass:
 | 3 phrases a user would naturally say | Yes | Adjacent terms cover at least 2 of the 3 |
 | 2 near-misses (similar wording, off-domain) | No | Boundary clause excludes them |
 
-Keep these phrases in your SCAFFOLD notes; do not commit them. See `references/agent-eval-design.md` for the full activation-vs-output-eval pattern.
+Keep these phrases in your SCAFFOLD notes; do not commit them. See `references/agent-creator/agent-eval-design.md` for the full activation-vs-output-eval pattern.
 
 ---
 

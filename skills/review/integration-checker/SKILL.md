@@ -17,6 +17,8 @@ routing:
     - check connections
     - integration-checker
     - wiring check
+    - post-rebase contract check
+    - rebase contract drift
   pairs_with:
     - workflow
     - review
@@ -36,6 +38,8 @@ A wiring check that traced zero calls or zero records passed vacuously: confirm 
 ## Reference loading
 
 Load `references/wiring-checks.md` for language detection, export exclusions, wiring states, data-flow failures, contract patterns, and the requirements map.
+
+Load `references/rebase-contract-drift.md` after a rebase or before landing a rebased branch: the drift script, reason codes, the contract-verification pass, and the promotion signal for strict mode.
 
 ## Phase 0: PRIME
 
@@ -63,9 +67,11 @@ For each symbol, record file, name, kind, and line. Find imports and actual usag
 
 Trace WIRED connections for real inputs and compatible contracts. Check hardcoded empty data, placeholders, dead parameters, mock remnants, shape/type mismatches, and event/message names using the reference.
 
-Static inspection establishes structure and likely compatibility, not runtime correctness. Use existing runtime evidence where available; distinguish observed failures from uncertain dynamic-language matches. Low-confidence contract findings warn rather than fail.
+Static inspection establishes structure and likely compatibility, not runtime correctness. Use existing runtime evidence where available; distinguish observed failures from uncertain matches in Python and JavaScript. Low-confidence contract findings warn rather than fail.
 
-**Gate:** Data-flow and contract findings include locations, evidence, and confidence.
+After a rebase, run `python3 ~/.claude/scripts/check-rebase-contract-drift.py --json`. Give each `overlap` entry the contract-verification pass in `references/rebase-contract-drift.md`; a `MISMATCH` is a high-confidence contract finding.
+
+**Gate:** Data-flow and contract findings include locations, evidence, and confidence. Every drift overlap is `VERIFIED`, `FIXED`, or `MISMATCH`.
 
 ## Phase 3: REPORT
 

@@ -76,7 +76,7 @@ Scoring: STRONG = 3, MODERATE = 2, WEAK = 1. Average across personas.
 
 ## Phase 0 DISCOVER — Perspective Agents
 
-Brief all 5 agents with the same baseline data from `references/diagnose-scripts.md` § DISCOVER Step 1. Dispatch all 5 simultaneously:
+Brief all 5 agents with the same baseline data from `references/toolkit-evolution/diagnose-scripts.md` § DISCOVER Step 1. Dispatch all 5 simultaneously:
 
 | Agent | Perspective | What it looks for |
 |-------|------------|-------------------|

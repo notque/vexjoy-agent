@@ -157,5 +157,5 @@ grep -E "^## (X|LinkedIn|TikTok|YouTube|Newsletter)" content_drafts.md
 
 ## See Also
 
-- `references/phase-playbook.md` — Source-level error cases (source too long, fewer than 3 ideas, ambiguous source)
-- `references/platform-specs.md` — Character limits and format constraints that trigger revision needs
+- `references/content-engine/phase-playbook.md` — Source-level error cases (source too long, fewer than 3 ideas, ambiguous source)
+- `references/content-engine/platform-specs.md` — Character limits and format constraints that trigger revision needs

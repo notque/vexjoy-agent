@@ -58,7 +58,8 @@ This file owns the agent-count rule for every fan-out, native or prose. Other fi
 3. **Dispatch at most 10 agents in one parallel barrier.** Split a larger roster into waves of 10 or fewer.
 4. **The table sets the ceiling for each class.** Fewer agents is allowed when the scope has fewer independent parts. More is not.
 5. **`toolkit-improvement` also takes `maxAgents`** (default 40), a cap on the whole run. The run logs and returns what the cap dropped.
-6. **A workflow edits files only behind the edit gate.** `comprehensive-review-workflow` and `toolkit-improvement` report by default. Pass `implement: true` and a non-default work `branch` only after the operator asks for fixes or implementation (`editBlocker` in `workflow-helpers.js`); `main`, `master`, and `trunk` are refused.
+6. **Each worker has a turn checkpoint.** At 50 model turns for Trivial or Simple work, 200 for Medium, or 400 for Complex, the worker reports what is done, what is left, and what blocks it, then continues only while the work is converging. `scripts/build-dispatch.py` prints both ceilings in every worker preamble. Local subagent transcripts measured with `scripts/efficiency-report.py` put the median near 86 turns, p75 near 200, and p95 near 370.
+7. **A workflow edits files only behind the edit gate.** `comprehensive-review-workflow` and `toolkit-improvement` report by default. Pass `implement: true` and a non-default work `branch` only after the operator asks for fixes or implementation (`editBlocker` in `workflow-helpers.js`); `main`, `master`, and `trunk` are refused.
 
 | Request class | Roster ceiling | Skeptic pass |
 |---------------|----------------|--------------|

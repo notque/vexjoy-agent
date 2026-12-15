@@ -23,7 +23,11 @@ truth for every one of them ("LLMs orchestrate, programs execute"):
      entries remain prompt injections, not Skill-tool calls.
   3. Thinking directive by complexity, with slow/fast category overrides.
   4. Token-budget line (input value, else `orchestration.token_budget`
-     from .claude/settings.json, default 500000).
+     from .claude/settings.json, default 500000), then the ceilings line:
+     parallel workers per barrier (MAX_PARALLEL_WORKERS) and the worker's
+     model-turn ceiling by complexity (MAX_WORKER_TURNS). The numbers match
+     the roster rule in skills/meta/do/references/workflow-dispatch.md;
+     `max_workers` / `max_turns` in the decision override them.
   5. Task Specification block from the provided fields. Path-shaped tokens
      in `task_spec.files` must exist under the repo root or carry a `new:`
      prefix; a missing path is an input error (exit 2) naming the path.
@@ -133,6 +137,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 _SETTINGS_CANDIDATES = (INSTALL_ROOT / ".claude" / "settings.json", INSTALL_ROOT / "settings.json")
 SETTINGS_PATH = next((c for c in _SETTINGS_CANDIDATES if c.is_file()), _SETTINGS_CANDIDATES[0])
 DEFAULT_TOKEN_BUDGET = 500000
+# Fan-out ceilings. skills/meta/do/references/workflow-dispatch.md ("Roster
+# rule") owns these numbers; scripts/tests/test_build_dispatch.py checks they match.
+MAX_PARALLEL_WORKERS = 10
+MAX_WORKER_TURNS = {"trivial": 50, "simple": 50, "medium": 200, "complex": 400}
 
 # ---------------------------------------------------------------------------
 # Verbatim injection texts — the ONE place they live. skills/meta/do/SKILL.md
@@ -1227,6 +1235,21 @@ def build_token_line(decision: dict, settings_path: Path = SETTINGS_PATH) -> str
     return f"~{remaining} tokens available for this task; prioritize accordingly."
 
 
+def build_ceiling_line(decision: dict) -> str:
+    """Advisory fan-out and turn ceilings for one dispatched worker."""
+    complexity = str(decision.get("complexity") or "").lower()
+    workers = decision.get("max_workers", MAX_PARALLEL_WORKERS)
+    turns = decision.get("max_turns", MAX_WORKER_TURNS.get(complexity, MAX_WORKER_TURNS["medium"]))
+    for name, value in (("max_workers", workers), ("max_turns", turns)):
+        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+            raise InputError(f"'{name}' must be a positive integer")
+    return (
+        f"Ceilings: at most {workers} parallel workers in one barrier if you fan out; "
+        f"at {turns} model turns, report what is done, what is left, and what blocks it, "
+        "then continue only while the work is converging."
+    )
+
+
 def resolve_prompt_presets(decision: dict) -> list[dict[str, str]]:
     """Resolve explicit ``prompt_presets``, complexity-gated ``auto_prompt_presets``, and standalone flags."""
     raw = decision.get("prompt_presets")
@@ -1613,6 +1636,7 @@ def build_preamble(
         skill_calls,
         thinking,
         token_line,
+        build_ceiling_line(decision),
         task_spec,
         build_gather_block(decision, repo_root) if gather else "",
         INJ_REFERENCE_LOADING,

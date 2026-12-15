@@ -341,3 +341,120 @@ def test_toolkit_improvement_doc_cites_a_live_philosophy_heading():
     cited = re.findall(r'`docs/PHILOSOPHY\.md`, "([^"]+)"', _TOOLKIT_MD.read_text())
     assert cited and all(c in headings for c in cited), cited
     assert "Tokens Are Expensive" not in _TOOLKIT_MD.read_text()
+
+
+# --- Blast-radius integration -------------------------------------------------
+
+_GIT_ENV = {
+    "GIT_CONFIG_COUNT": "2",
+    "GIT_CONFIG_KEY_0": "maintenance.auto",
+    "GIT_CONFIG_VALUE_0": "false",
+    "GIT_CONFIG_KEY_1": "gc.auto",
+    "GIT_CONFIG_VALUE_1": "0",
+    "GIT_AUTHOR_NAME": "t",
+    "GIT_AUTHOR_EMAIL": "t@example.invalid",
+    "GIT_COMMITTER_NAME": "t",
+    "GIT_COMMITTER_EMAIL": "t@example.invalid",
+}
+
+
+def _repo_with_change(tmp_path, files: dict[str, str]):
+    import os
+
+    env = {**os.environ, **_GIT_ENV}
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env=env)
+
+    git("init", "-q", "-b", "main")
+    (repo / "README.md").write_text("x\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "base")
+    git("checkout", "-q", "-b", "feat")
+    for rel, text in files.items():
+        path = repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    git("add", "-A")
+    git("commit", "-q", "-m", "change")
+    return repo, env
+
+
+def _run_in(repo, env, *args):
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), *args], cwd=repo, capture_output=True, text=True, env=env, check=False
+    )
+    assert proc.returncode == 0
+    return json.loads(proc.stdout), proc.stderr
+
+
+def test_high_blast_change_floors_tier_and_adds_recovery_prompts(tmp_path):
+    repo, env = _repo_with_change(tmp_path, {"hooks/gate.py": "x = 1\n"})
+    data, err = _run_in(repo, env, "--base", "main")
+    assert (data["scope_tier"], data["tier"], data["FILE_SCOPE_TIER"]) == (1, 2, 2)
+    assert data["blast_radius"] == "high"
+    assert data["high_blast_files"] == ["hooks/gate.py"]
+    assert any(p.startswith("Hook recovery") for p in data["recovery_prompts"])
+    assert "blast_high_floor" in data["reason_codes"]
+    assert '"event": "blast_adjustment"' in err
+
+
+def test_small_low_blast_change_caps_tier(tmp_path):
+    files = {f"docs/area{i}/page{j}.md": "doc\n" for i in range(6) for j in range(10)}
+    repo, env = _repo_with_change(tmp_path, files)
+    data, _ = _run_in(repo, env, "--base", "main")
+    assert (data["scope_tier"], data["tier"], data["blast_radius"]) == (4, 2, "low")
+    assert data["recovery_prompts"] == []
+    assert "blast_low_cap" in data["reason_codes"]
+
+
+def test_large_low_blast_change_keeps_scope_tier(tmp_path):
+    """801+ docs lines escalate risk under pr-risk-policy, so the roster keeps its size."""
+    files = {f"docs/area{i}/page{j}.md": "doc\n" * 20 for i in range(6) for j in range(10)}
+    repo, env = _repo_with_change(tmp_path, files)
+    data, _ = _run_in(repo, env, "--base", "main")
+    assert (data["scope_tier"], data["tier"], data["blast_radius"]) == (4, 4, "low")
+    assert "blast_low_cap_skipped_size" in data["reason_codes"]
+
+
+def test_standard_blast_change_keeps_scope_tier(tmp_path):
+    repo, env = _repo_with_change(tmp_path, {"src/app.py": "x = 1\n"})
+    data, err = _run_in(repo, env, "--base", "main")
+    assert (data["scope_tier"], data["tier"], data["blast_radius"]) == (1, 1, "standard")
+    assert err == ""
+
+
+def test_files_mode_without_paths_reports_unknown_blast():
+    proc = subprocess.run([sys.executable, str(SCRIPT), "--files", "3"], capture_output=True, text=True, check=False)
+    data = json.loads(proc.stdout)
+    assert (data["blast_radius"], data["tier"]) == ("unknown", 1)
+    assert data["reason_codes"] == ["blast_no_paths"]
+
+
+def test_blast_tier_flag_applies_in_files_mode():
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "--files", "3", "--blast-tier", "high"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    data = json.loads(proc.stdout)
+    assert (data["scope_tier"], data["tier"], data["blast_radius"]) == (1, 2, "high")
+    assert data["recovery_prompts"] and data["recovery_prompts"][0].startswith("Rollback plan")
+
+
+def test_apply_blast_floor_and_cap_rules():
+    assert rsr.apply_blast(4, "low") == (2, "blast_low_cap")
+    assert rsr.apply_blast(4, "low", "small") == (2, "blast_low_cap")
+    assert rsr.apply_blast(4, "low", "medium") == (4, "blast_low_cap_skipped_size")
+    assert rsr.apply_blast(3, "high") == (3, None)
+    assert rsr.apply_blast(1, "unknown") == (1, None)
+
+
+def test_missing_classifier_falls_back_to_unknown(monkeypatch):
+    monkeypatch.setattr(rsr, "_load_risk_classifier", lambda: None)
+    result = rsr._blast_for_paths(["hooks/a.py"], None, "HEAD")
+    assert result["blast_tier"] == "unknown"
+    assert result["reason_codes"] == ["blast_classifier_unavailable"]

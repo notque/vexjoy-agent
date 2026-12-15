@@ -49,7 +49,7 @@ Beyond a named file = Simple+ (uncertain → UP; `references/progressive-depth.m
 
 **Creation Detection**: create/scaffold/build/"add new"/"new [component]" targeting skill/pipeline/hook/feature/plugin/workflow/voice at Simple+ → `is_creation=true`, Phase 4 Step 0 (exclude debug/review/fix/refactor/explain/audit).
 
-**Prompt shaping & presets**: `/prompt` or `--shape` pauses with the 5-line ratification card (`references/prompt-compiler.md`). Standalone flags (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper`) and Phase 3 auto-detected presets inject via `build-dispatch.py` (`prompt_presets.py`). Auto-triggered `--deeper` runs the 4-question Depth pass inline and proceeds directly.
+**Prompt shaping & presets**: `/prompt` or `--shape` pauses with the 5-line ratification card (`references/prompt-compiler.md`). Standalone flags (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper`) and Phase 3 auto-detected presets inject via `build-dispatch.py` (`prompt_presets.py`). `--strict-scope` workers claim their paths first (`references/scope-claims.md`). Auto-triggered `--deeper` runs the 4-question Depth pass inline and proceeds directly.
 
 **Gate**: Complexity set. Creation → `[CREATION REQUEST DETECTED]`. Trivial: direct. Simple+: Phase 2.
 
@@ -228,7 +228,7 @@ Opus runs at medium effort by default; use high only as an escalation step. Esca
 
 Marker records requested selection, not observed identity; use scripts for deterministic work; keep Codex prompts read-only/public unless required. Complex (3+ sources) matrix: `references/routing-examples.md`.
 
-**Step 3: Multi-part / fan-out** — deps sequential; independent parallel (`references/workflow-dispatch.md`). One `build-dispatch.py` call + one `general-purpose` dispatch per worker in one message (`references/routing-examples.md`). Complex 2+ worker report → one self-review pass (`skills/shared-patterns/report-self-review.md`, `model: opus`, no marker).
+**Step 3: Multi-part / fan-out** — deps sequential; independent parallel (`references/workflow-dispatch.md`). One `build-dispatch.py` call + one `general-purpose` dispatch per worker in one message (`references/routing-examples.md`); writers sharing a repo claim their scopes (`references/scope-claims.md`). Complex 2+ worker report → one self-review pass (`skills/shared-patterns/report-self-review.md`, `model: opus`, no marker).
 
 **Step 4: Auto-Pipeline Fallback** (no match, Simple+) — `workflow` + `auto-pipeline`. None → closest+`workflow`. Never empty skill.
 

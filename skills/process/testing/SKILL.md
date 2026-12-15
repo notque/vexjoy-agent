@@ -310,6 +310,7 @@ Load when the signal applies.
 | Test automation strategy, Vitest, coverage gates, CI, numeric anchors | `references/testing-automation.md` | Hard rules, workflow, output contract; routes to `testing-automation/` (Vitest, async, mocking, JS patterns, output contract) |
 | Pattern Quality, Agent Testing, E2E (Playwright) phase playbooks | `references/mode-playbooks.md` | Full scan/prioritize/fix/verify, agent TDD, and Playwright E2E phases |
 | Cosmic-ray mutation testing for `jev_limits.py` and `jev_router_common.py` | `references/mutation-testing.md` | Disposable venv commands, operator filters, and baseline scores |
+| Long or unknown-length suite, build, or sim that may outlast a tool call | `references/bounded-runs.md` | `run-bounded.py` foreground window, detach record, poll, wait, stop, exit codes |
 
 ---
 

@@ -12,6 +12,7 @@ Covers:
 """
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -39,6 +40,8 @@ def _run_hook(
         "PATH": "/usr/bin:/bin",
         "HOME": str(Path.home()),
         "PYTHONPATH": "",
+        # The hook records governance rows; keep them off the live learning.db.
+        "CLAUDE_LEARNING_DIR": os.environ["CLAUDE_LEARNING_DIR"],
     }
     if env_overrides:
         env.update(env_overrides)
@@ -281,7 +284,11 @@ class TestBypassAndFallthrough:
             capture_output=True,
             text=True,
             timeout=10,
-            env={"PATH": "/usr/bin:/bin", "HOME": str(Path.home())},
+            env={
+                "PATH": "/usr/bin:/bin",
+                "HOME": str(Path.home()),
+                "CLAUDE_LEARNING_DIR": os.environ["CLAUDE_LEARNING_DIR"],
+            },
         )
         assert result.returncode == 0
 

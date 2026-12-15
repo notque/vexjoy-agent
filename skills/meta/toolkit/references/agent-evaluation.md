@@ -50,7 +50,7 @@ python3 scripts/score-component.py skills/{name}/SKILL.md --json
 
 The JSON output includes `results[0].checks` with `status`, `earned`, `max`, and `detail`, plus `results[0].total`, `max_total`, and `grade`. Record these exact keys. Do not refer to `earned_points` or `max_points`; those are internal Python attributes, not JSON fields.
 
-See `references/scoring-rubric.md` for the exact eight checks, 90-point maximum, percentage grade boundaries, optional secret penalty, and JSON contract.
+See `references/agent-evaluation/scoring-rubric.md` for the exact eight checks, 90-point maximum, percentage grade boundaries, optional secret penalty, and JSON contract.
 
 **Gate**: All structural checks scored with evidence. Proceed only when gate passes.
 
@@ -142,7 +142,7 @@ Show all test results with individual scores — never summarize as "all tests p
 
 This phase is read-only: report findings but never modify agents or skills. Use skill-creator for fixes. Clean up any intermediate analysis files created during evaluation.
 
-Use the report template from `references/report-templates.md`. The report MUST include:
+Use the report template from `references/agent-evaluation/report-templates.md`. The report MUST include:
 
 1. **Header**: Name, type, date, structural score, maximum, and grade
 2. **Structural Validation**: Table with each scorer check, status, `earned/max`, and detail

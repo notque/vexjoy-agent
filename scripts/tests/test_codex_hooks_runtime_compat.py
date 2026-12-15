@@ -99,6 +99,7 @@ def _semantic_contracts() -> dict[tuple[str, str], str]:
     add("PostToolUse", "context:[adr-lifecycle]", "adr-lifecycle-on-merge.py")
     add("PostToolUse", "context:[bash-injection-scan]", "posttool-bash-injection-scan.py")
     add("PostToolUse", "context:[rename-sweep]", "posttool-rename-sweep.py")
+    add("PostToolUse", "context:[scope-claims]", "posttool-scope-claims-check.py")
     add("PostToolUse", "context:[skill-frontmatter]", "posttool-skill-frontmatter-check.py")
     add("PostToolUse", "context:[joy-check]", "posttooluse-joy-check-warn.py")
     # Installer spec 7.3: the index hooks never write into a repo; with no
@@ -331,6 +332,26 @@ def _prepare_case(
         (cwd / "stale-reference.md").write_text("See old-runtime for details.\n", encoding="utf-8")
         payload["tool_input"] = {"command": "git mv old-runtime.md renamed-runtime.md"}
         payload["tool_response"] = {"output": "", "exit_code": 0, "is_error": False}
+    elif filename == "posttool-scope-claims-check.py":
+        git_env = {key: value for key, value in env.items() if not key.startswith("GIT_")}
+        git_env.update({"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})
+        for args in (
+            ["init", "-q"],
+            ["add", "."],
+            ["-c", "user.name=Runtime", "-c", "user.email=runtime@example.invalid", "commit", "-qm", "base"],
+        ):
+            subprocess.run(["git", *args], cwd=cwd, env=git_env, check=True, capture_output=True)
+        claim = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "scope-claims.py"), "claim", "--holder", "runtime", "decision.md"],
+            cwd=cwd,
+            env=git_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert claim.returncode == 0, claim.stderr
+        (cwd / "obsolete.txt").write_text("changed by an inline script\n", encoding="utf-8")
+        payload["tool_input"] = {"command": "python3 -c \"open('obsolete.txt', 'w').write('x')\""}
     elif registration["event"] == "PostToolUse" and registration["mode"] == "patch":
         patch_path = "runtime.py"
         content = "print('runtime')\n"
@@ -537,11 +558,11 @@ def _cleanup_global_state(session_id: str) -> None:
 
 
 def test_runtime_inventory_contains_all_supported_registrations() -> None:
-    # 44 entries for 43 Claude registrations: the unified gate runs on Bash and apply_patch.
-    assert len(REGISTRATIONS) == 44, "runtime matrix must execute every supported registration"
-    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 44
+    # 45 entries for 44 Claude registrations: the unified gate runs on Bash and apply_patch.
+    assert len(REGISTRATIONS) == 45, "runtime matrix must execute every supported registration"
+    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 45
     registrations = {(item["event"], item["filename"]) for item in REGISTRATIONS}
-    assert len(registrations) == 43
+    assert len(registrations) == 44
     assert set(SEMANTIC_CONTRACTS) == registrations, "every registration needs one explicit semantic contract"
 
 
