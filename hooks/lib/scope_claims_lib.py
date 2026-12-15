@@ -215,6 +215,22 @@ def _dirs_nest(a: str, b: str) -> bool:
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
 
 
+def _segments_meet(glob_segs: list[str], literal_segs: list[str]) -> bool:
+    """True when the glob matches the literal path, an ancestor of it, or something beneath it.
+
+    Walks both segment lists together; ``**`` consumes zero or more literal
+    segments. Running out of either list means the two paths nest.
+    """
+    if not glob_segs or not literal_segs:
+        return True
+    head = glob_segs[0]
+    if head == "**":
+        return _segments_meet(glob_segs[1:], literal_segs) or _segments_meet(glob_segs, literal_segs[1:])
+    if not pattern_matches(head, literal_segs[0]):
+        return False
+    return _segments_meet(glob_segs[1:], literal_segs[1:])
+
+
 def patterns_overlap(a: str, b: str) -> bool:
     """Conservative overlap test between two normalized patterns."""
     wild_a, wild_b = has_wildcard(a), has_wildcard(b)
@@ -225,11 +241,7 @@ def patterns_overlap(a: str, b: str) -> bool:
         a, b = b, a
         wild_a, wild_b = wild_b, wild_a
     if not wild_a:
-        literal = a.rstrip("/")
-        if pattern_matches(b, literal):
-            return True
-        prefix = _literal_prefix_dir(b)
-        return prefix == literal or prefix.startswith(literal + "/")
+        return _segments_meet(b.rstrip("/").split("/"), a.rstrip("/").split("/"))
     if not _dirs_nest(_literal_prefix_dir(a), _literal_prefix_dir(b)):
         return False
     tail_a, tail_b = _literal_tail(a), _literal_tail(b)
@@ -512,6 +524,8 @@ def make_claim(
                 merged_baseline.setdefault(path, mtime)
             created_at = existing.get("created_at", now)
             enforce = enforce or bool(existing.get("enforce"))
+            if not (isinstance(pid, int) and pid > 0):
+                pid = existing.get("pid")
         else:
             claim_id = f"{int(now)}-{os.getpid()}-{os.urandom(3).hex()}"
             merged_paths = patterns

@@ -130,6 +130,8 @@ def test_enforce_claim_adds_a_block_decision_without_reverting(repo: Path, tmp_p
     assert output["decision"] == "block"
     assert "--enforce" in output["reason"]
     assert (repo / "docs" / "b.md").read_text() == "b\nedited\n"
+    repeat = _run_hook(repo, tmp_path, command="ls")
+    assert repeat["decision"] == "block", "an enforced claim keeps blocking until the violation is resolved"
 
 
 def test_path_claimed_by_another_worktree_is_reported(repo: Path, tmp_path: Path) -> None:

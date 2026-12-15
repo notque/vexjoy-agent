@@ -27,7 +27,7 @@ The command after `--` runs from an argv list, with no shell. Wrap it as `bash -
 ```bash
 python3 "$SDIR/run-bounded.py" status RUN_ID           # running | finished | lost
 python3 "$SDIR/run-bounded.py" wait RUN_ID --timeout-ms 30000 --follow
-python3 "$SDIR/run-bounded.py" stop RUN_ID            # SIGTERM, then SIGKILL after --grace-ms
+python3 "$SDIR/run-bounded.py" stop RUN_ID            # SIGTERM to the process group, then SIGKILL after --grace-ms
 ```
 
 | Exit | Meaning |

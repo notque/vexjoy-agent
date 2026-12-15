@@ -431,10 +431,15 @@ def _stop_run(run_dir: Path, grace_s: float) -> str:
     if os.name == "nt":  # pragma: no cover - Windows only
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, check=False)
         return "killed"
+    # The supervisor leads its own session, so its pid is the process group id.
+    # Signalling the group reaches grandchildren such as `bash -c` pipelines.
     try:
-        os.kill(pid, signal.SIGTERM)
+        os.killpg(pid, signal.SIGTERM)
     except OSError:
-        return "not-running"
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            return "not-running"
     deadline = time.monotonic() + grace_s
     while time.monotonic() < deadline:
         if read_exit_code(run_dir) is not None:
@@ -496,7 +501,7 @@ def build_control_parser() -> argparse.ArgumentParser:
     wait.add_argument("--timeout-ms", type=_non_negative_int, default=DEFAULT_WAIT_TIMEOUT_MS)
     wait.add_argument("--follow", action="store_true", help="stream new log output while waiting")
     wait.add_argument("--json", action="store_true")
-    stop = sub.add_parser("stop", help="SIGTERM the run, then SIGKILL its process group after --grace-ms")
+    stop = sub.add_parser("stop", help="SIGTERM the run's process group, then SIGKILL it after --grace-ms")
     stop.add_argument("run")
     stop.add_argument("--grace-ms", type=_non_negative_int, default=2000)
     return parser

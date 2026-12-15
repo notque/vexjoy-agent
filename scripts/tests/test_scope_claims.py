@@ -123,6 +123,12 @@ def test_pattern_matches(pattern: str, path: str, expected: bool) -> None:
         ("src/*.py", "src/*.md", False),
         ("src/*.py", "src/**/*.py", True),
         ("docs/*.md", "src/*.md", False),
+        ("skills/meta/do/", "skills/**/SKILL.md", True),
+        ("src/sub", "src/*/x.py", True),
+        ("src/sub/deep/x.py", "src/*", True),
+        ("src/sub", "src/*/x/*.py", True),
+        ("docs/sub", "src/*/x.py", False),
+        ("skills/meta/do", "skills/*/SKILL.md", False),
     ],
 )
 def test_patterns_overlap_is_symmetric(a: str, b: str, expected: bool) -> None:
@@ -197,6 +203,13 @@ def test_live_pid_claim_survives_and_other_host_pid_is_not_probed(repo: Path) ->
     lib.make_claim(common, repo, "remote", ["docs/"], pid=_dead_pid(), host="other-host")
     live, pruned = lib.list_claims(common)
     assert sorted(c["holder"] for c in live) == ["alive", "remote"] and pruned == []
+
+
+def test_extending_without_pid_keeps_the_tracked_pid(repo: Path) -> None:
+    common = repo / ".git"
+    lib.make_claim(common, repo, "w1", ["src/"], pid=os.getpid())
+    extended = lib.make_claim(common, repo, "w1", ["docs/"])
+    assert extended["claim"]["pid"] == os.getpid()
 
 
 def test_release_removes_only_the_named_holder(repo: Path) -> None:

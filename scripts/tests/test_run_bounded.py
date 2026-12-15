@@ -73,11 +73,21 @@ def test_argv_is_not_interpreted_by_a_shell(runs: Path) -> None:
     assert result.stdout.strip() == "$(echo injected); echo x"
 
 
-def test_slow_command_detaches_within_the_bound_then_wait_yields_the_real_code(runs: Path) -> None:
-    child = "import sys, time; print('begin', flush=True); time.sleep(1.5); print('end'); sys.exit(4)"
+def test_slow_command_detaches_within_the_bound_then_wait_yields_the_real_code(runs: Path, tmp_path: Path) -> None:
+    sentinel = tmp_path / "release-child"
+    child = (
+        "import pathlib, sys, time\n"
+        "print('begin', flush=True)\n"
+        f"gate = pathlib.Path({str(sentinel)!r})\n"
+        "deadline = time.monotonic() + 20\n"
+        "while not gate.exists() and time.monotonic() < deadline:\n"
+        "    time.sleep(0.02)\n"
+        "print('end')\n"
+        "sys.exit(4)\n"
+    )
     result, elapsed = _run(runs, "--fg-timeout-ms", "200", "--name", "slow", "--", PY, "-c", child)
     assert result.returncode == 75
-    assert elapsed < 1.4, f"runner held the caller for {elapsed:.2f}s"
+    assert elapsed < 10, f"runner held the caller for {elapsed:.2f}s"
     fields = _fields(result.stdout)
     assert fields["status"] == "running"
     assert int(fields["pid"]) > 0
@@ -87,6 +97,7 @@ def test_slow_command_detaches_within_the_bound_then_wait_yields_the_real_code(r
 
     status, _ = _run(runs, "status", fields["run_id"], "--json")
     assert json.loads(status.stdout)["status"] == "running"
+    sentinel.write_text("go")
 
     waited, _ = _run(runs, "wait", fields["run_id"], "--timeout-ms", "10000", "--follow")
     assert waited.returncode == 4
@@ -107,6 +118,25 @@ def test_wait_timeout_returns_running_without_blocking(runs: Path) -> None:
     final_record = json.loads(final.stdout)
     assert final_record["status"] == "finished"
     assert final_record["exit_code"] == 128 + signal.SIGTERM
+
+
+def test_stop_reaches_grandchildren_of_a_shell_wrapper(runs: Path, tmp_path: Path) -> None:
+    pid_file = tmp_path / "grandchild.pid"
+    script = f"sleep 60 & echo $! > {pid_file}; wait"
+    result, _ = _run(runs, "--fg-timeout-ms", "0", "--json", "--", "bash", "-c", script)
+    record = json.loads(result.stdout.strip().splitlines()[-1])
+    waited, _ = _run(runs, "wait", record["run_id"], "--timeout-ms", "300")
+    assert waited.returncode == 75
+    deadline = time.monotonic() + 5
+    while not pid_file.exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    grandchild = int(pid_file.read_text().strip())
+    stopped, _ = _run(runs, "stop", record["run_id"], "--grace-ms", "3000")
+    assert "stop=terminated" in stopped.stdout
+    deadline = time.monotonic() + 5
+    while Path(f"/proc/{grandchild}").exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert not Path(f"/proc/{grandchild}").exists(), "stop left the grandchild running"
 
 
 def test_lost_run_reports_exit_70(runs: Path) -> None:

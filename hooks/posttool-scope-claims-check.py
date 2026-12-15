@@ -14,8 +14,9 @@ Fast path: walks up from cwd for ``.git`` with plain file reads (no git
 process) and exits unless this worktree holds a live claim. Only then does it
 run one ``git --no-optional-locks status --porcelain -z``.
 
-Advisory by default (additionalContext + telemetry). A claim made with
-``--enforce`` adds ``decision: block`` so the reason reaches the model as a
+Advisory by default (additionalContext + telemetry), reported once per file
+modification. A claim made with ``--enforce`` adds ``decision: block`` on every
+Bash call until the violation is resolved, so the reason reaches the model as a
 blocking message; the command has already run, so nothing is reverted, and
 this hook never restores, reverts, or deletes any file.
 
@@ -182,7 +183,11 @@ def main() -> None:
     result = lib.reconcile(toplevel, own, other, changed)
     state_path = _reported_state_path(ledger, toplevel)
     reported = _load_reported(state_path)
-    out_of_scope, claimed_by_other = _new_findings(result, changed, reported)
+    if result["enforce"]:
+        # An enforced claim blocks on every call until the violation is resolved.
+        out_of_scope, claimed_by_other = result["out_of_scope"], result["claimed_by_other"]
+    else:
+        out_of_scope, claimed_by_other = _new_findings(result, changed, reported)
     elapsed_ms = round((time.monotonic() - started) * 1000, 1)
     if out_of_scope or claimed_by_other:
         reason = "violation"

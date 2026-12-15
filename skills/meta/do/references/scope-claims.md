@@ -49,8 +49,8 @@ A single-pass Python or shell script is the right tool for a mechanical edit acr
 `hooks/posttool-scope-claims-check.py` runs after each Bash call. It exits after cheap file reads unless this worktree holds a live claim. With a claim, it runs one `git status --porcelain -z` and compares the changed files with the claim.
 
 - Files already dirty when the claim was made are baseline and stay quiet until they change again.
-- Each finding is reported once per file modification time.
-- Default output is advisory context. A claim made with `--enforce` adds `decision: block`.
+- Each advisory finding is reported once per file modification time.
+- Default output is advisory context. A claim made with `--enforce` adds `decision: block` on every Bash call until the violation is resolved.
 - The hook only reports. It never restores, reverts, or deletes files.
 - Bypass: `POSTTOOL_SCOPE_CLAIMS_CHECK_BYPASS=1`.
 
