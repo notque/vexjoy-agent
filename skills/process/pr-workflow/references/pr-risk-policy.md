@@ -18,6 +18,8 @@ Changes touching infrastructure, safety controls, or install surfaces:
 | `.claude/settings.local.json` | Local permission overrides |
 | `AGENTS.md` (root) | Top-level policy file; governs all agent behavior |
 | `CLAUDE.md` (root) | Legacy policy file; still high risk because Claude Code reads it and then skips `AGENTS.md` |
+| `CODEOWNERS`, `docs/CODEOWNERS` | Changes who must approve |
+| Security domain segments: `security`, `auth`, `authn`, `authz`, `oauth`, `compliance`, `secret(s)`, `credential(s)`, `permission(s)`, `sudoers` | Auth, secrets, and compliance code. Matches a whole path segment or a file stem that starts with the word (`auth.py`, `security-review-scan.py`), never `author` or `workflow-authoring`. Markdown files are exempt: prose about security follows the other rules |
 
 ### LOW-risk paths (LOW when no HIGH paths present and size is small)
 
@@ -30,10 +32,28 @@ Changes confined to documentation or registry metadata:
 | `**/INDEX.json` | Generated registry indices |
 | `skills/**/references/*.md` | Reference content (progressive disclosure) |
 | `agents/**/references/*.md` | Agent reference content (progressive disclosure) |
+| `tests/`, `test/`, `__tests__/`, `testdata/`, `fixtures/`, `test_*.py`, `*_test.py`, `*_test.go`, `*.test.ts`, `*.spec.js` | Test code |
+| Comment-only diff in a MEDIUM path | Every added and removed line is blank or a comment; pragma comments (`# noqa`, `# type:`, `//go:`, `// eslint-`) do not count |
+
+HIGH rules run first, so `hooks/tests/` and `skills/security/references/` stay HIGH.
 
 ### MEDIUM baseline
 
 Everything else. Large changes recommend a split; MEDIUM paths remain MEDIUM unless a HIGH path is present.
+
+### Blast-radius tier and CODEOWNERS
+
+`blast_tier` is the path-only tier before size escalation: `low`, `standard`
+(MEDIUM), or `high`, taken from the highest file. When `.github/CODEOWNERS`,
+`CODEOWNERS`, or `docs/CODEOWNERS` exists, a file whose last matching rule
+names reviewers stays at `standard` or above, and `codeowners.owned_files` lists
+the reviewers to request. A catch-all rule (`*`) does not raise a tier.
+CODEOWNERS names who must review, so it sets a floor, not HIGH.
+
+`scripts/right-size-review.py` applies the same tier to the reviewer roster:
+`high` raises the file-scope tier to at least 2. `low` caps it at 2 only
+for a small change (200 lines or fewer); a larger low-blast change keeps its
+tier because size escalation applies. `scope_tier` keeps the unadjusted value.
 
 ## Size Classification
 
@@ -71,7 +91,20 @@ verify findings. Other PR phases reuse its result instead of dispatching again.
 |---|---|---|
 | LOW | Direct or single review | Review the diff directly; use one independent reviewer when useful |
 | MEDIUM | Full right-size-review roster | Use the tier-appropriate roster from `scripts/right-size-review.py` |
-| HIGH | Full roster plus operator sign-off | Use the roster and include an operator sign-off note in the PR body |
+| HIGH | Full roster plus operator sign-off and recovery check | Use the roster, answer every `recovery_prompts` entry in the PR body Notes, and include an operator sign-off note |
+
+A HIGH change is not ready until each `recovery_prompts` entry has a concrete
+answer: the revert commit or flag, the disable path for a hook, the
+temp-`HOME` installer dry run, or the credential rotation step.
+
+A low tier never waives Review Before Push. On a repo outside your account,
+`/pr-review` and `pretool-review-before-push-gate` still apply to every tier.
+
+After a rebase onto a moved base, run
+`python3 ~/.claude/scripts/check-rebase-contract-drift.py` before reusing
+earlier review evidence. Give each `overlap` the contract-verification pass in
+`../../../review/integration-checker/references/rebase-contract-drift.md`.
+It is advisory unless the repo opted into `--strict`.
 
 Preserve explicit user or `/do` rosters and protected repository requirements.
 A requested comprehensive or three-reviewer review keeps its selected coverage;
@@ -110,6 +143,19 @@ Output: JSON to stdout, exit 0 always (warn-only gate per PHILOSOPHY.md).
   "recommend_split": false,
   "reasons": ["8 files changed across medium-risk paths"],
   "high_risk_files": [],
-  "review_lane": "full-roster"
+  "review_lane": "full-roster",
+  "blast_tier": "standard",
+  "tier_counts": {"low": 2, "standard": 6, "high": 0},
+  "codeowners": {"file": null, "owned_files": [], "owned_count": 0},
+  "recovery_prompts": [],
+  "reason_codes": ["codeowners_absent"]
 }
 ```
+
+Reason codes: `codeowners_present`, `codeowners_absent`, `codeowners_floor`,
+`comment_only_demoted`, `blast_high_recovery_prompts`, and `empty_diff`.
+`right-size-review.py` adds `blast_high_floor`, `blast_low_cap`,
+`blast_low_cap_skipped_size`, `blast_no_paths`, `blast_tier_flag`, and `blast_classifier_unavailable`, and
+writes one `blast_adjustment` line to stderr when it changes or holds the
+tier. Count those lines and `recovery_prompts` answers per PR to track how
+often the tiers move a roster.

@@ -127,7 +127,8 @@ Before calling a PR verified, confirm the checks ran on more than zero tests or 
 | Land/merge contributor PR | "land PR", "merge contributor PR" | `references/land-pr.md` |
 | Update changelog | "update changelog", "release notes" | See Changelog below |
 | Decision brief | "decision brief", "authorization tier" | See Authorization below |
-| Classify PR risk | pre-review step, "pr risk" | `references/pr-risk-policy.md` |
+| Classify PR risk | pre-review step, "pr risk", "blast radius" | `references/pr-risk-policy.md` |
+| Post-rebase contract check | after `git rebase` or `pull --rebase`, "contract drift" | `references/pr-risk-policy.md` (Review lanes) |
 | INDEX.json conflict | "INDEX conflict on rebase" | See INDEX Conflicts below |
 
 Load the matching reference and execute within the user's existing
@@ -281,7 +282,7 @@ Never merge INDEX.json as text -- regenerate from source.
 | Codex CLI patterns | `references/codex-review-cli-patterns.md` | Flag errors, mktemp, model errors |
 | Codex preferred patterns | `references/codex-review-preferred-patterns.md` | Detection grep commands per language |
 | Land contributor PR | `references/land-pr.md` | Rebase, quality gate, fork-safe push, merge |
-| PR risk policy | `references/pr-risk-policy.md` | Path risk, size tiers, review lanes |
+| PR risk policy | `references/pr-risk-policy.md` | Path risk, blast-radius tiers, CODEOWNERS, recovery prompts, post-rebase drift check, review lanes |
 | Reviewer usernames | `references/reviewer-usernames.md` | Username discovery and verification |
 | Mining commands | `references/mining-commands.md` | Raw extraction commands |
 | PR examples | `references/examples.md` | End-to-end workflow examples |

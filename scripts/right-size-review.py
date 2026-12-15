@@ -21,21 +21,33 @@ tier, and comprehensive-review runs every wave.
 The max-rule: file count and package count each map to a tier independently;
 the larger tier wins. A few files spread across many packages is a wide change.
 
+Blast radius (scripts/pr-risk-classify.py blast_radius()) then adjusts the
+scope tier when the script saw a real diff: a high-blast change (hooks,
+install, CI, settings, security/auth/compliance) gets at least Tier 2 plus
+rollback/recovery prompts; a small (<=200 lines) low-blast change (docs,
+tests, comment-only) caps at Tier 2. `scope_tier` keeps the unadjusted value. With --files the
+paths are unknown: pass --blast-tier to apply a tier, else blast_radius is
+"unknown" and no adjustment happens.
+
 Usage:
     python3 scripts/right-size-review.py --files 12 --packages 2
     python3 scripts/right-size-review.py --base main --head HEAD
     python3 scripts/right-size-review.py            # diff vs HEAD (working tree)
+    python3 scripts/right-size-review.py --files 3 --blast-tier high
 
-Output: JSON {tier, FILE_SCOPE_TIER, tier_signal, waves, agent_estimate,
+Output: JSON {tier, FILE_SCOPE_TIER, scope_tier, tier_signal, blast_radius,
+high_blast_files, recovery_prompts, reason_codes, waves, agent_estimate,
 native_agent_estimate, recommended, ...}.
 Exit 0 always (a sizing signal never blocks a review).
 """
 
 import argparse
+import importlib.util
 import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 # Validates the --findings value: NC/NH/NM (critical/high/medium counts).
 _FINDINGS_RE = re.compile(r"^(\d+)C/(\d+)H/(\d+)M$", re.IGNORECASE)
@@ -102,12 +114,8 @@ def composition_for_tier(tier: int) -> dict:
     return table[tier]
 
 
-def _git_scope(base: str | None, head: str) -> tuple[int, int]:
-    """Compute (file_count, package_count) from a git range.
-
-    Falls back to the working-tree diff vs HEAD when base is not given.
-    Package count = distinct parent directories of changed files.
-    """
+def _git_files(base: str | None, head: str) -> list[str]:
+    """Changed paths for a git range; the working-tree diff vs HEAD without base."""
     if base:
         cmd = ["git", "diff", "--name-only", f"{base}...{head}"]
     else:
@@ -115,10 +123,63 @@ def _git_scope(base: str | None, head: str) -> tuple[int, int]:
     try:
         out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
     except (subprocess.CalledProcessError, FileNotFoundError):
-        return 0, 0
-    files = [line for line in out.splitlines() if line.strip()]
+        return []
+    return [line for line in out.splitlines() if line.strip()]
+
+
+def _scope_of(files: list[str]) -> tuple[int, int]:
+    """(file_count, package_count); package count = distinct parent directories."""
     packages = {f.rsplit("/", 1)[0] if "/" in f else "." for f in files}
     return len(files), len(packages)
+
+
+def _git_scope(base: str | None, head: str) -> tuple[int, int]:
+    """Compute (file_count, package_count) from a git range."""
+    return _scope_of(_git_files(base, head))
+
+
+def _load_risk_classifier():
+    """Load the sibling pr-risk-classify.py; None when it is missing or broken."""
+    path = Path(__file__).resolve().parent / "pr-risk-classify.py"
+    try:
+        spec = importlib.util.spec_from_file_location("pr_risk_classify", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except (OSError, ImportError, SyntaxError, AttributeError):
+        return None
+    return module
+
+
+def _blast_for_paths(files: list[str], base: str | None, head: str) -> dict:
+    """Blast-radius result for real paths, or an 'unknown' result with a reason code."""
+    prc = _load_risk_classifier()
+    if prc is None:
+        return {
+            "blast_tier": "unknown",
+            "high_files": [],
+            "recovery_prompts": [],
+            "reason_codes": ["blast_classifier_unavailable"],
+        }
+    blast = prc.blast_radius(files, root=prc.repo_root(), comment_only=prc.comment_only_files(base, head))
+    blast["size_tier"] = prc.size_tier(sum(lines for _p, lines in prc._git_numstat(base, head)))
+    return blast
+
+
+def apply_blast(scope_tier: int, blast_tier: str, size_tier: str | None = None) -> tuple[int, str | None]:
+    """Adjust the scope tier by blast radius: high floors at 2, low caps at 2.
+
+    The low cap needs a small change (pr-risk-classify size tier "small", 200
+    lines or fewer). A larger low-blast change escalates to medium or high risk
+    under pr-risk-policy.md, so it keeps its scope tier. size_tier None means
+    the caller set --blast-tier and owns that call.
+    """
+    if blast_tier == "high" and scope_tier < 2:
+        return 2, "blast_high_floor"
+    if blast_tier == "low" and scope_tier > 2:
+        if size_tier in (None, "small"):
+            return 2, "blast_low_cap"
+        return scope_tier, "blast_low_cap_skipped_size"
+    return scope_tier, None
 
 
 def main() -> int:
@@ -128,23 +189,64 @@ def main() -> int:
     parser.add_argument("--base", help="git base ref (computes scope from range)")
     parser.add_argument("--head", default="HEAD", help="git head ref (default: HEAD)")
     parser.add_argument(
+        "--blast-tier",
+        choices=["low", "standard", "high"],
+        help="blast-radius tier to apply (overrides the path-derived tier; use with --files)",
+    )
+    parser.add_argument(
         "--findings",
         help="aggregated review findings NC/NH/NM; emits the rightsizing capture banner",
     )
     args = parser.parse_args()
 
+    paths: list[str] = []
     if args.files is not None:
         file_count = args.files
         package_count = args.packages if args.packages is not None else 1
     else:
-        file_count, package_count = _git_scope(args.base, args.head)
+        paths = _git_files(args.base, args.head)
+        file_count, package_count = _scope_of(paths)
 
-    tier = compute_tier(file_count, package_count)
-    comp = composition_for_tier(tier)
+    scope_tier = compute_tier(file_count, package_count)
     # No changed file means no real diff was measured (empty diff or git error).
     # The tier is then a floor, not a signal: a caller must not shrink a review
     # on it.
     tier_signal = file_count > 0
+
+    if args.blast_tier:
+        blast = {
+            "blast_tier": args.blast_tier,
+            "high_files": [],
+            "recovery_prompts": [],
+            "reason_codes": ["blast_tier_flag"],
+        }
+        if args.blast_tier == "high":
+            prc = _load_risk_classifier()
+            blast["recovery_prompts"] = [prc._ROLLBACK_PROMPT] if prc else []
+    elif paths:
+        blast = _blast_for_paths(paths, args.base, args.head)
+    else:
+        blast = {"blast_tier": "unknown", "high_files": [], "recovery_prompts": [], "reason_codes": ["blast_no_paths"]}
+    reason_codes = list(blast["reason_codes"])
+    tier = scope_tier
+    if tier_signal:
+        tier, adjustment = apply_blast(scope_tier, blast["blast_tier"], blast.get("size_tier"))
+        if adjustment:
+            reason_codes.append(adjustment)
+            print(
+                "right-size-review: "
+                + json.dumps(
+                    {
+                        "event": "blast_adjustment",
+                        "reason": adjustment,
+                        "scope_tier": scope_tier,
+                        "tier": tier,
+                        "blast_radius": blast["blast_tier"],
+                    }
+                ),
+                file=sys.stderr,
+            )
+    comp = composition_for_tier(tier)
     recommended = (
         comp["recommended"]
         if tier_signal
@@ -168,7 +270,12 @@ def main() -> int:
     result = {
         "tier": tier,
         "FILE_SCOPE_TIER": tier,
+        "scope_tier": scope_tier,
         "tier_signal": tier_signal,
+        "blast_radius": blast["blast_tier"],
+        "high_blast_files": blast["high_files"][:10],
+        "recovery_prompts": blast["recovery_prompts"],
+        "reason_codes": reason_codes,
         "file_count": file_count,
         "package_count": package_count,
         "waves": comp["waves"],

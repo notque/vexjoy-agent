@@ -2,7 +2,7 @@
 
 Land an open PR end-to-end: rebase it on a temp branch, run the quality gate, push fork-safe, merge, and verify the merged end state. Use for contributor PRs and any PR that needs a rebase plus local validation before merge.
 
-**End state contract**: `gh pr view` reports state `MERGED`. A `CLOSED` state is a failure — reopen and finish, or report why landing stopped. Final local state: on `main`, fast-forwarded, temp branch deleted.
+**End state contract**: `gh pr view` reports state `MERGED`. A `CLOSED` state is a failure: reopen and finish, or report why landing stopped. Final local state: on `main`, fast-forwarded, temp branch deleted.
 
 ---
 
@@ -65,6 +65,8 @@ Resolve conflicts only when the resolution is obvious from the diff; otherwise `
 
 After rebasing, verify commit integrity with `git range-diff <old-base>..<old-head> <new-base>..<new-head>`.
 
+Then run `python3 ~/.claude/scripts/check-rebase-contract-drift.py --upstream "temp/land-pr-$prnum"`. For each `overlap`, run the contract-verification pass in `../../../review/integration-checker/references/rebase-contract-drift.md` before Step 4.
+
 **Gate**: Rebase completes; PR branch now sits on the current base tip.
 
 ### Aging-PR modernize check and takeover rules
@@ -108,13 +110,13 @@ Skip this step when Step 4 changed nothing.
 
 ### Step 7: PUSH Fork-Safe
 
-**Goal**: Update the PR head branch — which may live on a fork — while protecting work pushed since checkout.
+**Goal**: Update the PR head branch, which may live on a fork, while protecting work pushed since checkout.
 
 A dedicated `prhead` remote targets the head repo directly, so the push works whether the PR comes from a fork or a same-repo branch. `--force-with-lease` rejects the push if the remote moved, protecting contributor commits you have not seen:
 
 ```bash
 git remote add prhead "$head_repo_url" 2>/dev/null || git remote set-url prhead "$head_repo_url"
-git fetch prhead "$head"   # create the tracking ref so the lease has a real baseline
+git fetch prhead "$head"   # the lease needs this tracking ref as its baseline
 git push --force-with-lease prhead "HEAD:$head"
 ```
 
@@ -132,7 +134,7 @@ gh pr merge "$PR" --squash --delete-branch    # or --rebase per repo convention
 
 `--delete-branch` removes the head branch on the remote (when it lives in this repo) and locally, so merged branches do not pile up. Remove any worktree on the branch first; a checked-out branch blocks the delete.
 
-Merge only — `gh pr close` discards the contribution and breaks the MERGED end-state contract.
+Merge only. `gh pr close` discards the contribution and breaks the MERGED end-state contract.
 
 **Gate**: Merge command succeeds.
 
@@ -144,7 +146,7 @@ Merge only — `gh pr close` discards the contribution and breaks the MERGED end
 gh pr view "$PR" --json state,mergedAt --jq '.state + " @ " + .mergedAt'
 ```
 
-Output must show `MERGED`. Then comment with SHAs and thanks — write the body to a temp file with a quoted heredoc and pass `--body-file` (inline `--body` with `$`/backticks gets shell-mangled):
+Output must show `MERGED`. Then comment with SHAs and thanks; write the body to a temp file with a quoted heredoc and pass `--body-file` (inline `--body` with `$`/backticks gets shell-mangled):
 
 ```bash
 merge_sha=$(gh pr view "$PR" --json mergeCommit --jq '.mergeCommit.oid')
