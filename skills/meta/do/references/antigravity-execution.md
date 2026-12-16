@@ -134,18 +134,16 @@ Include the `[do-route]` marker from `build-dispatch.py` at line start inside ea
 
 ---
 
-## 7. Gemini Turn-1 Routing Invariants & Hook Enforcement
+## 7. Gemini Turn-1 routing invariants
 
 Gemini models have a strong function-calling bias; enforce Turn-1 routing before mutating tools:
 
 1. **Turn-1 Output Invariant**: Emit the `/do` CLASSIFY and ROUTING banner as user-facing text before calling any mutating tool (`edit_file`, `write_file`, mutating `run_command`). Pure Q&A with zero edits may use a 1-line route note. Read-only inspection (`read_file`, `git status`) is allowed before the banner. Never emit retroactive banners at the end of a run.
-2. **Mechanical Enforcement**: `hooks/gemini-turn-gate-userprompt.py` (`PreInvocation`) initializes routing state; `hooks/pretool-routing-gate.py` (`PreToolUse`) blocks mutating calls until the banner is emitted. `invoke_subagent` and `run_workflow` satisfy routing requirements immediately.
 
 ### 7.1 Anti-rationalization gates
 
 | Model assertion | Required gate behavior |
 | :--- | :--- |
-| "Execute tools first, print routing banner at end" | **BLOCKED.** Emit the routing banner in Turn 1 before mutating tools. |
 | "I can execute this Medium/Complex task in-thread without dispatching" | **BLOCKED.** Only Trivial and Simple run in-thread; dispatch Medium+ or whenever delegation pays. |
 | "Task planned multiple subagents, but I can collapse them into one" | **BLOCKED.** Invoke each planned subagent individually via `invoke_subagent` or `run_workflow`. |
 | "Artifact review approved the plan, so re-route as single-agent /do" | **BLOCKED.** Plan approval executes the planned subagents immediately. |
