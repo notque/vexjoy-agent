@@ -2,7 +2,7 @@
 
 Decisions is provider-neutral: Gemini Decisions or Jev answers. Every skill, `/d`, and the grill default to Gemini first; skills once named for Jev now live under decisions and support both.
 
-Two services answer the same Noul, Choice, and Score questions: TypeSafe's Jev and Google's Gemini Decisions API (`gemini-decision-1`). Write questions in the Jev shape this skill teaches. `scripts/decisions.py` sends them to either service and returns the Jev response shape.
+Two services answer the same Noul, Choice, and Score questions: TypeSafe's Jev and Google's Gemini Decisions API (`gemini-decision-2`, default). Write questions in the Jev shape this skill teaches. `scripts/decisions.py` sends them to either service and returns the Jev response shape.
 
 ## Pick a provider
 
@@ -105,8 +105,8 @@ Measured live across 36 uncached head-to-head calls (`JEV_CACHE_TTL_S=0`, 18 per
 
 ## How answers differ
 
-- Noul: `noul` in [0.01, 0.99]. Gemini's `confidence` is only `max(p, 1-p)`, so it is dropped, matching Jev.
-- Choice and Score keep `confidence`, but Gemini defines it as the probability that the top answer is correct. `_meta.confidence_semantics` says so. Never reuse a threshold tuned on Jev: retune on Gemini answers.
+- Noul: `noul` spans the full `[0, 1]` range on `gemini-decision-2` (unclipped; `gemini-decision-1` clipped to `[0.01, 0.99]`). Gemini's `confidence` is only `max(p, 1-p)`, so it is dropped, matching Jev.
+- Choice and Score keep `confidence`: on `gemini-decision-2`, Choice is `max(probabilities)` and Score is spread-aware confidence in `[0, 1]` (`gemini-decision-1` used `max(probabilities)` for both). `_meta.confidence_semantics` records which semantics apply. Never reuse a threshold tuned on Jev or Decision 1 without retuning on Decision 2 answers.
 - Score: `score` uses 0-based level numbers, like Jev (checked live 2026-12-07: `legend` keys `0`..`n-1`). The rebase code stays as a guard.
 - Choice ties go to the alphabetically first option key on Gemini.
 - Gemini questions are independent and cannot see each other, as on Jev.
@@ -114,7 +114,7 @@ Measured live across 36 uncached head-to-head calls (`JEV_CACHE_TTL_S=0`, 18 per
 
 ## Limits and cost (docs read 2026-12-07)
 
-| | Jev | Gemini Decision 1 |
+| | Jev | Gemini Decision 2 |
 |---|---|---|
 | Context | 64k tokens per request; we split at 3.5k | 262,144 tokens; we cap at ~200k estimated and split above |
 | Questions per request | split by size | 1 to 1,000; more is split into parts |

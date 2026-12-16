@@ -985,4 +985,4 @@ def test_gemini_key_alone_is_available_and_labelled(monkeypatch: pytest.MonkeyPa
     )
     assert receipt["available"] is True and receipt["status"] == "ok"
     assert receipt["source"] == "gemini-decisions-api"
-    assert receipt["model"] == "gemini-decision-1"
+    assert receipt["model"] == "gemini-decision-2"
