@@ -163,6 +163,16 @@ def main() -> None:
         except Exception as e:
             hook_error("routing-outcome-recorder:route-fit", e)
 
+        # Token usage for this agent (topic ``subagent`` in telemetry_runs).
+        try:
+            from subagent_usage import record_subagent_usage
+
+            reason = record_subagent_usage(event, session_id)
+            if os.environ.get("CLAUDE_HOOKS_DEBUG"):
+                print(f"[routing-outcome-recorder] subagent usage: {reason}", file=sys.stderr)
+        except Exception as e:
+            hook_error("routing-outcome-recorder:subagent-usage", e)
+
         # Non-destructive read: active entries stay visible to concurrent
         # UserPromptSubmit/Stop finalizers and survive crashes mid-loop.
         pending = peek_pending_outcomes(session_id)

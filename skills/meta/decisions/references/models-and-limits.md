@@ -74,3 +74,26 @@ Measured 2026-10-16, 4 calls each: a short text Noul took 0.05 to 0.08 s on the 
 - Python `typesafe-sdk` (0.7.5 on 2026-10-14): `response_model` for typed answers, `extra_body` for new API fields, `raw_http_response` for unknown answer kinds, `RetryPolicy`, zstd, `attach_assets` for images. Reuse one client; make one per thread under heavy load. Bodies are not redacted in debug logs.
 - Our stdlib client (`jev_router_common.call_jev`) adds redaction, caching, breaker, and telemetry that the SDK lacks. Use the SDK for a standalone service, our client inside toolkit scripts.
 - TypeSafe ships an agent skill: `claude plugin marketplace add typesafe-ai/skills`, then `claude plugin install typesafe@typesafe-ai` (skill `typesafe-ai`). It tells an agent to read the live docs, pick a pattern, and design judgments. This repo's skills add what it lacks: the labeled-run build procedure, per-second budgeting, Gateway sizing, shadow mode, and our scripts. When the two disagree on an API or pattern fact, the docs win; when they disagree on request size or transport, our measured rules win.
+
+## Read the live docs
+
+The TypeSafe docs are the source of truth for the API, SDKs, models, limits, and prices. Read them as part of the task; this skill carries our build procedure and measured lessons.
+
+- Start at the [documentation index](https://docs.typesafe.ai/llms.txt). Append `.md` to a page path for Markdown.
+- Read the jaggedness page for the exact model version you deploy. Pin that version; when it changes, reread the page and rerun the labeled set before reusing thresholds. `jev-latest` is an alias that moves between versions (TypeSafe said it would reach 1.14.0 about a week after the 2026-10-14 release), so this toolkit pins `jev-1.14.0` and never sends the alias; `jev-preview` moves first (see aliases above).
+- Before you write an integration, read the [API page](https://docs.typesafe.ai/api.md), the page for each primitive you use, and the closest cookbook. A cookbook often shows a better decomposition than a plain classifier (`references/cookbook-techniques.md`).
+- TypeSafe's own agent skill (`typesafe-ai`; install with `claude plugin marketplace add typesafe-ai/skills` then `claude plugin install typesafe@typesafe-ai`) is the better source for API shapes, the pattern catalog (route and fill arguments, select instead of generate, rerank, feature discovery, verify and escalate), and what to build. Load it when you explore a design or write against the API. Use this skill for the build procedure, the labeled run, per-second budgeting, Gateway sizing, shadow mode, and our scripts. Where they differ on request size or transport, our measured rules win; on API or pattern facts, the docs win.
+- Treat thresholds and results in cookbooks as examples to test on your data.
+- Rate limits are per organization and shown in the developer console; the models page no longer prints numbers. Our planning constants (`scripts/jev_limits.py`: 64,000 tokens per request, 32,000 for state plus the longest question, 250,000 input tokens per second, 1,200 requests per minute) are the 2026-09-22 reading. Update them when the console says otherwise.
+- Images, Box, and long context are "danger zone" (dreamer-ready) features behind request headers. TypeSafe does not vouch for them in production, and says every model is worse on images than on text: split image questions into the simplest parts. Never make one the only deploy gate.
+
+## Transports
+
+Gemini has one transport (`scripts/decisions_gemini.py`, `references/providers.md`). A program reaches Jev through one of two transports. Use Vercel AI Gateway (`JEV_TRANSPORT=vercel`); the direct API is for measurement only. Benchmark and price on the transport production uses; their latencies and error codes differ.
+
+| Transport | How | Errors to back off on | Notes |
+|---|---|---|---|
+| Direct API | `POST https://api.typesafe.ai/...` with `TYPESAFE_API_KEY`; `scripts/jev_router_common.py` | 429, 529 | Official SDKs retry with backoff by default. |
+| Vercel AI Gateway | AI SDK `experimental_evaluate` with a plain model string, or `scripts/jev_vercel.py`; key is `AI_GATEWAY_API_KEY` (or OIDC on Vercel) | 429, **503**, 529 | The Gateway passes the payload to Jev verbatim. It reports upstream rate limiting or overload as HTTP 503 `GatewayInternalServerError` ("Service temporarily unavailable"), and it uses the same 503 for fast transient failures whose rate grew with tokens per request in our measurements (2026-09-22: ~1.6k tokens 0/8, ~3k 1/8, ~5k 3/8, ~13k 5/8, one request at a time). A 503 is a retry signal, not proof of an outage, a bad payload, or rate limiting; measure which before redesigning. The Gateway question type `"boolean"` is Noul. Read `providerMetadata.gateway.routing` on failures. |
+
+Both transports share the same account-level rate limits. A direct-API probe that succeeds says nothing about the Gateway path, and the reverse; a direct-key 401/402 says nothing about a Gateway-routed app.

@@ -88,3 +88,37 @@ External reports below are directional, from a partial post; rerun them on your 
 ## Reading `score`
 
 Jev's `score` is the probability-weighted mean of 0-based level numbers. Adding an offset or rounding is a bucketing step: say so in the code, and read `probabilities` when the decision hinges on which level won. Label levels with situations, and keep the 0-based numbering out of user-facing text.
+
+## Improve a program: summary and operational rules
+
+This is step 9 of the build procedure. Find the failing question on labeled data before changing anything.
+
+**Promote lessons deliberately.** Experimental Jevmaxxing is hypothesis discovery, not guidance. Add a durable rule only when it has a clear mechanism, representative labeled evidence, a stated boundary or counterexample, and a measured improvement to an action, cost, or quality decision against a baseline. Otherwise leave the observation out; prune copied lore that cannot meet this standard.
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Wrong with high confidence | literal reading | state the exact condition; put the boundary case in criteria |
+| Low-confidence Choice | options overlap or none fits | add `what`, `not_for`, `examples`; add `other` |
+| Low-confidence Score | levels overlap, two dimensions, thin state | rewrite levels as situations; split; add the missing field |
+| Scores cluster mid-scale | levels are degrees or numerals | describe a situation per level; drop numerals |
+| Extremes look alike | no level for the extreme | add one |
+| Noul near 0.5 | vague condition | define it; add `true`/`false` examples |
+| Accuracy falls with input size | irrelevant state | filter in code; send fields, not blobs |
+| Count, sum, date errors | Jev doing arithmetic | move it to code; per-item Nouls |
+| Nested or negated questions fail | indirection | ask directly; split into two literal questions |
+| Answer follows text in state | state steering | separate trusted policy from untrusted text; require source evidence in code; adversarial tests; thresholds may abstain or refer, not authorize |
+| Rewording trades one error for another | one question, several properties | split into atomic questions |
+| Answers right, decision wrong | policy | change weights or thresholds in code, not questions |
+| Slow or costly | sequential calls | merge into one request |
+| One query works; real use or an eval fails with 429/529/503 | one run spends too much of the per-second limit; retries multiply it | price with `jev-budget-check.py`; cascade; cap concurrency; jittered backoff |
+
+Operational rules:
+
+- Store every answer's probabilities with the payload hash; retune thresholds from stored answers, which costs zero calls.
+- Measure judge variance over frozen rows before trusting a judge; gate only on a judge whose answers hold steady between runs.
+- Derive a gate threshold from action costs `t = C_FP/(C_FP+C_FN)`, select on one split, report on another, re-measure when the data shifts.
+- Run a new gate in shadow mode (log the action it would take) until replayed fixtures pass, then enforce.
+- Let a domain rule veto an action regardless of model confidence (permit != confidence).
+- Grant "done" only to a post-execution probe (test, build, exit code); the probe result is what decides.
+
+Rules: change one or two questions per revision; judge on labeled data, not confidence alone; keep the answer space stable once code depends on it; general rules in criteria, specific names only in `examples`. The full table and the known-debt note are above in this file.

@@ -126,7 +126,7 @@ grep -rL "word\|paragraph\|bullet\|table" research/*/instructions/ 2>/dev/null
 | Subagent drifts | Scope lacks boundaries | Add clear out-of-scope statement |
 | Synthesis slow | Incompatible output formats | Standardize deliverable format |
 | Wave 2 duplicates Wave 1 | No Bayesian update | Reference Wave 1 gaps in Wave 2 |
-| >20 subagents | Over-scoped query | Merge topics or reduce scope |
+| >5 subagents | Over-scoped query | Merge topics or reduce scope; go above 5 only when the user asks |
 
 ---
 
@@ -135,8 +135,8 @@ grep -rL "word\|paragraph\|bullet\|table" research/*/instructions/ 2>/dev/null
 ```
 Simple (single data point) → 1 subagent
 Medium (3-5 streams) → 3 concurrent
-Complex (6-10 streams) → 5-7 concurrent, group by theme
-Very complex (>10) → STOP: restructure. Hard limit: 20.
+Complex (6-10 streams) → group by theme into at most 5 workers
+Very complex (>10) → STOP: restructure. Limit: 5 workers unless the user asks for more.
 ```
 
 ---

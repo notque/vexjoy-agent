@@ -60,7 +60,7 @@ Action: `skills/meta/d/SKILL.md` Phase 1 reads this `JEV_RESULT` directly and do
 ### `[jev-model-routing] task_type=... open_endedness=... policy=...`
 
 Source: `hooks/jev-model-route-userprompt.py` (UserPromptSubmit).
-Modes: Controlled by `VEXJOY_MODEL_ROUTING_MODE`: `observe` (default shadow mode; records telemetry to `learning.db` without emitting a tag), `inject` (records telemetry and emits this tag), or `off` (disables the hook). Set `JEV_MODEL_ROUTE_USERPROMPT_BYPASS=1` to bypass the hook unconditionally.
+Modes: Controlled by `VEXJOY_MODEL_ROUTING_MODE`: `off` (default; disables the hook), `observe` (shadow mode; records telemetry to `learning.db` without emitting a tag, one decisions call per turn), or `inject` (records telemetry and emits this tag). Set `JEV_MODEL_ROUTE_USERPROMPT_BYPASS=1` to bypass the hook unconditionally.
 Meaning: Carries Jev's model-routing classification for the turn: `task_type`, `open_endedness` (level and score), mid-thread `task_shift` (level and label on follow-up turns), recommended `policy`, `model`, and `effort`, and `suggest_reroute`.
 Action: Treat the recommendation as advisory context when selecting model or effort. When `suggest_reroute` is set on a mid-thread task shift, re-evaluate whether the active route or worker still fits the new request. The hook fails open on transport, timeout, or parse errors; absence of the tag is normal.
 

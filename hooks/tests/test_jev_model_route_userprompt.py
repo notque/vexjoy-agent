@@ -149,6 +149,13 @@ class TestSubprocessModesAndFailOpen:
         assert not (tmp_path / "state").exists()
         assert contract_violations("UserPromptSubmit", proc.stdout) == []
 
+    def test_unset_mode_defaults_to_off(self, tmp_path: Path) -> None:
+        env = _isolated_env(tmp_path)
+        proc = _run_hook({"prompt": "Fix the bug", "session_id": "s1"}, env)
+        assert proc.returncode == 0
+        assert proc.stdout == ""
+        assert not (tmp_path / "state").exists()
+
     def test_jev_unavailable_fast_fail_open_updates_state_and_redacts_secrets(self, tmp_path: Path) -> None:
         env = _isolated_env(tmp_path, VEXJOY_MODEL_ROUTING_MODE="observe")
         secret_tok = "ghp_" + "a1b2c3d4" * 4 + "6789"

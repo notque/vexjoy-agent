@@ -114,7 +114,7 @@
           {
             "type": "command",
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/jev-model-route-userprompt.py\"",
-            "description": "Classify turn task_type, open_endedness, and mid-thread task_shift via Jev for model-routing telemetry (shadow/observe mode by default; VEXJOY_MODEL_ROUTING_MODE=inject to inject)",
+            "description": "Classify turn task_type, open_endedness, and mid-thread task_shift via Jev for model-routing telemetry (off by default; VEXJOY_MODEL_ROUTING_MODE=observe to log, inject to inject)",
             "timeout": 15
           }
         ]

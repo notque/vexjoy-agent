@@ -88,3 +88,9 @@ Claims are not evidence; the engine's record is. A plugin log line says what the
 - [ ] Live API call in the test run, not only mocked responses.
 - [ ] Enforcement tested on its failure path, not assumed from registration.
 - [ ] Unknown answers and failure receipts are excluded from quality/pass metrics and handled by an explicit policy branch.
+
+## Integration lifecycle summary
+
+Start every program as an on-demand command. Promote it to a hook after it meets the four conditions in step 11 of the build procedure. Promote one hook at a time and read the cost report after a day of use.
+
+Every integration has a reader (runs Jev), storage (findings persist somewhere read), and an action (something changes behavior). Missing any part wastes the call. Thread prior assessments into later calls as bounded, labeled evidence. Fail open for advisory checks; fail to warn for safety checks; never fail to block when Jev is unavailable. Validate every response with `validate_jev_response` before acting. Details are above in this file.
