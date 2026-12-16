@@ -195,7 +195,6 @@ VexJoy separates **hard hooks** (code that blocks an action with a non-zero exit
 - Merging a PR (`gh pr merge`) while GitHub Actions checks are failing or still running
 - Destructive commands, credential/secret writes, and skipping required pipeline phase artifacts
 - Incomplete Medium/Complex agent dispatches (`pretool-dispatch-spec-gate` blocks dispatches missing the verbatim request, acceptance criteria, or repo-state handoff block by default; set `DISPATCH_SPEC_GATE_MODE=warn` to downgrade)
-- On Antigravity: `pretool-routing-gate` blocks commands and edits until the routing banner is emitted
 
 **Skill verification gates** (anti-rationalization instructions; Stop hooks are advisory, except `stop-drift-guard` in this checkout which wakes the session on hook, doc-count, or routing drift):
 
@@ -216,7 +215,7 @@ VexJoy separates **hard hooks** (code that blocks an action with a non-zero exit
 | Tier | CLI | Entry point | Support level |
 |---|---|---|---|
 | **Tier 1** | **Claude Code** | `/do`, `/d` | Full parity: all skills, pipelines, 56 Python hook registrations, Jev plugins |
-| **Tier 1** | **Antigravity CLI** | `/do`, `/d` | Full skills + adapted hooks via `hooks/agy-hook-adapter.py` + `pretool-routing-gate` |
+| **Tier 1** | **Antigravity CLI** | `/do`, `/d` | Full skills + adapted hooks via `hooks/agy-hook-adapter.py` |
 | **Tier 1** | **Codex CLI** | `$do` | Full skills + 47 of 56 hook registrations via native events and `hooks/codex-hook-adapter.py` |
 | **Tier 2** | **Factory** | `/do` | Skills, droids, and rewritten hooks in `~/.factory/settings.json` |
 | **Tier 2** | **Reasonix** | `/do` | Skills, scripts, and UserPromptSubmit/Stop hooks from `scripts/reasonix-hooks-allowlist.txt` |

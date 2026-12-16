@@ -52,7 +52,7 @@ CODEX_MIRROR = REPO_ROOT / "scripts" / "codex-hooks-allowlist.txt"
 AGY_MIRROR = REPO_ROOT / "scripts" / "agy-hooks-allowlist.txt"
 REASONIX_MIRROR = REPO_ROOT / "scripts" / "reasonix-hooks-allowlist.txt"
 # Runtime-specific hooks that run only under Antigravity CLI (excluded from Claude settings.json).
-AGY_ONLY_HOOKS = frozenset({"gemini-turn-gate-userprompt.py", "pretool-routing-gate.py"})
+AGY_ONLY_HOOKS: frozenset[str] = frozenset()
 
 KNOWN_EVENTS = {
     "SessionStart",

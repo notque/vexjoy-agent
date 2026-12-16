@@ -23,16 +23,14 @@ SessionStart:session-adr-health-check.py failure=open
 SessionStart:session-manifest-cache.py failure=open
 SessionStart:session-task-registry.py failure=open
 
-# PreInvocation (6) — flat handler list (maps to Claude UserPromptSubmit; first hook drains PostToolUse advisories)
+# PreInvocation (5) — flat handler list (maps to Claude UserPromptSubmit; first hook drains PostToolUse advisories)
 PreInvocation:review-false-positive-capture.py failure=open
 PreInvocation:prompt-capture.py failure=open
 PreInvocation:routing-outcome-finalizer.py failure=open
 PreInvocation:jev-route-injector-userprompt.py failure=open
-PreInvocation:gemini-turn-gate-userprompt.py failure=open
 PreInvocation:jev-model-route-userprompt.py failure=open
 
-# PreToolUse run_command -> Bash enforcement and advisories (9)
-PreToolUse:pretool-routing-gate.py matcher=run_command failure=closed
+# PreToolUse run_command -> Bash enforcement and advisories (8)
 PreToolUse:pretool-branch-safety.py matcher=run_command failure=closed
 PreToolUse:ci-merge-gate.py matcher=run_command failure=closed
 PreToolUse:pretool-review-before-push-gate.py matcher=run_command failure=closed
@@ -42,8 +40,7 @@ PreToolUse:security-review-hook.py matcher=run_command failure=closed
 PreToolUse:pretool-unified-gate.py matcher=run_command failure=closed
 PreToolUse:receipts.py matcher=run_command failure=open
 
-# PreToolUse edit_file|write_file -> Edit|Write enforcement (11)
-PreToolUse:pretool-routing-gate.py matcher=edit_file|write_file failure=closed
+# PreToolUse edit_file|write_file -> Edit|Write enforcement (10)
 PreToolUse:suggest-compact.py matcher=edit_file|write_file failure=open
 PreToolUse:pretool-unified-gate.py matcher=edit_file|write_file|read_file failure=closed
 PreToolUse:pretool-worktree-edit-guard.py matcher=edit_file|write_file failure=closed
@@ -55,8 +52,7 @@ PreToolUse:pipeline-phase-gate.py matcher=edit_file|write_file failure=closed
 PreToolUse:pretool-adr-creation-gate.py matcher=write_file failure=closed
 PreToolUse:pretool-file-backup.py matcher=edit_file failure=open
 
-# PreToolUse invoke_subagent|run_workflow|swarm -> Agent|Workflow|Swarm dispatch gates (3)
-PreToolUse:pretool-routing-gate.py matcher=invoke_subagent|run_workflow|swarm failure=open
+# PreToolUse invoke_subagent|run_workflow|swarm -> Agent|Workflow|Swarm dispatch gates (2)
 PreToolUse:pretool-section-integrity-validator.py matcher=invoke_subagent failure=open
 PreToolUse:pretool-dispatch-spec-gate.py matcher=invoke_subagent|run_workflow|swarm failure=closed
 
