@@ -3,11 +3,12 @@
 
 Static and stdlib only. Companion to the game performance audit
 (skills/game/game-dev/references/game-perf-audit.md): draw less, update less,
-load and allocate less. Findings are signals, not measurements; the audit's
+load and allocate less, frame stability. Findings are signals, not measurements; the audit's
 runtime pass measures them.
 
 Scans .js .jsx .ts .tsx .mjs .vue .svelte (web), .cs and Unity YAML .asset
-.prefab .unity files (Unity), .cpp .h .ini (Unreal). Skips vendored, built, engine-cache, and
+.prefab .unity files (Unity), .cpp .h .ini (Unreal), and shipped assets
+(.png .jpg .jpeg .webp .glb .wav .aif .aiff) for size. Skips vendored, built, engine-cache, and
 test files.
 
 Errors (exit 1):
@@ -35,6 +36,12 @@ Warnings (exit 1 only with --strict):
   upload-in-frame    texture needsUpdate set every frame with no guard (GPU re-upload)
   n2-in-frame        nested loops over the same collection per frame (use a spatial grid)
   destroy-in-frame   objects destroyed per frame (pool instead)
+  no-shader-warmup   three.js project never calls compileAsync/compile (first-use stutter)
+  ui-state-in-frame  useState setter called per frame with no guard (re-renders every frame)
+  audio-in-frame     new Audio() created per frame
+  big-texture        image over 2048 px on a side or over 2 MB (images under 200 KB skipped)
+  uncompressed-mesh  .glb over 1 MB with no Draco or meshopt compression
+  uncompressed-audio .wav/.aiff over 1 MB shipped as-is
 
 Suppress one line with a trailing `game-perf-ok: <rule> <reason>` comment.
 
@@ -55,7 +62,15 @@ WEB_EXTS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".vue", ".svelte"}
 CS_EXTS = {".cs"}
 CPP_EXTS = {".cpp", ".h", ".hpp"}
 UNITY_YAML_EXTS = {".asset", ".prefab", ".unity"}
-EXTS = WEB_EXTS | CS_EXTS | CPP_EXTS | UNITY_YAML_EXTS | {".ini"}
+IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+ASSET_EXTS = IMAGE_EXTS | {".glb", ".wav", ".aif", ".aiff"}
+EXTS = WEB_EXTS | CS_EXTS | CPP_EXTS | UNITY_YAML_EXTS | ASSET_EXTS | {".ini"}
+MAX_TEXTURE_SIDE = 2048
+MAX_TEXTURE_BYTES = 2_000_000
+MIN_IMAGE_PROBE_BYTES = 200_000  # smaller images are not read for dimensions
+MAX_MESH_BYTES = 1_000_000
+MAX_AUDIO_BYTES = 1_000_000
+MESH_COMPRESSION = (b"KHR_draco_mesh_compression", b"EXT_meshopt_compression", b"KHR_meshopt_compression")
 SKIP_DIRS = {
     "node_modules", "dist", "build", ".git", "coverage", "vendor", ".next", "out", "__pycache__",
     "Library", "Temp", "Logs", "obj", "Binaries", "Intermediate", "DerivedDataCache", "Saved",
@@ -133,6 +148,10 @@ ANIM_ALWAYS_CPP = re.compile(
 # Unity YAML class ID 95 is Animator; m_CullingMode 0 is AlwaysAnimate.
 UNITY_ANIMATOR_DOC = re.compile(r"^--- !u!95 &", re.M)
 UNITY_CULLING = re.compile(r"^\s*m_CullingMode:\s*(\d+)", re.M)
+THREE_USE = re.compile(r"from\s+['\"]three['\"]|from\s+['\"]@react-three/fiber['\"]|\bWebGLRenderer\b")
+SHADER_WARMUP = re.compile(r"\bcompileAsync\s*\(|\b(?:renderer|gl)\.compile\s*\(")
+USE_STATE = re.compile(r"\[\s*\w+\s*,\s*(set[A-Z]\w*)\s*\]\s*=\s*(?:React\.)?useState\b")
+AUDIO_NEW = re.compile(r"\bnew\s+Audio\s*\(")
 SUPPRESS = re.compile(r"game-perf-ok:\s*([\w-]+)")
 
 ERRORS = {"alloc-in-frame", "spawn-in-frame", "unity-frame-alloc", "urp-grd-path"}
@@ -249,6 +268,9 @@ def web_frame_bodies(text: str) -> list[tuple[int, int]]:
         i = skip_ws(text, m.end())
         nm = NAMED_ARG.match(text, i)
         s = named_span(text, nm.group(1)) if nm else callback_span(text, m.end(), m.end() - 1)
+        # A requestAnimationFrame callback is a loop only if it schedules itself again.
+        if s and m.group(0).startswith("requestAnimationFrame") and "requestAnimationFrame" not in text[s[0] : s[1]]:
+            continue
         if s:
             spans.add(s)
     for m in WEB_METHOD.finditer(text):
@@ -261,6 +283,31 @@ def brace_bodies(text: str, opener: re.Pattern[str]) -> list[tuple[int, int]]:
     return [(m.end() - 1, match_end(text, m.end() - 1)) for m in opener.finditer(text)]
 
 
+def image_size(p: Path) -> tuple[int, int]:
+    """Width and height from a PNG or JPEG header; (0, 0) when unknown."""
+    with p.open("rb") as f:
+        head = f.read(64 * 1024)
+    if head[:8] == b"\x89PNG\r\n\x1a\n" and len(head) >= 24:
+        return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+    if head[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(head) and head[i] == 0xFF:
+            marker, seg = head[i + 1], int.from_bytes(head[i + 2 : i + 4], "big")
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                return int.from_bytes(head[i + 7 : i + 9], "big"), int.from_bytes(head[i + 5 : i + 7], "big")
+            i += 2 + seg
+    return 0, 0
+
+
+def glb_json(p: Path) -> bytes:
+    """The JSON chunk of a binary glTF, or b"" when the header is not GLB."""
+    with p.open("rb") as f:
+        head = f.read(20)
+        if len(head) < 20 or head[:4] != b"glTF":
+            return b""
+        return f.read(min(int.from_bytes(head[12:16], "little"), 8_000_000))
+
+
 class Scan:
     def __init__(self) -> None:
         self.findings: list[Finding] = []
@@ -268,7 +315,7 @@ class Scan:
         self.code_files = 0
         self.bodies = 0
         self.has: set[str] = set()
-        self.deferred: dict[str, list[Finding]] = {"instancing": [], "tilemap": [], "sleep": []}
+        self.deferred: dict[str, list[Finding]] = {"instancing": [], "tilemap": [], "sleep": [], "warmup": []}
         self.grd_on: list[tuple[str, int]] = []
         self.non_plus_renderers: list[tuple[str, int, str]] = []
 
@@ -302,7 +349,14 @@ class Scan:
         for m in POINT_LIGHT_VAR.finditer(text):
             if s := re.search(rf"\b{re.escape(m.group(1))}\.castShadow\s*=\s*true", text):
                 self.add("point-shadow", p, text, lines, s.start())
-        for flag, pat in (("instancing", INSTANCING), ("tilemap", TILEMAP), ("sleep", PHYSICS_SLEEP)):
+        if not self.deferred["warmup"] and (m := THREE_USE.search(text)):
+            self.add("no-shader-warmup", p, text, lines, m.start(), defer="warmup")
+        for flag, pat in (
+            ("instancing", INSTANCING),
+            ("tilemap", TILEMAP),
+            ("sleep", PHYSICS_SLEEP),
+            ("warmup", SHADER_WARMUP),
+        ):
             if pat.search(text):
                 self.has.add(flag)
         for m in LOOP_OPEN.finditer(text):
@@ -319,12 +373,20 @@ class Scan:
                 self.add("no-physics-sleep", p, text, lines, m.start(), defer="sleep")
         for m in TIMER_LOOP.finditer(text):
             self.add("timer-loop", p, text, lines, m.start())
-        for start, end in spans:
-            for m in TEXTURE_UPLOAD.finditer(text, start, end):
-                if not re.search(r"\bif\s*\(", text[start : m.start()]):  # guarded = already a dirty flag
-                    self.add("upload-in-frame", p, text, lines, m.start())
+        self.unguarded("upload-in-frame", TEXTURE_UPLOAD, spans, p, text, lines)
         self.in_frames("destroy-in-frame", DESTROY_WEB, spans, p, text, lines)
+        if setters := USE_STATE.findall(text):
+            ui_state = re.compile(rf"(?<![.\w$])(?:{'|'.join(map(re.escape, setters))})\s*\(")
+            self.unguarded("ui-state-in-frame", ui_state, spans, p, text, lines)
+        self.in_frames("audio-in-frame", AUDIO_NEW, spans, p, text, lines)
         self.nested_same(p, text, lines, spans)
+
+    def unguarded(self, rule: str, pat: re.Pattern[str], spans, p: Path, text: str, lines) -> None:
+        """Like in_frames, but an `if` earlier in the body counts as a dirty-flag guard."""
+        for start, end in spans:
+            for m in pat.finditer(text, start, end):
+                if not re.search(r"\bif\s*\(", text[start : m.start()]):
+                    self.add(rule, p, text, lines, m.start())
 
     def nested_same(self, p: Path, text: str, lines: list[str], spans) -> None:
         """Flag a loop over a collection nested inside a loop over the same collection."""
@@ -358,8 +420,28 @@ class Scan:
             if m.group(1) not in URP_GRD_PATHS:
                 self.non_plus_renderers.append((str(p), line_of(text, m.start(1)), m.group(1)))
 
+    def asset(self, p: Path, size: int) -> None:
+        def flag(rule: str, msg: str) -> None:
+            self.findings.append(Finding(rule, "warning", str(p), 1, msg))
+
+        if p.suffix in IMAGE_EXTS:
+            if size < MIN_IMAGE_PROBE_BYTES:
+                return
+            w, h = image_size(p)
+            if max(w, h) > MAX_TEXTURE_SIDE or size > MAX_TEXTURE_BYTES:
+                flag("big-texture", f"{w}x{h}, {size // 1024} KB; resize or ship as KTX2/Basis")
+        elif p.suffix == ".glb" and size > MAX_MESH_BYTES:
+            if not any(ext in glb_json(p) for ext in MESH_COMPRESSION):
+                flag("uncompressed-mesh", f"{size // 1024} KB, no Draco or meshopt; run gltfpack or gltf-transform")
+        elif p.suffix in {".wav", ".aif", ".aiff"} and size > MAX_AUDIO_BYTES:
+            flag("uncompressed-audio", f"{size // 1024} KB; ship as Opus/Ogg/AAC")
+
     def file(self, p: Path) -> None:
         size = p.stat().st_size
+        if p.suffix in ASSET_EXTS:
+            self.files += 1
+            self.asset(p, size)
+            return
         if (p.suffix == ".asset" and size > MAX_ASSET_BYTES) or (
             p.suffix in UNITY_YAML_EXTS and size > MAX_SCENE_BYTES
         ):

@@ -93,6 +93,15 @@ routing:
     - spatial grid
     - chunk streaming
     - object pooling
+    - frame pacing
+    - shader warmup
+    - asset size audit
+    - soak test
+    - release audit
+    - accessibility audit
+    - netcode audit
+    - save data audit
+    - localization audit
     - unity cli
     - unity editor
     - unity project
@@ -277,7 +286,7 @@ Web Audio API patterns, AudioManager, AudioBridge. Load `references/game-audio.m
 
 ### Phase 5: QA
 
-Automated testing, visual regression, Playwright, canvas seams. Load `references/game-qa.md`. Every UI change also passes the console-game gate: `scripts/game-ui-check.py` with zero errors and the viewport, keyboard, gamepad, and sound checks in `skills/shared-patterns/console-game-ui.md`. Every release, renderer or content change, and frame-time regression also passes the game performance audit: load `references/game-perf-audit.md`, run `scripts/game-perf-check.py`, and measure its three parts (draw less, update less, load and allocate less).
+Automated testing, visual regression, Playwright, canvas seams. Load `references/game-qa.md`. Every UI change also passes the console-game gate: `scripts/game-ui-check.py` with zero errors and the viewport, keyboard, gamepad, and sound checks in `skills/shared-patterns/console-game-ui.md`. Every release, renderer or content change, and frame-time regression also passes the game performance audit: load `references/game-perf-audit.md`, run `scripts/game-perf-check.py`, and measure its four parts (draw less, update less, load and allocate less, keep frames steady). Before a release, also run the matching checks in `references/game-release-audits.md` (netcode, accessibility, save data, determinism, crash telemetry, localization).
 
 ### Phase 6: DEPLOY
 
@@ -409,7 +418,8 @@ Load when the task needs detailed patterns, catalogs, or specifications.
 | Rigging and animating characters, creatures and weapons in Blender with an agent | `references/blender-character-rigging.md` |
 | Game audio | `references/game-audio.md` |
 | Game QA | `references/game-qa.md` |
-| Game performance audit: shading, overdraw, culling, resident drawing and batching, tilemaps, baked layers, animation culling, staggered updates, sleeping physics, catch-up simulation, dirty flags, spatial grids, allocations, pooling, chunk streaming, camera-local weather (three.js, Phaser, Pixi, Unity, Unreal 5) | `references/game-perf-audit.md` |
+| Release audits: netcode, accessibility, save data, determinism and replay, crash and error telemetry, localization | `references/game-release-audits.md` |
+| Game performance audit: frame pacing, shader warmup, load time, asset size, vertex and GPU memory budgets, soak, mobile sustained, shading, overdraw, culling, resident drawing and batching, tilemaps, baked layers, animation culling, staggered updates, sleeping physics, catch-up simulation, dirty flags, spatial grids, allocations, pooling, chunk streaming, camera-local weather (three.js, Phaser, Pixi, Unity, Unreal 5) | `references/game-perf-audit.md` |
 | Deploy targets | `references/deploy.md` |
 | Capacitor iOS | `references/capacitor-ios.md` |
 

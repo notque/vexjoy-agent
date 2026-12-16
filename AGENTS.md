@@ -122,7 +122,8 @@ feedback and context-appropriate sound. Read
 `scripts/game-ui-check.py` for game UI. Before a game release, after a
 renderer or content change, and on a frame-time regression, run the game
 performance audit in `skills/game/game-dev/references/game-perf-audit.md` with
-`scripts/game-perf-check.py`. For other interfaces follow their
+`scripts/game-perf-check.py`, and before a release run
+`skills/game/game-dev/references/game-release-audits.md`. For other interfaces follow their
 platform conventions and verify the actual user journey.
 
 ---
