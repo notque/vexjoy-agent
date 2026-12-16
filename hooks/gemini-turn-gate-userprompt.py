@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# hook-version: 1.3.0
+# hook-version: 1.4.0
 """PreInvocation / UserPromptSubmit Hook: Gemini Turn Gate
 
-Detects incoming user prompts, evaluates task complexity, initializes
-session-level routing state, and injects a Turn-1 routing directive for
-Gemini models before execution begins.
+Detects the first user prompt of a session, evaluates task complexity,
+initializes session-level routing state, and injects a Turn-1 routing
+directive for Gemini models before execution begins. Subsequent messages
+in the same session are skipped once session routing state exists.
 """
 
 from __future__ import annotations
@@ -195,7 +196,12 @@ def main() -> None:
         empty_output(EVENT_NAME).print_and_exit()
         return
 
-    session_id = str(event.get("session_id") or event.get("conversationId") or "default")
+    session_id = str(
+        event.get("session_id")
+        or event.get("conversationId")
+        or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+        or "default"
+    )
     prompt = extract_prompt_text(event)
 
     if not prompt:
@@ -213,9 +219,11 @@ def main() -> None:
         except (OSError, ValueError):
             pass
 
-    # PreInvocation fires before every model step in Antigravity with the same
-    # lastUserInput. Emit the Turn-1 directive at most once per distinct user prompt.
-    if existing_state and existing_state.get("prompt_hash") == prompt_hash:
+    # PreInvocation fires before every model step in Antigravity and on every
+    # subsequent user turn. Emit the Turn-1 directive only on the first message
+    # of a session; once routing state exists for this session_id, stay silent
+    # and never reset routed back to False.
+    if existing_state is not None:
         empty_output(EVENT_NAME).print_and_exit()
         return
 
