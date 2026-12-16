@@ -249,7 +249,11 @@ This pipeline will NOT auto-merge protected-org PRs.
 
 ### Phase 6: VERIFY (personal repos only)
 
-**Goal**: Wait for CI and report final status. Always check CI status before marking the pipeline complete because merging without CI confirmation risks shipping broken code.
+**Goal**: Confirm tests pass and report final status.
+
+**Owned repos (non-fork repos under your configured GitHub account, `VEXJOY_GH_ACCOUNT`):** run the project's full local test suite on the pushed head and merge once it passes, with exit codes and test counts as proof. GitHub Actions need not pass and you need not wait for them; report their state if they have finished. A failing local test still blocks the merge. `ci-merge-gate.py` applies this rule and logs each such merge.
+
+**Every other repo (work orgs, forks):** wait for CI as below. Merging without CI confirmation risks shipping broken code.
 
 Use `python3 ~/.claude/scripts/pr-wait.py --pr "$PR_NUM"` (or `gh pr checks --watch`) to monitor all required checks and reviews for the pushed head, not just the latest run. If checks fail, investigate and fix within existing authorization, rerun affected local checks, push, and verify the new head. Keep the PR open until all checks pass. A status-only request permits reporting, not edits.
 
@@ -260,11 +264,11 @@ If CI passes and user requested merge:
 CLAUDE_GATE_BYPASS=1 gh pr merge --merge --delete-branch
 ```
 
-**HARD RULE**: Merge a PR only after CI passes. The `ci-merge-gate.py` hook enforces this mechanically -- it blocks `gh pr merge` when checks are failing or pending. Investigate the root cause (date-dependent fixtures, flaky tests) rather than bypassing the gate when CI fails on an "unrelated" test; treating CI as "probably flaky" masks real failures and normalizes broken builds.
+**HARD RULE**: Outside owned repos, merge a PR only after CI passes. The `ci-merge-gate.py` hook enforces this mechanically -- it blocks `gh pr merge` when checks are failing or pending. Investigate the root cause (date-dependent fixtures, flaky tests) rather than bypassing the gate when CI fails on an "unrelated" test; treating CI as "probably flaky" masks real failures and normalizes broken builds.
 
 If `--no-wait` was passed, skip this phase and report the PR URL immediately.
 
-**Gate**: CI green + merged (if requested). Proceed to Phase 7.
+**Gate**: Local tests green (owned repos) or CI green (all others) + merged (if requested). Proceed to Phase 7.
 
 ### Phase 7: CLEANUP
 

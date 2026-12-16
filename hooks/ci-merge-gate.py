@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
-# hook-version: 1.0.2
+# hook-version: 1.1.0
 """PreToolUse hook: Block gh pr merge when CI checks haven't passed.
 
 Intercepts Bash tool calls containing 'gh pr merge' and checks GitHub
 Actions status before allowing the merge. Blocks if any checks are
 failing or still pending.
+
+Personal repos skip the CI wait: a repo owned by one of the user's GitHub
+accounts (lib/gh_account.py: VEXJOY_GH_ACCOUNT, else the installed config)
+that is not a fork. For those, tests run locally before the merge and GitHub
+Actions need not pass. Every other repo (work orgs, forks, or a repo the
+lookup cannot classify) keeps the full CI gate. Merge conflicts and
+--admin/--force stay blocked everywhere. Set VEXJOY_PERSONAL_REPO_CI=require
+to keep the CI gate on personal repos too.
 """
 
 import sys  # vexjoy-pyguard
@@ -35,6 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 from bypass import bypass_hint, bypass_source, gated_by_regex, inline_bypass_check
+from gh_account import configured_accounts
 from hook_utils import deny_tool_use, record_governance
 from stdin_timeout import read_stdin
 
@@ -442,6 +451,48 @@ def _check_merge_state(
         )
 
 
+_PERSONAL_CI_ENV = "VEXJOY_PERSONAL_REPO_CI"
+
+
+def _personal_repo(repo: str | None, run_cwd: str | None) -> tuple[bool, str]:
+    """Return (is_personal, reason). Personal = owned by a configured account and not a fork.
+
+    Anything the lookup cannot confirm counts as not personal, so the CI gate stays on.
+    """
+    if os.environ.get(_PERSONAL_CI_ENV, "").strip().lower() == "require":
+        return False, f"{_PERSONAL_CI_ENV}=require"
+    accounts = {a.lower() for a in configured_accounts()}
+    if not accounts:
+        return False, "no configured GitHub account"
+    try:
+        res = subprocess.run(
+            ["gh", "repo", "view", *([repo] if repo else []), "--json", "nameWithOwner,isFork"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            cwd=run_cwd,
+            timeout=8,
+        )
+    except (subprocess.TimeoutExpired, FileNotFoundError):
+        return False, "repo lookup failed"
+    if res.returncode != 0:
+        return False, "repo lookup failed"
+    try:
+        info = json.loads(res.stdout)
+    except json.JSONDecodeError:
+        return False, "repo lookup unparseable"
+    if not isinstance(info, dict):
+        return False, "repo lookup unparseable"
+    slug = str(info.get("nameWithOwner") or "")
+    login = slug.split("/", 1)[0].lower() if "/" in slug else ""
+    if info.get("isFork") is not False:
+        return False, "fork or unknown fork status"
+    if login not in accounts:
+        return False, f"account {login or 'unknown'} is not a configured account"
+    return True, f"account {login}, not a fork"
+
+
 def _deny(command: str, reason: str) -> None:
     """Deny with the no-restart override hint, and say why an inline prefix was ignored."""
     reason += "\n" + bypass_hint(_BYPASS_ENV, bash=True)
@@ -551,6 +602,28 @@ def main() -> None:
         if not pr_number:
             # Can't determine PR number — let this invocation through with a warning
             print("[ci-merge-gate] WARNING: Could not determine PR number. Skipping CI check.", file=sys.stderr)
+            continue
+
+        personal, why = _personal_repo(repo, run_cwd)
+        if personal:
+            # Personal repo: tests ran locally; GitHub Actions need not pass.
+            _check_merge_state(pr_number, repo_args, run_cwd, command)
+            print(
+                f"[ci-merge-gate] personal repo ({why}): CI not required, local tests must pass. "
+                f"Merge allowed for PR #{pr_number}.",
+                file=sys.stderr,
+            )
+            record_governance(
+                "personal_repo_ci_skip",
+                hook_name="ci-merge-gate",
+                tool_name="Bash",
+                hook_phase="pre",
+                severity="warning",
+                blocked=False,
+                event=data,
+                command=command,
+                sub_rule=why,
+            )
             continue
 
         # Check CI status

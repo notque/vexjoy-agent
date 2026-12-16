@@ -8,9 +8,10 @@
     "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e"
   },
   "ci-merge-gate.py": {
-    "ci-merge-gate.py": "daf8279dd296fc587bb1893e773cdc825cfa43fea3056d6db850ee87d82597f7",
+    "ci-merge-gate.py": "f86fa7a3a1496dec7860238ee6a73380b9afb4d4c46dff0bd30cfccc39084773",
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
     "lib/bypass.py": "b56924e75b714623c2dc305e79f4f0b9ef0a02bd292007e5ad67a21c3eebbef4",
+    "lib/gh_account.py": "9dd5a28fcf3d0e4952661b84c2490678d2339e5019281e312e6a82d910fb65ed",
     "lib/git_cmd.py": "ac90826d3b2fb7e6ab4ad02d832d730a8949c725371addd319dd428f3a6486fd",
     "lib/hook_utils.py": "9d6ddfe393ec8107ea23e5a4bde4d531fd5cd38a7aa4ca50100090b8b611eb94",
     "lib/learning_db_v2.py": "4c71eebebea21dd38a51468e82fb18409fba48d3b0431b5d21c0e688723ed7bb",
@@ -91,6 +92,6 @@
     "lib/learning_db_v2.py": "4c71eebebea21dd38a51468e82fb18409fba48d3b0431b5d21c0e688723ed7bb",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
     "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
-    "security-review-hook.py": "cd33d91fea6b5b6e297a3469aadf5af306690200c9277603a2996bfa51a35270"
+    "security-review-hook.py": "0614ed453c36dd87b9f9482530947d31877948254aecee84c01710309b83eee1"
   }
 }

@@ -169,8 +169,12 @@ session links.
 
 ## Merge gate
 
-Merge a pull request only after every GitHub Actions check has passed; while
-any check is failing, pending, or still running, wait.
+Personal repos (non-fork repos owned by your configured GitHub account,
+`VEXJOY_GH_ACCOUNT`): run the tests locally and merge once they pass; GitHub
+Actions need not pass. Every other repo, including work orgs and forks: merge
+only after every GitHub Actions check has passed; while any check is failing,
+pending, or still running, wait. `ci-merge-gate` enforces both and still
+blocks merge conflicts, `--admin`, and `--force` everywhere.
 
 ## Branch cleanup
 

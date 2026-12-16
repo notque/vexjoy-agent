@@ -335,7 +335,9 @@ def handle_pre_tool_use(event: dict) -> None:
         f"{critical_total} critical, {high_total} high finding(s) "
         f"in staged files.\n"
         f"{_format_findings(blocking)}\n"
-        f"Fix the findings.\n" + bypass_hint(_SKIP_ENV, bash=True)
+        f"Fix the findings. If a flagged line is deliberate test data (for example a fixture that "
+        f"exercises this scanner), end that line with `# security-review: ignore` and a short reason.\n"
+        + bypass_hint(_SKIP_ENV, bash=True)
     )
     why_not = inline_bypass_check(command, _SKIP_ENV, gated)[1]
     if why_not:
