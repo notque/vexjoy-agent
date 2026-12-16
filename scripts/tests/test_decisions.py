@@ -87,7 +87,7 @@ QUESTIONS = {
 
 def test_translate_flattens_jev_shapes_and_drops_local_fields():
     body, wire_to_key = dg.build_request({"note": "mug arrived in pieces"}, QUESTIONS)
-    assert body["model"] == "gemini-decision-1"
+    assert body["model"] == "gemini-decision-2"
     assert json.loads(body["input"]) == {"note": "mug arrived in pieces"}
     damaged = body["questions"]["damaged"]
     assert damaged == {
@@ -222,6 +222,40 @@ def test_evaluate_end_to_end_with_mocked_http(monkeypatch):
     assert out["_meta"]["provider"] == "gemini"
     assert out["_meta"]["is_jev"] is False
     assert out["_meta"]["confidence_semantics"] == dg.CONFIDENCE_SEMANTICS
+
+
+def test_evaluate_decision_2_unclipped_noul_and_v1_confidence_semantics(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    reply_v2 = {
+        "model": "gemini-decision-2",
+        "answers": {
+            "hi": {"type": "noul", "noul": 0.9952},
+            "lo": {"type": "noul", "noul": 0.0038},
+            "s": {
+                "type": "score",
+                "score": 1.92,
+                "probabilities": {"0": 0.0056, "1": 0.0646, "2": 0.9298},
+                "legend": {"0": "bad", "1": "ok", "2": "good"},
+                "confidence": 0.8591,
+            },
+        },
+    }
+    qs = {
+        "hi": {"type": "noul", "instructions": "yes?"},
+        "lo": {"type": "noul", "instructions": "no?"},
+        "s": {"type": "score", "instructions": "rate", "criteria": ["bad", "ok", "good"]},
+    }
+    _install_opener(monkeypatch, [reply_v2])
+    out = dg.evaluate("s", qs, timeout=5)
+    assert out["answers"]["hi"]["noul"] == 0.9952
+    assert out["answers"]["lo"]["noul"] == 0.0038
+    assert out["answers"]["s"]["confidence"] == 0.8591
+    assert out["_meta"]["confidence_semantics"] == dg.CONFIDENCE_SEMANTICS
+
+    monkeypatch.setenv("DECISIONS_GEMINI_MODEL", "gemini-decision-1")
+    _install_opener(monkeypatch, [{"model": "gemini-decision-1", "answers": {"hi": {"type": "noul", "noul": 0.9}}}])
+    out_v1 = dg.evaluate("s", {"hi": {"type": "noul", "instructions": "yes?"}}, timeout=5)
+    assert out_v1["_meta"]["confidence_semantics"] == dg.CONFIDENCE_SEMANTICS_V1
 
 
 def test_evaluate_redacts_before_send(monkeypatch):
@@ -811,7 +845,7 @@ def test_repeat_call_is_served_from_cache_without_sending(monkeypatch):
 def test_cache_key_includes_provider_model_and_media_content(monkeypatch, tmp_path):
     opener = _echo(monkeypatch)
     dg.evaluate("toy", _nouls(2), timeout=5)
-    monkeypatch.setenv("DECISIONS_GEMINI_MODEL", "gemini-decision-2")
+    monkeypatch.setenv("DECISIONS_GEMINI_MODEL", "gemini-decision-1")
     dg.evaluate("toy", _nouls(2), timeout=5)
     assert len(opener.bodies) == 2
     # The Jev hash of the same state and questions finds nothing: the two providers never share answers.

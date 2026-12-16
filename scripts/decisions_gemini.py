@@ -1,6 +1,6 @@
 """Gemini Decisions API backend for the provider-generic decisions layer.
 
-Google's Decisions API (``POST /v1beta/decisions``, model ``gemini-decision-1``)
+Google's Decisions API (``POST /v1beta/decisions``, model ``gemini-decision-2``)
 answers the same three primitives Jev does: Noul, Choice, Score. This module
 translates a Jev-shaped request (``state`` + ``questions``) into a Gemini
 request, sends it over stdlib ``urllib``, and normalizes the reply back to the
@@ -19,9 +19,10 @@ Differences from Jev the translation handles:
 - Question keys must match ``[A-Za-z0-9_-]{1,64}``; others are renamed on the
   wire and mapped back.
 - Noul answers drop Gemini's ``confidence`` (it is only ``max(p, 1-p)``; Jev
-  Noul has none). Choice and Score keep it, but Gemini defines it as the
-  probability the top answer is correct, so ``_meta.confidence_semantics``
-  says so. Do not reuse a ``confidence`` threshold tuned on Jev.
+  Noul has none). Choice and Score keep it: on ``gemini-decision-2``, Choice
+  uses ``max(probabilities)`` and Score uses spread-aware confidence in ``[0, 1]``
+  (``gemini-decision-1`` used ``max(probabilities)`` for both). ``_meta.confidence_semantics``
+  records which semantics apply. Do not reuse a ``confidence`` threshold tuned on Jev.
 - Media (video, image, audio, PDF) goes in through ``media=[decisions_media.Media(...)]``;
   questions name media by label. ``JevImage`` objects and ``{img:name}``
   placeholders also work: each image becomes an inline image block labelled
@@ -44,7 +45,7 @@ What the Jev path learned, applied here (batching many questions per request, an
   deadline per call), and one telemetry row per request, script ``gemini:<caller>``.
 
 Env: ``DECISIONS_GEMINI_API_KEY`` (else ``GEMINI_API_KEY``, ``GOOGLE_API_KEY``), ``DECISIONS_GEMINI_MODEL``
-(default ``gemini-decision-1``), ``DECISIONS_GEMINI_BASE_URL`` (tests only).
+(default ``gemini-decision-2``), ``DECISIONS_GEMINI_BASE_URL`` (tests only).
 """
 
 from __future__ import annotations
@@ -78,7 +79,7 @@ import jev_router_common
 
 PROVIDER = "gemini"
 TRANSPORT = "gemini-decisions-api"
-DEFAULT_MODEL = "gemini-decision-1"
+DEFAULT_MODEL = "gemini-decision-2"
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 # Gemini's context is 262,144 tokens; keep a margin for the tokenizer gap in our estimate.
 # A call over either cap is split into parts (see plan_parts), never refused for its question count.
@@ -93,7 +94,16 @@ QUESTION_OVERHEAD_TOKENS = 35
 MAX_IN_FLIGHT = 4
 # Google lists 429, 500, 503, and 504 as transient; anything else fails fast.
 RETRY_STATUSES = frozenset({429, 500, 503, 504})
-CONFIDENCE_SEMANTICS = "gemini: probability that the top answer is correct"
+CONFIDENCE_SEMANTICS = "gemini-decision-2: choice=max(probabilities), score=spread-aware confidence in [0, 1]"
+CONFIDENCE_SEMANTICS_V1 = "gemini-decision-1: probability that the top answer is correct"
+
+
+def _confidence_semantics(model_name: str) -> str:
+    if model_name == "gemini-decision-1":
+        return CONFIDENCE_SEMANTICS_V1
+    return CONFIDENCE_SEMANTICS
+
+
 LOCAL_ONLY_FIELDS = ("report_when", "report_choices")
 _KEY_OK = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _KEY_BAD_CHARS = re.compile(r"[^A-Za-z0-9_-]")
@@ -929,7 +939,7 @@ def evaluate(
             "model": result["model"],
             "n_redacted": n_redacted,
             "latency_ms": round((time.monotonic() - started) * 1000, 2),
-            "confidence_semantics": CONFIDENCE_SEMANTICS,
+            "confidence_semantics": _confidence_semantics(result["model"]),
             "cached": all(p.cached for p in parts),
         }
     )
