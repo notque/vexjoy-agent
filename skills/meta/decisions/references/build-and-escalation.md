@@ -65,3 +65,21 @@ Measure repeatability over frozen requests before iterating. `call_jev` logs scr
 5. **Isolate generation:** pass prior Jev decisions to generative LLM phases as `prior_results`.
 6. **Write the policy function:** a pure `policy(assessment) -> action` with named thresholds.
 7. **Prove agreement:** match or exceed the skill's accuracy on hand-labeled examples before retiring `SKILL.md`. Worked example: `references/dissolving-a-skill.md`.
+
+## The three tiers
+
+Three things run this toolkit: deterministic programs, Jev, and LLMs. Apply the lowest tier that can do the job.
+
+| Tier | When | Examples |
+|---|---|---|
+| 1. Program | The answer is computable | search, parse, count, diff, validate, run a command, regex, build, test |
+| 2. Jev | The answer is a judgment over evidence in hand | classify, gate, score, triage, verify, choose from a fixed set, decide to escalate |
+| 3. LLM | The output is a new artifact | write code, draft prose, produce a plan, diagnose a novel problem, synthesize across sources |
+
+In labeled-verified production pipelines, an LLM call in a hook, gate, router, or review is a defect unless the output is generative. A Score, a Choice, or a yes/no decision is never generative. The narrow exception is a bounded review of Jev-referred residuals: the reviewer receives a frozen, source-bound evidence bundle and returns a fixed answer, never new prose or a replacement pipeline. Use it only when a held-out benchmark shows its marginal quality lift justifies its referral rate, marginal cost, and added wall time. When you catch an LLM doing a job a labeled-verified decision program can do, replace it.
+
+Jev bills input tokens: the state plus the full text of every question. Output is free. Questions in one request run concurrently, so batching avoids serial call latency, but every question still consumes tokens and shared request budget. Measure actual p50/p95 wall time and accumulated model call time on the workload; do not rely on a universal latency promise. An LLM costs far more per call, takes seconds, and can rationalize a wrong answer. The toolkit metric is **LLM calls per request**; Jev programs exist to drive it toward zero, with benchmarked residual review as the stated exception.
+
+In labeled-verified pipelines, programs produce the evidence, tier 2 judges it, and the LLM acts on those judgments creatively, receiving tier 1 and 2 findings as `prior_results` rather than re-judging them (the bounded residual-review stage above is the narrow exception). When all phases of a skill are tier 1 and 2, the skill dissolves into a decision program and no LLM runs at all. Outside labeled-verified pipelines, ad-hoc decisions calls stay a roughly 90% map: weigh them alongside deterministic checks, code, and user judgment rather than treating them as infallible ground truth.
+
+Tier 1 goes first on every unit; tier 2 receives the residual tier 1 leaves undecided. That is what "program first" means in practice: a rule the data supports is written in code and scored before any question is written.

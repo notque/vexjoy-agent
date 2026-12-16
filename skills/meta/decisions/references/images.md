@@ -222,3 +222,20 @@ Resolution is provisional on still screens (above); on **video**, `low` and `med
 Validate each anchor before you score against it (data present, not an error page, a validity Noul; an empty capture read 0.50, real pages 0.96 to 0.98), and rate anchors with a Score in the same image form as candidates (provisional: real table crops 2.26 to 2.60, an empty capture 0.60). A ladder saturates at the top: to rank two good candidates, add a level above the reference or use a pairwise Compare in both orders.
 
 When the user's eye and Jev disagree, write the user's note into the ladder level and re-score the baseline. See `references/iteration-with-jev.md`.
+
+## Image quick rules
+
+When the goal is visual (a render, a screenshot, a frame, a reference picture), send the picture. A text description lets Jev judge the description. Describe pixels in text only when no image exists, and always add the measured numbers beside the image. Images are dreamer-ready: use them to steer hill-climbs and reviews, never as the only deploy gate. API, limits, routing, and token cost: `references/images.md`.
+
+| Put the image in | When | Example |
+|---|---|---|
+| `state` | Several questions judge the same picture. It is billed once per request. | The candidate render, the rated reference. |
+| `instructions` | One question needs it. Only that question pays. | "Does `candidate` match this picture: `{img:ref}`?" |
+| `criteria` | An answer is defined by example pictures. | Choice options, Score levels, or Noul `true`/`false` each carrying a `JevImage` example. |
+
+- **Box** (`"type": "box"`) returns where a target is, as `top`, `bottom`, `left`, `right` fractions of the image. It always returns a box, so ask a Noul "is it visible?" beside it and read `confidence`.
+- One trait per question, as for text. Add a separate "anything worse?" Noul.
+- Each use of an image bills its tokens again (about 1 per 390 px). Put a shared image in state, not in every question.
+- Workflows with their own image section: `references/design-images.md` (review renders), `references/browser-images.md` (locate with Box, Jev-only), `references/grill-visual-plans.md` (visual plans).
+- **Visual before/after:** run `scripts/visual_compare.py`. It refuses identical tiles and change notes, measures the identical-image floor, asks both image orders with the roles as given and swapped, scores each version alone, and returns `keep`, `revert`, `undetectable`, or `undecided` (`references/hill-climbing.md`, "Keep rule"). The judge cannot see spacing-only changes: decide those from measurements.
+- **Calibrate before trusting a number:** `scripts/judge_calibration.py plant` makes planted-defect screens and `run` measures the floor, direction, detection, and stability on your own screens ("Judge calibration" in this file). Validate each new question on a known positive and negative before reporting it.

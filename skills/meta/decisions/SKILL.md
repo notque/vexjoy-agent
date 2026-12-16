@@ -129,26 +129,11 @@ Prefer direct judgments over supplied evidence. Bounded action selection is vali
 
 ## Read the live docs
 
-The TypeSafe docs are the source of truth for the API, SDKs, models, limits, and prices. Read them as part of the task; this skill carries our build procedure and measured lessons.
-
-- Start at the [documentation index](https://docs.typesafe.ai/llms.txt). Append `.md` to a page path for Markdown.
-- Read the jaggedness page for the exact model version you deploy. Pin that version; when it changes, reread the page and rerun the labeled set before reusing thresholds. `jev-latest` is an alias that moves between versions (TypeSafe said it would reach 1.14.0 about a week after the 2026-10-14 release), so this toolkit pins `jev-1.14.0` and never sends the alias; `jev-preview` moves first (`references/models-and-limits.md`).
-- Before you write an integration, read the [API page](https://docs.typesafe.ai/api.md), the page for each primitive you use, and the closest cookbook. A cookbook often shows a better decomposition than a plain classifier (`references/cookbook-techniques.md`).
-- TypeSafe's own agent skill (`typesafe-ai`; install with `claude plugin marketplace add typesafe-ai/skills` then `claude plugin install typesafe@typesafe-ai`) is the better source for API shapes, the pattern catalog (route and fill arguments, select instead of generate, rerank, feature discovery, verify and escalate), and what to build. Load it when you explore a design or write against the API. Use this skill for the build procedure, the labeled run, per-second budgeting, Gateway sizing, shadow mode, and our scripts. Where they differ on request size or transport, our measured rules win; on API or pattern facts, the docs win.
-- Treat thresholds and results in cookbooks as examples to test on your data.
-- Rate limits are per organization and shown in the developer console; the models page no longer prints numbers. Our planning constants (`scripts/jev_limits.py`: 64,000 tokens per request, 32,000 for state plus the longest question, 250,000 input tokens per second, 1,200 requests per minute) are the 2026-09-22 reading. Update them when the console says otherwise.
-- Images, Box, and long context are "danger zone" (dreamer-ready) features behind request headers. TypeSafe does not vouch for them in production, and says every model is worse on images than on text: split image questions into the simplest parts. Never make one the only deploy gate.
+The TypeSafe docs ([index](https://docs.typesafe.ai/llms.txt)) are the source of truth for the API, models, limits, and prices. Pin the model version you deploy and reread its jaggedness page when it changes. Reading order, the TypeSafe agent skill, and our planning constants: `references/models-and-limits.md`.
 
 ## Transports
 
-Gemini has one transport (`scripts/decisions_gemini.py`, `references/providers.md`). A program reaches Jev through one of two transports. Use Vercel AI Gateway (`JEV_TRANSPORT=vercel`); the direct API is for measurement only. Benchmark and price on the transport production uses; their latencies and error codes differ.
-
-| Transport | How | Errors to back off on | Notes |
-|---|---|---|---|
-| Direct API | `POST https://api.typesafe.ai/...` with `TYPESAFE_API_KEY`; `scripts/jev_router_common.py` | 429, 529 | Official SDKs retry with backoff by default. |
-| Vercel AI Gateway | AI SDK `experimental_evaluate` with a plain model string, or `scripts/jev_vercel.py`; key is `AI_GATEWAY_API_KEY` (or OIDC on Vercel) | 429, **503**, 529 | The Gateway passes the payload to Jev verbatim. It reports upstream rate limiting or overload as HTTP 503 `GatewayInternalServerError` ("Service temporarily unavailable"), and it uses the same 503 for fast transient failures whose rate grew with tokens per request in our measurements (2026-09-22: ~1.6k tokens 0/8, ~3k 1/8, ~5k 3/8, ~13k 5/8, one request at a time). A 503 is a retry signal, not proof of an outage, a bad payload, or rate limiting; measure which before redesigning. The Gateway question type `"boolean"` is Noul. Read `providerMetadata.gateway.routing` on failures. |
-
-Both transports share the same account-level rate limits. A direct-API probe that succeeds says nothing about the Gateway path, and the reverse; a direct-key 401/402 says nothing about a Gateway-routed app.
+Gemini has one transport (`scripts/decisions_gemini.py`). Jev uses Vercel AI Gateway (`JEV_TRANSPORT=vercel`) in production; the direct API is for measurement only. A Gateway 503 is a retry signal, not proof of an outage. Both transports share account rate limits. Transport table and error codes: `references/models-and-limits.md`.
 
 ## Fallback and second-opinion modes
 
@@ -156,35 +141,11 @@ Plain `evaluate`/`evaluate_packed` answers Gemini first and, in `auto` mode only
 
 ## The three tiers
 
-Three things run this toolkit: deterministic programs, Jev, and LLMs. Apply the lowest tier that can do the job.
-
-| Tier | When | Examples |
-|---|---|---|
-| 1. Program | The answer is computable | search, parse, count, diff, validate, run a command, regex, build, test |
-| 2. Jev | The answer is a judgment over evidence in hand | classify, gate, score, triage, verify, choose from a fixed set, decide to escalate |
-| 3. LLM | The output is a new artifact | write code, draft prose, produce a plan, diagnose a novel problem, synthesize across sources |
-
-In labeled-verified production pipelines, an LLM call in a hook, gate, router, or review is a defect unless the output is generative. A Score, a Choice, or a yes/no decision is never generative. The narrow exception is a bounded review of Jev-referred residuals: the reviewer receives a frozen, source-bound evidence bundle and returns a fixed answer, never new prose or a replacement pipeline. Use it only when a held-out benchmark shows its marginal quality lift justifies its referral rate, marginal cost, and added wall time. When you catch an LLM doing a job a labeled-verified decision program can do, replace it.
-
-Jev bills input tokens: the state plus the full text of every question. Output is free. Questions in one request run concurrently, so batching avoids serial call latency, but every question still consumes tokens and shared request budget. Measure actual p50/p95 wall time and accumulated model call time on the workload; do not rely on a universal latency promise. An LLM costs far more per call, takes seconds, and can rationalize a wrong answer. The toolkit metric is **LLM calls per request**; Jev programs exist to drive it toward zero, with benchmarked residual review as the stated exception.
-
-In labeled-verified pipelines, programs produce the evidence, tier 2 judges it, and the LLM acts on those judgments creatively, receiving tier 1 and 2 findings as `prior_results` rather than re-judging them (the bounded residual-review stage above is the narrow exception). When all phases of a skill are tier 1 and 2, the skill dissolves into a decision program and no LLM runs at all. Outside labeled-verified pipelines, ad-hoc decisions calls stay a roughly 90% map: weigh them alongside deterministic checks, code, and user judgment rather than treating them as infallible ground truth.
-
-Tier 1 goes first on every unit; tier 2 receives the residual tier 1 leaves undecided. That is what "program first" means in practice: a rule the data supports is written in code and scored before any question is written.
+Apply the lowest tier that can do the job: 1. a program when the answer is computable, 2. decisions when it is a judgment over evidence in hand, 3. an LLM only when the output is a new artifact. A Score, Choice, or yes/no is never generative, so an LLM doing one in a labeled-verified hook, gate, or router is a defect. Programs go first on every unit; decisions judges the residual. Full rules and the bounded residual-review exception: `references/build-and-escalation.md`.
 
 ## Pick the shape
 
-Name the shape of the problem first. The shape decides what code does, what Jev does, and how many requests a run costs.
-
-| Shape | Signs | Build |
-|---|---|---|
-| Decide from history | labeled outcomes exist; signals are computable from data | Code builds a correlation table and writes rules for the sure units. Jev judges the residual the rules leave undecided. |
-| One document, many properties | review a file, grade a draft, check a diff | One request per document: the state once, every independent, action-changing question once. Stages are code thresholds over that one answer set. A second request carries only evidence the first lacked. |
-| Pick from known options | route a request, classify an error, choose a template | Code produces the candidates. A cheap wide Choice ranks them; a second Choice reranks the shortlist with full detail; a confidence gate decides act, confirm, or hand off. |
-| Many items, same question | rank comments, filter tool results, triage files | Code decides the obvious ends. The middle goes in one request as short per-item Nouls. Code counts and sums. Past about 50 items, or when one run would spend more than about 50,000 tokens, build a cascade instead: stage 1 asks one short fit Noul per item over compact state; stage 2 asks the full question set for the top survivors only. Do not fan the full question set out over every item in parallel. |
-| Event stream | something to check on every tool call, reply, or commit | Build it as an on-demand command. Promote it to a hook after the four conditions in step 11. |
-| Select, then copy | extract a value, pick a source span, recover structure | Code finds the candidate values or spans. Jev selects the intended one. Code copies or normalizes it. No text is generated. |
-| New text needed | write, rewrite, plan, diagnose | First check whether "Select, then copy" fits. When it does not, an LLM writes. Jev grades the result against a rubric that has its own labeled set. |
+Name the shape first (decide from history, one document with many properties, pick from known options, many items with one question, event stream, select then copy, new text needed); it decides what code does, what decisions does, and how many requests a run costs. Shape table: `references/composition-patterns.md`.
 
 ## Build procedure
 
@@ -204,20 +165,7 @@ Build one Jev system at a time: labeled cases, deterministic rules first, Jev on
 
 ## Images
 
-When the goal is visual (a render, a screenshot, a frame, a reference picture), send the picture. A text description lets Jev judge the description. Describe pixels in text only when no image exists, and always add the measured numbers beside the image. Images are dreamer-ready: use them to steer hill-climbs and reviews, never as the only deploy gate. API, limits, routing, and token cost: `references/images.md`.
-
-| Put the image in | When | Example |
-|---|---|---|
-| `state` | Several questions judge the same picture. It is billed once per request. | The candidate render, the rated reference. |
-| `instructions` | One question needs it. Only that question pays. | "Does `candidate` match this picture: `{img:ref}`?" |
-| `criteria` | An answer is defined by example pictures. | Choice options, Score levels, or Noul `true`/`false` each carrying a `JevImage` example. |
-
-- **Box** (`"type": "box"`) returns where a target is, as `top`, `bottom`, `left`, `right` fractions of the image. It always returns a box, so ask a Noul "is it visible?" beside it and read `confidence`.
-- One trait per question, as for text. Add a separate "anything worse?" Noul.
-- Each use of an image bills its tokens again (about 1 per 390 px). Put a shared image in state, not in every question.
-- Workflows with their own image section: `references/design-images.md` (review renders), `references/browser-images.md` (locate with Box, Jev-only), `references/grill-visual-plans.md` (visual plans).
-- **Visual before/after:** run `scripts/visual_compare.py`. It refuses identical tiles and change notes, measures the identical-image floor, asks both image orders with the roles as given and swapped, scores each version alone, and returns `keep`, `revert`, `undetectable`, or `undecided` (`references/hill-climbing.md`, "Keep rule"). The judge cannot see spacing-only changes: decide those from measurements.
-- **Calibrate before trusting a number:** `scripts/judge_calibration.py plant` makes planted-defect screens and `run` measures the floor, direction, detection, and stability on your own screens (`references/images.md`, "Judge calibration"). Validate each new question on a known positive and negative before reporting it.
+When the goal is visual, send the picture, not a description, and add the measured numbers beside it. Put a shared image in `state`, a one-question image in `instructions`, and example images in `criteria`. Images are dreamer-ready: never the only deploy gate. Box is Jev-only. Rules, `visual_compare.py`, and judge calibration: `references/images.md`.
 
 ## Question rules
 
@@ -251,24 +199,7 @@ When the goal is visual (a render, a screenshot, a frame, a reference picture), 
 
 ## Composition patterns
 
-| Pattern | Shape | Worked example |
-|---|---|---|
-| Speculative fan-out | every branch's questions in one call, each stating its own premise ("if this is a refund request, ..."); heads are independent and cannot see one another's answers; code ignores unused heads and their uncertainty | `scripts/jev-browser-decide.py` |
-| Confidence-gated routing | a floor below which nothing acts and a higher bar for high-stakes actions; paths act / confirm / hand off. Select both thresholds from labeled data and action costs | `scripts/jev-route.py` |
-| Composite scoring | one Score per dimension, normalize by `len(criteria) - 1`, weights in code. Weighted sums suit preferences that offset one another; an "any serious violation" rule needs its own Noul per condition | `references/composition-patterns.md` |
-| Domain attachment | one Noul per domain, attach above a 0.6 floor, code caps the count; Jev supplies evidence, code decides | `scripts/jev-route.py` |
-| Taxonomy walk | one Choice per level; each option's criteria is its trimmed subtree; follow several branches when close | `references/composition-patterns.md` |
-| Multi-Noul decomposition | split a compound goal into one Noul per clause; combine in code | `references/composition-patterns.md` |
-| Cascade plus verification | one wide request per unit; code thresholds pick survivors. Send a second request when the first answer is needed to fetch evidence, build new state, or decide the next options; it carries only what the first lacked | `references/composition-patterns.md` |
-| Bounded residual review | Jev handles most units, a fixed-answer reviewer checks benchmarked referrals; runner sends the same source-bound bundle with immutable provenance; code accepts only the declared answer schema | `references/composition-patterns.md` |
-| Deterministic pre-filter | programs decide the obvious ends; Jev judges the middle | `scripts/jev-compact.py` |
-| History injection | recent actions as "already taken, do not repeat" | `scripts/jev-browser-agent.py` |
-| Beam over Choices | keep the best `K` paths by `prod(edge_p) ** (1 / decisions)`; one more question per path in the same request | `references/cookbook-techniques.md` |
-| Parent fallback | below a confidence cutoff, report the broader parent label; no second call | `references/cookbook-techniques.md` |
-| Uncertain band | a top probability under a cutoff (or a Noul in 0.30 to 0.70) becomes `uncertain` and goes to a person | `references/cookbook-techniques.md` |
-| Checkpoint search | caller sets subgoals a few steps apart; Jev beam-searches between them with progress-comparison Choices; LLM only on a near-tie, missing answer, or stalled subgoal; a small ledger replaces raw history | `scripts/jev_search.py` |
-
-One screen each, with the code shape: `references/composition-patterns.md`.
+Speculative fan-out, confidence-gated routing, composite scoring, domain attachment, taxonomy walk, multi-Noul decomposition, cascade plus verification, bounded residual review, deterministic pre-filter, history injection, beam over Choices, parent fallback, uncertain band, and checkpoint search: index and code shapes in `references/composition-patterns.md`.
 
 ## Escalate when Jev is unsure
 
@@ -276,43 +207,11 @@ When a Noul sits in 0.4–0.6 or a Choice/Score is split, run one sharpening pas
 
 ## Integration lifecycle
 
-Start every program as an on-demand command. Promote it to a hook after it meets the four conditions in step 11 of the build procedure. Promote one hook at a time and read the cost report after a day of use.
-
-Every integration has a reader (runs Jev), storage (findings persist somewhere read), and an action (something changes behavior). Missing any part wastes the call. Thread prior assessments into later calls as bounded, labeled evidence. Fail open for advisory checks; fail to warn for safety checks; never fail to block when Jev is unavailable. Validate every response with `validate_jev_response` before acting. Details: `references/integration-lifecycle.md`.
+Start every program as an on-demand command and promote it to a hook only after step 11 of the build procedure. Every integration needs a reader, storage, and an action. Fail open for advisory checks, fail to warn for safety checks, never fail to block when decisions is down. Details: `references/integration-lifecycle.md`.
 
 ## Improve a program
 
-This is step 9 of the build procedure. Find the failing question on labeled data before changing anything.
-
-**Promote lessons deliberately.** Experimental Jevmaxxing is hypothesis discovery, not guidance. Add a durable rule only when it has a clear mechanism, representative labeled evidence, a stated boundary or counterexample, and a measured improvement to an action, cost, or quality decision against a baseline. Otherwise leave the observation out; prune copied lore that cannot meet this standard.
-
-| Symptom | Likely cause | Fix |
-|---|---|---|
-| Wrong with high confidence | literal reading | state the exact condition; put the boundary case in criteria |
-| Low-confidence Choice | options overlap or none fits | add `what`, `not_for`, `examples`; add `other` |
-| Low-confidence Score | levels overlap, two dimensions, thin state | rewrite levels as situations; split; add the missing field |
-| Scores cluster mid-scale | levels are degrees or numerals | describe a situation per level; drop numerals |
-| Extremes look alike | no level for the extreme | add one |
-| Noul near 0.5 | vague condition | define it; add `true`/`false` examples |
-| Accuracy falls with input size | irrelevant state | filter in code; send fields, not blobs |
-| Count, sum, date errors | Jev doing arithmetic | move it to code; per-item Nouls |
-| Nested or negated questions fail | indirection | ask directly; split into two literal questions |
-| Answer follows text in state | state steering | separate trusted policy from untrusted text; require source evidence in code; adversarial tests; thresholds may abstain or refer, not authorize |
-| Rewording trades one error for another | one question, several properties | split into atomic questions |
-| Answers right, decision wrong | policy | change weights or thresholds in code, not questions |
-| Slow or costly | sequential calls | merge into one request |
-| One query works; real use or an eval fails with 429/529/503 | one run spends too much of the per-second limit; retries multiply it | price with `jev-budget-check.py`; cascade; cap concurrency; jittered backoff |
-
-Operational rules:
-
-- Store every answer's probabilities with the payload hash; retune thresholds from stored answers, which costs zero calls.
-- Measure judge variance over frozen rows before trusting a judge; gate only on a judge whose answers hold steady between runs.
-- Derive a gate threshold from action costs `t = C_FP/(C_FP+C_FN)`, select on one split, report on another, re-measure when the data shifts.
-- Run a new gate in shadow mode (log the action it would take) until replayed fixtures pass, then enforce.
-- Let a domain rule veto an action regardless of model confidence (permit != confidence).
-- Grant "done" only to a post-execution probe (test, build, exit code); the probe result is what decides.
-
-Rules: change one or two questions per revision; judge on labeled data, not confidence alone; keep the answer space stable once code depends on it; general rules in criteria, specific names only in `examples`. Full table and the known-debt note: `references/improve-and-calibrate.md`.
+Find the failing question on labeled data before changing anything; change one or two questions per revision; keep the answer space stable once code depends on it. Promote a lesson to a durable rule only with a mechanism, labeled evidence, a stated boundary, and a measured improvement. Symptom table and operational rules (stored probabilities, judge variance, cost-derived thresholds, shadow mode, domain vetoes, post-execution probes): `references/improve-and-calibrate.md`.
 
 ## Dissolving a skill, pre-ship checklist, and error handling
 

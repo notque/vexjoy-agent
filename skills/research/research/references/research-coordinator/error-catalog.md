@@ -26,7 +26,7 @@
 | Covers everything, focuses nothing | Breadth-first treated as depth-first | Re-classify; one entity per subagent |
 | Comparison impossible | Wrong query type | Re-run breadth-first with standardized format |
 | Simple query → 1200-word essay | Over-deployed | 1 subagent, tight spec, 150-250 words |
-| >20 subagents needed | Over-scoped | Merge topics, reduce scope |
+| >5 subagents needed | Over-scoped | Merge topics, reduce scope; go above 5 only when the user asks |
 | Wave 2 repeats Wave 1 | No Bayesian update | Reference gaps in Wave 2 scope |
 
 ### Synthesis Errors
@@ -96,7 +96,7 @@ wc -w research/*/subagent-*.md | sort -rn | head -10
 ls -1 research/*/subagent-*.md 2>/dev/null | wc -l
 ```
 
-**Stop signals**: Same sources repeated, refinements not new categories, word counts dropping, >7 subagents for medium query.
+**Stop signals**: Same sources repeated, refinements not new categories, word counts dropping, >5 subagents for any query the user did not ask to widen.
 
 **Fix**: After each wave, check: "Did Wave N add findings not in Wave N-1?" If marginal count < 2, stop.
 

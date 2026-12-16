@@ -9,10 +9,12 @@ privacy-bounded JSONL telemetry to ``<CLAUDE_LEARNING_DIR>/model-routing-signals
 and optionally injects a compact ``[jev-model-routing]`` summary when
 ``VEXJOY_MODEL_ROUTING_MODE=inject``.
 
-Modes (``VEXJOY_MODEL_ROUTING_MODE``, default ``observe``):
+Modes (``VEXJOY_MODEL_ROUTING_MODE``, default ``off``):
   - ``observe``: classify, update session state, log telemetry, emit empty output.
+    Each turn spends one decisions call; only ``scripts/router-metrics.py`` reads
+    the log, so turn it on only while collecting routing data.
   - ``inject``:  same as ``observe``, plus inject compact context when status == "ok".
-  - ``off``:     exit 0 silently without classifying or writing state.
+  - ``off``:     exit 0 silently without classifying or writing state (default).
 
 Fail-open in every error path: never blocks a prompt and always exits 0.
 """
@@ -170,9 +172,9 @@ def _is_jev_available() -> bool:
 
 
 def get_mode() -> str:
-    """Return normalized routing mode (observe|inject|off), defaulting to observe."""
-    raw = os.environ.get(_MODE_ENV, "observe").strip().lower()
-    return raw if raw in _VALID_MODES else "observe"
+    """Return normalized routing mode (observe|inject|off), defaulting to off."""
+    raw = os.environ.get(_MODE_ENV, "off").strip().lower()
+    return raw if raw in _VALID_MODES else "off"
 
 
 def detect_provider() -> str:
