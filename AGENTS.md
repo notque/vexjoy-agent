@@ -126,21 +126,11 @@ platform conventions and verify the actual user journey.
 
 ## Use decisions as a map
 
-You drive the work and make the calls you are sure of; say why in the report.
-Decisions (Gemini Decisions first, Jev second) is a map, not the north star:
-expect roughly 90% accuracy when you ask focused questions with clear answers.
-Sending large context with many questions makes it hard to generate the right
-questions and lowers accuracy, so question quality is what makes the map useful.
-Trim context to the minimal facts each question needs and consult decisions
-only when genuinely unsure (for example on a design, scope, cut, plan, or
-readiness call). Tests, measurements, code, and human judgment own the final
-call. Decisions default to Gemini first. `DECISIONS_PROVIDER=auto` asks Gemini and, after a Gemini outage, retries once
-on Jev; read `_meta.provider` and report who answered. Load `decisions`
-(`skills/meta/decisions/references/jev-loop-mechanics.md`,
-`references/providers.md`) for the loop steps, answer-reading rules, providers,
-and `evaluate_packed` mechanics; run the decisions grill (`references/grill.md`;
-`/grill-jev` still works) when requested or when a risky slice of a plan leaves
-you unsure.
+Make the calls you are sure of and say why. Consult decisions (Gemini first,
+Jev second) only when genuinely unsure; it is a roughly 90% map, and tests,
+measurements, code, and human judgment own the final call. Load the
+`decisions` skill before any call: it holds the question rules, providers,
+fallback, and grill (`/grill-jev`).
 
 ---
 
