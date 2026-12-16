@@ -72,7 +72,6 @@ def _semantic_contracts() -> dict[tuple[str, str], str]:
     add("SessionStart", "noaction:ephemeral-worktree-guard", "sync-to-user-claude.py")
     add("SubagentStart", "context:[warmstart] Parent session context for Explore", "subagent-start-warmstart.py")
     add("UserPromptSubmit", "state:learning-topic:review-false-positive", "review-false-positive-capture.py")
-    add("UserPromptSubmit", "state:learning-topic:voice-sample", "prompt-capture.py")
     add("UserPromptSubmit", "state:routing-requeue", "routing-outcome-finalizer.py")
     add("UserPromptSubmit", "noaction:no-d-invocation", "jev-route-injector-userprompt.py")
     add("UserPromptSubmit", "noaction:observe-mode", "jev-model-route-userprompt.py")
@@ -290,12 +289,6 @@ def _prepare_case(
         evidence["ephemeral_checkout"] = cwd
     elif filename == "review-false-positive-capture.py":
         payload["prompt"] = "That review finding is a false positive in runtime.py from reviewer-code."
-    elif filename == "prompt-capture.py":
-        (cwd / ".git").mkdir()
-        payload["prompt"] = (
-            "Please preserve this authentic runtime request while checking that the Codex prompt capture hook "
-            "records natural language from a real development repository without mistaking it for generated text."
-        )
     elif filename == "pretool-plan-gate.py":
         git_env = dict(env)
         for key in ("GIT_COMMON_DIR", "GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"):
@@ -562,11 +555,11 @@ def _cleanup_global_state(session_id: str) -> None:
 
 
 def test_runtime_inventory_contains_all_supported_registrations() -> None:
-    # 48 entries for 47 Claude registrations: the unified gate runs on Bash and apply_patch.
-    assert len(REGISTRATIONS) == 48, "runtime matrix must execute every supported registration"
-    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 48
+    # 47 entries for 46 Claude registrations: the unified gate runs on Bash and apply_patch.
+    assert len(REGISTRATIONS) == 47, "runtime matrix must execute every supported registration"
+    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 47
     registrations = {(item["event"], item["filename"]) for item in REGISTRATIONS}
-    assert len(registrations) == 47
+    assert len(registrations) == 46
     assert set(SEMANTIC_CONTRACTS) == registrations, "every registration needs one explicit semantic contract"
 
 

@@ -62,7 +62,6 @@ PRE_EDIT = [
 USER_PROMPT = [
     "pending-advisory-injector-userprompt.py",
     "review-false-positive-capture.py",
-    "prompt-capture.py",
     "routing-outcome-finalizer.py",
     "jev-route-injector-userprompt.py",
     "jev-model-route-userprompt.py",

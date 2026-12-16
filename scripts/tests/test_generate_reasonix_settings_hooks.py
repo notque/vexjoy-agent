@@ -34,14 +34,14 @@ def test_parse_allowlist_valid_and_ignores_comments():
         "\n"
         "PreToolUse:pretool-branch-safety.py Bash\n"
         "PostToolUse:posttool-check.py Edit|Write\n"
-        "UserPromptSubmit:prompt-capture.py\n"
+        "UserPromptSubmit:review-false-positive-capture.py\n"
         "Stop:stop-guard.py\n"
     )
     entries = parse_allowlist(text)
     assert entries == [
         {"event": "PreToolUse", "filename": "pretool-branch-safety.py", "match": "Bash"},
         {"event": "PostToolUse", "filename": "posttool-check.py", "match": "Edit|Write"},
-        {"event": "UserPromptSubmit", "filename": "prompt-capture.py", "match": None},
+        {"event": "UserPromptSubmit", "filename": "review-false-positive-capture.py", "match": None},
         {"event": "Stop", "filename": "stop-guard.py", "match": None},
     ]
 
