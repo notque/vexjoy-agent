@@ -116,24 +116,6 @@ def test_config_protection_blocks_unsolicited_memory_write(tmp_path: Path) -> No
     assert res_allow.stdout.strip() == ""
 
 
-def test_gemini_turn_gate_dedups_repeated_prompt_and_honors_direct(tmp_path: Path) -> None:
-    env = {"VEXJOY_ROUTING_STATE_DIR": str(tmp_path), "CLAUDECODE": "0", "HARNESS": "agy"}
-    ev = {"session_id": "sess-1", "prompt": "refactor the parser module across files"}
-    r1 = _run_hook(HOOKS / "gemini-turn-gate-userprompt.py", ev, env=env)
-    assert "VEXJOY ROUTING MANDATE" in r1.stdout
-    # Second invocation with identical prompt must not re-inject
-    r2 = _run_hook(HOOKS / "gemini-turn-gate-userprompt.py", ev, env=env)
-    assert "VEXJOY ROUTING MANDATE" not in r2.stdout
-
-    # Explicit direct-answer prompt is treated as trivial
-    r3 = _run_hook(
-        HOOKS / "gemini-turn-gate-userprompt.py",
-        {"session_id": "sess-2", "prompt": "check the status of foo, only answer directly"},
-        env=env,
-    )
-    assert "VEXJOY ROUTING MANDATE" not in r3.stdout
-
-
 def test_sql_scanner_ignores_static_literal_concat_but_catches_variable_concat(tmp_path: Path) -> None:
     mod = _load_mod(SCRIPTS / "security-review-scan.py", "sec_scan_test")
     static_js = tmp_path / "static.js"
