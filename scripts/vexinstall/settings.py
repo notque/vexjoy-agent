@@ -297,7 +297,7 @@ def remove_retired_env(settings: dict, retired: dict[str, str] = RETIRED_ENV) ->
 SUPERSEDED_ENV: dict[str, tuple[str, ...]] = {
     # name -> values the installer used to ship; moved to the repo value once per install while it
     # still holds one. Reverting a default needs its own entry here (new value -> old value).
-    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": ("400000",),
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": ("400000", "500000"),
 }
 
 

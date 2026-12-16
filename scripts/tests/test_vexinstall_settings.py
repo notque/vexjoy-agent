@@ -208,29 +208,43 @@ def test_repo_settings_do_not_ship_retired_env() -> None:
     assert not set(sm.desired_env_from_repo(root)) & set(sm.RETIRED_ENV)
 
 
-def test_repo_settings_auto_compact_500k() -> None:
+def test_repo_settings_auto_compact_300k() -> None:
     root = Path(__file__).resolve().parents[2]
-    assert sm.desired_env_from_repo(root).get("CLAUDE_CODE_AUTO_COMPACT_WINDOW") == "500000"
+    assert sm.desired_env_from_repo(root).get("CLAUDE_CODE_AUTO_COMPACT_WINDOW") == "300000"
 
 
 def test_update_superseded_env_moves_only_old_shipped_value_once() -> None:
     key = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
     desired = {key: "500000"}
+    sup = {key: ("400000",)}
     marker = f"{key}=400000"
     settings = {"env": {key: "400000", "KEEP": "x"}}
-    assert sm.update_superseded_env(settings, desired, set()) == ([f"{key}=500000"], [marker])
+    assert sm.update_superseded_env(settings, desired, set(), sup) == ([f"{key}=500000"], [marker])
     assert settings["env"] == {key: "500000", "KEEP": "x"}
     # already migrated: a value the user sets afterwards, even the old default, is kept
     chosen = {"env": {key: "400000"}}
-    assert sm.update_superseded_env(chosen, desired, {marker}) == ([], [])
+    assert sm.update_superseded_env(chosen, desired, {marker}, sup) == ([], [])
     assert chosen["env"][key] == "400000"
     # a custom value is kept, but the migration is still marked done
-    custom = {"env": {key: "300000"}}
-    assert sm.update_superseded_env(custom, desired, set()) == ([], [marker])
-    assert custom["env"][key] == "300000"
+    custom = {"env": {key: "250000"}}
+    assert sm.update_superseded_env(custom, desired, set(), sup) == ([], [marker])
+    assert custom["env"][key] == "250000"
     # uninstall (no desired env) and a missing env block do nothing
-    assert sm.update_superseded_env({"env": {key: "400000"}}, {}, set()) == ([], [])
-    assert sm.update_superseded_env({}, desired, set()) == ([], [])
+    assert sm.update_superseded_env({"env": {key: "400000"}}, {}, set(), sup) == ([], [])
+    assert sm.update_superseded_env({}, desired, set(), sup) == ([], [])
+
+
+def test_update_superseded_env_moves_each_shipped_default_to_300k() -> None:
+    key = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
+    desired = {key: "300000"}
+    markers = [f"{key}=400000", f"{key}=500000"]
+    for old in ("400000", "500000"):
+        settings = {"env": {key: old}}
+        assert sm.update_superseded_env(settings, desired, set()) == ([f"{key}=300000"], markers)
+        assert settings["env"][key] == "300000"
+    # 400k was migrated by an earlier install; 500k still moves
+    settings = {"env": {key: "500000"}}
+    assert sm.update_superseded_env(settings, desired, {markers[0]}) == ([f"{key}=300000"], [markers[1]])
 
 
 def test_apply_settings_migrates_old_default_once(world: Env) -> None:

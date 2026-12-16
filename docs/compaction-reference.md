@@ -85,10 +85,11 @@ full rewrite. Message threads, which Claude Code uses since about 2.1.316, send 
 messages each turn and cut time to first token on long requests, but do not reduce the
 tokens billed. Long context also degrades answers, while each compaction drops detail.
 
-**Recommendation:** Set `CLAUDE_CODE_AUTO_COMPACT_WINDOW=500000` in settings. It balances
-long-context cost and quality against compaction loss. This is configured in
-`.claude/settings.json` under `env`; the installer moves installs still on the old shipped
-`400000` to the new value once and keeps any other value, including one set later.
+**Recommendation:** Set `CLAUDE_CODE_AUTO_COMPACT_WINDOW=300000` in settings. It keeps
+per-turn re-read cost low for long sessions and subagent lanes, at the price of more
+frequent compaction. This is configured in
+`.claude/settings.json` under `env`; the installer moves installs still on an old shipped
+value (`400000` or `500000`) to the new value once and keeps any other value, including one set later.
 
 The earlier 400000 value came from
 [anthropics/claude-code#45756](https://github.com/anthropics/claude-code/issues/45756#issuecomment-4231739206).
