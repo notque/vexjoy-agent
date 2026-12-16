@@ -102,6 +102,8 @@ def _confidence_semantics(model_name: str) -> str:
     if model_name == "gemini-decision-1":
         return CONFIDENCE_SEMANTICS_V1
     return CONFIDENCE_SEMANTICS
+
+
 LOCAL_ONLY_FIELDS = ("report_when", "report_choices")
 _KEY_OK = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _KEY_BAD_CHARS = re.compile(r"[^A-Za-z0-9_-]")
