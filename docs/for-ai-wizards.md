@@ -155,7 +155,7 @@ CREATE TABLE learnings (
     category TEXT NOT NULL,        -- error, pivot, review, design, debug, gotcha, effectiveness, misroute (8 categories)
     confidence REAL DEFAULT 0.5,
     tags TEXT,
-    source TEXT NOT NULL,           -- hook:routing-decision-recorder, hook:prompt-capture
+    source TEXT NOT NULL,           -- hook:routing-decision-recorder
     source_detail TEXT,             -- e.g. "Bash:golang-general-engineer"
     project_path TEXT,
     session_id TEXT,
@@ -196,7 +196,6 @@ The active `learnings` topics have separate ownership:
 | Topic | Category | Writer | Reader |
 |---|---|---|---|
 | `routing` | `effectiveness` | `routing-decision-recorder`, then `routing-outcome-finalizer` | routing health, statistics, weights, and stack-usage commands |
-| `voice-sample` | `voice` | `prompt-capture` | corpus consumers; no automated reader |
 
 Review findings and false positives have dedicated, lightly used paths. Older categories are historical unless current code names them.
 

@@ -95,12 +95,6 @@
           },
           {
             "type": "command",
-            "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/prompt-capture.py\"",
-            "description": "Capture user prompts as voice samples (git repos only)",
-            "timeout": 10
-          },
-          {
-            "type": "command",
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/routing-outcome-finalizer.py\"",
             "description": "Finalize routing-decision outcomes on the next user turn (tool-errors + user reaction + re-route); replaces eager SubagentStop boost/decay",
             "timeout": 10

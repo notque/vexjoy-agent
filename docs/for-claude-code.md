@@ -132,7 +132,7 @@ No toolkit Stop or SubagentStop hook blocks. The hooks that block, and what they
 3. **Resolve**: `routing-outcome-finalizer.py` scores the outcome on the user's next prompt; the SubagentStop recorder validates pending entries, the Stop fallback scores errored and stale (over 6 hours) ones, and the same hook resolves the rest on SessionEnd
 4. **Report**: `learning-db.py route-health` prints the loop's correctness metrics
 
-The same database also holds the governance event log written by the safety gates and the voice corpus written by `prompt-capture.py`. Each subsystem owns its own topic.
+The same database also holds the governance event log written by the safety gates. Each subsystem owns its own topic.
 
 ### CLI Quick Reference
 

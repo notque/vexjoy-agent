@@ -201,7 +201,7 @@ def test_malformed_unknown_event_raises():
 
 def test_user_prompt_submit_no_matcher_field():
     """UserPromptSubmit entry produces a block without a 'matcher' key."""
-    text = "UserPromptSubmit:prompt-capture.py class=native mode=native failure=open\n"
+    text = "UserPromptSubmit:review-false-positive-capture.py class=native mode=native failure=open\n"
     entries = parse_allowlist(text)
     result = build_hooks_json(entries, codex_hooks_dir="/fake/hooks")
 
@@ -244,7 +244,7 @@ def test_cli_dry_run_produces_valid_json():
     allowlist_text = (
         "# Phase 1 hooks\n"
         "SessionStart:afk-mode.py matcher=startup|resume class=native mode=native failure=open\n"
-        "UserPromptSubmit:prompt-capture.py class=native mode=native failure=open\n"
+        "UserPromptSubmit:review-false-positive-capture.py class=native mode=native failure=open\n"
         "PreToolUse:pretool-branch-safety.py matcher=Bash class=native mode=native failure=closed\n"
         "Stop:routing-outcome-stop-fallback.py class=native mode=native failure=open\n"
     )
@@ -294,7 +294,7 @@ def test_event_ordering():
         "PostToolUse:posttool-bash-injection-scan.py matcher=Bash class=native mode=native failure=open\n"
         "SessionStart:afk-mode.py matcher=startup|resume class=native mode=native failure=open\n"
         "PreToolUse:pretool-branch-safety.py matcher=Bash class=native mode=native failure=closed\n"
-        "UserPromptSubmit:prompt-capture.py class=native mode=native failure=open\n"
+        "UserPromptSubmit:review-false-positive-capture.py class=native mode=native failure=open\n"
     )
     entries = parse_allowlist(text)
     result = build_hooks_json(entries, codex_hooks_dir="/fake/hooks")
@@ -440,7 +440,7 @@ def test_all_ten_events_build_in_canonical_order():
         [
             "Stop:routing-outcome-stop-fallback.py class=native mode=native failure=open",
             "SubagentStop:routing-outcome-recorder.py matcher=* class=native mode=native failure=open",
-            "UserPromptSubmit:prompt-capture.py class=native mode=native failure=open",
+            "UserPromptSubmit:review-false-positive-capture.py class=native mode=native failure=open",
             "PostCompact:postcompact-handler.py matcher=manual|auto class=native mode=native failure=open",
             "PreCompact:precompact-archive.py matcher=manual|auto class=adapted mode=precompact failure=open",
             "PostToolUse:posttool-bash-injection-scan.py matcher=Bash class=native mode=native failure=open",

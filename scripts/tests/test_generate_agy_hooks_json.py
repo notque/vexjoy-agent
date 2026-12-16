@@ -44,7 +44,7 @@ def test_empty_allowlist_produces_enabled_group():
 def test_flat_events_have_no_matcher_blocks():
     text = (
         "SessionStart:afk-mode.py failure=open\n"
-        "PreInvocation:prompt-capture.py failure=open\n"
+        "PreInvocation:review-false-positive-capture.py failure=open\n"
         "PreInvocation:routing-outcome-finalizer.py failure=open\n"
         "Stop:stop-drift-guard.py failure=open\n"
     )

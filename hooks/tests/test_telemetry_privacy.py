@@ -52,74 +52,8 @@ PASSWORD_VALUE = "hunter" + "2" * 8
 
 
 # ---------------------------------------------------------------------------
-# C-01: prompt-capture redacts secrets before storing, keeps the 500-char cap
+# C-01: secret_redact covers vendor tokens, PEM blocks, and auth schemes
 # ---------------------------------------------------------------------------
-
-
-def _human_prompt_with_secrets() -> str:
-    return (
-        "so i was trying to get the deploy working again and it keeps failing, "
-        f"i pasted the key {AWS_KEY} and the token {GITHUB_TOKEN} into the config "
-        "and put " + "pass" + "word=" + PASSWORD_VALUE + " in place but the staging box still rejects it, "
-        "can you figure out why the auth step keeps timing out for us today"
-    )
-
-
-def _run_prompt_capture(prompt: str, tmp_path: Path) -> list[str]:
-    learning_dir = tmp_path / "learning"
-    learning_dir.mkdir()
-    repo = tmp_path / "repo"
-    (repo / ".git").mkdir(parents=True)
-    result = subprocess.run(
-        [sys.executable, str(HOOKS_DIR / "prompt-capture.py")],
-        input=json.dumps({"prompt": prompt, "cwd": str(repo), "session_id": "s1"}),
-        capture_output=True,
-        text=True,
-        env={
-            "CLAUDE_LEARNING_DIR": str(learning_dir),
-            "CLAUDE_HOOK_ERRORS_PATH": str(tmp_path / "hook-errors.jsonl"),
-            "PATH": "/usr/bin:/bin",
-            "HOME": str(tmp_path),
-        },
-        cwd=str(repo),
-        timeout=30,
-    )
-    assert result.returncode == 0, result.stderr
-    db = learning_dir / "learning.db"
-    if not db.exists():
-        return []
-    with sqlite3.connect(db) as conn:
-        return [r[0] for r in conn.execute("SELECT value FROM learnings WHERE topic='voice-sample'")]
-
-
-def test_prompt_capture_redacts_secrets_before_storing(tmp_path):
-    rows = _run_prompt_capture(_human_prompt_with_secrets(), tmp_path)
-    assert len(rows) == 1, "capture must stay on for a genuine human prompt"
-    stored = rows[0]
-    assert AWS_KEY not in stored
-    assert GITHUB_TOKEN not in stored
-    assert PASSWORD_VALUE not in stored
-    assert "<redacted:" in stored
-    assert stored.startswith("so i was trying to get the deploy working")
-
-
-def test_prompt_capture_keeps_500_char_cap(tmp_path):
-    prompt = ("we keep tuning the routing weights by hand and it is slow going " * 20).strip()
-    rows = _run_prompt_capture(prompt, tmp_path)
-    assert len(rows) == 1
-    assert rows[0] == prompt[:500]
-
-
-def test_prompt_capture_redacts_secret_straddling_the_cap(tmp_path):
-    """Redaction runs on the whole prompt before the cap, so a key cut by the cap is not half-stored."""
-    filler = "we keep tuning the routing weights by hand and it is slow going "
-    head = (filler * 8)[:490]
-    prompt = head + f" {AWS_KEY} " + filler * 2
-    rows = _run_prompt_capture(prompt, tmp_path)
-    assert len(rows) == 1
-    assert len(rows[0]) <= 500
-    # The cap leaves 9 key characters in the row; redacting after the cap would keep them.
-    assert "AKIA" not in rows[0]
 
 
 def test_secret_redact_covers_vendor_tokens_and_pem():

@@ -13,7 +13,6 @@
 
 # ----- UserPromptSubmit: prompt-time gates and recorders (no match) -----
 
-UserPromptSubmit:prompt-capture.py
 UserPromptSubmit:routing-outcome-finalizer.py
 
 # ----- Stop: session-end observers and summarizers (no match) -----
