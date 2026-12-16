@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Flag render-performance signals in a game's source and project settings.
+"""Flag game performance signals in source and project settings.
 
-Static and stdlib only. Companion to the render performance audit
-(skills/game/game-dev/references/render-perf-audit.md): per-pixel shading,
-overdraw, GPU culling, GPU resident drawing, memory allocations. Findings are
-signals, not measurements; the audit's runtime pass measures them.
+Static and stdlib only. Companion to the game performance audit
+(skills/game/game-dev/references/game-perf-audit.md): draw less, update less,
+load and allocate less. Findings are signals, not measurements; the audit's
+runtime pass measures them.
 
 Scans .js .jsx .ts .tsx .mjs .vue .svelte (web), .cs and Unity YAML .asset
-files (Unity), .cpp .h .ini (Unreal). Skips vendored, built, engine-cache, and
+.prefab .unity files (Unity), .cpp .h .ini (Unreal). Skips vendored, built, engine-cache, and
 test files.
 
 Errors (exit 1):
@@ -27,6 +27,14 @@ Warnings (exit 1 only with --strict):
   urp-srp-batcher-off  URP asset has the SRP Batcher disabled
   urp-gpu-occlusion-off  GPU Resident Drawer on but GPU occlusion culling off
   ue-occlusion-off   r.AllowOcclusionQueries=0 in an Unreal config
+  tiles-as-sprites   terrain tiles placed as sprites in a loop and no tilemap anywhere
+  anim-cull-off      animation keeps ticking off screen (Unity AlwaysAnimate,
+                     Unreal AlwaysTickPoseAndRefreshBones)
+  no-physics-sleep   Matter or cannon-es world with sleeping never enabled
+  timer-loop         simulation driven by setInterval (drifts; no catch-up)
+  upload-in-frame    texture needsUpdate set every frame with no guard (GPU re-upload)
+  n2-in-frame        nested loops over the same collection per frame (use a spatial grid)
+  destroy-in-frame   objects destroyed per frame (pool instead)
 
 Suppress one line with a trailing `game-perf-ok: <rule> <reason>` comment.
 
@@ -46,13 +54,15 @@ from pathlib import Path
 WEB_EXTS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".vue", ".svelte"}
 CS_EXTS = {".cs"}
 CPP_EXTS = {".cpp", ".h", ".hpp"}
-EXTS = WEB_EXTS | CS_EXTS | CPP_EXTS | {".asset", ".ini"}
+UNITY_YAML_EXTS = {".asset", ".prefab", ".unity"}
+EXTS = WEB_EXTS | CS_EXTS | CPP_EXTS | UNITY_YAML_EXTS | {".ini"}
 SKIP_DIRS = {
     "node_modules", "dist", "build", ".git", "coverage", "vendor", ".next", "out", "__pycache__",
     "Library", "Temp", "Logs", "obj", "Binaries", "Intermediate", "DerivedDataCache", "Saved",
 }  # fmt: skip
 TEST_NAME = re.compile(r"(\.test\.|\.spec\.|^test_|_test\.|Tests?\.cs$)")
 MAX_ASSET_BYTES = 2_000_000
+MAX_SCENE_BYTES = 20_000_000
 
 # Per-frame callbacks. A call's first argument is the callback (inline or by
 # name); a method or field named update/tick is a per-frame body itself.
@@ -104,6 +114,25 @@ URP_OCCLUSION = re.compile(r"^\s*m_GPUResidentDrawerEnableOcclusionCullingInCame
 URP_SRP = re.compile(r"^\s*m_UseSRPBatcher:\s*(\d+)", re.M)
 URP_RENDER_MODE = re.compile(r"^\s*m_RenderingMode:\s*(\d+)", re.M)
 UE_OCCLUSION_OFF = re.compile(r"^\s*r\.AllowOcclusionQueries\s*=\s*0\b", re.M)
+TILE_MAKE = re.compile(r"\bthis\.add\.(?:image|sprite)\s*\(")
+TILEMAP = re.compile(r"\b(?:make|add)\.tilemap\b|\bcreateLayer\s*\(|\bTilemap\b|CompositeTilemap")
+PHYSICS_WORLD = re.compile(
+    r"default\s*:\s*['\"]matter['\"]|\bMatter\.Engine\.create\s*\(|\bnew\s+(?:CANNON\.)?World\s*\("
+)
+PHYSICS_SLEEP = re.compile(r"\benableSleeping\b|\ballowSleep\b")
+CANNON_IMPORT = re.compile(r"cannon(?:-es)?['\"]|\bCANNON\.")
+TIMER_LOOP = re.compile(r"\bsetInterval\s*\(\s*(?:\(\)\s*=>\s*)?[\w.]*(?:update|step|tick|simulate)\w*", re.I)
+TEXTURE_UPLOAD = re.compile(r"\b\w*(?:[Tt]exture|[Mm]ap)\.needsUpdate\s*=\s*true")
+FOR_OF = re.compile(r"\bfor\s*\(\s*(?:const|let|var)\s+\w+\s+of\s+([\w.]+)\s*\)\s*\{|\b([\w.]+)\.forEach\s*\([^{]*?\{")
+DESTROY_WEB = re.compile(r"\.destroy\s*\(\s*\)")
+DESTROY_CS = re.compile(r"\bDestroy\s*\(")
+ANIM_ALWAYS_CS = re.compile(r"cullingMode\s*=\s*AnimatorCullingMode\.AlwaysAnimate")
+ANIM_ALWAYS_CPP = re.compile(
+    r"VisibilityBasedAnimTickOption\s*=\s*EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones"
+)
+# Unity YAML class ID 95 is Animator; m_CullingMode 0 is AlwaysAnimate.
+UNITY_ANIMATOR_DOC = re.compile(r"^--- !u!95 &", re.M)
+UNITY_CULLING = re.compile(r"^\s*m_CullingMode:\s*(\d+)", re.M)
 SUPPRESS = re.compile(r"game-perf-ok:\s*([\w-]+)")
 
 ERRORS = {"alloc-in-frame", "spawn-in-frame", "unity-frame-alloc", "urp-grd-path"}
@@ -238,19 +267,19 @@ class Scan:
         self.files = 0
         self.code_files = 0
         self.bodies = 0
-        self.has_instancing = False
-        self.mesh_loops: list[Finding] = []
+        self.has: set[str] = set()
+        self.deferred: dict[str, list[Finding]] = {"instancing": [], "tilemap": [], "sleep": []}
         self.grd_on: list[tuple[str, int]] = []
         self.non_plus_renderers: list[tuple[str, int, str]] = []
 
-    def add(self, rule: str, path: Path, text: str, lines: list[str], pos: int, *, defer: bool = False) -> None:
+    def add(self, rule: str, path: Path, text: str, lines: list[str], pos: int, *, defer: str = "") -> None:
         n = line_of(text, pos)
         line = lines[n - 1] if 0 < n <= len(lines) else ""
         m = SUPPRESS.search(line)
         if m and m.group(1) == rule:
             return
         f = Finding(rule, "error" if rule in ERRORS else "warning", str(path), n, line.strip()[:120])
-        (self.mesh_loops if defer else self.findings).append(f)
+        (self.deferred[defer] if defer else self.findings).append(f)
 
     def in_frames(self, rule: str, pat: re.Pattern[str], spans, p: Path, text: str, lines) -> None:
         seen: set[int] = set()
@@ -273,18 +302,49 @@ class Scan:
         for m in POINT_LIGHT_VAR.finditer(text):
             if s := re.search(rf"\b{re.escape(m.group(1))}\.castShadow\s*=\s*true", text):
                 self.add("point-shadow", p, text, lines, s.start())
-        self.has_instancing = self.has_instancing or bool(INSTANCING.search(text))
+        for flag, pat in (("instancing", INSTANCING), ("tilemap", TILEMAP), ("sleep", PHYSICS_SLEEP)):
+            if pat.search(text):
+                self.has.add(flag)
         for m in LOOP_OPEN.finditer(text):
             window_end = text.find("\n", m.end())
             for _ in range(5):
                 nxt = text.find("\n", window_end + 1) if window_end >= 0 else -1
                 window_end = nxt if nxt >= 0 else len(text)
             if mm := MESH_MAKE.search(text, m.start(), window_end):
-                self.add("mesh-in-loop", p, text, lines, mm.start(), defer=True)
+                self.add("mesh-in-loop", p, text, lines, mm.start(), defer="instancing")
+            if mm := TILE_MAKE.search(text, m.start(), window_end):
+                self.add("tiles-as-sprites", p, text, lines, mm.start(), defer="tilemap")
+        for m in PHYSICS_WORLD.finditer(text):
+            if "World" not in m.group(0) or CANNON_IMPORT.search(text):
+                self.add("no-physics-sleep", p, text, lines, m.start(), defer="sleep")
+        for m in TIMER_LOOP.finditer(text):
+            self.add("timer-loop", p, text, lines, m.start())
+        for start, end in spans:
+            for m in TEXTURE_UPLOAD.finditer(text, start, end):
+                if not re.search(r"\bif\s*\(", text[start : m.start()]):  # guarded = already a dirty flag
+                    self.add("upload-in-frame", p, text, lines, m.start())
+        self.in_frames("destroy-in-frame", DESTROY_WEB, spans, p, text, lines)
+        self.nested_same(p, text, lines, spans)
+
+    def nested_same(self, p: Path, text: str, lines: list[str], spans) -> None:
+        """Flag a loop over a collection nested inside a loop over the same collection."""
+        for start, end in spans:
+            for outer in FOR_OF.finditer(text, start, end):
+                name = outer.group(1) or outer.group(2)
+                body_end = match_end(text, outer.end() - 1)
+                for inner in FOR_OF.finditer(text, outer.end(), min(body_end, end)):
+                    if (inner.group(1) or inner.group(2)) == name:
+                        self.add("n2-in-frame", p, text, lines, inner.start())
+                        break
 
     def unity_asset(self, p: Path, text: str, lines: list[str]) -> None:
         if not text.startswith("%YAML"):
             return
+        for doc in UNITY_ANIMATOR_DOC.finditer(text):
+            nxt = text.find("\n--- ", doc.end())
+            c = UNITY_CULLING.search(text, doc.end(), nxt if nxt >= 0 else len(text))
+            if c and c.group(1) == "0":
+                self.add("anim-cull-off", p, text, lines, c.start(1))
         if m := URP_GRD.search(text):
             if m.group(1) == "0":
                 self.add("urp-grd-off", p, text, lines, m.start(1))
@@ -299,7 +359,10 @@ class Scan:
                 self.non_plus_renderers.append((str(p), line_of(text, m.start(1)), m.group(1)))
 
     def file(self, p: Path) -> None:
-        if p.suffix == ".asset" and p.stat().st_size > MAX_ASSET_BYTES:
+        size = p.stat().st_size
+        if (p.suffix == ".asset" and size > MAX_ASSET_BYTES) or (
+            p.suffix in UNITY_YAML_EXTS and size > MAX_SCENE_BYTES
+        ):
             return
         self.files += 1
         text = p.read_text(encoding="utf-8", errors="replace")
@@ -313,19 +376,25 @@ class Scan:
             self.bodies += len(spans)
             self.in_frames("unity-frame-alloc", ALLOC_CS, spans, p, text, lines)
             self.in_frames("spawn-in-frame", SPAWN_CS, spans, p, text, lines)
+            self.in_frames("destroy-in-frame", DESTROY_CS, spans, p, text, lines)
+            for m in ANIM_ALWAYS_CS.finditer(text):
+                self.add("anim-cull-off", p, text, lines, m.start())
         elif p.suffix in CPP_EXTS:
             spans = brace_bodies(text, CPP_FRAME)
             self.bodies += len(spans)
             self.in_frames("spawn-in-frame", SPAWN_CPP, spans, p, text, lines)
-        elif p.suffix == ".asset":
+            for m in ANIM_ALWAYS_CPP.finditer(text):
+                self.add("anim-cull-off", p, text, lines, m.start())
+        elif p.suffix in UNITY_YAML_EXTS:
             self.unity_asset(p, text, lines)
         elif p.suffix == ".ini":
             for m in UE_OCCLUSION_OFF.finditer(text):
                 self.add("ue-occlusion-off", p, text, lines, m.start())
 
     def finish(self) -> list[Finding]:
-        if not self.has_instancing:
-            self.findings.extend(self.mesh_loops)
+        for flag, found in self.deferred.items():
+            if flag not in self.has:
+                self.findings.extend(found)
         if self.grd_on:
             for path, n, mode in self.non_plus_renderers:
                 msg = f"m_RenderingMode: {mode}; GPU Resident Drawer needs Forward+ (2) or Deferred+ (3)"
@@ -341,7 +410,7 @@ def scan(paths: list[Path]) -> list[Finding]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Flag render-performance signals in game source and settings.")
+    ap = argparse.ArgumentParser(description="Flag game performance signals in source and settings.")
     ap.add_argument("paths", nargs="+", type=Path)
     ap.add_argument("--strict", action="store_true", help="fail on warnings too")
     ap.add_argument("--json", action="store_true", help="print findings as JSON")
@@ -374,7 +443,7 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"game-perf-check: {len(errors)} error(s), {warns} warning(s) in {s.files} file(s), "
             f"{s.bodies} frame bodies, {elapsed_ms} ms; "
-            "signal, not measurement; audit: skills/game/game-dev/references/render-perf-audit.md"
+            "signal, not measurement; audit: skills/game/game-dev/references/game-perf-audit.md"
         )
     if errors or (args.strict and findings):
         return 1

@@ -257,3 +257,97 @@ def test_urp_gpu_occlusion_off_warns_only_when_grd_on(tmp_path):
     assert rules(gpc.scan([tmp_path])) == ["urp-gpu-occlusion-off"]
     write(tmp_path, "Assets/Settings/PC_RPAsset.asset", asset.replace("Cameras: 0", "Cameras: 1"))
     assert gpc.scan([tmp_path]) == []
+
+
+def test_tiles_as_sprites_only_without_tilemap(tmp_path):
+    write(
+        tmp_path,
+        "src/World.ts",
+        "create() {\n  for (let y = 0; y < 40; y++) {\n    for (let x = 0; x < 40; x++) {\n"
+        "      this.add.image(x * 16, y * 16, 'grass');\n    }\n  }\n}\n",
+    )
+    assert "tiles-as-sprites" in rules(gpc.scan([tmp_path]))
+    write(tmp_path, "src/Map.ts", "const map = this.make.tilemap({ key: 'level' });\n")
+    assert "tiles-as-sprites" not in rules(gpc.scan([tmp_path]))
+
+
+def test_physics_sleep_matter_and_cannon(tmp_path):
+    write(tmp_path, "src/config.ts", "export const config = { physics: { default: 'matter' } };\n")
+    write(tmp_path, "src/phys.ts", "import * as CANNON from 'cannon-es';\nconst world = new CANNON.World();\n")
+    assert rules(gpc.scan([tmp_path])) == ["no-physics-sleep", "no-physics-sleep"]
+    write(tmp_path, "src/sleep.ts", "world.allowSleep = true;\n")
+    assert gpc.scan([tmp_path]) == []
+
+
+def test_unrelated_new_world_is_not_physics(tmp_path):
+    write(tmp_path, "src/w.ts", "const w = new World(seed);\n")
+    assert gpc.scan([tmp_path]) == []
+
+
+def test_timer_loop(tmp_path):
+    write(tmp_path, "src/loop.js", "setInterval(() => updateWorld(dt), 16);\nsetInterval(saveGame, 60000);\n")
+    assert [(f.rule, f.line) for f in gpc.scan([tmp_path])] == [("timer-loop", 1)]
+
+
+def test_upload_destroy_and_nested_loops_in_frame(tmp_path):
+    write(
+        tmp_path,
+        "src/Swarm.ts",
+        "class Swarm {\n  update(dt: number) {\n"
+        "    scoreTexture.needsUpdate = true;\n"
+        "    for (const a of this.bugs) {\n      for (const b of this.bugs) {\n        a.push(b);\n      }\n    }\n"
+        "    this.dead.forEach((d) => { d.destroy(); });\n"
+        "    mesh.instanceMatrix.needsUpdate = true;\n  }\n}\n",
+    )
+    assert [(f.rule, f.line) for f in gpc.scan([tmp_path])] == [
+        ("upload-in-frame", 3),
+        ("destroy-in-frame", 9),
+        ("n2-in-frame", 5),
+    ]
+
+
+def test_nested_loops_over_different_collections_pass(tmp_path):
+    write(
+        tmp_path,
+        "src/Hit.ts",
+        "useFrame(() => {\n  for (const a of bullets) {\n    for (const b of enemies) {\n      hit(a, b);\n    }\n  }\n});\n",
+    )
+    assert gpc.scan([tmp_path]) == []
+
+
+def test_unity_animator_culling_and_destroy(tmp_path):
+    write(
+        tmp_path,
+        "Assets/Prefabs/Crowd.prefab",
+        "%YAML 1.1\n--- !u!95 &100\nAnimator:\n  m_Enabled: 1\n  m_CullingMode: 0\n"
+        "--- !u!95 &101\nAnimator:\n  m_CullingMode: 1\n--- !u!198 &102\nParticleSystem:\n  m_CullingMode: 0\n",
+    )
+    write(
+        tmp_path,
+        "Assets/Scripts/Fan.cs",
+        "public class Fan : MonoBehaviour {\n  void Awake() { anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; }\n"
+        "  void Update() { if (done) Destroy(gameObject); }\n}\n",
+    )
+    assert [(f.rule, f.line) for f in gpc.scan([tmp_path])] == [
+        ("anim-cull-off", 5),
+        ("destroy-in-frame", 3),
+        ("anim-cull-off", 2),
+    ]
+
+
+def test_unreal_always_tick_animation(tmp_path):
+    write(
+        tmp_path,
+        "Source/Arena/Fan.cpp",
+        "AFan::AFan() {\n  Mesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;\n}\n",
+    )
+    assert [(f.rule, f.line) for f in gpc.scan([tmp_path])] == [("anim-cull-off", 2)]
+
+
+def test_guarded_upload_counts_as_dirty_flag(tmp_path):
+    write(
+        tmp_path,
+        "src/Board.ts",
+        "class Board {\n  update(s) {\n    if (s.sig === this.last) return;\n    this.texture.needsUpdate = true;\n  }\n}\n",
+    )
+    assert gpc.scan([tmp_path]) == []
