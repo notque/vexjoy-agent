@@ -212,3 +212,98 @@ class TestDSlashCommandMandate:
         assert 'Workspace="inherit"' in ctx
         assert 'Workspace="branch"' in ctx
         assert "ROUTING (/d):" not in ctx
+
+
+class TestFirstMessageOnlyPerSession:
+    """Routing mandate fires only on the first message of a session."""
+
+    def test_second_different_prompt_in_same_session_skips_and_preserves_routed(self, tmp_path: Path) -> None:
+        state_dir = tmp_path / "state"
+        env = {"VEXJOY_ROUTING_STATE_DIR": str(state_dir), "ANTIGRAVITY_AGENT": "1"}
+
+        first = _run(
+            {"session_id": "sess-multi-1", "prompt": _NON_TRIVIAL_PROMPT},
+            env,
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
+        )
+        assert first.returncode == 0
+        assert "[VEXJOY ROUTING MANDATE]" in first.stdout
+
+        # Simulate routing gate marking the session routed after Turn 1
+        state_file = state_dir / "routing-state-sess-multi-1.json"
+        state = json.loads(state_file.read_text(encoding="utf-8"))
+        state["routed"] = True
+        state_file.write_text(json.dumps(state), encoding="utf-8")
+
+        # Second distinct non-trivial prompt in the same session stays silent and keeps routed=True
+        second = _run(
+            {
+                "session_id": "sess-multi-1",
+                "prompt": "Now update the deployment pipeline and add smoke tests",
+            },
+            env,
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
+        )
+        _assert_valid_json_skip(second)
+        after = json.loads(state_file.read_text(encoding="utf-8"))
+        assert after["routed"] is True
+
+    def test_trivial_first_message_suppresses_later_non_trivial_in_same_session(self, tmp_path: Path) -> None:
+        state_dir = tmp_path / "state"
+        env = {"VEXJOY_ROUTING_STATE_DIR": str(state_dir), "ANTIGRAVITY_AGENT": "1"}
+
+        first = _run(
+            {"session_id": "sess-trivial-first", "prompt": "proceed"},
+            env,
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
+        )
+        _assert_valid_json_skip(first)
+
+        second = _run(
+            {"session_id": "sess-trivial-first", "prompt": _NON_TRIVIAL_PROMPT},
+            env,
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
+        )
+        _assert_valid_json_skip(second)
+
+    def test_new_session_id_still_fires_on_first_message(self, tmp_path: Path) -> None:
+        state_dir = tmp_path / "state"
+        env = {"VEXJOY_ROUTING_STATE_DIR": str(state_dir), "ANTIGRAVITY_AGENT": "1"}
+
+        first_session = _run(
+            {"session_id": "sess-a", "prompt": _NON_TRIVIAL_PROMPT},
+            env,
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
+        )
+        assert first_session.returncode == 0
+        assert "[VEXJOY ROUTING MANDATE]" in first_session.stdout
+
+        second_session = _run(
+            {"session_id": "sess-b", "prompt": _NON_TRIVIAL_PROMPT},
+            env,
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
+        )
+        assert second_session.returncode == 0
+        assert "[VEXJOY ROUTING MANDATE]" in second_session.stdout
+
+    def test_antigravity_conversation_id_env_fallback(self, tmp_path: Path) -> None:
+        state_dir = tmp_path / "state"
+        env = {
+            "VEXJOY_ROUTING_STATE_DIR": str(state_dir),
+            "ANTIGRAVITY_CONVERSATION_ID": "conv-env-123",
+        }
+
+        first = _run(
+            {"prompt": _NON_TRIVIAL_PROMPT},
+            env,
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
+        )
+        assert first.returncode == 0
+        assert "[VEXJOY ROUTING MANDATE]" in first.stdout
+
+        second = _run(
+            {"prompt": "Add integration tests for the billing worker"},
+            env,
+            env_remove=["ANTHROPIC_MODEL", "CLAUDE_MODEL", *_AGY_ENV],
+        )
+        _assert_valid_json_skip(second)
