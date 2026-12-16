@@ -39,6 +39,9 @@ routing:
     - "review my PR"
     - "review my changes"
     - "PR review"
+    - "should we merge this"
+    - "is this PR worth merging"
+    - "merge or close"
     - "pr-review"
     - "diff review"
     - "review code quality"
@@ -164,6 +167,20 @@ Decision: security/correctness/reliability risk or invisible critical production
 | Only SUGGESTION or clean | **PASS** |
 
 These are the only verdict words, the same PASS / NEEDS_CHANGES / BLOCK the reviewer references prescribe. An open question that stops a PASS is NEEDS_CHANGES with the question stated. The validator rejects a verdict that contradicts the findings (PASS over SHOULD FIX, anything but BLOCK over BLOCKING).
+
+### Value verdict (merge, fix, or close)
+
+When asked whether a PR (from an agent, a contributor, or a branch) is worth
+merging, add a value verdict after the findings verdict:
+
+| Value verdict | When |
+|---|---|
+| **MERGE** | It adds working behavior or tests the project wants, and its cost (complexity, risk, upkeep) is lower than that value |
+| **FIX** | The value is real, but findings or scope creep must be fixed first; list the exact fixes |
+| **CLOSE** | It duplicates something we have, removes more than it adds, or its upkeep outweighs its value; say what to keep, if anything |
+
+Weigh what it adds against what it removes or replaces. Check overlap with
+existing code before crediting a feature as new.
 
 Omit empty severity sections. Include review scope, evidence, and limitations. Validate output (`--type parallel` for Mode 2):
 

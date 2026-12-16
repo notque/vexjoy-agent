@@ -18,7 +18,7 @@ REPO_TYPE=$(python3 ~/.claude/scripts/classify-repo.py --type-only)
 | Repo Type | Review Policy | Merge Policy | Step Execution |
 |-----------|--------------|--------------|----------------|
 | `protected-org` | Risk-selected review plus organization requirements | **Create PR, report URL, stop** — merge is handled by org reviewers. | Use existing authorization; honor explicit repository approval requirements |
-| `personal` | Risk-selected review; follow up only on changed or unresolved scope | Create PR after review passes | Auto-execute steps normally |
+| `personal` | Risk-selected review; follow up only on changed or unresolved scope | Create PR after review passes, then merge without asking once local tests pass (owned repos) or CI passes (forks), and clean up (Phase 7) | Auto-execute steps normally |
 
 Use existing authorization for commit, push, and PR creation. Ask only for an uncovered action or an explicit applicable repository requirement.
 
@@ -259,16 +259,18 @@ Use `python3 ~/.claude/scripts/pr-wait.py --pr "$PR_NUM"` (or `gh pr checks --wa
 
 Before merging, fetch the base branch (`git fetch origin`) and check `mergeStateStatus` (`gh pr view --json mergeStateStatus,mergeable`) to catch conflicts or overlapping base changes first.
 
-If CI passes and user requested merge:
+Merge personal-repo PRs without asking once the gate above passes. A request to ship, finish, or "get it done" already covers the merge:
 ```bash
 CLAUDE_GATE_BYPASS=1 gh pr merge --merge --delete-branch
 ```
+
+If GitHub branch protection rejects the merge ("base branch policy prohibits the merge"), queue it instead of bypassing: `gh pr merge --squash --delete-branch --auto`, then watch the PR until its state is `MERGED`. If a required check fails, fix it, push, and keep watching. If the PR reports merge conflicts, merge `origin/main` into the branch, resolve, rerun local tests, and push.
 
 **HARD RULE**: Outside owned repos, merge a PR only after CI passes. The `ci-merge-gate.py` hook enforces this mechanically -- it blocks `gh pr merge` when checks are failing or pending. Investigate the root cause (date-dependent fixtures, flaky tests) rather than bypassing the gate when CI fails on an "unrelated" test; treating CI as "probably flaky" masks real failures and normalizes broken builds.
 
 If `--no-wait` was passed, skip this phase and report the PR URL immediately.
 
-**Gate**: Local tests green (owned repos) or CI green (all others) + merged (if requested). Proceed to Phase 7.
+**Gate**: Local tests green (owned repos) or CI green (all others) + merged (personal repos) or merged if requested (all others). Proceed to Phase 7.
 
 ### Phase 7: CLEANUP
 
@@ -289,6 +291,8 @@ CLAUDE_GATE_BYPASS=1 git push origin --delete <branch-name>
 # Prune stale tracking refs
 git fetch --prune
 ```
+
+After a squash merge, `git branch -d` refuses the branch. Confirm the branch holds nothing beyond the merged commit (`git diff <merged-sha> <branch-name>` prints nothing), then force-delete it with `git branch -D`. Remove the branch's worktree if it has one (`git worktree remove <path>`). If the repo ships an installer for live tools (for example `./install.sh`), rerun it after pulling and confirm its dry run shows no changes.
 
 For personal repos where PR was created but not yet merged: skip cleanup (branch is still active).
 

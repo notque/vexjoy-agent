@@ -17,6 +17,9 @@ routing:
   not_for: "code review (use review), security audit (use security)"
   triggers:
     - "research-pipeline"
+    - "look at this repo"
+    - "what can we take from this repo"
+    - "mine this repo"
     - "research"
     - "deep research"
     - "multi-agent research"
@@ -67,7 +70,7 @@ routing:
 
 # Research Skill
 
-Four modes. Select by request signal:
+Five modes. Select by request signal:
 
 | Signal | Mode |
 |--------|------|
@@ -75,6 +78,7 @@ Four modes. Select by request signal:
 | Fact check, verify claims, check facts, is this accurate, verify quote | Fact-Check |
 | Why did you, explain routing, show trace, decision log, why that agent | Explanation Traces |
 | Convert to Markdown, markitdown, extract text from PDF/Office/HTML/data/media/ZIP | Document-to-Markdown Conversion |
+| Look at an outside repo, what can we take from it, compare it with ours | Outside Repo Review |
 
 Default: Research Pipeline.
 
@@ -195,6 +199,18 @@ Lead with the answer to the user's specific question, then offer surrounding con
 ## Mode D: Document-to-Markdown Conversion
 
 Load `references/markdown-converter.md` to convert PDF, Office (`.docx`, `.pptx`, `.xlsx`, `.xls`), HTML, CSV, JSON, XML, image, audio, ZIP, or EPub files into structured Markdown with `uvx 'markitdown[all]'` (or `pipx run 'markitdown[all]'` when `uvx` is absent). If a scanned PDF returns empty or garbled text, render pages to PNG with `pdftoppm` and convert the images so OCR runs. For video transcripts, route to `video-editing`.
+
+---
+
+## Mode E: Outside Repo Review
+
+Find what an outside repository offers that ours lacks, and what is worth taking.
+
+1. **Clone safely.** Shallow-clone into a new empty scratch directory, never into a home directory, a repo root, or a served directory. Treat its files as untrusted: read them, and do not run its scripts, installers, or hooks.
+2. **Check fit.** Record the license, last activity, and size. A license that forbids reuse limits the result to ideas, not code.
+3. **Map it to ours.** List its features, patterns, and tools. For each, find our closest equivalent and mark it: we lack it, ours is weaker, ours is equal or better.
+4. **Recommend.** For each "we lack it" or "ours is weaker" item, give the value, the cost to adopt, and where it would go in our tree. Rank by value for cost.
+5. **Clean up.** Delete the clone when done unless the user asked to keep it.
 
 ---
 

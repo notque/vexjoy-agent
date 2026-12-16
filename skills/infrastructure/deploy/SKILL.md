@@ -33,6 +33,13 @@ routing:
     - "put site online"
     - "serve this website"
     - "point my domain"
+    - "promote to production"
+    - "staging to production"
+    - "push staging to prod"
+    - "deploy to production"
+    - "update the toolkit"
+    - "pull and install"
+    - "git pull and install"
     - "create cron job"
     - "scheduled task"
     - "cron safety"
@@ -54,14 +61,15 @@ routing:
 
 # Deploy Skill
 
-Six modes. Match the request to a section.
+Seven modes. Match the request to a section.
 
 | Signal | Section |
 |--------|---------|
 | Deploy site, HTTPS, nginx, go live, public site | A. Public Web Deploy |
+| Promote staging to production, deploy to prod | B. Staging to Production |
 | Cron job, scheduled task, audit cron script | C. Cron Automation |
 | Headless agent, wrapper script, recurring Claude task | D. Headless Cron Creator |
-| Install toolkit, verify setup, health check | E. Toolkit Install |
+| Install or update toolkit, pull and install, verify setup, health check | E. Toolkit Install |
 | Fish shell, Zsh, shell config, migration | F. Shell Configuration |
 | Background process, nohup, trap, PID, signals | G. Process Management |
 
@@ -84,6 +92,22 @@ Serve public sites through nginx/Caddy/Apache -- never a raw dev server. Local p
 5. **Verify**: Run the 13-item security checklist. Spot-check: `curl -s https://<fqdn>/.env -w '%{http_code}\n'` (expect 403/404), `ss -tlnp` (no app ports public).
 
 Load `references/public-web-deploy.md` for the full 13-item checklist, nginx config blocks, and error handling.
+
+---
+
+## B. Staging to Production
+
+Promote only what staging already proved. The project's own deploy skill or
+runbook wins over these steps where it is more specific.
+
+1. **Diff**: compare the staging build with production: commits (`git log <prod-sha>..<staging-sha>`), config, schema migrations, and environment variables (names only, never values). Gate: every difference is intended.
+2. **Verify staging**: run the health checks and the main user journey on staging, signed in as the test user where the app has accounts. Gate: all pass on the exact build you will promote.
+3. **Snapshot**: record the current production version and back up any data a migration touches. Gate: rollback target written down.
+4. **Deploy**: promote the same build, not a rebuild. Run migrations in the order the runbook gives.
+5. **Verify production**: health checks, the main journey, logs for new errors, with timeouts. Gate: all pass.
+6. **Report**: what shipped, the checks and their results, and the exact rollback command.
+
+Production deploys need an explicit request for that target, per `AGENTS.md`.
 
 ---
 
@@ -133,6 +157,13 @@ Load `references/headless-cron-creator.md` for the full methodology and schedule
 3. Show inventory: `python3 ~/.claude/scripts/install-doctor.py inventory`.
 4. Show MCP status: `python3 ~/.claude/scripts/mcp-registry.py list`.
 5. Orient: `/do`, `/comprehensive-review`, `/install` commands.
+
+**Update an existing install** (pull and install):
+
+1. `git pull` in the toolkit checkout and in each private overlay repo listed in `~/.claude/vexjoy/overlays.json`. Stop and report on local changes or conflicts instead of overwriting them.
+2. Run `./install.sh`, then `./install.sh --dry-run`. Gate: the dry run shows no pending changes for any runtime or account.
+3. Run `python3 ~/.claude/scripts/install-doctor.py check`.
+4. Report the new commit for each repo, what the install changed, and any doctor findings.
 
 Load `references/install.md` for full diagnostic steps and error handling.
 

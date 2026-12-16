@@ -138,10 +138,11 @@ and follow the matching section.
 Phases: **INTENT -> DRAFT -> TEST -> REGISTER**
 
 1. **Capture intent.** What should the skill do? When should it trigger? What output? Are outputs objectively verifiable (code, data) or subjective (writing, design)?
-2. **Duplicate check.** Run `grep -i "<domain>" skills/*/*/SKILL.md` to check existing coverage. If an umbrella skill covers the domain, add a reference file instead.
-3. **Write SKILL.md.** Follow `references/skill-creator/skill-template.md` for frontmatter structure. Apply Dense-Complete Writing standard. Frontmatter must include: name, description, routing (triggers, not_for, category, pairs_with), allowed-tools.
-4. **Test.** Try 3 should-trigger, 2 should-not-trigger, and 2 near-miss prompts with the skill loaded. Revise the SKILL.md until routing and output are right.
-5. **Register.** Run `python3 scripts/generate-skill-index.py` to update routing.
+2. **Choose public or private.** Decide before you write anything. A skill that is general and holds nothing personal, project-private, or account-specific goes in this repo. A skill tied to one private project, a person's voice, internal systems, or private data goes in a private overlay repo listed in `~/.claude/vexjoy/overlays.json`. When unsure, choose private. The repo's prompt-leak and private-leak checks block private content in public files.
+3. **Duplicate check.** Run `grep -i "<domain>" skills/*/*/SKILL.md` to check existing coverage. If an umbrella skill covers the domain, add a reference file instead.
+4. **Write SKILL.md.** Follow `references/skill-creator/skill-template.md` for frontmatter structure. Apply Dense-Complete Writing standard. Frontmatter must include: name, description, routing (triggers, not_for, category, pairs_with), allowed-tools.
+5. **Test.** Try 3 should-trigger, 2 should-not-trigger, and 2 near-miss prompts with the skill loaded. Revise the SKILL.md until routing and output are right.
+6. **Register.** Run `python3 scripts/generate-skill-index.py` to update routing.
 
 Load `references/skill-creator.md` for the full workflow. Deep references in `references/skill-creator/` cover progressive disclosure, artifact schemas, complexity tiers, error catalog, enrichment workflow, and more.
 
