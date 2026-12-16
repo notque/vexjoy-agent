@@ -178,7 +178,7 @@
             "type": "command",
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/ci-merge-gate.py\"",
             "description": "Gate: block merge to main/master when CI checks are red",
-            "timeout": 30
+            "timeout": 40
           },
           {
             "type": "command",

@@ -35,7 +35,7 @@ You do not need to memorize skill names or slash commands. `/do` reads the live 
 **What `./install.sh` changes on your machine:**
 - Installs skills, hooks, and scripts into `~/.claude/` and every other detected runtime home (`~/.codex/`, `~/.gemini/`, `~/.factory/`, `~/.hermes/`, `~/.reasonix/`, and `~/.cline/` when present). Uses symlinks in a Linux/macOS git checkout (`--copy` is default on Windows) and re-syncs automatically on `git pull` and `SessionStart`.
 - Merges toolkit hook registrations and `env` defaults into `~/.claude/settings.json` (after backing up your existing file), installs `requirements.txt` with `pip`, writes `post-merge` and `pre-commit` git hooks into this checkout, and adds a managed block to `~/.bashrc`.
-- Turns on blocking safety gates across repos: no `git commit` on `main` or `master`, no `git push` or `gh pr create` before `/pr-review` records the commit (except non-fork repos under your configured GitHub account: `VEXJOY_GH_ACCOUNT`, set by `install.sh`), and no `gh pr merge` before CI passes.
+- Turns on blocking safety gates across repos: no `git commit` on `main` or `master`, no `git push` or `gh pr create` before `/pr-review` records the commit (except non-fork repos under your configured GitHub account: `VEXJOY_GH_ACCOUNT`, set by `install.sh`), and no `gh pr merge` before CI passes (except those same repos, where tests run locally and GitHub Actions need not pass).
 
 Full details, opt-outs, and how to disable any gate: [What the installer changes](docs/start-here.md#what-the-installer-changes).
 
@@ -175,7 +175,7 @@ VexJoy Agent handles both software engineering and knowledge work from the same 
 | Goal | Example prompt | What runs under the hood |
 |---|---|---|
 | **Debug & test** | `/do debug this Go test and add a regression check` | `workflow` (systematic debugging) + `programming` + `testing` exit gates |
-| **Ship & review PRs** | `/do review my diff, push, and merge once CI is green` | `review` + `pr-workflow` + `ci-merge-gate` (blocks merge until all checks pass) |
+| **Ship & review PRs** | `/do review my diff, push, and merge once CI is green` | `review` + `pr-workflow` + `ci-merge-gate` (blocks merge until all checks pass, except on your own non-fork repos, where local tests decide) |
 | **Security & infra** | `/do audit this auth change for vulnerabilities` | `security` threat/diff review or `kubernetes` / `deploy` runbooks |
 | **Deep research & docs** | `/do compare Postgres vs SQLite WAL limits with primary sources` | `research` multi-worker protocol with inline citations, gap checks, and PDF/Office-to-Markdown conversion |
 | **Frontend & visual artifacts** | `/do build a clean dashboard / HTML deck for Q3 metrics` | `frontend` visual-craft & anti-slop guidelines, responsive checks, self-contained HTML artifacts |
@@ -201,7 +201,7 @@ VexJoy separates **hard hooks** (code that blocks an action with a non-zero exit
 | Excuse a model tries | What the skill requires instead |
 |---|---|
 | "Code looks correct, skip tests" | Run the test suite and show the output before closing the phase. |
-| "Trivial change, no verification" | Provide concrete execution proof; `ci-merge-gate` still blocks merge until CI passes. |
+| "Trivial change, no verification" | Provide concrete execution proof; `ci-merge-gate` still blocks merge until CI passes outside your own repos. |
 | "Similar to before" | Prove the current case directly. |
 | "User is in a hurry" | Verification protocol overrides time pressure. |
 | "I'm confident" | Show an exit code, not an assertion. |

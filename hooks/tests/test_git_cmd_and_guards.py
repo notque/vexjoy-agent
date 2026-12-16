@@ -119,9 +119,12 @@ def test_config_protection_blocks_unsolicited_memory_write(tmp_path: Path) -> No
 def test_sql_scanner_ignores_static_literal_concat_but_catches_variable_concat(tmp_path: Path) -> None:
     mod = _load_mod(SCRIPTS / "security-review-scan.py", "sec_scan_test")
     static_js = tmp_path / "static.js"
-    static_js.write_text('const q = "SELECT a, b " + "FROM tbl " + "WHERE active = 1";\n', encoding="utf-8")
+    # Scanner test data: each SQL line below carries the inline ignore marker.
+    static_sql = 'const q = "SELECT a, b " + "FROM tbl " + "WHERE active = 1";\n'  # security-review: ignore
+    vuln_sql = 'const q = "SELECT a FROM tbl WHERE id = " + userId;\n'  # security-review: ignore
+    static_js.write_text(static_sql, encoding="utf-8")
     vuln_js = tmp_path / "vuln.js"
-    vuln_js.write_text('const q = "SELECT a FROM tbl WHERE id = " + userId;\n', encoding="utf-8")
+    vuln_js.write_text(vuln_sql, encoding="utf-8")
 
     rules = mod._build_rules()
     f_static = [
@@ -345,8 +348,8 @@ def test_agy_and_codex_generators_propagate_hook_timeouts() -> None:
     entries = agy_mod.parse_allowlist("PreToolUse:ci-merge-gate.py matcher=run_command failure=closed\n")
     data = agy_mod.build_hooks_json(entries, agy_hooks_dir="/tmp/h", windows=False)
     handler = data["vexjoy-agent"]["PreToolUse"][0]["hooks"][0]
-    assert "--timeout 30" in handler["command"]
-    assert handler["timeout"] >= 35
+    assert "--timeout 40" in handler["command"]
+    assert handler["timeout"] >= 45
 
 
 def test_git_commit_re_matches_windows_git_exe_case_insensitively() -> None:
