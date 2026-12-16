@@ -1,9 +1,16 @@
-# Render performance audit
+# Game performance audit
 
-The standard render audit for every game. It covers five checks: per-pixel
-shading, overdraw, GPU culling, GPU resident drawing, and memory allocations.
-Run it before a release, after a renderer or content change, and whenever frame
-time regresses.
+The standard performance audit for every game, in three parts:
+
+| Part | Checks |
+|---|---|
+| Draw less | Per-pixel shading, overdraw, GPU culling (frustum and occlusion), GPU resident drawing with texture atlases and batching, tilemaps for terrain, baking static layers |
+| Update less | Animation culling, staggered NPC updates, sleeping physics bodies, catch-up simulation, dirty flags, spatial grids for nearby objects |
+| Load and allocate less | Memory allocations, object pooling, chunk streaming, camera-local weather |
+
+Run it before a release, after a renderer, content, or simulation change, and
+whenever frame time regresses. Mark a check `n/a (game)` when the game has no
+such system, such as no NPCs or no weather.
 
 ## Rules
 
@@ -24,7 +31,7 @@ time regresses.
   software renderer (SwiftShader, llvmpipe, a headless server) are invalid;
   counts (draw calls, layers, allocations) stay valid there.
 - **Thresholds are defaults.** The pass bars below (40%, 3 and 6 layers, 30 s,
-  5%) are defaults. A game may set its own budget in its `AGENTS.md`.
+  5%, 5 s) are defaults. A game may set its own budget in its `AGENTS.md`.
 - **Mark gaps honestly.** Where an engine has no equivalent, write
   `n/a (engine)` in the report, not a pass.
 
@@ -55,8 +62,15 @@ clear the memory check.
 | `urp-srp-batcher-off` | Resident drawing | URP asset has the SRP Batcher disabled |
 | `urp-gpu-occlusion-off` | Culling | GPU Resident Drawer is on but GPU occlusion culling is off |
 | `ue-occlusion-off` | Culling | `r.AllowOcclusionQueries=0` in an Unreal config |
+| `tiles-as-sprites` | Tilemaps | `this.add.image`/`sprite` in a loop while the project has no tilemap |
+| `anim-cull-off` | Animation culling | Unity Animator `AlwaysAnimate` (code or `m_CullingMode: 0` in a prefab or scene); Unreal `AlwaysTickPoseAndRefreshBones` |
+| `no-physics-sleep` | Sleeping bodies | Matter (`default: 'matter'`, `Matter.Engine.create`) or cannon-es world with no `enableSleeping`/`allowSleep` anywhere |
+| `timer-loop` | Catch-up simulation | `setInterval` drives an update, step, tick, or simulate function |
+| `upload-in-frame` | Dirty flags | A texture's `needsUpdate = true` in a frame body with no `if` guard before it |
+| `n2-in-frame` | Spatial grids | A loop over a collection nested in a loop over the same collection per frame |
+| `destroy-in-frame` | Pooling | `.destroy()` (web) or `Destroy(` (Unity) per frame |
 
-## Step 2: measure the five checks
+## Step 2: measure draw less
 
 ### Per-pixel shading
 
@@ -107,10 +121,10 @@ Objects outside the view or hidden behind others must cost nothing.
 **Pass:** draw calls and GPU time drop sharply when the camera faces a wall;
 no unseen region renders at full cost.
 
-### GPU resident drawing
+### GPU resident drawing, texture atlases, and batching
 
 The CPU should issue few draw calls, and the count should stay flat as content
-grows.
+grows. Atlases and shared materials keep batches from breaking.
 
 | Engine | Measure | Usual fixes |
 |---|---|---|
@@ -121,6 +135,37 @@ grows.
 
 **Pass:** draw calls are recorded for the capture scene and stay roughly flat
 when the count of a repeated object doubles.
+
+### Tilemaps for terrain
+
+Terrain drawn as one sprite or mesh per tile costs a draw or display object per
+tile.
+
+| Engine | Measure | Usual fixes |
+|---|---|---|
+| Phaser | Display list size and draw calls with the whole level loaded | `this.make.tilemap` with tile layers; one tileset atlas per layer |
+| Pixi | Display object count | `@pixi/tilemap` `CompositeTilemap`, or bake static ground into chunk textures |
+| three.js / R3F | Draw calls over terrain | One merged or instanced mesh per terrain chunk; a heightmap mesh instead of tile meshes |
+| Unity | Batches in the Frame Debugger | Tilemap with Tilemap Renderer in Chunk mode for static ground |
+| Unreal 5 | `stat RHI` over terrain | Landscape, or Nanite or HISM for tile kits |
+
+**Pass:** terrain draw calls do not grow with the number of tiles on screen.
+
+### Baking static layers
+
+Layers that never change, such as backgrounds, set dressing, and static lights
+and shadows, should draw from one prepared texture or bake, not rebuild every
+frame.
+
+| Engine | Measure | Usual fixes |
+|---|---|---|
+| Phaser | Draw calls for background layers | Draw static layers once into a `RenderTexture` and show that |
+| Pixi | Draw calls and object count for static containers | `cacheAsTexture()` on static containers (v8) |
+| three.js / R3F | Light count and shadow cost | Bake lightmaps and ambient occlusion into textures; set `shadowMap.autoUpdate = false` and update shadows only when static casters move |
+| Unity | Realtime lights and shadow casters | Baked or mixed lighting, static batching, occlusion bake |
+| Unreal 5 | Shadow and lighting cost in `stat gpu` | Static or stationary lights with baked lighting where the look allows |
+
+**Pass:** no static layer rebuilds or re-renders while the camera is still.
 
 ### Memory allocations
 
@@ -138,7 +183,31 @@ return memory to where it started.
 once per 30 s on web); GPU and heap memory return within 5% of the start after
 three scene round trips.
 
-## Step 3: report
+## Step 3: measure update less
+
+Find per-frame CPU work that no player can see or feel. Capture the CPU frame
+(Chrome Performance panel, Unity Profiler CPU module, Unreal Insights) in the
+capture scene, then check each item.
+
+| Check | Measure | Usual fixes | Pass |
+|---|---|---|---|
+| Animation culling | Animation cost with the crowd off screen versus on screen | Unity Animator `CullUpdateTransforms` or `CullCompletely`; Unreal `OnlyTickPoseWhenRendered` and Animation Budget Allocator; web: skip `mixer.update()` for objects outside the frustum | Off-screen animation costs near zero |
+| Staggered NPC updates | Per-frame AI or pathing time with all NPCs active | Split NPCs into N groups and update one group per frame; lower the update rate with distance; keep the player and near NPCs every frame | AI time stays flat when the NPC count doubles, within the stagger budget |
+| Sleeping physics bodies | Active versus sleeping body count at rest | Matter `enableSleeping: true`; cannon-es `world.allowSleep = true`; Unity and Unreal sleep by default, so don't wake bodies every frame by setting velocity or position | Bodies at rest sleep; physics time falls when the scene settles |
+| Catch-up simulation | Simulation step count and result after a hidden tab, a long frame, or a slow device | Fixed timestep with an accumulator and a step cap; render with interpolation; on return from a long pause, catch up in bulk or advance by formula, not one frame at a time. Never drive the simulation with `setInterval` | Same simulation state after a 5 s stall as without it; no spiral of death |
+| Dirty flags | Work done on a still frame: layout, text, textures, matrices | Recompute only when inputs change; three.js `matrixAutoUpdate = false` on static objects; set `needsUpdate` only after a real change; no React state updates per frame | A still frame does near-zero game-logic work |
+| Spatial grids for nearby objects | Time in collision, targeting, and proximity queries | A uniform grid or spatial hash rebuilt or updated incrementally; query neighbor cells only; Unity `Physics.OverlapSphereNonAlloc`; Unreal overlap queries | Query cost grows with nearby objects, not with all objects |
+
+## Step 4: measure load and allocate less
+
+| Check | Measure | Usual fixes | Pass |
+|---|---|---|---|
+| Memory allocations | See the Memory allocations section above | | |
+| Object pooling | Allocations and GC during a combat or effects burst | Pool bullets, particles, damage numbers, and enemies; reset state on reuse; Phaser groups with `maxSize`; Unity `ObjectPool<T>` | Zero object creation during the burst once pools are warm |
+| Chunk streaming | Load-time memory and hitch length when crossing the world | Split the world into chunks; load the ring around the player and unload behind; load on a worker or across frames; Unity Addressables; Unreal World Partition | Memory stays bounded across a full traversal; no hitch over the frame budget at chunk edges |
+| Camera-local weather | Particle count and fill cost for rain, snow, or dust | Emit weather in a volume that follows the camera instead of over the whole map; cull it indoors; scale density with quality tier | Weather cost stays constant anywhere on the map |
+
+## Step 5: report
 
 Write one table per audit. Keep the capture-scene line so the next audit
 compares like with like.
@@ -153,7 +222,18 @@ Static scan: <errors> errors, <warnings> warnings (signal, not measurement)
 | Overdraw | avg <x>, peak <x> | ... | yes/no | ... |
 | GPU culling | calls <open> / <wall> | ... | yes/no/n/a (engine) | ... |
 | GPU resident drawing | <draw calls>, <batches> | ... | yes/no/n/a (engine) | ... |
+| Tilemaps | terrain calls <n> | ... | yes/no/n/a (game) | ... |
+| Baked static layers | static rebuilds per still frame <n> | ... | yes/no/n/a (game) | ... |
+| Animation culling | off-screen anim <ms> | ... | yes/no/n/a (game) | ... |
+| Staggered NPC updates | AI <ms> at N and 2N NPCs | ... | yes/no/n/a (game) | ... |
+| Sleeping physics | sleeping <n> / bodies <n> at rest | ... | yes/no/n/a (game) | ... |
+| Catch-up simulation | state match after 5 s stall | ... | yes/no | ... |
+| Dirty flags | still-frame logic <ms> | ... | yes/no | ... |
+| Spatial grids | query <ms> at N and 2N objects | ... | yes/no/n/a (game) | ... |
 | Memory allocations | <B/frame>, round-trip delta <%> | ... | yes/no | ... |
+| Object pooling | allocations in burst <n> | ... | yes/no/n/a (game) | ... |
+| Chunk streaming | peak memory, worst edge hitch <ms> | ... | yes/no/n/a (game) | ... |
+| Camera-local weather | weather particles <n> | ... | yes/no/n/a (game) | ... |
 ```
 
 Store capture files with the game's other QA output.
