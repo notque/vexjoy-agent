@@ -1,12 +1,16 @@
 # Game performance audit
 
-The standard performance audit for every game, in three parts:
+The standard performance audit for every game, in four parts:
 
 | Part | Checks |
 |---|---|
-| Draw less | Per-pixel shading, overdraw, GPU culling (frustum and occlusion), GPU resident drawing with texture atlases and batching, tilemaps for terrain, baking static layers |
-| Update less | Animation culling, staggered NPC updates, sleeping physics bodies, catch-up simulation, dirty flags, spatial grids for nearby objects |
-| Load and allocate less | Memory allocations, object pooling, chunk streaming, camera-local weather |
+| Draw less | Per-pixel shading, overdraw, GPU culling (frustum and occlusion), GPU resident drawing with texture atlases and batching, tilemaps for terrain, baking static layers, vertex budget and LOD, GPU memory budget |
+| Update less | Animation culling, staggered NPC updates, sleeping physics bodies, catch-up simulation, dirty flags, spatial grids for nearby objects, audio voice budget |
+| Load and allocate less | Memory allocations, object pooling, chunk streaming, camera-local weather, load time and asset size |
+| Keep frames steady | Frame pacing and hitches, shader and pipeline warmup, main-thread and UI cost, long-session soak, mobile sustained performance |
+
+Release checks that are not about speed (netcode, accessibility, save data,
+determinism, crash telemetry, localization) live in `game-release-audits.md`.
 
 Run it before a release, after a renderer, content, or simulation change, and
 whenever frame time regresses. Mark a check `n/a (game)` when the game has no
@@ -30,8 +34,8 @@ such system, such as no NPCs or no weather.
   (`WEBGL_debug_renderer_info`) or the engine's GPU name. GPU timings from a
   software renderer (SwiftShader, llvmpipe, a headless server) are invalid;
   counts (draw calls, layers, allocations) stay valid there.
-- **Thresholds are defaults.** The pass bars below (40%, 3 and 6 layers, 30 s,
-  5%, 5 s) are defaults. A game may set its own budget in its `AGENTS.md`.
+- **Thresholds are defaults.** Every pass bar below (percentages, layer counts,
+  seconds, hitch rates) is a default. A game may set its own budget in its `AGENTS.md`.
 - **Mark gaps honestly.** Where an engine has no equivalent, write
   `n/a (engine)` in the report, not a pass.
 
@@ -69,6 +73,12 @@ clear the memory check.
 | `upload-in-frame` | Dirty flags | A texture's `needsUpdate = true` in a frame body with no `if` guard before it |
 | `n2-in-frame` | Spatial grids | A loop over a collection nested in a loop over the same collection per frame |
 | `destroy-in-frame` | Pooling | `.destroy()` (web) or `Destroy(` (Unity) per frame |
+| `no-shader-warmup` | Shader warmup | A three.js project that never calls `compileAsync` or `compile` (reported once) |
+| `ui-state-in-frame` | Main-thread and UI | A `useState` setter called in a frame body with no `if` guard before it |
+| `audio-in-frame` | Audio voices | `new Audio()` created in a frame body |
+| `big-texture` | Asset size, GPU memory | An image over 2048 px on a side or over 2 MB (images under 200 KB are not read) |
+| `uncompressed-mesh` | Asset size | A `.glb` over 1 MB with no Draco or meshopt compression |
+| `uncompressed-audio` | Asset size | A `.wav` or `.aiff` over 1 MB |
 
 ## Step 2: measure draw less
 
@@ -167,6 +177,35 @@ frame.
 
 **Pass:** no static layer rebuilds or re-renders while the camera is still.
 
+### Vertex budget and LOD
+
+Pixels are not the only GPU cost. Dense meshes, skinned crowds, and shadow
+passes multiply vertex work.
+
+| Engine | Measure | Usual fixes |
+|---|---|---|
+| three.js / R3F | `renderer.info.render.triangles` in the capture scene | LOD (`THREE.LOD`, drei `<Detailed>`); simplify with `gltf-transform simplify` or `meshoptimizer`; impostor sprites for distant crowds; cheaper shadow casters |
+| Phaser / Pixi | Vertex count in large meshes, ropes, and Graphics | Replace dynamic `Graphics` with baked textures; fewer mesh subdivisions |
+| Unity | Rendering stats (Tris, Verts); Frame Debugger | LOD Groups; mesh simplification; GPU skinning; fewer shadow-casting meshes |
+| Unreal 5 | `stat scenerendering`; triangle view modes | Nanite for static meshes; LODs and impostors for skinned crowds |
+
+**Pass:** triangle count recorded for the capture scene and within the game's
+budget; distant crowds use LOD or impostors.
+
+### GPU memory budget
+
+Running out of VRAM causes crashes on phones and texture thrashing everywhere.
+
+| Engine | Measure | Usual fixes |
+|---|---|---|
+| three.js / R3F | `renderer.info.memory.textures`; sum of texture sizes (width x height x 4 x 1.33 for mips) | KTX2/Basis textures (`KTX2Loader`); cap texture size per quality tier; share textures; dispose unused render targets |
+| Phaser / Pixi | Texture count and atlas sizes | Atlases no larger than the device limit; unload level textures between scenes |
+| Unity | Memory Profiler (Graphics); Texture Streaming stats | ASTC/BC compression; mipmap streaming; lower max size per platform |
+| Unreal 5 | `stat streaming`; `memreport -full` | Texture streaming pool size per device profile; virtual textures |
+
+**Pass:** GPU memory in the capture scene stays under the budget of the
+smallest target device.
+
 ### Memory allocations
 
 Steady gameplay should allocate nothing per frame, and scene changes should
@@ -196,6 +235,7 @@ capture scene, then check each item.
 | Sleeping physics bodies | Active versus sleeping body count at rest | Matter `enableSleeping: true`; cannon-es `world.allowSleep = true`; Unity and Unreal sleep by default, so don't wake bodies every frame by setting velocity or position | Bodies at rest sleep; physics time falls when the scene settles |
 | Catch-up simulation | Simulation step count and result after a hidden tab, a long frame, or a slow device | Fixed timestep with an accumulator and a step cap; render with interpolation; on return from a long pause, catch up in bulk or advance by formula, not one frame at a time. Never drive the simulation with `setInterval` | Same simulation state after a 5 s stall as without it; no spiral of death |
 | Dirty flags | Work done on a still frame: layout, text, textures, matrices | Recompute only when inputs change; three.js `matrixAutoUpdate = false` on static objects; set `needsUpdate` only after a real change; no React state updates per frame | A still frame does near-zero game-logic work |
+| Audio voice budget | Active voices and Web Audio nodes during the loudest moment; nodes left after sounds end | Cap concurrent voices per sound type; reuse decoded `AudioBuffer`s; disconnect finished nodes; never `new Audio()` per play | Voice count stays under the cap; node count returns to baseline after the burst |
 | Spatial grids for nearby objects | Time in collision, targeting, and proximity queries | A uniform grid or spatial hash rebuilt or updated incrementally; query neighbor cells only; Unity `Physics.OverlapSphereNonAlloc`; Unreal overlap queries | Query cost grows with nearby objects, not with all objects |
 
 ## Step 4: measure load and allocate less
@@ -206,8 +246,33 @@ capture scene, then check each item.
 | Object pooling | Allocations and GC during a combat or effects burst | Pool bullets, particles, damage numbers, and enemies; reset state on reuse; Phaser groups with `maxSize`; Unity `ObjectPool<T>` | Zero object creation during the burst once pools are warm |
 | Chunk streaming | Load-time memory and hitch length when crossing the world | Split the world into chunks; load the ring around the player and unload behind; load on a worker or across frames; Unity Addressables; Unreal World Partition | Memory stays bounded across a full traversal; no hitch over the frame budget at chunk edges |
 | Camera-local weather | Particle count and fill cost for rain, snow, or dust | Emit weather in a volume that follows the camera instead of over the whole map; cull it indoors; scale density with quality tier | Weather cost stays constant anywhere on the map |
+| Load time and asset size | Time from launch to first interactive frame on a mid device and throttled network; download size | KTX2/Basis textures; Draco or meshopt meshes (`gltfpack`, `gltf-transform`); Opus/Ogg/AAC audio; load the first level only, stream the rest; code-split | First interactive frame under 5 s on the target device; no asset ships uncompressed without a reason |
 
-## Step 5: report
+## Step 5: keep frames steady
+
+Average frame rate hides stutter. Measure the spread, not the mean.
+
+**Web probe.** Run `skills/game/game-dev/scripts/frame-probe.js` during the
+capture scene. Paste it into the DevTools console and call
+`framePacingProbe(30)`, or run it from Playwright:
+
+```js
+const probe = fs.readFileSync('skills/game/game-dev/scripts/frame-probe.js', 'utf8');
+const r = await page.evaluate(`${probe}; framePacingProbe(30)`);
+```
+
+It returns `medianMs`, `p99Ms`, `worstMs`, `hitchesPerMin` (frames over twice
+the median), `heapMB`, and the GPU `renderer` string.
+
+| Check | Measure | Usual fixes | Pass |
+|---|---|---|---|
+| Frame pacing and hitches | Probe or engine profiler over 30 s of the capture scene | Find each hitch in a trace and remove its cause: allocation bursts, sync loads, shader compiles, layout | `p99Ms` under 1.5x the frame budget; under 1 hitch per minute |
+| Shader and pipeline warmup | Hitches the first time each effect, character, or material appears | three.js `renderer.compileAsync(scene, camera)` behind the loading screen; Unity `GraphicsStateCollection.WarmUp` (falls back to `ShaderVariantCollection.WarmUp`); Unreal PSO precaching and a bundled PSO cache | No hitch on first appearance of any effect in a fresh session |
+| Main-thread and UI cost | Long tasks (over 50 ms) and React renders per second during play | No per-frame React state (drive HUD numbers through refs or the canvas); move pathfinding and AI to a Web Worker; avoid layout reads in the loop | No long tasks during play; HUD re-renders only when a value changes |
+| Long-session soak | Heap, GPU memory, frame time, and node counts at minute 1 versus minute 30 of continuous play | Fix leaks found by heap snapshot diffs; dispose on scene exit; cap caches and logs | Each metric within 10% of minute 1 at minute 30 |
+| Mobile sustained performance | Frame time over 10 minutes on a mid-range phone, unplugged | Dynamic resolution that reacts to frame time; lower default tier; cap at 30 or 60 fps instead of uncapped | Frame time at minute 10 within 15% of minute 1, or dynamic resolution holds the target |
+
+## Step 6: report
 
 Write one table per audit. Keep the capture-scene line so the next audit
 compares like with like.
@@ -234,6 +299,15 @@ Static scan: <errors> errors, <warnings> warnings (signal, not measurement)
 | Object pooling | allocations in burst <n> | ... | yes/no/n/a (game) | ... |
 | Chunk streaming | peak memory, worst edge hitch <ms> | ... | yes/no/n/a (game) | ... |
 | Camera-local weather | weather particles <n> | ... | yes/no/n/a (game) | ... |
+| Vertex budget and LOD | triangles <n> | ... | yes/no | ... |
+| GPU memory | texture MB <n> / budget <n> | ... | yes/no | ... |
+| Audio voices | peak voices <n>, leftover nodes <n> | ... | yes/no/n/a (game) | ... |
+| Load time and asset size | first frame <s>, download <MB> | ... | yes/no | ... |
+| Frame pacing | p99 <ms>, hitches/min <n> | ... | yes/no | ... |
+| Shader warmup | first-use hitches <n> | ... | yes/no | ... |
+| Main-thread and UI | long tasks <n>, renders/s <n> | ... | yes/no | ... |
+| Long-session soak | minute-30 deltas <%> | ... | yes/no | ... |
+| Mobile sustained | minute-10 delta <%> | ... | yes/no/n/a (game) | ... |
 ```
 
 Store capture files with the game's other QA output.

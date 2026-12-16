@@ -17,6 +17,7 @@ _spec.loader.exec_module(gpc)
 CLEAN_R3F = """\
 import * as THREE from 'three';
 const tmp = new THREE.Vector3();
+await renderer.compileAsync(scene, camera);
 export function Crowd({ count }) {
   useFrame((state, delta) => {
     tmp.set(0, 1, 0);
@@ -351,3 +352,92 @@ def test_guarded_upload_counts_as_dirty_flag(tmp_path):
         "class Board {\n  update(s) {\n    if (s.sig === this.last) return;\n    this.texture.needsUpdate = true;\n  }\n}\n",
     )
     assert gpc.scan([tmp_path]) == []
+
+
+def _png(w: int, h: int) -> bytes:
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + b"\x00\x00\x00\rIHDR"
+        + w.to_bytes(4, "big")
+        + h.to_bytes(4, "big")
+        + b"\x08\x06\x00\x00\x00"
+    )
+
+
+def _jpeg(w: int, h: int) -> bytes:
+    app0 = b"\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
+    sof = b"\xff\xc0\x00\x11\x08" + h.to_bytes(2, "big") + w.to_bytes(2, "big") + b"\x03" + b"\x00" * 9
+    return b"\xff\xd8" + app0 + sof
+
+
+def _glb(json_text: str, pad: int) -> bytes:
+    body = json_text.encode()
+    chunk = len(body).to_bytes(4, "little") + b"JSON" + body
+    return b"glTF" + (2).to_bytes(4, "little") + (12 + len(chunk) + pad).to_bytes(4, "little") + chunk + b"\x00" * pad
+
+
+def write_bytes(root: Path, rel: str, data: bytes) -> None:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+
+
+def test_image_size_reads_png_and_jpeg(tmp_path):
+    write_bytes(tmp_path, "a.png", _png(4096, 512))
+    write_bytes(tmp_path, "b.jpg", _jpeg(1024, 3000))
+    assert gpc.image_size(tmp_path / "a.png") == (4096, 512)
+    assert gpc.image_size(tmp_path / "b.jpg") == (1024, 3000)
+
+
+def test_asset_size_rules(tmp_path):
+    write_bytes(tmp_path, "public/sky.png", _png(4096, 4096) + b"\x00" * 250_000)
+    write_bytes(tmp_path, "public/icon.png", _png(256, 256))
+    write_bytes(tmp_path, "public/hero.glb", _glb('{"asset":{"version":"2.0"}}', 1_100_000))
+    write_bytes(
+        tmp_path,
+        "public/arena.glb",
+        _glb('{"extensionsUsed":["EXT_meshopt_compression"]}', 1_100_000),
+    )
+    write_bytes(tmp_path, "public/crowd.wav", b"RIFF" + b"\x00" * 1_100_000)
+    write_bytes(tmp_path, "public/click.wav", b"RIFF" + b"\x00" * 1000)
+    found = sorted((f.rule, Path(f.path).name) for f in gpc.scan([tmp_path]))
+    assert found == [
+        ("big-texture", "sky.png"),
+        ("uncompressed-audio", "crowd.wav"),
+        ("uncompressed-mesh", "hero.glb"),
+    ]
+
+
+def test_shader_warmup_global(tmp_path):
+    write(
+        tmp_path, "src/Scene.tsx", "import { Canvas } from '@react-three/fiber';\nexport const S = () => <Canvas />;\n"
+    )
+    assert rules(gpc.scan([tmp_path])) == ["no-shader-warmup"]
+    write(tmp_path, "src/warm.ts", "await renderer.compileAsync(scene, camera);\n")
+    assert gpc.scan([tmp_path]) == []
+
+
+def test_ui_state_and_audio_in_frame(tmp_path):
+    write(
+        tmp_path,
+        "src/Hud.tsx",
+        "const [score, setScore] = useState(0);\n"
+        "useFrame(() => {\n  setScore(score + 1);\n  sprite.setPosition(1, 2);\n  setStance(3);\n  new Audio('hit.mp3').play();\n});\n",
+    )
+    assert [(f.rule, f.line) for f in gpc.scan([tmp_path])] == [("ui-state-in-frame", 3), ("audio-in-frame", 6)]
+
+
+def test_one_shot_raf_is_not_a_loop(tmp_path):
+    write(
+        tmp_path,
+        "src/Stage.tsx",
+        "const [ready, setReady] = useState(false);\nrequestAnimationFrame(() => setReady(true));\n"
+        "requestAnimationFrame(() => {\n  const v = new Vector3();\n});\n",
+    )
+    assert gpc.scan([tmp_path]) == []
+
+
+def test_shader_warmup_reported_once(tmp_path):
+    for name in ("A", "B", "C"):
+        write(tmp_path, f"src/{name}.tsx", "import { Canvas } from '@react-three/fiber';\n")
+    assert rules(gpc.scan([tmp_path])) == ["no-shader-warmup"]

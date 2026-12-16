@@ -29,7 +29,8 @@ Also verify feel per `skills/shared-patterns/interaction-feel.md`: input grace w
 Before a release, after a renderer or content change, and on a frame-time regression, run the game performance audit in `references/game-perf-audit.md`:
 
 1. `python3 scripts/game-perf-check.py <game-dir>` exits 0. Its findings are signals, not measurements.
-2. Measure its three parts (draw less, update less, load and allocate less) in one recorded capture scene, and fill in the audit's report table.
+2. Measure its four parts (draw less, update less, load and allocate less, keep frames steady) in one recorded capture scene, and fill in the audit's report table. On web, run `scripts/frame-probe.js` for frame pacing.
+3. Before a release, run the matching checks in `references/game-release-audits.md` and fill in its report table.
 
 ## Test Seam: window.__TEST__ Global
 
