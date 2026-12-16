@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""Flag render-performance signals in a game's source and project settings.
+
+Static and stdlib only. Companion to the render performance audit
+(skills/game/game-dev/references/render-perf-audit.md): per-pixel shading,
+overdraw, GPU culling, GPU resident drawing, memory allocations. Findings are
+signals, not measurements; the audit's runtime pass measures them.
+
+Scans .js .jsx .ts .tsx .mjs .vue .svelte (web), .cs and Unity YAML .asset
+files (Unity), .cpp .h .ini (Unreal). Skips vendored, built, engine-cache, and
+test files.
+
+Errors (exit 1):
+  alloc-in-frame     new math object or .clone() inside a per-frame callback
+                     (useFrame, requestAnimationFrame, setAnimationLoop, ticker.add,
+                     update/tick methods; named callbacks resolve in the same file)
+  spawn-in-frame     game objects, meshes, or actors created per frame
+  unity-frame-alloc  GetComponent, Find, LINQ, or new collections in Update
+  urp-grd-path       GPU Resident Drawer on, but a renderer is not Forward+/Deferred+
+Warnings (exit 1 only with --strict):
+  culling-off        frustumCulled set to false
+  uncapped-dpr       renderer pixel ratio follows devicePixelRatio uncapped
+  mesh-in-loop       meshes built in a loop and no instancing anywhere in the scan
+  point-shadow       shadow-casting point light (six shadow renders each)
+  transmission       transmission material (extra full-scene pass)
+  urp-grd-off        URP asset has the GPU Resident Drawer disabled
+  urp-srp-batcher-off  URP asset has the SRP Batcher disabled
+  urp-gpu-occlusion-off  GPU Resident Drawer on but GPU occlusion culling off
+  ue-occlusion-off   r.AllowOcclusionQueries=0 in an Unreal config
+
+Suppress one line with a trailing `game-perf-ok: <rule> <reason>` comment.
+
+Usage: game-perf-check.py PATH [PATH ...] [--strict] [--json]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+WEB_EXTS = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".vue", ".svelte"}
+CS_EXTS = {".cs"}
+CPP_EXTS = {".cpp", ".h", ".hpp"}
+EXTS = WEB_EXTS | CS_EXTS | CPP_EXTS | {".asset", ".ini"}
+SKIP_DIRS = {
+    "node_modules", "dist", "build", ".git", "coverage", "vendor", ".next", "out", "__pycache__",
+    "Library", "Temp", "Logs", "obj", "Binaries", "Intermediate", "DerivedDataCache", "Saved",
+}  # fmt: skip
+TEST_NAME = re.compile(r"(\.test\.|\.spec\.|^test_|_test\.|Tests?\.cs$)")
+MAX_ASSET_BYTES = 2_000_000
+
+# Per-frame callbacks. A call's first argument is the callback (inline or by
+# name); a method or field named update/tick is a per-frame body itself.
+WEB_CALL = re.compile(r"\b(?:useFrame|requestAnimationFrame|setAnimationLoop|ticker\.add)\s*\(")
+WEB_METHOD = re.compile(
+    r"^[ \t]*(?:(?:public|private|protected|override|async|static)\s+)*(?:update|tick)\s*"
+    r"(?:\([^)]*\)\s*(?::\s*[^{;=]+?\s*)?\{|=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*(?::\s*[^{;=]+?\s*)?=>\s*\{)",
+    re.M,
+)
+ARROW_HEAD = re.compile(r"\s*(?::\s*[^=;{}]+?)?\s*=>\s*")
+FUNC_HEAD = re.compile(r"(?:async\s+)?function\b\s*\*?\s*[\w$]*\s*(?=\()")
+PARAMS_OPEN = re.compile(r"(?:async\s*)?\(")
+SINGLE_PARAM = re.compile(r"(?:async\s+)?[A-Za-z_$][\w$]*(?=\s*=>)")
+NAMED_ARG = re.compile(r"(?:this\.)?([A-Za-z_$][\w$]*)\s*[,)]")
+CS_FRAME = re.compile(r"\bvoid\s+(?:Update|LateUpdate|FixedUpdate)\s*\(\s*\)\s*\{")
+CPP_FRAME = re.compile(r"\bTick(?:Component)?\s*\(\s*float\b[^)]*\)\s*(?:override\s*)?\{")
+
+ALLOC_WEB = re.compile(
+    r"\bnew\s+(?:THREE\.|Phaser\.Math\.|PIXI\.)?"
+    r"(?:Vector[234]|Matrix[34]|Quaternion|Euler|Color|Box[23]|Sphere|Ray|Raycaster|Plane|Frustum|Point|Rectangle)\s*\("
+    r"|\.clone\(\s*\)"
+)
+SPAWN_WEB = re.compile(
+    r"\bthis\.(?:add|physics\.add)\.\w+\s*\("
+    r"|\bnew\s+(?:PIXI\.)?(?:Sprite|Graphics|Text|Container)\s*\("
+    r"|\bnew\s+(?:THREE\.)?(?:Mesh|InstancedMesh|\w+Geometry|\w+Material)\s*\("
+)
+ALLOC_CS = re.compile(
+    r"\bGetComponents?(?:InChildren|InParent)?\s*<|\bGameObject\.Find\w*\s*\(|\bFindObjects?(?:OfType|ByType)\b"
+    r"|\.(?:Where|Select|OrderBy|OrderByDescending|ToList|ToArray|Any|First)\s*\("
+    r"|\bnew\s+(?:List|Dictionary|HashSet|Queue|Stack)\s*<|\bnew\s+\w+\s*\[\s*[\w.]+\s*\]"
+)
+SPAWN_CS = re.compile(r"\bInstantiate\s*\(")
+SPAWN_CPP = re.compile(r"\bSpawnActor\b|\bNewObject\s*<|\b(?:Static)?LoadObject\s*<|\bGetAllActorsOfClass\s*\(")
+
+CULLING_OFF = re.compile(r"frustumCulled\s*(?:=\s*\{\s*|=\s*|:\s*)false")
+UNCAPPED_DPR = re.compile(
+    r"setPixelRatio\(\s*(?:window\.)?devicePixelRatio\s*\)|\bdpr=\{\s*(?:window\.)?devicePixelRatio\s*\}"
+)
+LOOP_OPEN = re.compile(r"\.(?:map|forEach)\s*\(|\bfor\s*\(")
+MESH_MAKE = re.compile(r"<mesh\b|\bnew\s+(?:THREE\.)?Mesh\s*\(")
+INSTANCING = re.compile(r"InstancedMesh|BatchedMesh|<Instances\b|<instancedMesh\b|<Merged\b|mergeGeometries")
+POINT_SHADOW_JSX = re.compile(r"<pointLight\b[^>]*\bcastShadow\b")
+POINT_LIGHT_VAR = re.compile(r"\b(\w+)\s*=\s*new\s+(?:THREE\.)?PointLight\s*\(")
+TRANSMISSION = re.compile(r"\btransmission\s*[:=]\s*\{?\s*(?:0?\.\d*[1-9]|[1-9])|MeshTransmissionMaterial")
+
+URP_GRD = re.compile(r"^\s*m_GPUResidentDrawerMode:\s*(\d+)", re.M)
+URP_OCCLUSION = re.compile(r"^\s*m_GPUResidentDrawerEnableOcclusionCullingInCameras:\s*(\d+)", re.M)
+URP_SRP = re.compile(r"^\s*m_UseSRPBatcher:\s*(\d+)", re.M)
+URP_RENDER_MODE = re.compile(r"^\s*m_RenderingMode:\s*(\d+)", re.M)
+UE_OCCLUSION_OFF = re.compile(r"^\s*r\.AllowOcclusionQueries\s*=\s*0\b", re.M)
+SUPPRESS = re.compile(r"game-perf-ok:\s*([\w-]+)")
+
+ERRORS = {"alloc-in-frame", "spawn-in-frame", "unity-frame-alloc", "urp-grd-path"}
+# URP RenderingMode: 0 Forward, 1 Deferred, 2 Forward+, 3 Deferred+.
+URP_GRD_PATHS = {"2", "3"}
+
+
+@dataclass
+class Finding:
+    rule: str
+    level: str
+    path: str
+    line: int
+    text: str
+
+
+def iter_files(paths: list[Path]):
+    for root in paths:
+        if root.is_file():
+            if root.suffix in EXTS:
+                yield root
+            continue
+        for p in sorted(root.rglob("*")):
+            if p.suffix not in EXTS or not p.is_file():
+                continue
+            if any(part in SKIP_DIRS for part in p.relative_to(root).parts[:-1]):
+                continue
+            if TEST_NAME.search(p.name) or p.name.endswith(".min.js"):
+                continue
+            yield p
+
+
+def line_of(text: str, pos: int) -> int:
+    return text.count("\n", 0, pos) + 1
+
+
+def match_end(text: str, open_pos: int, op: str = "{", cl: str = "}") -> int:
+    """Index just past the bracket group that opens at text[open_pos].
+
+    Skips brackets inside strings, template literals, and comments.
+    """
+    depth, i, n = 0, open_pos, len(text)
+    while i < n:
+        c = text[i]
+        if c in "\"'`":
+            q, i = c, i + 1
+            while i < n and text[i] != q:
+                i += 2 if text[i] == "\\" else 1
+        elif text.startswith("//", i):
+            i = text.find("\n", i)
+            i = n if i < 0 else i
+        elif text.startswith("/*", i):
+            i = text.find("*/", i + 2)
+            i = n if i < 0 else i + 1
+        elif c == op:
+            depth += 1
+        elif c == cl:
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return n
+
+
+def skip_ws(text: str, i: int) -> int:
+    while i < len(text) and text[i].isspace():
+        i += 1
+    return i
+
+
+def callback_span(text: str, pos: int, call_open: int | None) -> tuple[int, int] | None:
+    """Body span of an inline function or arrow that starts at text[pos].
+
+    An expression-bodied arrow spans to the end of the enclosing call.
+    """
+    i = skip_ws(text, pos)
+    if m := FUNC_HEAD.match(text, i):
+        brace = text.find("{", match_end(text, m.end(), "(", ")"))
+        return (brace, match_end(text, brace)) if brace >= 0 else None
+    if m := PARAMS_OPEN.match(text, i):
+        j = match_end(text, m.end() - 1, "(", ")")
+    elif m := SINGLE_PARAM.match(text, i):
+        j = m.end()
+    else:
+        return None
+    if not (a := ARROW_HEAD.match(text, j)):
+        return None
+    k = a.end()
+    if k < len(text) and text[k] == "{":
+        return k, match_end(text, k)
+    if call_open is None:
+        return None
+    return k, match_end(text, call_open, "(", ")") - 1
+
+
+def named_span(text: str, name: str) -> tuple[int, int] | None:
+    """Body span of a function, arrow, or method named `name` in the same file."""
+    n = re.escape(name)
+    if m := re.search(rf"\bfunction\s+{n}\s*\(", text):
+        brace = text.find("{", match_end(text, m.end() - 1, "(", ")"))
+        return (brace, match_end(text, brace)) if brace >= 0 else None
+    if m := re.search(rf"(?<![\w$.])(?:this\.)?{n}\s*=(?![=>])\s*", text):
+        return callback_span(text, m.end(), None)
+    if m := re.search(
+        rf"^[ \t]*(?:(?:public|private|protected|async|static)\s+)*{n}\s*\([^)]*\)\s*(?::[^{{;]+)?\{{", text, re.M
+    ):
+        return m.end() - 1, match_end(text, m.end() - 1)
+    return None
+
+
+def web_frame_bodies(text: str) -> list[tuple[int, int]]:
+    spans: set[tuple[int, int]] = set()
+    for m in WEB_CALL.finditer(text):
+        i = skip_ws(text, m.end())
+        nm = NAMED_ARG.match(text, i)
+        s = named_span(text, nm.group(1)) if nm else callback_span(text, m.end(), m.end() - 1)
+        if s:
+            spans.add(s)
+    for m in WEB_METHOD.finditer(text):
+        spans.add((m.end() - 1, match_end(text, m.end() - 1)))
+    return sorted(spans)
+
+
+def brace_bodies(text: str, opener: re.Pattern[str]) -> list[tuple[int, int]]:
+    """Spans for openers whose match ends at the body's '{'."""
+    return [(m.end() - 1, match_end(text, m.end() - 1)) for m in opener.finditer(text)]
+
+
+class Scan:
+    def __init__(self) -> None:
+        self.findings: list[Finding] = []
+        self.files = 0
+        self.code_files = 0
+        self.bodies = 0
+        self.has_instancing = False
+        self.mesh_loops: list[Finding] = []
+        self.grd_on: list[tuple[str, int]] = []
+        self.non_plus_renderers: list[tuple[str, int, str]] = []
+
+    def add(self, rule: str, path: Path, text: str, lines: list[str], pos: int, *, defer: bool = False) -> None:
+        n = line_of(text, pos)
+        line = lines[n - 1] if 0 < n <= len(lines) else ""
+        m = SUPPRESS.search(line)
+        if m and m.group(1) == rule:
+            return
+        f = Finding(rule, "error" if rule in ERRORS else "warning", str(path), n, line.strip()[:120])
+        (self.mesh_loops if defer else self.findings).append(f)
+
+    def in_frames(self, rule: str, pat: re.Pattern[str], spans, p: Path, text: str, lines) -> None:
+        seen: set[int] = set()
+        for start, end in spans:
+            for m in pat.finditer(text, start, end):
+                if m.start() not in seen:
+                    seen.add(m.start())
+                    self.add(rule, p, text, lines, m.start())
+
+    def web(self, p: Path, text: str, lines: list[str]) -> None:
+        spans = web_frame_bodies(text)
+        self.bodies += len(spans)
+        self.in_frames("alloc-in-frame", ALLOC_WEB, spans, p, text, lines)
+        self.in_frames("spawn-in-frame", SPAWN_WEB, spans, p, text, lines)
+        for pat, rule in ((CULLING_OFF, "culling-off"), (UNCAPPED_DPR, "uncapped-dpr"), (TRANSMISSION, "transmission")):
+            for m in pat.finditer(text):
+                self.add(rule, p, text, lines, m.start())
+        for m in POINT_SHADOW_JSX.finditer(text):
+            self.add("point-shadow", p, text, lines, m.start())
+        for m in POINT_LIGHT_VAR.finditer(text):
+            if s := re.search(rf"\b{re.escape(m.group(1))}\.castShadow\s*=\s*true", text):
+                self.add("point-shadow", p, text, lines, s.start())
+        self.has_instancing = self.has_instancing or bool(INSTANCING.search(text))
+        for m in LOOP_OPEN.finditer(text):
+            window_end = text.find("\n", m.end())
+            for _ in range(5):
+                nxt = text.find("\n", window_end + 1) if window_end >= 0 else -1
+                window_end = nxt if nxt >= 0 else len(text)
+            if mm := MESH_MAKE.search(text, m.start(), window_end):
+                self.add("mesh-in-loop", p, text, lines, mm.start(), defer=True)
+
+    def unity_asset(self, p: Path, text: str, lines: list[str]) -> None:
+        if not text.startswith("%YAML"):
+            return
+        if m := URP_GRD.search(text):
+            if m.group(1) == "0":
+                self.add("urp-grd-off", p, text, lines, m.start(1))
+            else:
+                self.grd_on.append((str(p), line_of(text, m.start(1))))
+                if (o := URP_OCCLUSION.search(text)) and o.group(1) == "0":
+                    self.add("urp-gpu-occlusion-off", p, text, lines, o.start(1))
+        if (m := URP_SRP.search(text)) and m.group(1) == "0":
+            self.add("urp-srp-batcher-off", p, text, lines, m.start(1))
+        if "m_RendererFeatures" in text and (m := URP_RENDER_MODE.search(text)):
+            if m.group(1) not in URP_GRD_PATHS:
+                self.non_plus_renderers.append((str(p), line_of(text, m.start(1)), m.group(1)))
+
+    def file(self, p: Path) -> None:
+        if p.suffix == ".asset" and p.stat().st_size > MAX_ASSET_BYTES:
+            return
+        self.files += 1
+        text = p.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()
+        if p.suffix in WEB_EXTS | CS_EXTS | CPP_EXTS:
+            self.code_files += 1
+        if p.suffix in WEB_EXTS:
+            self.web(p, text, lines)
+        elif p.suffix in CS_EXTS:
+            spans = brace_bodies(text, CS_FRAME)
+            self.bodies += len(spans)
+            self.in_frames("unity-frame-alloc", ALLOC_CS, spans, p, text, lines)
+            self.in_frames("spawn-in-frame", SPAWN_CS, spans, p, text, lines)
+        elif p.suffix in CPP_EXTS:
+            spans = brace_bodies(text, CPP_FRAME)
+            self.bodies += len(spans)
+            self.in_frames("spawn-in-frame", SPAWN_CPP, spans, p, text, lines)
+        elif p.suffix == ".asset":
+            self.unity_asset(p, text, lines)
+        elif p.suffix == ".ini":
+            for m in UE_OCCLUSION_OFF.finditer(text):
+                self.add("ue-occlusion-off", p, text, lines, m.start())
+
+    def finish(self) -> list[Finding]:
+        if not self.has_instancing:
+            self.findings.extend(self.mesh_loops)
+        if self.grd_on:
+            for path, n, mode in self.non_plus_renderers:
+                msg = f"m_RenderingMode: {mode}; GPU Resident Drawer needs Forward+ (2) or Deferred+ (3)"
+                self.findings.append(Finding("urp-grd-path", "error", path, n, msg))
+        return self.findings
+
+
+def scan(paths: list[Path]) -> list[Finding]:
+    s = Scan()
+    for p in iter_files(paths):
+        s.file(p)
+    return s.finish()
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Flag render-performance signals in game source and settings.")
+    ap.add_argument("paths", nargs="+", type=Path)
+    ap.add_argument("--strict", action="store_true", help="fail on warnings too")
+    ap.add_argument("--json", action="store_true", help="print findings as JSON")
+    args = ap.parse_args(argv)
+
+    missing = [p for p in args.paths if not p.exists()]
+    if missing:
+        print(f"error: not found: {', '.join(map(str, missing))}", file=sys.stderr)
+        return 2
+
+    t0 = time.monotonic()
+    s = Scan()
+    for p in iter_files(args.paths):
+        s.file(p)
+    findings = s.finish()
+    elapsed_ms = round((time.monotonic() - t0) * 1000)
+    errors = [f for f in findings if f.level == "error"]
+    counts: dict[str, int] = {}
+    for f in findings:
+        counts[f.rule] = counts.get(f.rule, 0) + 1
+    if args.json:
+        summary = {"files": s.files, "frame_bodies": s.bodies, "elapsed_ms": elapsed_ms, "counts": counts}
+        print(json.dumps({"summary": summary, "findings": [asdict(f) for f in findings]}, indent=2))
+    else:
+        for f in findings:
+            print(f"{f.path}:{f.line}: {f.level}: {f.rule}: {f.text}")
+        warns = len(findings) - len(errors)
+        if s.code_files and not s.bodies:
+            print("note: no per-frame bodies found; frame-allocation rules checked nothing", file=sys.stderr)
+        print(
+            f"game-perf-check: {len(errors)} error(s), {warns} warning(s) in {s.files} file(s), "
+            f"{s.bodies} frame bodies, {elapsed_ms} ms; "
+            "signal, not measurement; audit: skills/game/game-dev/references/render-perf-audit.md"
+        )
+    if errors or (args.strict and findings):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
