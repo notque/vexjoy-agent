@@ -24,6 +24,13 @@ Every UI change passes `skills/shared-patterns/console-game-ui.md` before it shi
 
 Also verify feel per `skills/shared-patterns/interaction-feel.md`: input grace windows work, key moments land (hitstop, impact frame), waits show progress, and breaking one data source leaves the rest of the screen working. Confirm each automated check ran on a nonzero number of screens or cases (`skills/shared-patterns/system-correctness.md`).
 
+## Render audit gate
+
+Before a release, after a renderer or content change, and on a frame-time regression, run the render audit in `references/render-perf-audit.md`:
+
+1. `python3 scripts/game-perf-check.py <game-dir>` exits 0. Its findings are signals, not measurements.
+2. Measure per-pixel shading, overdraw, GPU culling, GPU resident drawing, and memory allocations in one recorded capture scene, and fill in the audit's report table.
+
 ## Test Seam: window.__TEST__ Global
 
 Inject a global in the game bootstrap that switches the game to deterministic test mode. Playwright reads this to verify game state without pixel inspection.
