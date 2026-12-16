@@ -67,6 +67,13 @@ Exercise the actual consumer, an adjacent case and a failure that the check must
 Eight modes. Match the request to one mode and follow its section. Read
 repository AGENTS.md first -- project conventions override defaults here.
 
+**Real data, never invented.** Tests, simulations, and harnesses that stand
+in for real use run on real data: copied production-shaped fixtures, recorded
+inputs, or real game data. Never make up records, results, or real-world facts
+to fill a fixture. When real data is not available, say so and use the
+smallest synthetic case, labeled as synthetic. Strip personal data and secrets
+from any copied data.
+
 ## Mode Selection
 
 | Request matches | Go to |

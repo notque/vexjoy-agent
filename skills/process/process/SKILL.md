@@ -22,6 +22,10 @@ routing:
     - "package session state"
     - "session pickup"
     - "rehydrate session state"
+    - "ran out of usage"
+    - "hit the usage limit"
+    - "continue from the other account"
+    - "pick up where the last session left off"
     - "pair program"
     - "collaborative coding"
     - "micro-steps"
@@ -72,6 +76,13 @@ Read-only retrospective. Store: `learning.db` (routing/review telemetry via `scr
 
 For comparisons: `learning-db.py route-delta --from SHA_OR_DATE --to SHA_OR_DATE`.
 
+### Recording a lesson
+
+When a session turns up a lesson worth keeping, put it in the skill that owns
+that kind of work: its `SKILL.md` or one of its references, stated as a plain
+rule. Do not leave it as a loose note in an `AGENTS.md`, a memory file, or a
+report. If no skill owns the work, propose one through the `toolkit` skill.
+
 ---
 
 ## Mode: Handoff
@@ -103,6 +114,22 @@ Gate: every process has a copy-paste command; every pending step is ordered.
 6. Write next 2-3 actions as bullets, then execute.
 
 Gate: branch, PR state, and first action confirmed. Observed state wins over handoff.
+
+### Pickup with no handoff file
+
+When the last session stopped without a handoff (usage limit, crash, closed
+terminal, a switch to another account), rebuild state from its transcript:
+
+1. Find the transcript. Sessions are JSONL files under `<config-dir>/projects/<project-slug>/`.
+   The default config dir is `~/.claude`; other accounts' dirs are listed in
+   `~/.claude-accounts/accounts.json`. Take the newest file for the project.
+2. Read the last user requests and the last assistant actions (tool calls and
+   results) with a script, not by loading the whole file. Extract the task,
+   what finished, what was in flight, and any pending question.
+3. Verify against the live state (steps 2-5 of Pickup above). Observed state
+   wins over the transcript.
+4. State the recovered task and next action in one or two lines, then continue
+   without waiting.
 
 Constraints: separate observed from inherited results. Redact secrets. Scale detail
 to the next action.

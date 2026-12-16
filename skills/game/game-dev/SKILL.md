@@ -172,6 +172,13 @@ Every game screen follows `skills/shared-patterns/console-game-ui.md`: it must p
 
 Every screen, control, and key moment applies `skills/shared-patterns/interaction-feel.md` (coyote time, hitstop, impact frame, perceived latency, optimistic UI, graceful degradation, progressive disclosure, information scent). Game feel and UI feel are the same craft: build them in, don't bolt them on.
 
+## Core rule: real data, sourced facts
+
+Simulations, balance tests, and generated content run on the game's real
+data. Facts about real people, teams, events, or places come from a cited
+source, never from memory or invention. When a source is missing, mark the
+item as unverified instead of filling it in.
+
 ## Live game development
 
 For playable prototypes, gameplay changes, scene editing, runtime debugging, controls, performance or multiplayer, load [Live game development](references/live-game.md) before implementation. Start with one playable room and patchable entity state. Preserve the live session between small tested changes. Present a step-by-step plan and wait for approval before major core rewrites. Skip runtime setup for standalone asset work.
