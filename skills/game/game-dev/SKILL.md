@@ -72,6 +72,18 @@ routing:
     - pixel art
     - screen shake
     - game qa
+    - render audit
+    - render performance audit
+    - gpu performance audit
+    - per-pixel shading
+    - overdraw
+    - gpu culling
+    - occlusion culling
+    - gpu resident drawer
+    - gpu resident drawing
+    - draw calls
+    - per-frame allocations
+    - gc alloc
     - unity cli
     - unity editor
     - unity project
@@ -256,7 +268,7 @@ Web Audio API patterns, AudioManager, AudioBridge. Load `references/game-audio.m
 
 ### Phase 5: QA
 
-Automated testing, visual regression, Playwright, canvas seams. Load `references/game-qa.md`. Every UI change also passes the console-game gate: `scripts/game-ui-check.py` with zero errors and the viewport, keyboard, gamepad, and sound checks in `skills/shared-patterns/console-game-ui.md`.
+Automated testing, visual regression, Playwright, canvas seams. Load `references/game-qa.md`. Every UI change also passes the console-game gate: `scripts/game-ui-check.py` with zero errors and the viewport, keyboard, gamepad, and sound checks in `skills/shared-patterns/console-game-ui.md`. Every release, renderer or content change, and frame-time regression also passes the render audit: load `references/render-perf-audit.md`, run `scripts/game-perf-check.py`, and measure its five checks (per-pixel shading, overdraw, GPU culling, GPU resident drawing, memory allocations).
 
 ### Phase 6: DEPLOY
 
@@ -388,6 +400,7 @@ Load when the task needs detailed patterns, catalogs, or specifications.
 | Rigging and animating characters, creatures and weapons in Blender with an agent | `references/blender-character-rigging.md` |
 | Game audio | `references/game-audio.md` |
 | Game QA | `references/game-qa.md` |
+| Render audit: per-pixel shading, overdraw, GPU culling, GPU resident drawing, memory allocations (three.js, Phaser, Pixi, Unity URP, Unreal 5) | `references/render-perf-audit.md` |
 | Deploy targets | `references/deploy.md` |
 | Capacitor iOS | `references/capacitor-ios.md` |
 

@@ -119,7 +119,10 @@ Apply `skills/shared-patterns/make-the-movie.md` to games and cinematic
 simulation. For game screens use controller-first navigation, tactile
 feedback and context-appropriate sound. Read
 `skills/shared-patterns/console-game-ui.md` and run
-`scripts/game-ui-check.py` for game UI. For other interfaces follow their
+`scripts/game-ui-check.py` for game UI. Before a game release, after a
+renderer or content change, and on a frame-time regression, run the render
+audit in `skills/game/game-dev/references/render-perf-audit.md` with
+`scripts/game-perf-check.py`. For other interfaces follow their
 platform conventions and verify the actual user journey.
 
 ---
