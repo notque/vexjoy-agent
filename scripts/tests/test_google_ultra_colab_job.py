@@ -355,9 +355,9 @@ def test_launch_failure_returns_1_and_stops(monkeypatch, tmp_path):
 
 def test_launcher_and_status_scripts_work_locally(monkeypatch, tmp_path):
     """Run the real VM-side sources against a local folder: the job outlives the launcher."""
-    monkeypatch.setattr(cj, "VM_JOB", str(tmp_path / "colab_job.py"))
-    monkeypatch.setattr(cj, "VM_LOG", str(tmp_path / "colab_job.log"))
-    monkeypatch.setattr(cj, "VM_EXIT", str(tmp_path / "colab_job.exit"))
+    monkeypatch.setattr(cj, "VM_JOB", (tmp_path / "colab_job.py").as_posix())  # VM paths are POSIX
+    monkeypatch.setattr(cj, "VM_LOG", (tmp_path / "colab_job.log").as_posix())
+    monkeypatch.setattr(cj, "VM_EXIT", (tmp_path / "colab_job.exit").as_posix())
     (tmp_path / "out").mkdir()
     Path(cj.VM_JOB).write_text("import sys, pathlib\nprint('hello')\npathlib.Path(sys.argv[0]).with_name('out')"
                                ".joinpath('a.png').write_text('x')\nsys.exit(5)\n")  # fmt: skip
@@ -369,7 +369,69 @@ def test_launcher_and_status_scripts_work_locally(monkeypatch, tmp_path):
         if Path(cj.VM_EXIT).exists() and Path(cj.VM_EXIT).read_text().strip():
             break
         _t.sleep(0.1)
-    src = cj.status_source(0, str(tmp_path / "out" / "*.png"))
+    src = cj.status_source(0, (tmp_path / "out" / "*.png").as_posix())
     out = subprocess.run([sys.executable, "-c", src], capture_output=True, text=True, timeout=30).stdout
     st = json.loads(out.removeprefix("COLAB_JOB_STATUS "))
-    assert st["exit"] == "5" and st["new"] == "hello\n" and st["count"] == 1
+    assert st["exit"] == "5" and st["new"].replace("\r\n", "\n") == "hello\n" and st["count"] == 1
+
+
+def test_launcher_cds_into_the_posix_vm_folder_on_any_os():
+    """Path(VM_JOB).parent on Windows gave "\\content", so `cd` failed and every detached job died at once."""
+    assert f"cd {cj.VM_JOB.rsplit('/', 1)[0]} &&" in cj.launch_source()
+    assert cj.VM_JOB.startswith("/content/") and "\\" not in cj.launch_source().split("_cmd", 1)[1].split("\n")[0]
+
+
+def test_git_bash_rewritten_vm_paths_are_repaired(capsys):
+    ups = cj.pairs(["a.tgz=C:/Program Files/Git/content/a.tgz", "b=/content/b"], "--upload")
+    downs = cj.pairs([r"C:\Program Files\Git\content\out\p.tgz=p.tgz"], "--download")
+    assert ups == [("a.tgz", "/content/a.tgz"), ("b", "/content/b")]
+    assert downs == [("/content/out/p.tgz", "p.tgz")]
+    assert "MSYS_NO_PATHCONV" in capsys.readouterr().err
+
+
+def test_other_windows_vm_paths_are_refused():
+    with pytest.raises(ValueError, match="Windows path"):
+        cj.pairs(["a=D:/data/a"], "--upload")
+
+
+def test_upload_server_error_is_retried(monkeypatch, tmp_path):
+    calls = fake_colab(monkeypatch)
+    real = cj.run
+    fails = {"n": 2}
+
+    def run(cmd, timeout=None, capture=True):
+        if sub(cmd) == "upload" and fails["n"]:
+            fails["n"] -= 1
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 1, "", "Upload failed: 500 Server Error")
+        return real(cmd, timeout, capture)
+
+    monkeypatch.setattr(cj, "run", run)
+    data = tmp_path / "d.bin"
+    data.write_bytes(b"x")
+    assert cj.main([str(job(tmp_path)), "--yes", "--no-detach", "--upload", f"{data}=/content/d.bin"]) == 0
+    assert [sub(c) for c in calls].count("upload") == 3
+
+
+def test_upload_gives_up_after_four_attempts_and_stops(monkeypatch, tmp_path):
+    calls = fake_colab(monkeypatch)
+    real = cj.run
+
+    def run(cmd, timeout=None, capture=True):
+        if sub(cmd) == "upload":
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 1, "", "Upload failed: 500 Server Error")
+        return real(cmd, timeout, capture)
+
+    monkeypatch.setattr(cj, "run", run)
+    data = tmp_path / "d.bin"
+    data.write_bytes(b"x")
+    assert cj.main([str(job(tmp_path)), "--yes", "--no-detach", "--upload", f"{data}=/content/d.bin"]) == 1
+    subs = [sub(c) for c in calls if sub(c) != "usage"]
+    assert subs.count("upload") == 4 and subs[-2:] == ["stop", "sessions"]
+
+
+def test_child_output_with_emoji_decodes_as_utf8():
+    """Ultralytics logs emoji; on a cp1252 console the CLI and this script crashed on them."""
+    res = cj.run([sys.executable, "-c", "print('\\U0001f680 ok')"])
+    assert res.returncode == 0 and res.stdout.strip() == "\U0001f680 ok"
