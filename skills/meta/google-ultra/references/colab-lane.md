@@ -9,7 +9,8 @@ a site or keep state on one.
 ## Setup (once per machine)
 
 1. Install the CLI: `pip install google-colab-cli` (or `uv tool install
-   google-colab-cli`). Linux and macOS only.
+   google-colab-cli`). Works on Linux, macOS, and Windows (tested from Git
+   Bash; see the Windows lessons below).
 2. Install gcloud, then sign in with the Ultra account:
 
    ```bash
@@ -57,6 +58,40 @@ python3 scripts/colab_job.py job.py --gpu L4 --yes \
 | Printing the tail of a CLI's `--help` cut the option list, and a guessed model name exited with code 2 | Save `--help` to a file under `/content/out/` and download it |
 | Measured image rounds: T4 SwinIR/ESRGAN about 0.06 units; L4 SeedVR2 3B 0.6 to 1.4 units | Cheap models on a T4; `references/image-upscale-climb.md` has the details |
 | A detached run needs a completion signal | Start `colab_job.py` in the background and wait with `until [ -f report.json ] \|\| ! pgrep -f JOB; do sleep 30; done` |
+| The upload API returns occasional `500 Server Error` on one piece (Dec 2026: twice in a row on a 2.7 GB dataset) | Handled: each piece is retried 4 times, 20 s apart. Still shrink big datasets first (see "Training a vision model") |
+| Windows: detached jobs died at once with exit 1 and no log, because the launcher ran `cd \content` | Fixed (Dec 2026). If a detached job ever exits 1 with an empty log, add `--download /content/colab_job.txt=vm.log` and read it |
+| Git Bash rewrites `--upload a=/content/a` into `a=C:/Program Files/Git/content/a`, so the job never finds its data | Handled: VM paths under the Git folder are repaired with a note; other Windows-looking VM paths are refused. Setting `MSYS_NO_PATHCONV=1` avoids the rewrite |
+| Windows: job logs with emoji (Ultralytics prints them) crashed the CLI and this script on the cp1252 console | Handled: child processes run with UTF-8 and output decodes with replacement |
+| `colab download` of a `.py` file returns notebook JSON, not the source | The job runs on the VM as `/content/colab_job.src` and logs to `/content/colab_job.txt`; download those names when debugging |
+| A pipeline change on a GPU run can fail after 15 minutes of upload | Prove the whole path first on a free CPU session (omit `--gpu`) with a tiny dataset and `--detach --poll-seconds 15`: it costs 0 units and takes about 2 minutes |
+
+## Training a vision model (Ultralytics YOLO)
+
+Measured on a 25-keypoint pose model trained on rendered game frames (Dec 2026).
+
+- **Pack the dataset small.** Images at 1280x720 and JPEG quality 75 run about
+  140 KB each; 12.7k images made a 1.8 GB tar that uploaded in about 15
+  minutes. At quality 88 it was 2.7 GB and the upload failed. Use a plain `tar`
+  (JPEGs don't compress further) and leave out check images.
+- **Extract and repoint on the VM.** The job untars `/content/ds.tgz`, rewrites
+  `path:` in `data.yaml` to the extracted folder, then calls `model.train(...)`.
+- **Bound training by time, not epochs.** Pass Ultralytics `time=` (hours) so
+  training ends, validates, and saves `best.pt` before `--max-minutes` stops the
+  VM. Set `--max-minutes` to upload time + training hours + 20 minutes.
+- **Throughput on an L4:** `yolo26m-pose` at `imgsz=1280`, `batch=16` used 21
+  of 24 GB and ran 1.3 batches a second: about 18 minutes per epoch on 11.2k
+  images, so 2.2 hours gives about 7 epochs. Use an A100 or H100 for more
+  epochs or a larger model at 1920.
+- **Pack the outputs.** Put `best.pt`, `last.pt`, `results.csv`, `args.yaml`, and
+  the plots in one `/content/out/*.tgz` and exit 1 if there is no `best.pt`.
+- **Run variants in parallel.** Each run keeps its own session and CLI state
+  file, so several `colab_job.py` processes can run at once (model sizes,
+  image sizes, data mixes), each reporting its own units. If allocation is
+  refused (exit 4), no GPU of that type is free or a session limit was
+  reached: wait for a run to finish or pick another GPU.
+- **Score on real data.** Training metrics on rendered validation images say
+  little about real footage; score each model on the same held-out real
+  clips before picking a winner.
 
 ## Writing the job script
 

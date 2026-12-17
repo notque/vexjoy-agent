@@ -87,7 +87,7 @@ Use Gemini when the task needs it, not as a default:
 | Video: trailer shots, reference motion, mannequin masters | `gemini.py video "..." --out shot.mp4 --yes` |
 | Music: themes, loops, stingers | `gemini.py music "..." --out theme.wav --yes` (`--clip` for 30 s loops) |
 | Spoken lines: NPC barks, narration, temp VO | `gemini.py speech "..." --voice Kore --style "..." --out line.wav` |
-| GPU job: LoRA fine-tune, video-to-3D motion, open image/audio/3D model, transcription | `colab_job.py job.py --gpu L4 --yes`: `references/colab-lane.md` |
+| GPU job: LoRA fine-tune, vision model training (Ultralytics YOLO), video-to-3D motion, open image/audio/3D model, transcription | `colab_job.py job.py --gpu L4 --yes`: `references/colab-lane.md` |
 | Many independent prompts | Loop `second_opinion.py`; `gemini.py batch --use-api-credits` only when the user asks |
 
 ## Workflow

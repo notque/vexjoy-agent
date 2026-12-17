@@ -4,11 +4,12 @@
 Uses the Colab CLI (`colab`, Google's google-colab-cli) on the Ultra plan's
 compute units. Lifecycle: check balance, `new`, `upload`, run the job, `download`,
 and `stop` in a finally block, then confirm no session is left running and
-measure units spent. Stdlib only; Linux and macOS (the Colab CLI has no Windows
-build).
+measure units spent. Stdlib only; Linux, macOS, and Windows (the `colab` CLI
+installs with pip there too; under Git Bash, VM paths rewritten to
+C:/Program Files/Git/... are repaired).
 
 Jobs with --max-minutes over 20 run detached by default: the job starts in its own
-process on the VM, writing /content/colab_job.log and /content/colab_job.exit, and
+process on the VM, writing /content/colab_job.txt and /content/colab_job.exit, and
 short `colab exec` polls stream the log and read the exit code. A dropped exec
 connection then no longer stops the job. --no-detach runs one blocking exec instead.
 Every session call passes its own `--config` state file, so parallel runs never
@@ -38,7 +39,7 @@ import sys
 import tempfile
 import threading
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 CHUNK_BYTES = 40 * 1024 * 1024  # Colab's upload API rejects files somewhere between 50 and 100 MB
 GPUS = ("T4", "L4", "G4", "A100", "H100")
@@ -46,7 +47,9 @@ LEDGER = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local" / "state")
 # `colab new` failures that mean no capacity or a session limit, not a bad job; about 0 units spent
 REFUSED = ("HTTP 503 while allocating", "too many active sessions", "temporary usage or capacity limit")
 DETACH_OVER_MINUTES = 20  # jobs longer than this run detached unless --no-detach
-VM_JOB, VM_LOG, VM_EXIT = "/content/colab_job.py", "/content/colab_job.log", "/content/colab_job.exit"
+# Non-.py names: `colab download` hands a .py file back as notebook JSON, so a job copied off the
+# VM for debugging was unreadable. python runs the .src file all the same.
+VM_JOB, VM_LOG, VM_EXIT = "/content/colab_job.src", "/content/colab_job.txt", "/content/colab_job.exit"
 LOG_CHUNK = 256 * 1024  # most log bytes one poll returns
 _NUM = r"([0-9]+(?:\.[0-9]+)?)"
 
@@ -57,7 +60,11 @@ def colab_cmd(auth: str, *args: str, config: str | None = None) -> list[str]:
 
 
 def run(cmd: list[str], timeout: float | None = None, capture: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, capture_output=capture, text=True, timeout=timeout, check=False)
+    # UTF-8 both ways: job logs carry emoji (Ultralytics prints them), and on Windows the default
+    # code page made the colab CLI and this script die with UnicodeEncodeError mid-job.
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+    return subprocess.run(cmd, capture_output=capture, text=True, encoding="utf-8", errors="replace",
+                          timeout=timeout, check=False, env=env)  # fmt: skip
 
 
 def try_run(cmd: list[str], timeout: float) -> subprocess.CompletedProcess:
@@ -94,13 +101,42 @@ def usage(auth: str) -> dict:
     return parse_usage(run(colab_cmd(auth, "usage"), timeout=120).stdout)
 
 
+def msys_roots() -> list[str]:
+    """Folders Git Bash maps `/` to (lowercase, forward slashes), for undoing its path rewrite."""
+    roots = {"c:/program files/git"}
+    sh = shutil.which("sh")
+    if sh and Path(sh).parent.name.lower() == "bin" and Path(sh).parent.parent.name.lower() == "usr":
+        roots.add(str(Path(sh).parents[2]).replace("\\", "/").lower())
+    return sorted(roots, key=len, reverse=True)
+
+
+def vm_path(path: str, flag: str) -> str:
+    """A VM-side path, undoing Git Bash's rewrite of /content/x into C:/Program Files/Git/content/x.
+
+    Git Bash converts POSIX-looking arguments for Windows programs, including the part after `=`,
+    so `--upload a=/content/a` reached the VM as a Windows path and the job never found its data.
+    """
+    if not re.match(r"^[A-Za-z]:", path):
+        return path
+    norm = path.replace("\\", "/")
+    for root in msys_roots():
+        if norm.lower().startswith(root + "/"):
+            fixed = norm[len(root) :]
+            print(f"note: {flag} path {path!r} was rewritten by Git Bash; using {fixed!r} "
+                  "(set MSYS_NO_PATHCONV=1 to stop the rewrite)", file=sys.stderr)  # fmt: skip
+            return fixed
+    raise ValueError(f"{flag} VM path {path!r} is a Windows path; VM paths look like /content/x "
+                     "(under Git Bash, set MSYS_NO_PATHCONV=1)")  # fmt: skip
+
+
 def pairs(items: list[str], flag: str) -> list[tuple[str, str]]:
+    """SRC=DEST pairs; the VM side (DEST of --upload, SRC of --download) must be a POSIX path."""
     out = []
     for item in items:
         a, sep, b = item.partition("=")
         if not sep or not a or not b:
             raise ValueError(f"{flag} takes SRC=DEST, got {item!r}")
-        out.append((a, b))
+        out.append((a, vm_path(b, flag)) if flag == "--upload" else (vm_path(a, flag), b))
     return out
 
 
@@ -191,7 +227,8 @@ def sample_rates(auth: str, stop: threading.Event, rates: list[float], every: fl
 
 def launch_source() -> str:
     """VM-side launcher: start the job in its own session, so it outlives the exec connection."""
-    workdir = str(Path(VM_JOB).parent)
+    # PurePosixPath: Path() on Windows gave "\\content", so cd failed and every detached job died.
+    workdir = str(PurePosixPath(VM_JOB).parent)
     return f"""import shlex, subprocess, sys
 _cmd = ("cd {workdir} && rm -f {VM_EXIT} && " + shlex.quote(sys.executable)
         + " -u {VM_JOB} > {VM_LOG} 2>&1; echo $? > {VM_EXIT}")
@@ -310,7 +347,12 @@ def run_job(
             if len(pieces) > 1:
                 joins[remote] = [r for _, r in pieces]
             for piece, rpiece in pieces:
-                res = try_run(colab_cmd(args.auth, "upload", "-s", session, piece, rpiece, config=config), 1800)
+                for attempt in range(4):  # the upload API returns occasional 500s; one should not kill the run
+                    res = try_run(colab_cmd(args.auth, "upload", "-s", session, piece, rpiece, config=config), 1800)
+                    if res.returncode == 0:
+                        break
+                    print(f"upload {rpiece} failed (attempt {attempt + 1}/4); retrying in 20s", file=sys.stderr)
+                    time.sleep(20)
                 if res.returncode != 0:
                     print(f"error: upload {local} failed: {scrub(res.stderr or res.stdout)[-300:]}", file=sys.stderr)
                     return 1
@@ -379,6 +421,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--report", help="write the run report as JSON here")
     ap.add_argument("--sample-seconds", type=float, default=120, help=argparse.SUPPRESS)
     ap.add_argument("--yes", action="store_true", help="confirm spending compute units")
+    for stream in (sys.stdout, sys.stderr):  # a job log's emoji must not crash a cp1252 console
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     argv = list(sys.argv[1:] if argv is None else argv)
     job_args = argv[argv.index("--") + 1 :] if "--" in argv else []
     args = ap.parse_args(argv[: argv.index("--")] if "--" in argv else argv)
