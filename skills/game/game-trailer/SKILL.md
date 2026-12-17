@@ -130,7 +130,8 @@ picture.
 
 Whole-cut contact sheet (`compose.py --sheet --every 0.75`), stills at every suspect time
 (`--frames`), `scripts/edl_table.py --strict` for pace, `scripts/beat_levels.py` for music holes,
-`PROMO_DEBUG=1 mix.py` for the crowd cue list. Fix what you find. Render the final and a 720p preview
+`PROMO_DEBUG=1 mix.py` for the crowd cue list. Fix what you find. Render the final, run
+`scripts/delivery_check.py frames` on it (and `packets` after a sound-only change), then a 720p preview
 under 20 MB, send the preview with a short list of what changed and any trade-off (frame stepping in
 slowed footage, a dropped caption). The user's reply is the next cut's brief;
 `references/review.md` maps each kind of feedback to its fix.
@@ -170,6 +171,7 @@ python "$SKILL/scripts/beat_levels.py" tmp/promo/audio/mix.wav --timeline script
 # render: final, then a preview the user can watch in the app
 python scripts/promo/compose/compose.py --audio tmp/promo/audio/mix.wav \
   --out tmp/promo/trailer.mp4 --ffmpeg $FFMPEG --crf 16 --maxrate 20M
+python "$SKILL/scripts/delivery_check.py" --ffmpeg $FFMPEG frames tmp/promo/trailer.mp4
 $FFMPEG -y -i tmp/promo/trailer.mp4 -c:v libx264 -preset slow -b:v 2.4M -maxrate 3M -bufsize 6M \
   -vf scale=1280:720 -c:a aac -b:a 160k trailer-preview.mp4
 ```
@@ -207,6 +209,7 @@ A sound-only change (cues, levels, crowd) needs no picture render: rerun `mix.py
 | `scripts/take_sheet.py <take dir> --out sheet.jpg` | Contact sheet of a take around its marks, before and after the 4K run |
 | `scripts/edl_table.py edl.json [--strict]` | Shot and overlay table with the pace lint: shots under 0.45 s, footage over 1.15×, zoom over 2.5, captions or VS cards under 0.9 s. Cut 6 passes clean; a flag is a slide back |
 | `scripts/beat_levels.py mix.wav --bpm 96 [--timeline timeline.json]` | Per-beat loudness, hole detection, per-section means in output beats |
+| `scripts/delivery_check.py frames\|packets\|stems ...` | Machine checks before sending: frame timing, blank flashes, stutters, cuts on keyframes; picture byte-identical after a remux; stems sum to the mix (`references/review.md`) |
 
 ## Related skills
 

@@ -52,6 +52,18 @@ this game" problems are solved by showing the whole screen and captioning the ru
 solved by logging what the game plays, not by better stand-ins; a move that does not read is swapped, not
 re-shot.
 
+## Machine checks before sending
+
+Run these on every file you send or upload. A contact sheet shows what a shot looks like. These checks find faults a sheet hides: a dropped frame, a one-frame black flash, a retimed section, a remux that re-encoded the picture.
+
+| Check | Command | Fails on |
+|---|---|---|
+| Frames | `python "$SKILL/scripts/delivery_check.py" frames out.mp4 --cuts 0,8.25,20.5` | a timestamp that isn't frame ÷ fps; a black or blank run under 3 frames that isn't at the start or end; a frame repeated inside motion (stutter); a cut time that doesn't land on a keyframe |
+| Picture unchanged | `python "$SKILL/scripts/delivery_check.py" packets last.mp4 new.mp4` | any encoded video packet that differs. Run it after a sound-only change: the picture must be byte-identical |
+| Stems | `python "$SKILL/scripts/delivery_check.py" stems mix.wav stem-a.wav stem-b.wav` | stems that don't add up to the mix, or different lengths |
+
+Title cards and holds are listed under `holds` and don't fail. Add `--strict-dup` for a cut that should have no still frames. Pass `--cuts` only for cuts that must start on a keyframe: stream-copy joins and chapter marks. The script finds ffmpeg on PATH, in `FFMPEG`, or in the `imageio-ffmpeg` package. A pass means no faults were found. It doesn't mean the cut looks right.
+
 ## Delivery
 
 | Output | Encode |

@@ -32,6 +32,13 @@ Before a release, after a renderer or content change, and on a frame-time regres
 2. Measure its four parts (draw less, update less, load and allocate less, keep frames steady) in one recorded capture scene, and fill in the audit's report table. On web, run `scripts/frame-probe.js` for frame pacing.
 3. Before a release, run the matching checks in `references/game-release-audits.md` and fill in its report table.
 
+## Generated scene gate
+
+When code places props, debris, or foliage, check the rules in `references/world-tools.md` ("Keep generated scenes stable" and "Place objects on the drawn surface"):
+
+1. Rebuild with the same seeds and compare the output hash. A changed hash with no intended change means the random streams are coupled.
+2. Render a short move at ground level and look for objects floating above the surface, long objects resting on one end, and attached growth that hangs clear of its host.
+
 ## Test Seam: window.__TEST__ Global
 
 Inject a global in the game bootstrap that switches the game to deterministic test mode. Playwright reads this to verify game state without pixel inspection.
