@@ -81,3 +81,80 @@ def test_lowercase_blocked_verdict_still_denies_as_blocked(tmp_path):
     denied, reason = _decision(_project(tmp_path, "verdict: blocked\n"))
     assert denied is True
     assert "verdict is BLOCKED" in reason
+
+
+# Verdict shapes found in existing synthesis files and the consultation template.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "## Verdict: PROCEED\n",
+        "## Verdict: PROCEED WITH CONDITIONS\n",
+        "## Verdict: PROCEED-with-conditions\n",
+        "## Verdict: PROCEED after changes\n\nAll three returned NEEDS_CHANGES; none blocked.\n",
+        "**Verdict: PROCEED**\n",
+        "**Verdict: PROCEED, with the ADR as amended.**\n",
+        "- **Verdict:** **PROCEED**\n",
+        "## Verdict\n\n**PROCEED** - zero blocking concerns\n",
+        "## Verdict\nPROCEED. Amendment accepted.\n",
+        "## Verdict PROCEED\n",
+        "PROCEED\n",
+        "Verdict: PROCEED \u2014 no blocking concerns found.\n",
+        "Verdict: PROCEED. No blocking concerns.\n",
+        "Verdict: PROCEED: no blockers\n",
+        "Verdict: Not blocked, PROCEED\n",
+        "Verdict: ~~BLOCKED~~ PROCEED\n",
+        "## Verdict: PROCEED\n\n## Agent Verdicts\n| Agent | Verdict |\n|---|---|\n| contrarian | BLOCKED |\n",
+        "## Verdict: PROCEED\n\nDo not proceed past phase 2 until the tests pass.\n",
+        "## Verdict: PROCEED\n\n## Blocked\n\nNone.\n",
+    ],
+)
+def test_existing_proceed_shapes_allow(tmp_path, text):
+    denied, reason = _decision(_project(tmp_path, text))
+    assert denied is False, reason
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "DO NOT PROCEED\n",
+        "## Verdict: DO NOT PROCEED\n",
+        "**Verdict:** Don\u2019t proceed\n",
+        "Verdict: cannot proceed until the schema is settled\n",
+        "Verdict: not ready to proceed\n",
+        "Verdict: PROCEED: NO\n",
+        "## Verdict\n\n**BLOCKED** until PROCEED criteria are met\n",
+        "Implementation cannot proceed until concern 2 is resolved.\n",
+        "Verdict: 2 PROCEED, 1 BLOCKED\n",
+        "Verdict: PROCEED\n\nVerdict: BLOCKED\n",
+        "Verdict: PROCEED\n\nBLOCKED\n",
+        "Verdict: PROCEED\n\nDO NOT PROCEED\n",
+    ],
+)
+def test_negated_or_conflicting_verdict_denies_as_blocked(tmp_path, text):
+    denied, reason = _decision(_project(tmp_path, text))
+    assert denied is True
+    assert "verdict is BLOCKED" in reason
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "## Verdict: [PROCEED | BLOCKED]\n",
+        "## Verdict: NEEDS_CHANGES\n",
+        "## Verdict\n\n## Rationale\nPrior round said to proceed.\n",
+        "| Agent | Verdict |\n|---|---|\n| contrarian | PROCEED |\n",
+        "Ask the reviewers how to proceed.\n",
+    ],
+)
+def test_undecided_synthesis_denies_with_the_unclear_message(tmp_path, text):
+    denied, reason = _decision(_project(tmp_path, text))
+    assert denied is True
+    assert "no clear PROCEED or BLOCKED verdict" in reason
+
+
+def test_undecodable_bytes_do_not_open_the_gate(tmp_path):
+    root = _project(tmp_path, "")
+    (root / "adr" / "d" / "synthesis.md").write_bytes(b"caf\xe9\nVerdict: BLOCKED\n")
+    denied, reason = _decision(root)
+    assert denied is True
+    assert "verdict is BLOCKED" in reason
