@@ -204,7 +204,7 @@ to `workers`.
 
 ### Phase 5: EXECUTE (main loop by default, bounded graph-loop model)
 
-For Simple+ work, run inside the bounded execute-verify-fix loop (`execute -> verify`, looping on `fail`, escalating to a `toolkit` builder node on capability `gap`). Multi-step or resumable work uses `scripts/graph-loop.py` (`skills/meta/do/references/graph-loop-default.md`). Write the decision to a file and run, with `request_verbatim` unchanged and
+For Simple+ work, run inside the bounded execute-verify-fix loop (`execute -> verify`, looping on `fail`, escalating to a `toolkit` builder node on capability `gap`). In graph/fan-out runs, skills attach only to worker nodes and command `verify` gates carry no skills; single-node Simple runs stay in-thread. Multi-step or resumable work uses `scripts/graph-loop.py` (`skills/meta/do/references/graph-loop-default.md`). Write the decision to a file and run, with `request_verbatim` unchanged and
 `intent` exactly `PROPOSED_INTENT`:
 
 ```bash

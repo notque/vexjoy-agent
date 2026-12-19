@@ -222,9 +222,12 @@ def test_compile_route_single_and_stack() -> None:
     assert graph["nodes"][0]["stack"] == ["programming", "decisions"]
     assert graph["nodes"][1]["gate_kind"] == "command"
     assert graph["nodes"][1]["verify_cmd"] == "pytest -q"
+    assert graph["nodes"][1]["skill"] is None
+    assert graph["nodes"][1]["stack"] == []
     summary = gl.format_graph_summary(graph)
     assert "Auto Graph Plan" in summary
     assert "programming, decisions" in summary
+    assert "(no skills)" in summary
 
 
 def test_compile_route_multi_worker_fanout_and_rubric() -> None:
@@ -233,7 +236,7 @@ def test_compile_route_multi_worker_fanout_and_rubric() -> None:
         "stack": ["security"],
         "complexity": "complex",
         "workers": [
-            {"skill": "review", "scope": "auth layer"},
+            {"skill": "review", "scope": "auth layer", "stack": ["security"]},
             {"skill": "testing", "scope": "edge cases"},
         ],
         "task_spec": {"intent": "audit PR"},
@@ -242,9 +245,52 @@ def test_compile_route_multi_worker_fanout_and_rubric() -> None:
     assert gl.validate_graph(graph) == []
     ids = [n["id"] for n in graph["nodes"]]
     assert ids == ["worker-1", "worker-2", "verify", "builder"]
+    # Workers hold only their own scoped stack (no cross-worker leakage).
+    assert graph["nodes"][0]["stack"] == ["security"]
+    assert graph["nodes"][1]["stack"] == []
     assert graph["nodes"][2]["gate_kind"] == "rubric"
+    assert graph["nodes"][2]["skill"] == "review"
     summary = gl.format_graph_summary(graph)
     assert "[worker-1, worker-2] -> verify" in summary
+    assert "Worker skills:" in summary
+
+
+def test_orchestrator_suppresses_main_thread_skills() -> None:
+    bd_path = Path(__file__).resolve().parent.parent / "build-dispatch.py"
+    spec = importlib.util.spec_from_file_location("build_dispatch_test", bd_path)
+    assert spec is not None and spec.loader is not None
+    bd = importlib.util.module_from_spec(spec)
+    sys.modules["build_dispatch_test"] = bd
+    spec.loader.exec_module(bd)
+
+    orch = bd.build_preamble(
+        {
+            "execution": "main",
+            "skill": "review",
+            "stack": ["security"],
+            "complexity": "simple",
+            "workers": [
+                {"skill": "review", "scope": "auth"},
+                {"skill": "testing", "scope": "tests"},
+            ],
+            "task_spec": {"intent": "audit and test", "acceptance": "pytest -q -> exit 0"},
+        },
+        gather=False,
+    )
+    assert "Orchestrator mode: skills are attached to worker nodes only." in orch
+    assert "Call the Skill tool with" not in orch
+
+    simple_main = bd.build_preamble(
+        {
+            "execution": "main",
+            "skill": "testing",
+            "stack": ["programming"],
+            "complexity": "simple",
+            "task_spec": {"intent": "add unit test", "acceptance": "pytest -q -> exit 0"},
+        },
+        gather=False,
+    )
+    assert "Call the Skill tool with `testing`." in simple_main
 
 
 def test_compile_route_cli_init(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

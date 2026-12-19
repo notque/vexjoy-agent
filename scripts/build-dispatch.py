@@ -1661,7 +1661,13 @@ def build_preamble(
                 spec = decision.get("task_spec") if isinstance(decision.get("task_spec"), dict) else {}
                 extra.append(d_gate.verify_step(spec))
         graph_block = build_graph_block(decision)
-        blocks = (marker, preset_banner, skill_calls, note, graph_block, telemetry, DECISIONS_BLOCK, *extra)
+        has_workers = isinstance(decision.get("workers"), list) and any(
+            isinstance(w, dict) for w in decision["workers"]
+        )
+        main_skill_calls = (
+            "Orchestrator mode: skills are attached to worker nodes only." if has_workers else skill_calls
+        )
+        blocks = (marker, preset_banner, main_skill_calls, note, graph_block, telemetry, DECISIONS_BLOCK, *extra)
         return "\n\n".join(block for block in blocks if block) + "\n"
     if references:
         skill_calls += "\nRead these references before work: " + ", ".join(f"`{r}`" for r in references) + "."
