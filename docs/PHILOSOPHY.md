@@ -50,6 +50,8 @@ Decisions returns a probability for each answer. Decide in a pure function with 
 
 The boundary moves with evidence. Recheck it when models, tools, or harnesses change.
 
+For Simple+ work, default to bounded loops (`execute -> verify -> fix`) connected in a deterministic task graph (`scripts/graph-loop.py`, `skills/meta/do/references/graph-loop-default.md`). When a graph node hits a missing capability, it escalates once to a gated `builder` node (`toolkit`) instead of failing or working around the gap ad hoc. Pure Q&A and single-file Trivial edits stay direct.
+
 ## Keep knowledge that changes decisions
 
 Keep conventions, contracts, failure modes, and procedures that change what an agent does. Give each rule one home. Repetition alone does not make a general rule, and changes to learned definitions need human review. Provide the smallest complete context. Use phases and saved artifacts only when work must resume or failures need isolation; keep small tasks small. Delegate for specialization or parallel work, and hand over the request, evidence, constraints, and success conditions.

@@ -20,9 +20,9 @@ routing:
   category: meta-tooling
 ---
 
-# /d — Jev router, main loop
+# /d — Decisions intent check, then graph loop
 
-`/d` is `/do`'s Jev-gated main-loop mode: it shares `/do`'s exact manifest (`get-routing-manifest.sh`), rule text (`print-route-rules.py`), `build-dispatch.py`, and `d-preflight.py`, then executes in this thread with the routed skill loaded. `pre-route.py` keeps git/PR and security work on their quality gates; Jev checks attachment signals and verifies that your restated outcome matches the request; scripts validate the pick and enforce gates.
+`/d` does two things: (1) a **decisions check of intent** (via `jev-route.py` + `jev-intent-align.py`, clarifying only when ambiguous), then (2) hands straight into `/do`'s **graph loop** (`scripts/graph-loop.py`, `skills/meta/do/references/graph-loop-default.md`). It shares `/do`'s exact manifest (`get-routing-manifest.sh`), rule text (`print-route-rules.py`), `build-dispatch.py`, and `d-preflight.py`. `pre-route.py` keeps git/PR and security work on their quality gates; Jev checks intent alignment and attachment signals; scripts validate the pick and enforce gates.
 
 Print `/d > Phase N: NAME` at each phase. Design: `references/jev-classifier-design.md`. `$SDIR`: `${HOME}/.claude/scripts`, else `.gemini`/`.hermes`/`.factory`/`.codex`/`.reasonix`, else repo `scripts/`.
 
@@ -202,9 +202,9 @@ to `workers`.
 
 ---
 
-### Phase 5: EXECUTE (main loop by default)
+### Phase 5: EXECUTE (main loop by default, bounded graph-loop model)
 
-Write the decision to a file and run, with `request_verbatim` unchanged and
+For Simple+ work, run inside the bounded execute-verify-fix loop (`execute -> verify`, looping on `fail`, escalating to a `toolkit` builder node on capability `gap`). Multi-step or resumable work uses `scripts/graph-loop.py` (`skills/meta/do/references/graph-loop-default.md`). Write the decision to a file and run, with `request_verbatim` unchanged and
 `intent` exactly `PROPOSED_INTENT`:
 
 ```bash

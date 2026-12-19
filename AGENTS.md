@@ -25,6 +25,13 @@ file.
   review.
 - **Write dense.** High fidelity, minimum words; prefer tables and lists over
   paragraphs (`## Communication standard`).
+- **Default to loops and graphs.** Simple+ work runs as a bounded
+  execute-verify-fix loop (`execute -> verify`, looping on `fail`) rather than
+  a one-shot prompt. Multi-step or Complex work runs as a task graph with
+  parallel barriers, loop-back edges, and `builder` escalation (`toolkit`) on
+  capability gaps. Manage state and retry bounds with `scripts/graph-loop.py`
+  (`skills/meta/do/references/graph-loop-default.md`). Pure Q&A and single-file
+  Trivial edits stay direct.
 
 ---
 
