@@ -13,6 +13,7 @@ so any run can pause, resume, inspect, or audit deterministically.
 Usage:
     python3 scripts/graph-loop.py validate <graph.json>
     python3 scripts/graph-loop.py scaffold-default --goal "..." [--skill NAME] [--verify-cmd CMD] [--out PATH]
+    python3 scripts/graph-loop.py compile-route --json-file <route.json> [--out PATH] [--init-dir .graph]
     python3 scripts/graph-loop.py init <graph.json> [--state-dir .graph] [--run-id ID]
     python3 scripts/graph-loop.py status <state.json> [--json]
     python3 scripts/graph-loop.py advance <state.json> --node ID --result pass|fail|gap [--evidence TEXT] [--reason TEXT]
@@ -260,6 +261,158 @@ def scaffold_default_graph(
             {"from": "builder", "to": "verify", "when": "pass"},
         ],
     }
+
+
+def _extract_verify_cmd(decision: dict[str, Any]) -> str | None:
+    """Extract an explicit command hard gate from a routing decision when present."""
+    direct = decision.get("verify_cmd")
+    if isinstance(direct, str) and direct.strip():
+        return direct.strip()
+    spec = decision.get("task_spec")
+    if isinstance(spec, dict):
+        acc = spec.get("acceptance")
+        if isinstance(acc, str) and acc.strip():
+            # Acceptance strings often take "<cmd> -> <expected>".
+            head = acc.split("->", 1)[0].strip()
+            if head and (" " in head or head.endswith(".py") or head.endswith(".sh")):
+                return head
+    return None
+
+
+def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
+    """Compile a /do or /d routing decision into a validated task graph.
+
+    Connects the primary skill, attached stack, optional parallel workers,
+    verify hard gate (command when available, explicit rubric otherwise),
+    and a gated toolkit builder node for capability-gap escalation.
+    """
+    skill = decision.get("skill")
+    if not isinstance(skill, str) or not skill.strip() or skill.strip() == "-":
+        skill = "workflow"
+    else:
+        skill = skill.strip()
+
+    raw_stack = decision.get("stack")
+    stack: list[str] = []
+    if isinstance(raw_stack, list):
+        for item in raw_stack:
+            if isinstance(item, str) and item.strip() and item.strip() not in stack and item.strip() != skill:
+                stack.append(item.strip())
+
+    spec = decision.get("task_spec") if isinstance(decision.get("task_spec"), dict) else {}
+    goal = spec.get("intent") or spec.get("request_verbatim") or decision.get("goal") or f"Execute {skill} task"
+    goal = str(goal).strip() or f"Execute {skill} task"
+
+    complexity = str(decision.get("complexity") or "simple").strip().lower()
+    max_iter = {"simple": 3, "medium": 4, "complex": 5}.get(complexity, 3)
+    verify_cmd = _extract_verify_cmd(decision)
+
+    raw_workers = decision.get("workers")
+    workers = [w for w in raw_workers if isinstance(w, dict)] if isinstance(raw_workers, list) else []
+
+    nodes: list[dict[str, Any]] = []
+    edges: list[dict[str, Any]] = []
+
+    if workers:
+        for idx, worker in enumerate(workers, start=1):
+            w_skill = worker.get("skill")
+            if not isinstance(w_skill, str) or not w_skill.strip():
+                w_skill = skill
+            else:
+                w_skill = w_skill.strip()
+            scope = str(worker.get("scope") or f"part {idx}").strip()
+            nid = f"worker-{idx}"
+            nodes.append(
+                {
+                    "id": nid,
+                    "kind": "loop",
+                    "skill": w_skill,
+                    "stack": stack,
+                    "description": f"Execute {scope}",
+                    "max_iterations": max_iter,
+                    "on_fail": "retry",
+                }
+            )
+            edges.append({"from": nid, "to": "verify", "when": "pass"})
+            edges.append({"from": nid, "to": "builder", "when": "gap"})
+        back_target = "worker-1"
+    else:
+        nodes.append(
+            {
+                "id": "execute",
+                "kind": "loop",
+                "skill": skill,
+                "stack": stack,
+                "description": f"Execute goal: {goal}",
+                "max_iterations": max_iter,
+                "on_fail": "retry",
+            }
+        )
+        edges.append({"from": "execute", "to": "verify", "when": "pass"})
+        edges.append({"from": "execute", "to": "builder", "when": "gap"})
+        back_target = "execute"
+
+    verify_node: dict[str, Any] = {
+        "id": "verify",
+        "kind": "verify",
+        "skill": skill,
+        "stack": stack,
+        "description": "Verify acceptance criteria against observed output",
+        "gate_kind": "command" if verify_cmd else "rubric",
+        "max_iterations": max_iter,
+        "on_fail": back_target,
+    }
+    if verify_cmd:
+        verify_node["verify_cmd"] = verify_cmd
+    nodes.append(verify_node)
+    edges.append({"from": "verify", "to": back_target, "when": "fail"})
+    edges.append({"from": "verify", "to": "builder", "when": "gap"})
+
+    builder_node: dict[str, Any] = {
+        "id": "builder",
+        "kind": "builder",
+        "skill": "toolkit",
+        "stack": [],
+        "description": "Scaffold missing skill, reference, or workflow behind verification gate",
+        "max_iterations": 1,
+        "on_fail": "stop",
+        "verify_cmd": "python3 scripts/validate-references.py --check-placeholders --check-size --check-skill-calls",
+    }
+    nodes.append(builder_node)
+    edges.append({"from": "builder", "to": "verify", "when": "pass"})
+
+    graph: dict[str, Any] = {
+        "goal": goal,
+        "complexity": complexity,
+        "max_total_iterations": max(max_iter * max(len(nodes), 3), DEFAULT_MAX_TOTAL_ITERATIONS),
+        "nodes": nodes,
+        "edges": edges,
+    }
+    errors = validate_graph(graph)
+    if errors:
+        raise ValueError("compiled graph failed validation: " + "; ".join(errors))
+    return graph
+
+
+def format_graph_summary(graph: dict[str, Any]) -> str:
+    """Render a compact deterministic auto-graph block for dispatch preambles."""
+    nodes = graph.get("nodes", [])
+    verify_node = next((n for n in nodes if n.get("id") == "verify"), {})
+    gate_kind = verify_node.get("gate_kind", "command")
+    gate_detail = verify_node.get("verify_cmd") or "explicit rubric (no verify_cmd provided)"
+    exec_nodes = [n for n in nodes if n.get("kind") == "loop"]
+    if len(exec_nodes) > 1:
+        topology = f"[{', '.join(n['id'] for n in exec_nodes)}] -> verify -> done (fail loops back, gap -> builder)"
+    else:
+        topology = "execute -> verify -> done (fail loops back, gap -> builder)"
+    stack = verify_node.get("stack") or []
+    stack_text = ", ".join(stack) if stack else "none"
+    return (
+        f"**Auto Graph Plan** (`scripts/graph-loop.py`): `{topology}`\n"
+        f"- Primary skill: `{verify_node.get('skill', 'workflow')}` | Attached stack: {stack_text}\n"
+        f"- Hard gate: `{gate_kind}` — `{gate_detail}`\n"
+        f'- Track/resume: `python3 "$SDIR/graph-loop.py" compile-route --json-file <route.json> --init-dir .graph`'
+    )
 
 
 def _dependency_map(graph: dict[str, Any]) -> dict[str, list[str]]:
@@ -616,6 +769,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_scaf.add_argument("--max-iterations", type=int, default=3)
     p_scaf.add_argument("--out", type=Path, default=None)
 
+    p_comp = sub.add_parser("compile-route", help="Compile a /do or /d route JSON into a validated task graph.")
+    p_comp.add_argument("--json-file", type=Path, required=True)
+    p_comp.add_argument("--out", type=Path, default=None)
+    p_comp.add_argument("--init-dir", type=Path, default=None)
+    p_comp.add_argument("--run-id", default=None)
+
     p_init = sub.add_parser("init", help="Initialize a resumable graph run.")
     p_init.add_argument("graph", type=Path)
     p_init.add_argument("--state-dir", type=Path, default=Path(".graph"))
@@ -669,6 +828,21 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"[graph-loop] wrote {args.out}")
             else:
                 sys.stdout.write(payload)
+            return 0
+
+        if args.command == "compile-route":
+            decision = _load_json(args.json_file)
+            graph = compile_route(decision)
+            if args.out:
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                args.out.write_text(json.dumps(graph, indent=2) + "\n", encoding="utf-8")
+            if args.init_dir:
+                state_path, state = init_state(graph, args.init_dir, run_id=args.run_id)
+                print(
+                    json.dumps({"state_path": str(state_path), "run_id": state["run_id"], "ready": ready_nodes(state)})
+                )
+            else:
+                sys.stdout.write(json.dumps(graph, indent=2) + "\n")
             return 0
 
         if args.command == "init":
