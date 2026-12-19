@@ -204,3 +204,76 @@ def test_cli_roundtrip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> No
     state_file = tmp_path / "state" / "cli1" / "state.json"
     assert gl.main(["status", str(state_file)]) == 0
     assert "ready: execute" in capsys.readouterr().out
+
+
+def test_compile_route_single_and_stack() -> None:
+    decision = {
+        "skill": "testing",
+        "stack": ["programming", "decisions"],
+        "complexity": "medium",
+        "task_spec": {
+            "intent": "add regression test",
+            "acceptance": "pytest -q -> all pass",
+        },
+    }
+    graph = gl.compile_route(decision)
+    assert gl.validate_graph(graph) == []
+    assert [n["id"] for n in graph["nodes"]] == ["execute", "verify", "builder"]
+    assert graph["nodes"][0]["stack"] == ["programming", "decisions"]
+    assert graph["nodes"][1]["gate_kind"] == "command"
+    assert graph["nodes"][1]["verify_cmd"] == "pytest -q"
+    summary = gl.format_graph_summary(graph)
+    assert "Auto Graph Plan" in summary
+    assert "programming, decisions" in summary
+
+
+def test_compile_route_multi_worker_fanout_and_rubric() -> None:
+    decision = {
+        "skill": "review",
+        "stack": ["security"],
+        "complexity": "complex",
+        "workers": [
+            {"skill": "review", "scope": "auth layer"},
+            {"skill": "testing", "scope": "edge cases"},
+        ],
+        "task_spec": {"intent": "audit PR"},
+    }
+    graph = gl.compile_route(decision)
+    assert gl.validate_graph(graph) == []
+    ids = [n["id"] for n in graph["nodes"]]
+    assert ids == ["worker-1", "worker-2", "verify", "builder"]
+    assert graph["nodes"][2]["gate_kind"] == "rubric"
+    summary = gl.format_graph_summary(graph)
+    assert "[worker-1, worker-2] -> verify" in summary
+
+
+def test_compile_route_cli_init(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    route_file = tmp_path / "route.json"
+    route_file.write_text(
+        json.dumps(
+            {
+                "skill": "programming",
+                "stack": ["testing"],
+                "complexity": "simple",
+                "task_spec": {"intent": "fix bug", "acceptance": "pytest -q -> exit 0"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert (
+        gl.main(
+            [
+                "compile-route",
+                "--json-file",
+                str(route_file),
+                "--init-dir",
+                str(tmp_path / "runs"),
+                "--run-id",
+                "auto1",
+            ]
+        )
+        == 0
+    )
+    out = json.loads(capsys.readouterr().out)
+    assert out["run_id"] == "auto1"
+    assert out["ready"] == ["execute"]

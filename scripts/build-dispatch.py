@@ -1579,6 +1579,29 @@ def build_gather_block(decision: dict, repo_root: Path | None = None) -> str:
     return _cap_block(block)
 
 
+def build_graph_block(decision: dict) -> str:
+    """Compile Simple+ routing decisions into an auto-graph block via graph-loop.py."""
+    complexity = str(decision.get("complexity") or "").strip().lower()
+    if complexity == "trivial" or not complexity:
+        return ""
+    gl_path = Path(__file__).resolve().parent / "graph-loop.py"
+    if not gl_path.is_file():
+        return ""
+    try:
+        from scripts.lib.script_loader import load_script_module
+    except ImportError:
+        _script_dir = str(Path(__file__).resolve().parent)
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+        from lib.script_loader import load_script_module
+    try:
+        mod = load_script_module(gl_path, "graph_loop")
+        graph = mod.compile_route(decision)
+        return mod.format_graph_summary(graph)
+    except Exception:
+        return ""
+
+
 def build_preamble(
     decision: dict,
     settings_path: Path = SETTINGS_PATH,
@@ -1637,7 +1660,8 @@ def build_preamble(
             if d_verify_required(decision):
                 spec = decision.get("task_spec") if isinstance(decision.get("task_spec"), dict) else {}
                 extra.append(d_gate.verify_step(spec))
-        blocks = (marker, preset_banner, skill_calls, note, telemetry, DECISIONS_BLOCK, *extra)
+        graph_block = build_graph_block(decision)
+        blocks = (marker, preset_banner, skill_calls, note, graph_block, telemetry, DECISIONS_BLOCK, *extra)
         return "\n\n".join(block for block in blocks if block) + "\n"
     if references:
         skill_calls += "\nRead these references before work: " + ", ".join(f"`{r}`" for r in references) + "."
@@ -1654,6 +1678,7 @@ def build_preamble(
         token_line,
         build_ceiling_line(decision),
         task_spec,
+        build_graph_block(decision),
         build_gather_block(decision, repo_root) if gather else "",
         INJ_REFERENCE_LOADING,
         completeness,
