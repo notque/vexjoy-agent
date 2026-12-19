@@ -24,6 +24,7 @@ import functools
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -261,7 +262,7 @@ def test_marker_is_first_line_at_line_start():
 
 
 def test_preamble_contains_every_mandatory_block_in_order():
-    preamble = _preamble(_decision(complexity="complex"))
+    preamble = _preamble(_decision(complexity="complex", provider="other"))
     ordered = [
         "[do-route] agent=general-purpose skill=testing complexity=complex model=opus",
         "Call the Skill tool with `testing`.",
@@ -476,7 +477,8 @@ def test_unknown_pipeline_fails_closed():
     ],
 )
 def test_thinking_directive_by_complexity_and_override(complexity, override, expected):
-    decision = _decision(complexity=complexity, flags={"thinking_override": override})
+    """A provider with no effort setting gets the sentence."""
+    decision = _decision(complexity=complexity, provider="other", flags={"thinking_override": override})
     directive = bd.build_thinking(decision)
     assert directive == (getattr(bd, expected) if expected else "")
     if expected:
@@ -484,6 +486,32 @@ def test_thinking_directive_by_complexity_and_override(complexity, override, exp
     else:
         assert bd.THINKING_FAST not in _preamble(decision)
         assert bd.THINKING_SLOW not in _preamble(decision)
+
+
+@pytest.mark.parametrize("provider", sorted(bd.AUTO_POLICIES_BY_PROVIDER))
+@pytest.mark.parametrize("complexity", ["simple", "complex"])
+def test_effort_provider_gets_the_resolved_effort_not_a_sentence(provider, complexity):
+    decision = _decision(complexity=complexity, provider=provider, model=None, model_policy="high-risk")
+    effort = bd.AUTO_POLICIES_BY_PROVIDER[provider]["high-risk"][1]
+    preamble = _preamble(decision)
+    assert f"\n\nRecommended reasoning effort: {effort}.\n\n" in preamble
+    assert f" effort={effort} " in preamble.splitlines()[0] + " "
+    assert bd.THINKING_FAST not in preamble
+    assert bd.THINKING_SLOW not in preamble
+
+
+@pytest.mark.parametrize("model", ["inherit", "opus"])
+def test_effort_provider_without_a_resolved_effort_gets_no_thinking_line(model):
+    preamble = _preamble(_decision(complexity="complex", model=model))
+    assert "Recommended reasoning effort" not in preamble
+    assert bd.THINKING_SLOW not in preamble
+
+
+@pytest.mark.parametrize("provider", bd.VALID_PROVIDERS)
+@pytest.mark.parametrize(("override", "expected"), [("slow", "THINKING_SLOW"), ("fast", "THINKING_FAST")])
+def test_explicit_thinking_override_keeps_its_sentence_on_every_provider(provider, override, expected):
+    decision = _decision(provider=provider, flags={"thinking_override": override})
+    assert getattr(bd, expected) in _preamble(decision)
 
 
 # ---------------------------------------------------------------------------
@@ -1867,7 +1895,7 @@ def test_decisions_block_frames_map_not_north_star_and_optional_when_unsure():
 
 
 def test_telemetry_injection_present_on_dispatch_and_main_routes():
-    """Every /do and /d route carries the concise 1-line telemetry reminder."""
+    """Every /do and /d route that can change code carries the concise 1-line telemetry reminder."""
     assert len(bd.INJ_TELEMETRY.split()) <= 30
     assert "telemetry" in bd.INJ_TELEMETRY.lower()
     assert "redact secrets" in bd.INJ_TELEMETRY.lower()
@@ -1878,6 +1906,33 @@ def test_telemetry_injection_present_on_dispatch_and_main_routes():
         _main_decision(complexity="trivial", skill="-"),
     ):
         assert bd.INJ_TELEMETRY in _preamble(main_decision)
+
+
+@pytest.mark.parametrize(
+    "preset",
+    [
+        {"prompt_presets": ["review-only"]},
+        {"auto_prompt_presets": ["review-only"]},
+        {"task_spec": {"request_verbatim": "check the retry path --review-only"}},
+    ],
+)
+def test_review_only_brief_skips_completeness_and_telemetry(preset):
+    for decision in (_decision(**preset), _main_decision(**preset)):
+        preamble = _preamble(decision)
+        assert "[review-only]" in preamble
+        assert bd.INJ_COMPLETENESS not in preamble
+        assert bd.INJ_TELEMETRY not in preamble
+
+
+def test_other_presets_keep_completeness_and_telemetry():
+    preamble = _preamble(_decision(prompt_presets=["strict-scope"]))
+    assert bd.INJ_COMPLETENESS in preamble
+    assert bd.INJ_TELEMETRY in preamble
+
+
+def test_rendered_injections_have_no_doubled_words():
+    preamble = _preamble(_decision(complexity="complex", flags={"worktree": True, "local_only": True}))
+    assert re.findall(r"\b([a-z]+) \1\b", preamble) == []
 
 
 # ---------------------------------------------------------------------------

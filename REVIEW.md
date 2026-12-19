@@ -8,11 +8,18 @@ Source: "How the Claude Code team thinks about verification"
 
 Scope: correctness bugs, safety-policy violations, and missing diagnostic telemetry on failure, fallback, retry, or bug-fix paths.
 Style and formatting are ruff's job.
+A failure here reaches every install: a broken hook blocks work or stops guarding.
 
 Grade each finding with the severity levels in
 `skills/shared-patterns/severity-classification.md`:
 CRITICAL, HIGH, MEDIUM, or LOW.
 Tag a finding **pre-existing** when the bug existed before the diff.
+
+## Limits
+
+- Report at most five LOW findings per review, then give the count of the rest.
+- Allow one fix round. After it, only unresolved CRITICAL or HIGH findings
+  reopen the review.
 
 ## Diff-triggered checklist
 

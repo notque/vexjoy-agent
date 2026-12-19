@@ -46,7 +46,23 @@ class TestDenyListDerivation:
         assert result["metadata"]["derived_count"] == len(generate_deny_list._UNSCOPED_TOOL_DENY)
         assert "Edit(~/.ssh/**)" in deny
         assert "Edit(**/.env*)" in deny
-        assert "Write(**/.env*)" in deny
+        assert "Edit(~/.gnupg/**)" in deny
+
+    def test_every_rule_is_unique_and_can_match(self) -> None:
+        surface = {
+            "hooks": [{"command": "curl x; wget x; ssh x; nc x"}],
+            "skills": [{"name": "broad", "has_unscoped_tools": True}],
+            "mcp_servers": [],
+            "base_url_findings": [{"file": "a.py"}],
+        }
+        result = generate_deny_list.build_deny_list(surface)
+        deny = result["permissions"]["deny"]
+        assert len(deny) == len(set(deny)) == result["metadata"]["total_count"]
+        assert [r for r in deny if r.startswith("Write(")] == []
+        assert [r for r in deny if "|" in r] == []
+        for path in ("~/.ssh/**", "~/.aws/**", "~/.gnupg/**", "**/.env*", "**/.envrc"):
+            assert f"Read({path})" in deny
+            assert f"Edit({path})" in deny
 
     def test_base_url_finding_and_env_override_produce_derived_rules(self) -> None:
         for surface in (
