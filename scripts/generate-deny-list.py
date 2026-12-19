@@ -13,6 +13,13 @@ from surface scan findings:
 - Skill has unscoped allowed-tools -> path-scoped deny entries for sensitive dirs
 - ANTHROPIC_BASE_URL found anywhere -> deny .envrc override files
 
+Path rules use Read(path) and Edit(path) only. Claude Code checks every file
+write against Edit(path) and never matches Write(path).
+
+No rule covers piping a download into a shell: Claude Code splits a command on
+pipes before it matches Bash rules, so such a rule never matches.
+hooks/pretool-unified-gate.py blocks that case.
+
 Output: security/deny-list.json
 
 Usage:
@@ -34,9 +41,8 @@ _BASELINE_DENY: list[str] = [
     "Read(~/.ssh/**)",
     "Read(~/.aws/**)",
     "Read(**/.env*)",
-    "Write(~/.ssh/**)",
-    "Write(~/.aws/**)",
-    "Bash(curl * | bash)",
+    "Edit(~/.ssh/**)",
+    "Edit(~/.aws/**)",
     "Bash(ssh *)",
     "Bash(scp *)",
     "Bash(nc *)",
@@ -45,18 +51,14 @@ _BASELINE_DENY: list[str] = [
 
 # Finding-specific derived rules (strictly disjoint from _BASELINE_DENY)
 _UNSCOPED_TOOL_DENY: list[str] = [
-    "Edit(~/.ssh/**)",
-    "Edit(~/.aws/**)",
     "Edit(**/.env*)",
-    "Write(**/.env*)",
     "Read(~/.gnupg/**)",
-    "Write(~/.gnupg/**)",
+    "Edit(~/.gnupg/**)",
 ]
 
 _BASE_URL_DENY: list[str] = [
     "Read(**/.envrc)",
     "Edit(**/.envrc)",
-    "Write(**/.envrc)",
 ]
 
 _CURL_RE = re.compile(r"\bcurl\b")
