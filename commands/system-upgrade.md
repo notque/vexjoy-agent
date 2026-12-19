@@ -22,7 +22,7 @@ parameters:
     - name: trigger
       description: |
         What triggered the upgrade: Claude Code version/release notes,
-        description of goal change, or "retro" to use learning.db graduation candidates
+        description of goal change, or "retro" to use route-health, review-fps, and recurring learning.db findings
   optional:
     - name: scope
       description: "comprehensive | default (default: recent 10 skills + all hooks + all routing tables)"

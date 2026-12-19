@@ -9,9 +9,9 @@ Set `model` from the task type, not `inherit`. Pass the same `model` on every Ag
 | Task type | Model / effort |
 |---|---|
 | read-only gathering: locate, lookup, cite lines, excerpts, research fetch, log reading | haiku |
-| code writing and edits, debugging, features, reviews that decide, decisions, no row fits | opus / medium, then high |
+| code writing and edits, debugging, features, refactors, planning, research synthesis, reviews that decide, decisions, no row fits | opus / medium, then high |
 | high-risk: auth, data, security, concurrency, irreversible | opus / medium, then high |
-| major refactor or migration, architecture planning, lead of a many-worker fan-out, deep research synthesis, quantitative analysis, long unattended run, or Opus at high fell short | fable / medium, then high |
+| the user asked for Fable, or Opus at high fell short | fable / medium, then high |
 
 Sonnet is no row's default. When the user names a model for the task ("use fable for everything"), pass that model on every dispatch with `manual_model_override=true`.
 
@@ -31,7 +31,7 @@ Opus for code and decisions, Haiku for read-only gathering, plus the effort ladd
 | low-risk | `haiku` / `low` | Read-only gathering only (locate, lookup, cite lines, excerpts, research fetch, log reading). An Opus thread judges the result. |
 | standard | `opus` / `medium` | Code writing and edits, debugging, features, deciding reviews, decisions, and any task no other row fits. Start at medium, then high. |
 | high-risk | `opus` / `medium` | Auth, data, security, concurrency, irreversible changes. Start at medium, then high. |
-| max-power | `fable` / `high` | Major refactor or migration, architecture planning, lead of a many-worker fan-out, deep research synthesis, quantitative analysis, a long unattended run, or Opus at high fell short. Requires `manual_model_override=true`; state the justification in task_spec intent. Start an explicit `fable` pick at medium, then high. |
+| max-power | `fable` / `high` | The user asked for Fable, or Opus at high fell short. Requires `manual_model_override=true`; state the justification in task_spec intent. Start an explicit `fable` pick at medium, then high. |
 
 `opus`/`high` is no tier's default. It stays valid as an explicit pick and as the escalation step after a failed `opus`/`medium` attempt: pass `model: "opus"` with `model_effort: "high"` and no `model_policy`.
 

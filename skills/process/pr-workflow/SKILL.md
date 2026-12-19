@@ -207,7 +207,9 @@ ruff check . --config pyproject.toml
 ruff format --check . --config pyproject.toml
 ```
 
-After push, monitor required checks and reviews with `python3 ~/.claude/scripts/pr-wait.py` (or identify the run with `gh run list --branch "$BRANCH" --commit "$HEAD_SHA"`).
+In owned repos (non-fork repos under `VEXJOY_GH_ACCOUNT`), run the full local test suite on the pushed head and merge once it passes. Do not wait for GitHub Actions.
+
+In every other repo, after push, monitor required checks and reviews with `python3 ~/.claude/scripts/pr-wait.py` (or identify the run with `gh run list --branch "$BRANCH" --commit "$HEAD_SHA"`).
 Retry if absent (GitHub can take 5-10s). Use `gh run view <id> --log-failed` for failures.
 Do not treat an earlier green run or "no checks reported" as success.
 

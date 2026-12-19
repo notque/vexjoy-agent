@@ -135,7 +135,7 @@ What NOT to "fix":
 
 These "imperfections" are fingerprints of human writing.
 
-See: `skills/shared-patterns/wabi-sabi-authenticity.md`
+See: `voice-shared/shared-patterns/wabi-sabi-authenticity.md`
 
 ---
 

@@ -135,7 +135,7 @@ absolute. All claims cite source files.
 Generate report using `references/codebase-overview/report-template.md`.
 Include "Where to Add New Code" section. Run post-exploration secret scan.
 
-For deep-dive mode ("full picture"), launch 4 parallel domain agents via Task.
+For deep-dive mode ("full picture"), launch 4 parallel domain agents.
 See `references/codebase-overview/examples-and-errors.md` for dispatch template.
 
 **Scripts**: `scripts/cartographer.py` (quick), `scripts/cartographer_omni.py`

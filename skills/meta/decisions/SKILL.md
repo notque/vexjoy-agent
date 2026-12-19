@@ -21,8 +21,8 @@ routing:
     - dissolve skill
     - replace llm with jev
     - three tiers
-    # Folded in 2026-12-07: grill-jev (references/grill.md), jev-design (references/design.md),
-    # browser-jev-automation (references/browser-automation.md). Old names stay as triggers.
+    # Modes: grill-jev (references/grill.md), jev-design (references/design.md),
+    # browser-jev-automation (references/browser-automation.md). Their names are triggers.
     - grill
     - grill this
     - grill the plan

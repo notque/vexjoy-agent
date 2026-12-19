@@ -3,7 +3,7 @@
 Load this reference when you orchestrate a toolkit upgrade: adapt skills, references, hooks, and scripts when Claude Code ships a release, the user's goals change, or retro learnings graduate.
 
 Covers:
-- **Change signal parsing**: actionable items from Claude Code release notes, goal statements, and learning.db graduation candidates
+- **Change signal parsing**: actionable items from Claude Code release notes, goal statements, and recurring learning.db findings
 - **Cross-system auditing**: skills, references, hooks, and routing tables affected by a change signal
 - **Priority classification**: Critical / Important / Minor, with effort estimates and parallel dispatch groups
 - **Orchestrated fan-out**: independent changes dispatched in parallel to `general-purpose` workers, each loading the matching reference (hooks: `~/.claude/skills/toolkit/references/hook-development.md`; skills and references: the `toolkit` skill)
@@ -64,7 +64,7 @@ When asked to perform unavailable actions, explain the limitation and suggest th
 
 | Signal | Load These Files | Why |
 |---|---|---|
-| Parsing release notes, extracting signals, building Change Manifest, retro graduation signals | `system-upgrade/upgrade-signal-parsing.md` | Routes to the matching deep reference |
+| Parsing release notes, extracting signals, building Change Manifest, retro signals | `system-upgrade/upgrade-signal-parsing.md` | Routes to the matching deep reference |
 | Auditing agents, skills, hooks, routing tables for stale patterns or affected components | `system-upgrade/component-audit-checklists.md` | Routes to the matching deep reference |
 | Diagnosing orchestration failures, plan gate issues, inline edits, regression handling | `system-upgrade/upgrade-failure-modes.md` | Routes to the matching deep reference |
 
@@ -151,7 +151,7 @@ Load these reference files when the task type matches:
 
 | Task Type | Reference File |
 |-----------|---------------|
-| Parsing release notes, extracting signals, building Change Manifest, retro graduation signals | [upgrade-signal-parsing.md](system-upgrade/upgrade-signal-parsing.md) |
+| Parsing release notes, extracting signals, building Change Manifest, retro signals | [upgrade-signal-parsing.md](system-upgrade/upgrade-signal-parsing.md) |
 | Auditing agents, skills, hooks, routing tables for stale patterns or affected components | [component-audit-checklists.md](system-upgrade/component-audit-checklists.md) |
 | Diagnosing orchestration failures, plan gate issues, inline edits, regression handling | [upgrade-failure-modes.md](system-upgrade/upgrade-failure-modes.md) |
 

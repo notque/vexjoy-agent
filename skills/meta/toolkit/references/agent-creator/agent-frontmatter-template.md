@@ -25,7 +25,7 @@ color: blue
 
 # Optional: model pin. Omit it to inherit the session model; most agents do.
 # Values: opus (code, edits, debugging, reviews that decide, decisions),
-# fable (major refactors, architecture, leading a many-agent fan-out),
+# fable (only when the user asks for it),
 # inherit (same as omitting the field).
 # haiku: only for read-only gathering, and only with a `tools:` list that
 # holds no Edit, Write, MultiEdit, NotebookEdit, Bash, Agent, or Task.
