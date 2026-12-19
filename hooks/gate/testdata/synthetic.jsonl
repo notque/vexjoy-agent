@@ -29,6 +29,7 @@
 {"command": "GH PR MERGE 3", "response": {"stdout": "ok\n", "is_error": false}}
 {"command": "gh pr create --title t --body b", "response": {"stdout": "ok\n", "is_error": false}}
 {"command": "gh api repos/x/y", "response": {"stdout": "ok\n", "is_error": false}}
+{"command": "gh api graphql -f query=@q.graphql", "response": {"stdout": "ok\n", "is_error": false}}
 {"command": "git subtree push --prefix x origin y", "response": {"stdout": "ok\n", "is_error": false}}
 {"command": "rm -rf /tmp/claude-1000/x", "response": {"stdout": "ok\n", "is_error": false}}
 {"command": "rm -rf /", "response": {"stdout": "ok\n", "is_error": false}}

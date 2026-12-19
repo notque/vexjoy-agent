@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# hook-version: 1.1.3
+# hook-version: 1.2.0
 """
 PreToolUse:Write,Edit Hook: Consultation Synthesis Gate
 
@@ -18,13 +18,13 @@ Detection logic:
 Allow-through conditions:
 - No .adr-session.json (no active ADR session)
 - Target file is outside agents/ and skills/ (hooks/, scripts/, adr/, commands/, docs, root files)
-- synthesis.md exists with explicit PROCEED verdict
+- synthesis.md exists with explicit PROCEED verdict (forms: see _synthesis_verdict)
 - SYNTHESIS_GATE_BYPASS=1 (session env, set by the consultation skill itself, or session grant; lib/bypass.py)
 
 Block conditions:
 - synthesis.md is missing (verdict is None)
-- synthesis.md contains explicit BLOCKED verdict
-- synthesis.md exists but contains neither PROCEED nor BLOCKED (verdict is UNKNOWN --
+- synthesis.md contains explicit BLOCKED verdict, a negated one (DO NOT PROCEED), or both verdicts
+- synthesis.md exists but states no PROCEED or BLOCKED verdict (verdict is UNKNOWN --
   indicates incomplete consultation, truncated write, or merge conflict markers)
 
 Stale sessions:
@@ -34,6 +34,10 @@ gate — a stale session blocks exactly as hard. It only adds the diagnosis (age
 registration date, ADR name, checklist state) and the close command to the
 denial message, so the fix takes seconds instead of an investigation.
 See scripts/adr-query.py close.
+
+A crash exits 0 when the harness runs the hook directly. Under the Codex and
+Antigravity adapters (VEXJOY_HOOK_RUNTIME) it exits 1, so --failure-policy
+applies.
 """
 
 import sys  # vexjoy-pyguard
@@ -80,6 +84,26 @@ _CLOSE_COMMAND = "python3 scripts/adr-query.py close"
 
 # Markdown checklist item: "- [ ] text" / "- [x] text".
 _CHECKLIST_ITEM_RE = re.compile(r"^\s*-\s+\[([ xX])\]\s+\S", re.MULTILINE)
+
+_VERDICT_LABEL_RE = re.compile(
+    r"(?:(?:overall|final|combined|consensus|synthesis|consultation|adr)\s+)*"
+    r"(?:verdict|adr consultation)(?:\s*\([^)]*\))?"
+    r"(?:\s*(?:[:=]|\s[-\u2013\u2014]\s|\s(?=(?:do not|don't|not|cannot|can't|proceed|blocked)\b))\s*(?P<value>.*)|\s*$)",
+    re.IGNORECASE,
+)
+_ONLY_VERDICT_RE = re.compile(
+    r"\W*(?:(?:do not|don't|cannot|can't|not)\s+proceed|proceed|blocked)\W*$",
+    re.IGNORECASE,
+)
+# "DO NOT PROCEED", "CANNOT SAFELY PROCEED", "NOT READY TO PROCEED", "PROCEED: NO".
+_NEGATED_PROCEED_RE = re.compile(
+    r"\b(?:NOT|CANNOT|NEVER|UNABLE|\w+N'T)(?:\s+(?!BLOCK)\w+){0,3}\s+PROCEED\b"
+    r"|\bNO\s+PROCEED\b"
+    r"|\bPROCEED\s+(?:IS|REMAINS)\s+(?:NOT|BLOCKED)\b"
+    r"|\bPROCEED\s*[:=?]\s*(?:NOT?|BLOCKED)\b(?!\s*-?\w)"
+)
+# The unfilled template line: [PROCEED | BLOCKED].
+_TEMPLATE_RE = re.compile(r"PROCEED\s*(?:\||/|\bOR\b)\s*BLOCK|BLOCK(?:ED)?\s*(?:\||/|\bOR\b)\s*PROCEED")
 
 # Directories that ARE implementation — every file under them is gated.
 # Everything else (docs, config, CI, plans, scripts, hooks) passes through.
@@ -192,24 +216,75 @@ def _stale_session_note(base_dir: Path, session: dict, adr_name: str) -> str:
     )
 
 
+def _clean_line(line: str) -> str:
+    """Strip markdown decoration (heading, list, quote, emphasis, struck text) from one line."""
+    line = re.sub(r"~~.*?~~", "", line).replace("\u2019", "'")
+    line = re.sub(r"[*`]|__", "", line)
+    return re.sub(r"^\s*(?:[#>+\-\s]|\d+[.)]\s)*", "", line).strip()
+
+
+def _classify_verdict(text: str) -> str | None:
+    """Read one verdict phrase as PROCEED or BLOCKED; None when it decides neither."""
+    text = text.upper().strip(" \t[](){}\"':.")
+    if _TEMPLATE_RE.match(text):
+        return None
+    if _NEGATED_PROCEED_RE.search(text):
+        return "BLOCKED"
+    text = re.sub(r"\b(?:NOT|NON|NO|NONE|NOTHING|ZERO|0)[\s-]+BLOCK(?:ED|ING|ERS?)?\b", "", text)
+    if text.startswith("PROCEED"):
+        return "PROCEED"
+    if re.search(r"\bBLOCK(?:ED)?\b", text):
+        return "BLOCKED"
+    return "PROCEED" if re.search(r"\bPROCEED\b", text) else None
+
+
 def _synthesis_verdict(synthesis_path: Path) -> str | None:
     """
     Return the verdict string from synthesis.md, or None if the file is missing.
 
-    Scans for a line containing 'PROCEED' or 'BLOCKED' (case-insensitive).
-    Returns 'PROCEED', 'BLOCKED', or 'UNKNOWN' if neither keyword is found.
+    Reads explicit verdicts first: `Verdict: X` (heading, list item, or bold), a
+    `Verdict` heading followed by X, and a line holding only X. With none of
+    those, a line that opens with PROCEED or says not to proceed decides.
+    Table rows are per-agent verdicts and never decide. Negated forms count as
+    BLOCKED, and BLOCKED wins when two verdicts disagree.
+    Returns 'PROCEED', 'BLOCKED', or 'UNKNOWN' if no verdict is found.
     """
     if not synthesis_path.is_file():
         return None
     try:
-        text = synthesis_path.read_text(encoding="utf-8").upper()
+        # A decoding error must not reach the crash handler, which allows the write.
+        raw_lines = synthesis_path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return None
 
-    if "PROCEED" in text:
-        return "PROCEED"
-    if "BLOCKED" in text:
-        return "BLOCKED"
+    explicit: list[str | None] = []
+    prose: list[str | None] = []
+    after_heading = False  # the previous text line was a bare `Verdict` label
+    for raw in raw_lines:
+        line = _clean_line(raw)
+        if not re.search(r"\w", line):
+            continue
+        is_heading = raw.lstrip().startswith("#")
+        expects_value, after_heading = after_heading, False
+        if line.startswith("|"):
+            continue
+        label = _VERDICT_LABEL_RE.match(line)
+        if label:
+            value = (label.group("value") or "").strip()
+            if value:
+                explicit.append(_classify_verdict(value))
+            else:
+                after_heading = True
+        elif not is_heading and (expects_value or _ONLY_VERDICT_RE.match(line)):
+            explicit.append(_classify_verdict(line))
+        elif re.match(r"(?:PROCEED|BLOCKED)\b", line) or _NEGATED_PROCEED_RE.search(line.upper()):
+            prose.append(_classify_verdict(line))
+
+    for verdicts in (explicit, prose):
+        if "BLOCKED" in verdicts:
+            return "BLOCKED"
+        if "PROCEED" in verdicts:
+            return "PROCEED"
     return "UNKNOWN"
 
 
@@ -345,7 +420,7 @@ def main() -> None:
             sub_rule="verdict-unknown",
         )
         print(
-            f"[synthesis-gate] BLOCKED: synthesis.md exists but contains neither PROCEED nor BLOCKED for {adr_name}.\n"
+            f"[synthesis-gate] BLOCKED: synthesis.md exists but states no PROCEED or BLOCKED verdict for {adr_name}.\n"
             f"[synthesis-gate] The consultation may be incomplete, truncated, or contain merge conflict markers.\n"
             f"[synthesis-gate] Review {synthesis_path} and ensure it contains an explicit PROCEED or BLOCKED verdict."
             f"{stale_note}",
@@ -354,7 +429,8 @@ def main() -> None:
         _deny(
             f"ADR synthesis.md for {adr_name} has no clear PROCEED or BLOCKED verdict. "
             f"The consultation may be incomplete or truncated. "
-            f"Review {synthesis_path} and ensure it contains an explicit verdict.{stale_note}",
+            f"Review {synthesis_path} and state the verdict on its own line: "
+            f"`## Verdict: PROCEED` or `## Verdict: BLOCKED`.{stale_note}",
         )
         sys.exit(0)
 
@@ -365,11 +441,14 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    exit_code = 0
     try:
         main()
     except SystemExit:
-        raise  # Let sys.exit(0) propagate normally
+        pass  # a deny is JSON on stdout; the exit code stays 0
     except Exception as e:
         hook_error("pretool-synthesis-gate", e)
-    finally:
-        sys.exit(0)
+        # Run directly, a crashed hook must not block tools. The adapters read exit 1
+        # as a failed hook and apply --failure-policy; exit 0 reads as an allow.
+        exit_code = 1 if os.environ.get("VEXJOY_HOOK_RUNTIME") in ("codex", "antigravity") else 0
+    sys.exit(exit_code)

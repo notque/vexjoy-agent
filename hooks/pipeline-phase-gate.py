@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# hook-version: 1.0.3
+# hook-version: 1.1.0
 """
 PreToolUse:Write,Edit Hook: Pipeline Phase Gate
 
@@ -9,6 +9,8 @@ per-pipeline scripting.
 
 Exit codes:
   0 — allow (artifact exists, path not gated, or no active pipeline detected)
+  1 — the hook crashed under the Codex or Antigravity adapter (VEXJOY_HOOK_RUNTIME), so
+      --failure-policy applies; run directly, a crash exits 0
   2 — block (phase artifact missing; hard gate)
 
 Detection strategy:
@@ -47,6 +49,11 @@ Triggering file paths (gate applies when write target is in one of these):
 
   Concretely: if the tool is trying to write "synthesis.md" and
   "perspectives-analysis.md" is absent in the same directory, block.
+
+  That check runs only while a pipeline is active, because other work also
+  writes files named synthesis.md. Active means: .pipeline-phase in the cwd or
+  the target directory, PIPELINE_CURRENT_PHASE set, or content that carries the
+  do-perspectives Phase 3 headings (that skill writes no sentinel).
 """
 
 import sys  # vexjoy-pyguard
@@ -70,6 +77,7 @@ if sys.version_info < (3, 10):  # vexjoy-pyguard gate
 
 import json
 import os
+import re
 import sys
 import traceback
 from pathlib import Path
@@ -94,6 +102,15 @@ PREREQUISITE_REGISTRY: dict[str, dict[str, str]] = {
         # Phase 4 writes to the actual target, not a known filename — handled separately via
         # the phase-sentinel approach below. This entry covers the synthesis -> apply gate.
     },
+}
+
+# Headings from each pipeline's output template, for pipelines that write no sentinel.
+# Keep in sync with Phase 3 of skills/process/workflow/references/do-perspectives.md.
+CONTENT_SIGNATURES: dict[str, re.Pattern[str]] = {
+    "do-perspectives": re.compile(
+        r"^#+\s*(?:Synthesized Recommendations\b|(?:Must|Should|Nice-to)-Have\s*\(Priority \d\))",
+        re.IGNORECASE | re.MULTILINE,
+    ),
 }
 
 # Phase-sentinel-based registry: maps pipeline_id -> { phase_number -> required_artifact }
@@ -155,7 +172,7 @@ def _exit_blocked() -> None:
     sys.exit(2)
 
 
-def _block(reason: str, expected_path: str) -> None:
+def _block(reason: str, expected_path: str, event: dict, sub_rule: str) -> None:
     """Print block output to stderr, record governance event, and exit 2."""
     record_governance(
         "policy_violation",
@@ -164,6 +181,8 @@ def _block(reason: str, expected_path: str) -> None:
         hook_phase="pre",
         severity="medium",
         blocked=True,
+        event=event,
+        sub_rule=sub_rule,
     )
     print(f"[pipeline-phase-gate] BLOCKED: {reason}", file=sys.stderr)
     print(f"[pipeline-phase-gate] Expected artifact: {expected_path}", file=sys.stderr)
@@ -204,6 +223,19 @@ def _read_phase_sentinel(cwd: Path) -> tuple[str | None, int | None]:
 def _artifact_exists(path: Path) -> bool:
     """Check if a required artifact exists (file or directory)."""
     return path.is_file() or path.is_dir()
+
+
+def _active_signal(pipeline_id: str, cwd: Path, target_dir: Path, tool_input: dict) -> str | None:
+    """Name what shows the pipeline is running, or None when nothing does."""
+    if os.environ.get("PIPELINE_CURRENT_PHASE"):
+        return "env-phase"
+    if any((directory / ".pipeline-phase").is_file() for directory in (cwd, target_dir)):
+        return "sentinel"
+    signature = CONTENT_SIGNATURES.get(pipeline_id)
+    content = tool_input.get("content") or tool_input.get("new_string")
+    if signature and isinstance(content, str) and signature.search(content):
+        return "content-headings"
+    return None
 
 
 def _detect_pipeline_from_path(file_path: str) -> str | None:
@@ -264,11 +296,16 @@ def main() -> None:
 
     # --- Strategy 1: Prerequisite-by-artifact-name ---
     # If the LLM is writing a known phase-N output artifact, check that the
-    # phase-(N-1) artifact already exists in the same directory.
+    # phase-(N-1) artifact already exists in the same directory. Only while that
+    # pipeline is active: the artifact names are common in unrelated work.
     for pipeline_id, prereq_map in PREREQUISITE_REGISTRY.items():
         if target_basename in prereq_map:
             if pipeline_id == "do-perspectives" and "adr" in target_dir.parts:
                 _debug(f"Skipping do-perspectives prerequisite for adr/ path: {target_dir}")
+                continue
+            signal = _active_signal(pipeline_id, cwd, target_dir, tool_input)
+            if signal is None:
+                _debug(f"No active {pipeline_id} pipeline; skipping the {target_basename} prerequisite")
                 continue
             required = prereq_map[target_basename]
             required_path = target_dir / required
@@ -278,6 +315,8 @@ def main() -> None:
                     f"Phase prerequisite missing for pipeline '{pipeline_id}'. "
                     f"Writing '{target_basename}' requires '{required}' to exist first.",
                     str(required_path),
+                    event,
+                    f"prerequisite-missing:{signal}",
                 )
             else:
                 _debug(f"Prerequisite {required_path} exists — allowing")
@@ -313,6 +352,8 @@ def main() -> None:
                         f"Phase {current_phase} prerequisite missing for pipeline '{active_pipeline}'. "
                         f"Phase {current_phase - 1} artifact '{required}' must exist before advancing.",
                         str(required_path),
+                        event,
+                        "phase-artifact-missing",
                     )
                 else:
                     _debug(f"Phase artifact {required_path} exists — allowing")
@@ -410,3 +451,6 @@ if __name__ == "__main__":
         raise
     except Exception as e:
         hook_error("pipeline-phase-gate", e)
+        # Run directly, a crashed hook must not block tools. The adapters read exit 1
+        # as a failed hook and apply --failure-policy; exit 0 reads as an allow.
+        sys.exit(1 if os.environ.get("VEXJOY_HOOK_RUNTIME") in ("codex", "antigravity") else 0)

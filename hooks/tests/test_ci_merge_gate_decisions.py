@@ -5,13 +5,16 @@ Added from the E2 mutation check. The existing suite never proved that:
 - a non-merge command carrying a bypass flag is left alone,
 - a merge typed with a double space is still gated,
 - the PR number in the merge command picks which PR's checks are read,
-- each fail-open path says why it let the merge through.
+- a merge whose checks cannot be read is denied with a reason code unless the
+  repo is personal,
+- a merge sent through `gh api` follows the same rules.
 
 Run with: python3 -m pytest hooks/tests/test_ci_merge_gate_decisions.py -v
 """
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -37,8 +40,18 @@ if [ "$1 $2" = "pr checks" ]; then
   [ -f "$FAKE_GH_DIR/checks_rc" ] && exit "$(cat "$FAKE_GH_DIR/checks_rc")"
   exit 0
 fi
+if [ "$1 $2" = "repo view" ]; then
+  [ -f "$FAKE_GH_DIR/repo_out" ] && cat "$FAKE_GH_DIR/repo_out" && exit 0
+  exit 1
+fi
+if [ "$1 $2" = "api graphql" ]; then
+  [ -f "$FAKE_GH_DIR/node_out" ] && cat "$FAKE_GH_DIR/node_out" && exit 0
+  exit 1
+fi
 exit 0
 """
+FAILING = json.dumps([{"name": "lint", "state": "FAILURE", "bucket": "fail"}])
+PERSONAL = json.dumps({"nameWithOwner": "me/widgets", "isFork": False})
 
 
 class Gate:
@@ -54,6 +67,7 @@ class Gate:
         gh.chmod(0o755)
         self.root = root
         self.bin = bin_dir
+        self.path = ""  # overrides PATH when set
 
     def set(self, name: str, value: str) -> None:
         (self.dir / name).write_text(value, encoding="utf-8")
@@ -68,8 +82,12 @@ class Gate:
 
     def run(self, command: str, *, cwd: str | None = None) -> tuple[bool, str]:
         env = {k: v for k, v in os.environ.items() if k not in ("ALLOW_ADMIN_MERGE", "ALLOW_FORCE_MERGE")}
-        env.update({"HOME": str(self.root), "PATH": f"{self.bin}{os.pathsep}{env.get('PATH', '')}"})
+        env.update({"HOME": str(self.root), "PATH": self.path or f"{self.bin}{os.pathsep}{env.get('PATH', '')}"})
         env["FAKE_GH_DIR"] = str(self.dir)
+        env["VEXJOY_GH_ACCOUNT"] = "me" if (self.dir / "repo_out").exists() else ""
+        env["CLAUDE_LEARNING_DIR"] = str(self.root / "learning")
+        for name in ("VEXJOY_PERSONAL_REPO_CI", "VEXJOY_HOOK_RUNTIME", "CI_MERGE_GATE_BYPASS"):
+            env.pop(name, None)
         payload: dict[str, object] = {"tool_name": "Bash", "tool_input": {"command": command}}
         if cwd is not None:
             payload["cwd"] = cwd
@@ -87,6 +105,12 @@ class Gate:
         if proc.stdout.strip():
             denied = json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
         return denied, proc.stderr
+
+    def reason_codes(self) -> list[str]:
+        """sub_rule of every blocked governance row the hook recorded."""
+        with sqlite3.connect(self.root / "learning" / "learning.db") as db:
+            rows = db.execute("SELECT payload FROM governance_events WHERE blocked = 1").fetchall()
+        return [json.loads(row[0]).get("sub_rule", "") for row in rows]
 
 
 @pytest.fixture
@@ -148,26 +172,30 @@ def test_no_checks_reported_allows_quietly(gate):
     assert "WARNING" not in stderr
 
 
-def test_other_gh_error_allows_and_reports_the_error(gate):
+def test_other_gh_error_denies_and_reports_the_error(gate):
     gate.set("checks_rc", "1")
     gate.set("checks_err", "HTTP 502 bad gateway")
     denied, stderr = gate.run("gh pr merge 7")
-    assert denied is False
+    assert denied is True
     assert "Could not fetch CI checks: HTTP 502 bad gateway" in stderr
+    assert gate.reason_codes() == ["checks-query-failed"]
 
 
-def test_unparseable_checks_allow_and_report_it(gate):
-    gate.set("checks_out", "<html>not json</html>")
+@pytest.mark.parametrize("out", ["<html>not json</html>", "", '{"message": "x"}', "[1]"])
+def test_unparseable_checks_deny_and_report_it(gate, out):
+    gate.set("checks_out", out)
     denied, stderr = gate.run("gh pr merge 7")
-    assert denied is False
+    assert denied is True
+    assert gate.reason_codes() == ["checks-unparseable"]
     assert "Could not parse CI check results" in stderr
     assert "HOOK-CRASH" not in stderr
 
 
-def test_unknown_pr_number_allows_and_reports_it(gate):
+def test_unknown_pr_number_denies_and_reports_it(gate):
     gate.set("view_rc", "1")
     denied, stderr = gate.run("gh pr merge --squash")
-    assert denied is False
+    assert denied is True
+    assert gate.reason_codes() == ["pr-number-unknown"]
     assert "Could not determine PR number" in stderr
     assert "HOOK-CRASH" not in stderr
     assert not any(call.startswith("pr checks") for call in gate.calls())
@@ -221,3 +249,166 @@ def test_echo_mentioning_gh_pr_merge_is_ignored(gate):
     assert denied is False
     assert "ci-merge-gate" not in stderr
     assert gate.calls() == []
+
+
+def test_missing_gh_denies(gate):
+    (gate.bin / "gh").unlink()
+    gate.path = str(gate.bin)
+    denied, _ = gate.run("gh pr merge 7")
+    assert denied is True
+    assert gate.reason_codes() == ["gh-missing"]
+
+
+@pytest.mark.parametrize(
+    ("command", "state"),
+    [
+        ("gh pr merge --squash", {"view_rc": "1"}),
+        ("gh pr merge 7", {"checks_rc": "1", "checks_err": "HTTP 502"}),
+        ("gh pr merge 7", {"checks_out": "not json"}),
+        ("gh api -X PUT repos/me/widgets/pulls/$PR/merge", {}),
+    ],
+)
+def test_personal_repo_is_allowed_when_checks_cannot_be_read(gate, command, state):
+    gate.set("repo_out", PERSONAL)
+    for name, value in state.items():
+        gate.set(name, value)
+    denied, _ = gate.run(command)
+    assert denied is False
+
+
+def test_branch_name_selects_that_branch_pr(gate):
+    gate.set("view_out", "88\n")
+    gate.set("checks_out", FAILING)
+    denied, _ = gate.run("gh pr merge topic-a --squash")
+    assert denied is True
+    assert "pr view topic-a --json number --jq .number" in gate.calls()
+    assert "pr checks 88 --json name,state,bucket" in gate.calls()
+
+
+def test_unreadable_selector_does_not_fall_back_to_the_current_branch(gate):
+    gate.set("view_out", "88\n")
+    denied, _ = gate.run('gh pr merge "$PR" --squash')
+    assert denied is True
+    assert gate.reason_codes() == ["pr-number-unknown"]
+    assert not any(call.startswith("pr ") for call in gate.calls())
+
+
+def test_flag_on_a_continued_line_is_seen(gate):
+    denied, _ = gate.run(f"gh pr merge 7 \\\n  --squash \\\n  {ADMIN}")
+    assert denied is True
+
+
+def test_heredoc_prose_about_merging_is_left_alone(gate):
+    gate.set("view_rc", "1")
+    denied, _ = gate.run("cat > notes.md <<'EOF'\ndon't run gh pr merge by hand\nEOF")
+    assert denied is False
+
+
+# --- merges sent through `gh api` ---
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh api -X PUT repos/acme/widgets/pulls/9/merge",
+        "gh api --method PUT /repos/acme/widgets/pulls/9/merge -f merge_method=squash",
+        "gh api --method=put repos/acme/widgets/pulls/9/merge",
+        "gh api -iXPUT repos/acme/widgets/pulls/9/merge --silent",
+        "gh api repos/acme/widgets/pulls/9/merge -X PUT > out.json 2>&1",
+        "gh api -H 'Accept: x' \\\n  -X PUT \\\n  https://api.github.com/repos/acme/widgets/pulls/9/merge",
+        "gh api -X $METHOD repos/acme/widgets/pulls/9/merge",
+        "bash -c 'gh api -X PUT repos/acme/widgets/pulls/9/merge'",
+    ],
+)
+def test_rest_merge_reads_that_pr_checks(gate, command):
+    gate.set("checks_out", FAILING)
+    denied, _ = gate.run(command)
+    assert denied is True
+    assert "pr checks 9 --json name,state,bucket -R acme/widgets" in gate.calls()
+
+
+def test_rest_merge_with_repo_placeholders_uses_the_working_directory_repo(gate):
+    gate.set("checks_out", FAILING)
+    denied, _ = gate.run("gh api -X PUT 'repos/{owner}/{repo}/pulls/9/merge'")
+    assert denied is True
+    assert "pr checks 9 --json name,state,bucket" in gate.calls()
+
+
+def test_rest_merge_with_passing_checks_is_allowed(gate):
+    gate.set("checks_out", json.dumps([{"name": "unit", "state": "SUCCESS", "bucket": "pass"}]))
+    denied, _ = gate.run("gh api -X PUT repos/acme/widgets/pulls/9/merge")
+    assert denied is False
+
+
+def test_rest_merge_with_unreadable_number_is_denied(gate):
+    gate.set("view_out", "88\n")
+    denied, _ = gate.run("gh api -X PUT repos/acme/widgets/pulls/$PR/merge")
+    assert denied is True
+    assert gate.reason_codes() == ["pr-number-unknown"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh api repos/acme/widgets/pulls/9/merge",
+        "gh api repos/acme/widgets/pulls/9 --jq .merge_commit_sha",
+        "gh api -X PUT repos/acme/widgets/pulls/9/update-branch",
+        "gh api graphql -f query='query{viewer{login}}'",
+        "gh api graphql -f query='mutation{addStar(input:{starrableId:\"x\"}){clientMutationId}}'",
+        "echo 'gh api -X PUT repos/acme/widgets/pulls/9/merge'",
+    ],
+)
+def test_api_call_that_is_not_a_merge_is_left_alone(gate, command):
+    denied, stderr = gate.run(command)
+    assert denied is False
+    assert "ci-merge-gate" not in stderr
+    assert gate.calls() == []
+
+
+NODE = json.dumps({"data": {"node": {"number": 31, "repository": {"nameWithOwner": "acme/widgets"}}}})
+MUTATION = 'mutation{%s(input:{pullRequestId:"PR_abc"}){clientMutationId}}'
+VAR_MUTATION = "mutation($id:ID!){mergePullRequest(input:{pullRequestId:$id}){clientMutationId}}"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"gh api graphql -f query='{MUTATION % 'mergePullRequest'}'",
+        f"gh api graphql -f query='{MUTATION % 'enablePullRequestAutoMerge'}'",
+        f"gh api graphql -F id=PR_abc -f query='{VAR_MUTATION}'",
+        f"gh api graphql -F id=PR_abc -F query=@- <<'EOF'\n{VAR_MUTATION}\nEOF",
+        "gh api graphql --input q.json",
+    ],
+)
+def test_graphql_merge_reads_the_checks_of_the_named_pr(gate, tmp_path, command):
+    body = {"query": VAR_MUTATION, "variables": {"id": "PR_abc"}}
+    (tmp_path / "q.json").write_text(json.dumps(body), encoding="utf-8")
+    gate.set("node_out", NODE)
+    gate.set("checks_out", FAILING)
+    denied, _ = gate.run(command, cwd=str(tmp_path))
+    assert denied is True
+    assert any("id=PR_abc" in call for call in gate.calls())
+    assert "pr checks 31 --json name,state,bucket -R acme/widgets" in gate.calls()
+
+
+def test_graphql_merge_of_an_unresolved_pr_is_not_judged_by_the_current_repo(gate):
+    gate.set("repo_out", PERSONAL)
+    denied, _ = gate.run(f"gh api graphql -f query='{MUTATION % 'mergePullRequest'}'")
+    assert denied is True
+    assert gate.reason_codes() == ["pr-number-unknown"]
+
+
+def test_graphql_merge_on_a_personal_repo_is_allowed(gate):
+    gate.set("node_out", NODE.replace("acme", "me"))
+    gate.set("repo_out", PERSONAL)
+    gate.set("checks_out", FAILING)
+    denied, _ = gate.run(f"gh api graphql -f query='{MUTATION % 'mergePullRequest'}'")
+    assert denied is False
+
+
+def test_override_prefix_must_be_on_every_merge(gate):
+    gate.set("checks_out", FAILING)
+    api = "gh api -X PUT repos/acme/widgets/pulls/9/merge"
+    prefix = "CI_MERGE_GATE_" + "BYPASS=1"
+    assert gate.run(f"{prefix} {api}")[0] is False
+    assert gate.run(f"{prefix} gh pr merge 7 && {api}")[0] is True
