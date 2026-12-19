@@ -246,14 +246,14 @@ class TestCheckDangerousCommand:
         payload = _make_bash_event("psql -c 'DROP DATABASE mydb'")
         assert _run_main(payload) == 2
 
-    def test_drop_database_with_user_bypass_prefix_allowed(self, capsys):
+    def test_bypass_prefix_on_drop_database_is_ignored(self):
+        """The bypass counts only in the hook's environment, never as a command prefix."""
         payload = _make_bash_event("DANGEROUS_GUARD_BYPASS=1 psql -c 'DROP DATABASE mydb'")
-        assert _run_main(payload) == 0
-        assert "[dangerous-command] AUDIT" in capsys.readouterr().err
+        assert _run_main(payload) == 2
 
-    def test_rm_rf_with_user_bypass_prefix_allowed(self):
+    def test_bypass_prefix_on_rm_rf_is_ignored(self):
         payload = _make_bash_event("DANGEROUS_GUARD_BYPASS=1 rm -rf /")
-        assert _run_main(payload) == 0
+        assert _run_main(payload) == 2
 
     def test_dangerous_bypass_prefix_mid_command_still_blocked(self):
         payload = _make_bash_event("echo x && DANGEROUS_GUARD_BYPASS=1 psql -c 'DROP DATABASE mydb'")
