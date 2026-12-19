@@ -40,7 +40,7 @@ Find shallow modules and propose deepening opportunities. Not a code review -- d
 
 **When to use**: After codebase onboarding or review when improvement was requested, before a cross-module feature, after a fix exposes a missing test seam, or when callers repeatedly need source knowledge or multi-module coordination.
 
-**Differs from full-repo-review**: Full-repo-review finds defects. This skill finds structural improvement opportunities. Pair well: run full-repo-review first to fix defects, then architecture-deepening to raise the bar.
+**Differs from the `review` skill's Full-repo mode**: Full-repo mode finds defects. This skill finds structural improvement opportunities. Pair well: run Full-repo mode first to fix defects, then architecture-deepening to raise the bar.
 
 ---
 
@@ -164,11 +164,11 @@ Each round narrows the design space. If round 3 does not converge, stop and ask 
 **Deletion test**: {what caller code can be removed}
 **Migration path**: {incremental adoption plan}
 **Trade-offs accepted**: {flexibility traded for simplicity}
-**Next skill**: {workflow | feature-lifecycle | null}
+**Next skill**: {workflow | null}
 **Next pipeline**: {systematic-refactoring | null}
 ```
 
-Read `references/maintenance-lifecycle.md` and emit its typed `Architecture Change Handoff`. Emission means returning the complete JSON contract even when execution is read-only; persistence is a separate authorized action. Include `"origin": "architecture-deepening"`. A rejected input is not a terminal architecture result: emit no handoff, authorize no path, and dispatch no successor when fingerprint, containment, symlink, or provenance validation fails. For action-bearing results when writes are authorized, pipe that same JSON to `scripts/handoff.py write --stdin`; this neutral boundary validates the schema, decoded candidate module, paths, successor, and ADR provenance before its repository-anchored atomic writer makes the first write under `adr/handoffs/`. Validate no-findings with `scripts/handoff.py validate --stdin` and keep it inline. Classify bounded behavior-preserving work with `next_skill: workflow` and `next_pipeline: systematic-refactoring`; classify public or cross-module interface migration and new behavior with `next_skill: feature-lifecycle` and a null pipeline; close no-change results with both fields null. Every selected handoff contains non-empty repository-relative module and caller paths, current/proposed interface, migration, and measurable criteria for `verification-before-completion`.
+Read `references/maintenance-lifecycle.md` and emit its typed `Architecture Change Handoff`. Emission means returning the complete JSON contract even when execution is read-only; persistence is a separate authorized action. Include `"origin": "architecture-deepening"`. A rejected input is not a terminal architecture result: emit no handoff, authorize no path, and dispatch no successor when fingerprint, containment, symlink, or provenance validation fails. For action-bearing results when writes are authorized, pipe that same JSON to `scripts/handoff.py write --stdin`; this neutral boundary validates the schema, decoded candidate module, paths, successor, and ADR provenance before its repository-anchored atomic writer makes the first write under `adr/handoffs/`. Validate no-findings with `scripts/handoff.py validate --stdin` and keep it inline. Classify bounded behavior-preserving work with `next_skill: workflow` and `next_pipeline: systematic-refactoring`; classify public or cross-module interface migration and new behavior with `next_skill: workflow` and a null pipeline; close no-change results with both fields null. Every selected handoff contains non-empty repository-relative module and caller paths, current/proposed interface, migration, and measurable criteria for `verification-before-completion`.
 
 For a MEDIUM/HIGH behavior-preserving refactor or HIGH-risk no-change result, create one canonical ADR through `scripts/repository_artifact.py write`, register it, capture its hash, run `adr-query.py validate-registration`, and consult it before terminal dispatch. For interface migration or new behavior, leave consultation fields null and dispatch the handoff to feature DESIGN. Feature DESIGN adopts it, creates/registers the canonical feature ADR, and the pre-IMPLEMENT consultation gate consults every architecture-origin feature once, including Simple work.
 

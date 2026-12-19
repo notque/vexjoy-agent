@@ -37,7 +37,7 @@ Transform a feature idea into a structured design document through collaborative
    python3 scripts/handoff.py validate \
      --repo-root . \
      --handoff 'adr/handoffs/{handoff-name}.json' \
-     --expected-skill feature-lifecycle \
+     --expected-skill workflow \
      --expected-pipeline none
    ```
 
