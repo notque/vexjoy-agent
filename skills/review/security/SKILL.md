@@ -157,7 +157,7 @@ MEDIUM is advisory. Keep the `file:line` and `rule` for each.
 
 **Goal**: Catch what regex cannot — authorization gaps, injection through data
 flow, missing input validation, secrets in non-obvious forms. This is the
-session agent's review of the diff; compose the existing `parallel-code-review`
+session agent's review of the diff; compose the `review` skill's Parallel mode
 **Security** reviewer over the changed files.
 
 **Step 1: Load `references/coverage.md`** — the full review taxonomy (40
@@ -170,8 +170,8 @@ If `claude-security-guidance.md` exists (precedence: `~/.claude/` →
 `<cwd>/.claude/` → `<cwd>/.claude/*.local.md`), read it as ADDITIVE context — it
 may add checks or raise a class's severity, and must not suppress findings.
 
-**Step 2: Dispatch the Security reviewer** (the Reviewer 1 — Security role from
-`parallel-code-review`) over the changed files via the Task tool, applying the
+**Step 2: Dispatch the Security reviewer** (the Reviewer 1 — Security role from the
+`review` skill, Parallel mode) over the changed files via the Task tool, applying the
 coverage.md taxonomy and the hunk method (removed lines first). Surface medium
 and above. Output: findings in the coverage.md section 6 schema with
 `file:line` references, `change` kind, `confidence`, and the `attacker`,

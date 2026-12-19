@@ -7,7 +7,7 @@ allowed-tools: ["Read", "Write", "Bash", "Grep", "Glob", "Skill"]
 
 Usage: `/grill-jev <artifact path or text> [--mode plan|code] [--context "..."]`
 
-The `grill-jev` skill was folded into `decisions` on 2026-12-07. This command keeps the old name working and runs the decisions grill.
+This command runs the decisions grill.
 
 ## Instructions
 
@@ -15,7 +15,7 @@ The `grill-jev` skill was folded into `decisions` on 2026-12-07. This command ke
 2. Read the artifact, isolate the risky slice if the artifact is large, write a focused battery of clear-answer questions (~5–12 per slice) to a temp file, and run it:
 
 ```bash
-SDIR="${HOME}/.claude/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.gemini/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.codex/scripts"
+SDIR="${HOME}/.claude/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.gemini/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.hermes/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.factory/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.codex/scripts"; [ -d "$SDIR" ] || SDIR="${HOME}/.reasonix/scripts"
 python3 "$SDIR/grill-decisions.py" --file <artifact> --mode plan --questions-file <battery.json>
 ```
 

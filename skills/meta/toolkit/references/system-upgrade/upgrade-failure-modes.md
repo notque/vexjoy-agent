@@ -75,7 +75,7 @@ scope. When every component appears in the audit, the PLAN phase cannot distingu
 from unaffected. Tier assignment degrades to noise.
 
 Do instead: Build the Change Manifest with a "Component Types" column first. Default scope
-is 10 most-recently-modified agents + all hooks + affected routing tables. Comprehensive
+is 10 most-recently-modified skills + all hooks + affected routing tables. Comprehensive
 audit only with the explicit "comprehensive" keyword from the user.
 
 ---
