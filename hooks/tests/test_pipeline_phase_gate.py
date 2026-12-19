@@ -11,15 +11,22 @@ from pathlib import Path
 HOOK_PATH = Path(__file__).resolve().parent.parent / "pipeline-phase-gate.py"
 
 
-def _run_hook(file_path: str, cwd: Path) -> subprocess.CompletedProcess[str]:
+def _run_hook(
+    file_path: str, cwd: Path, *, content: str | None = None, **extra_env: str
+) -> subprocess.CompletedProcess[str]:
     env = dict(os.environ)
     env.pop("PIPELINE_PHASE_GATE_BYPASS", None)
     env.pop("PIPELINE_CURRENT_PHASE", None)
     env.pop("PIPELINE_ID", None)
+    env.pop("VEXJOY_HOOK_RUNTIME", None)
     env["CLAUDE_PROJECT_DIR"] = str(cwd)
+    env["CLAUDE_LEARNING_DIR"] = str(cwd / ".learning")
+    env["HOME"] = str(cwd)
+    env.update(extra_env)
+    tool_input = {"file_path": file_path} if content is None else {"file_path": file_path, "content": content}
     return subprocess.run(
         [sys.executable, str(HOOK_PATH)],
-        input=json.dumps({"tool_name": "Write", "tool_input": {"file_path": file_path}, "cwd": str(cwd)}),
+        input=json.dumps({"tool_name": "Write", "tool_input": tool_input, "cwd": str(cwd)}),
         capture_output=True,
         text=True,
         env=env,
@@ -43,13 +50,51 @@ def test_relative_adr_synthesis_is_not_blocked(tmp_path: Path) -> None:
     assert res.returncode == 0, res.stderr
 
 
-def test_non_adr_synthesis_still_requires_perspectives_analysis(tmp_path: Path) -> None:
-    """Writing synthesis.md outside adr/ still requires perspectives-analysis.md."""
+def _work_synthesis(tmp_path: Path) -> Path:
     target = tmp_path / "work" / "synthesis.md"
     target.parent.mkdir(parents=True)
+    return target
+
+
+def test_synthesis_outside_a_pipeline_is_allowed(tmp_path: Path) -> None:
+    """An unrelated synthesis.md needs no perspectives-analysis.md."""
+    res = _run_hook(str(_work_synthesis(tmp_path)), tmp_path, content="# Interview synthesis\n\n## Themes\n")
+    assert res.returncode == 0, res.stderr
+
+
+def test_sentinel_in_cwd_requires_perspectives_analysis(tmp_path: Path) -> None:
+    target = _work_synthesis(tmp_path)
+    (tmp_path / ".pipeline-phase").write_text("2", encoding="utf-8")
     res = _run_hook(str(target), tmp_path)
     assert res.returncode == 2
     assert "perspectives-analysis.md" in res.stderr
+
+
+def test_sentinel_in_target_dir_requires_perspectives_analysis(tmp_path: Path) -> None:
+    target = _work_synthesis(tmp_path)
+    (target.parent / ".pipeline-phase").write_text("2", encoding="utf-8")
+    assert _run_hook(str(target), tmp_path).returncode == 2
+
+
+def test_phase_env_requires_perspectives_analysis(tmp_path: Path) -> None:
+    res = _run_hook(str(_work_synthesis(tmp_path)), tmp_path, PIPELINE_CURRENT_PHASE="2")
+    assert res.returncode == 2
+
+
+def _skill_synthesis_template() -> str:
+    """The Phase 3 output template, read from the skill so the two cannot drift apart."""
+    ref = HOOK_PATH.parents[1] / "skills/process/workflow/references/do-perspectives.md"
+    text = ref.read_text(encoding="utf-8")
+    start = text.index("```markdown\n# Synthesized") + len("```markdown\n")
+    return text[start : text.index("```", start)]
+
+
+def test_do_perspectives_output_is_gated_without_a_sentinel(tmp_path: Path) -> None:
+    target = _work_synthesis(tmp_path)
+    template = _skill_synthesis_template()
+    assert _run_hook(str(target), tmp_path, content=template).returncode == 2
+    (target.parent / "perspectives-analysis.md").write_text("x", encoding="utf-8")
+    assert _run_hook(str(target), tmp_path, content=template).returncode == 0
 
 
 def test_blog_post_allows_human_pipeline_v3_marker(tmp_path: Path) -> None:

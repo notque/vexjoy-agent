@@ -65,7 +65,8 @@ class TestDoPerspecivesGates:
     """Existing do-perspectives prerequisite and sentinel gates."""
 
     def test_writing_synthesis_without_prerequisite_blocks(self, tmp_path: Path) -> None:
-        """Writing synthesis.md without perspectives-analysis.md -> exit 2."""
+        """Writing synthesis.md mid-pipeline without perspectives-analysis.md -> exit 2."""
+        (tmp_path / ".pipeline-phase").write_text('{"pipeline": "do-perspectives", "phase": 2}')
         result = _run_hook(
             tool_input={"file_path": str(tmp_path / "synthesis.md")},
             cwd=str(tmp_path),
@@ -76,6 +77,7 @@ class TestDoPerspecivesGates:
 
     def test_writing_synthesis_with_prerequisite_allows(self, tmp_path: Path) -> None:
         """Writing synthesis.md with perspectives-analysis.md present -> exit 0."""
+        (tmp_path / ".pipeline-phase").write_text('{"pipeline": "do-perspectives", "phase": 2}')
         (tmp_path / "perspectives-analysis.md").write_text("analysis content")
         result = _run_hook(
             tool_input={"file_path": str(tmp_path / "synthesis.md")},
