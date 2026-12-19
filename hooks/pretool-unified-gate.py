@@ -502,8 +502,11 @@ def _git_command_parts(segment: str) -> tuple[str, list[str]] | None:
     command parser. Git global options are skipped before selecting the
     subcommand, including value-taking `-C` and `-c` forms.
     """
-    stripped = _strip_leading_prefixes(segment)
-    toks = split_shell_tokens(stripped)
+    return _git_parts_from_tokens(split_shell_tokens(_strip_leading_prefixes(segment)))
+
+
+def _git_parts_from_tokens(toks: list[str]) -> tuple[str, list[str]] | None:
+    """Return the subcommand and args of a tokenized Git command, else None."""
     if not toks or _normalize_exe_name(toks[0]) != "git":
         return None
 
@@ -964,6 +967,479 @@ def _destructive_git_operation(
     return None
 
 
+# ── executed-command walk ────────────────────────────────────────
+#
+# Yields the commands a shell line runs, with the directory each one runs in.
+# Heredoc bodies, comments, and quoted arguments are data and are never
+# returned as commands. Substitutions, `-c` payloads, `eval`, and `xargs` are
+# followed, because the shell runs those.
+
+_SHELL_SPECIAL_RE = _rx(r"[\\'\"`$#<>;|&()\n]")
+_PAREN_SPECIAL_RE = _rx(r"[\\'\"()]")
+_HEREDOC_OPEN_RE = _rx(r"<<(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([^\s;|&<>()'\"]+))")
+_LEADING_KEYWORD_RE = _rx(r"^(?:(?:if|while|until|then|do|else|elif|!)\s+|[{]\s*)+")
+_WALK_MAX_DEPTH = 4
+
+
+def _closing_paren(text: str, i: int) -> int:
+    """Index just past the `)` that closes a `(` opened before `i`; len(text) when unclosed."""
+    depth = 1
+    while True:
+        m = _PAREN_SPECIAL_RE.search(text, i)
+        if not m:
+            return len(text)
+        i = m.end()
+        c = m.group()
+        if c == "\\":
+            i += 1
+        elif c == "'":
+            close = text.find("'", i)
+            i = len(text) if close == -1 else close + 1
+        elif c == '"':
+            i = _double_quoted(text, i - 1)[0]
+        elif c == "(":
+            depth += 1
+        else:
+            depth -= 1
+            if not depth:
+                return i
+
+
+def _backtick_end(text: str, i: int) -> int:
+    """Index just past the backtick that closes a span opened before `i`."""
+    while i < len(text):
+        if text[i] == "\\":
+            i += 2
+        elif text[i] == "`":
+            return i + 1
+        else:
+            i += 1
+    return len(text)
+
+
+def _double_quoted(text: str, i: int) -> tuple[int, list[str]]:
+    """For the `"` at `i`, return (index past the closing quote, substitution bodies inside)."""
+    bodies: list[str] = []
+    i += 1
+    while i < len(text):
+        c = text[i]
+        if c == "\\":
+            i += 2
+        elif c == '"':
+            return i + 1, bodies
+        elif c == "`":
+            end = _backtick_end(text, i + 1)
+            bodies.append(text[i + 1 : end - 1])
+            i = end
+        elif text.startswith("$(", i):
+            end = _closing_paren(text, i + 2)
+            bodies.append(text[i + 2 : end - 1])
+            i = end
+        else:
+            i += 1
+    return len(text), bodies
+
+
+def _skip_heredoc_bodies(text: str, i: int, pending: list[tuple[bool, str]]) -> int:
+    """Index of the first line after the pending heredoc bodies that start at `i`."""
+    for strip_tabs, word in pending:
+        while i < len(text):
+            end = text.find("\n", i)
+            end = len(text) if end == -1 else end
+            line = text[i:end]
+            i = end + 1
+            if (line.lstrip("\t") if strip_tabs else line).rstrip("\r") == word:
+                break
+    return min(i, len(text))
+
+
+def _scan_shell(text: str) -> list[tuple[str, str]]:
+    """Split shell text into ("cmd", segment), ("sub", body), ("(", "") and (")", "") items, in order."""
+    items: list[tuple[str, str]] = []
+    buf: list[str] = []
+    pending: list[tuple[bool, str]] = []
+
+    def flush() -> None:
+        segment = "".join(buf).strip()
+        buf.clear()
+        if segment:
+            items.append(("cmd", segment))
+
+    i, n = 0, len(text)
+    while i < n:
+        m = _SHELL_SPECIAL_RE.search(text, i)
+        if not m:
+            buf.append(text[i:])
+            break
+        buf.append(text[i : m.start()])
+        i = m.start()
+        c = text[i]
+        nxt = text[i + 1 : i + 2]
+        if c == "\\":
+            if nxt != "\n":  # a backslash-newline joins two lines
+                buf.append(text[i : i + 2])
+            i += 2
+        elif c == "'":
+            close = text.find("'", i + 1)
+            end = n if close == -1 else close + 1
+            buf.append(text[i:end])
+            i = end
+        elif c == '"':
+            end, bodies = _double_quoted(text, i)
+            items.extend(("sub", body) for body in bodies)
+            buf.append(text[i:end])
+            i = end
+        elif c == "`" or (c in "$<>" and nxt == "("):
+            start = i + (1 if c == "`" else 2)
+            end = _backtick_end(text, start) if c == "`" else _closing_paren(text, start)
+            items.append(("sub", text[start : end - 1]))
+            buf.append(shlex.quote(text[i:end]))  # one word, so its text never splits into arguments
+            i = end
+        elif c == "$":
+            ansi = re.compile(r"\$'((?:\\.|[^'\\])*)'", re.DOTALL).match(text, i) if nxt == "'" else None
+            if ansi:
+                buf.append(shlex.quote(ansi.group(1).replace("\\n", "\n").replace("\\'", "'")))
+                i = ansi.end()
+            else:
+                buf.append(c)
+                i += 1
+        elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
+            end = text.find("\n", i)
+            i = n if end == -1 else end
+        elif c == "<" and text.startswith("<<<", i):
+            buf.append(" <<< ")
+            i += 3
+        elif c == "<" and nxt == "<" and (h := _HEREDOC_OPEN_RE.match(text, i)):
+            pending.append((bool(h.group(1)), h.group(2) or h.group(3) or h.group(4)))
+            buf.append(" ")
+            i = h.end()
+        elif c in "<>" or (c == "&" and nxt == ">"):
+            step = 2 if nxt and nxt in "&|>" else 1
+            buf.append(text[i : i + step])
+            i += step
+        elif c == "(" and buf and "".join(buf[-2:]).endswith("="):  # array literal, not a subshell
+            end = _closing_paren(text, i + 1)
+            buf.append(shlex.quote(text[i:end]))
+            i = end
+        elif c in "()":
+            flush()
+            items.append((c, ""))
+            i += 1
+        elif c in ";|&\n":
+            flush()
+            i += 1
+            if c == "\n" and pending:
+                i = _skip_heredoc_bodies(text, i, pending)
+                pending = []
+        else:
+            buf.append(c)
+            i += 1
+    flush()
+    return items
+
+
+def _expand_shell_path(tok: str, cwd: str | None) -> str | None:
+    """Expand the path spellings whose value is known here; None when any other expansion remains."""
+    if "$" in tok or "`" in tok:
+        tok = re.sub(r"\$(?:HOME\b|\{HOME\})", lambda _m: os.path.expanduser("~"), tok)
+        project = os.environ.get("CLAUDE_PROJECT_DIR", "")
+        if project:
+            tok = re.sub(r"\$(?:CLAUDE_PROJECT_DIR\b|\{CLAUDE_PROJECT_DIR\})", lambda _m: project, tok)
+        if cwd:
+            tok = re.sub(r"\$(?:PWD\b|\{PWD\}|\(\s*pwd\s*\))|`\s*pwd\s*`", lambda _m: cwd, tok)
+            if "show-toplevel" in tok:
+                top = _repo_worktree_root(cwd)
+                if top:
+                    tok = re.sub(r"\$\(\s*git rev-parse --show-toplevel\s*\)", lambda _m: str(top), tok)
+        if "$" in tok or "`" in tok:
+            return None
+    return os.path.expanduser(tok)
+
+
+def _absolute_shell_path(tok: str, cwd: str | None) -> str | None:
+    """Absolute filesystem path `tok` names when run in `cwd`, or None when it cannot be known."""
+    path = _expand_shell_path(tok, cwd)
+    if not path or (cwd is None and not re.match(r"^(?:/|[A-Za-z]:[\\/])", path)):
+        return None
+    return _normalize_path_for_gate(path, cwd=cwd or "")[1]
+
+
+def _event_cwd() -> str:
+    """Directory the Bash call starts in."""
+    cwd = _str_field(_CURRENT_EVENT, "cwd") if isinstance(_CURRENT_EVENT, dict) else ""
+    return cwd or os.environ.get("CLAUDE_PROJECT_DIR", "") or os.getcwd()
+
+
+def _executed_commands(command: str) -> list[tuple[str, str, str | None]]:
+    """Return (executable name, segment, cwd) for each command that `command` runs.
+
+    cwd follows `cd` and is None once a `cd` target cannot be resolved.
+    """
+    found: list[tuple[str, str, str | None]] = []
+
+    def walk(text: str, cwd: str | None, depth: int) -> None:
+        if depth > _WALK_MAX_DEPTH:
+            return
+        outer: list[str | None] = []
+        for kind, value in _scan_shell(text):
+            if kind == "(":
+                outer.append(cwd)
+            elif kind == ")":
+                cwd = outer.pop() if outer else cwd
+            elif kind == "sub":
+                walk(value, cwd, depth + 1)
+            else:
+                segment = _LEADING_KEYWORD_RE.sub("", value)
+                name = _command_token(segment)
+                if name in {"cd", "pushd"}:
+                    args = [t for t in _command_tokens(segment)[1:] if t == "-" or not t.startswith("-")]
+                    cwd = _absolute_shell_path(args[0] if args else "~", cwd)
+                    continue
+                payload = ""
+                if name in _SHELL_LAUNCHERS or name == "su":
+                    payload = _shell_c_payload(segment)
+                elif name == "eval":
+                    payload = _eval_payload(segment)
+                elif name == "xargs":
+                    payload = _xargs_payload(segment)
+                if payload:
+                    walk(payload, cwd, depth + 1)
+                found.append((name, segment, cwd))
+
+    walk(command, _event_cwd(), 0)
+    return found
+
+
+# ── irreversible operations walk ─────────────────────────────────
+
+# Cheap test that keeps the walk off commands that name none of the tools below.
+_IRREVERSIBLE_HINT_RE = _rx(
+    r"\b(?:stash|publish|systemctl|crontab|sqlite3|psql|mysql|mariadb|ssh|autossh|rm)\b|\bgh(?:\.exe)?\b.*\bdelete\b",
+    re.IGNORECASE | re.DOTALL,
+)
+_SQL_CLIENTS = frozenset({"sqlite3", "psql", "mysql", "mariadb"})
+_SQL_LITERAL_OR_COMMENT_RE = _rx(r"'(?:[^']|'')*'|\"[^\"]*\"|--[^\n]*|/\*.*?\*/", re.DOTALL)
+_SQL_DROP_TABLE_RE = _rx(r"\bDROP\s+TABLE\b", re.IGNORECASE)
+_SQL_DELETE_RE = _rx(r"\bDELETE\s+FROM\b", re.IGNORECASE)
+_SQL_WHERE_RE = _rx(r"\bWHERE\b", re.IGNORECASE)
+_PACKAGE_MANAGER_VALUE_FLAGS = frozenset(
+    {
+        "-C",
+        "-F",
+        "-w",
+        "--access",
+        "--cwd",
+        "--dir",
+        "--filter",
+        "--otp",
+        "--prefix",
+        "--registry",
+        "--tag",
+        "--userconfig",
+        "--workspace",
+    }
+)
+_SYSTEMCTL_VALUE_FLAGS = frozenset(
+    {"-H", "--host", "-M", "--machine", "-t", "--type", "-p", "--property", "-s", "--signal", "--root", "--state"}
+)
+_SSH_VALUE_OPTIONS = frozenset("BbcDEeFIiJLlmOoPpQSWw")
+# Directories that a build or install recreates.
+_GENERATED_DIRS = frozenset({"node_modules", "dist", "build", ".venv", "venv", "__pycache__", "coverage"})
+
+
+def _positional_args(args: list[str], value_flags: frozenset[str] = frozenset()) -> list[str]:
+    """Arguments that are neither options nor the value of an option in `value_flags`."""
+    out: list[str] = []
+    i = 0
+    while i < len(args):
+        if args[i].startswith("-") and len(args[i]) > 1:
+            i += 2 if args[i] in value_flags else 1
+            continue
+        out.append(args[i])
+        i += 1
+    return out
+
+
+def _publish_operation(name: str, args: list[str]) -> str | None:
+    words = _positional_args(args, _PACKAGE_MANAGER_VALUE_FLAGS)
+    if name == "yarn" and words[:1] == ["workspace"]:
+        words = words[2:]
+    through_npm = name != "yarn" or words[:1] == ["npm"]
+    if name == "yarn" and through_npm:
+        words = words[1:]
+    if words[:1] != ["publish"]:
+        return None
+    # Yarn's own `publish` has no dry run; npm, pnpm, and `yarn npm` do.
+    if through_npm and any(a in {"--dry-run", "--dry-run=true"} for a in args):
+        return None
+    return f"{name} publish (releases a package version that cannot be reused)"
+
+
+def _sql_operation(name: str, args: list[str]) -> str | None:
+    for arg in args:
+        # Drop an attached option (`--execute=SQL`, `-eSQL`) before comments go:
+        # a leading `--` would otherwise read as a SQL comment.
+        text = re.sub(r"^--[\w-]+=", "", arg)
+        text = re.sub(r"^-\w*?(?=(?:DROP|DELETE)\b)", "", text, flags=re.IGNORECASE)
+        text = _SQL_LITERAL_OR_COMMENT_RE.sub(lambda m: " '' " if m.group()[0] in "'\"" else " ", text)
+        for statement in text.split(";"):
+            if _SQL_DROP_TABLE_RE.search(statement):
+                return f"{name} DROP TABLE (deletes a table and its rows)"
+            delete = _SQL_DELETE_RE.search(statement)
+            if delete and not _SQL_WHERE_RE.search(statement, delete.end()):
+                return f"{name} DELETE FROM without WHERE (deletes every row)"
+    return None
+
+
+def _ssh_reverse_tunnel(name: str, args: list[str]) -> str | None:
+    """Describe a remote port forward; arguments of the remote command are not options."""
+    value_options = _SSH_VALUE_OPTIONS | {"M"} if name == "autossh" else _SSH_VALUE_OPTIONS
+    description = f"{name} -R (opens a port on the remote host back to this machine)"
+    host_seen = False
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if not arg.startswith("-") or arg == "-":
+            if host_seen:
+                return None
+            host_seen = True
+            continue
+        if arg == "--":
+            return None
+        for at, ch in enumerate(arg[1:], 1):
+            if ch == "R":
+                return description
+            if ch in value_options:
+                value = arg[at + 1 :]
+                if not value and i < len(args):
+                    value = args[i]
+                    i += 1
+                if ch == "o" and value.strip().lower().startswith("remoteforward"):
+                    return description
+                break
+    return None
+
+
+def _crontab_removal(args: list[str]) -> bool:
+    for arg in args:
+        if not arg.startswith("-") or arg.startswith("--"):
+            continue
+        if "r" in arg[1:].split("u", 1)[0]:  # `-u` takes the rest of the cluster as a user name
+            return True
+    return False
+
+
+def _temp_roots() -> tuple[str, ...]:
+    """Directories whose contents are disposable."""
+    roots = {"/tmp", "/var/tmp", os.environ.get("TMPDIR", "")}
+    return tuple(os.path.realpath(r) for r in roots if r)
+
+
+def _is_tracked_dir(repo_root: str, name: str) -> bool:
+    """True when Git tracks a file under top-level directory `name`. A failed lookup allows and says so."""
+    import subprocess  # lazy: see _LAZY_MODULES
+
+    try:
+        result = subprocess.run(
+            ["git", "--literal-pathspecs", "ls-files", "--", name],
+            cwd=repo_root,
+            capture_output=True,
+            timeout=1,
+            check=False,
+        )
+        if result.returncode == 0:
+            return bool(result.stdout.strip())
+        outcome = f"exit-{result.returncode}"
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        outcome = type(exc).__name__
+    print(f"[dangerous-command] WARN: tracked-directory lookup failed ({outcome}); allowed", file=sys.stderr)
+    return False
+
+
+def _rm_repository_target(args: list[str], cwd: str | None) -> str | None:
+    """Describe an `rm -rf` of a repository root or of a tracked top-level directory."""
+    flags: list[str] = []
+    targets: list[str] = []
+    for i, arg in enumerate(args):
+        if arg == "--":
+            targets += args[i + 1 :]
+            break
+        (flags if arg.startswith("-") and len(arg) > 1 else targets).append(arg)
+    short = "".join(f[1:] for f in flags if not f.startswith("--"))
+    if not (("r" in short or "R" in short or "--recursive" in flags) and ("f" in short or "--force" in flags)):
+        return None
+
+    paths: list[str] = []
+    for target in targets:
+        # Emptying a directory (`dir/*`, `*`) loses the same files as removing it.
+        path = _absolute_shell_path(re.sub(r"(^|/)\*+/?$", r"\1", target) or ".", cwd)
+        if not path:
+            continue
+        if any(c in path for c in "*?["):
+            import glob
+
+            paths += glob.glob(path)[:64]
+        else:
+            paths.append(path)
+
+    temp_roots = _temp_roots()
+    for path in paths:
+        parent = os.path.realpath(os.path.dirname(path))
+        name = os.path.basename(path)
+        real = os.path.join(parent, name)
+        if os.path.islink(real) or not os.path.isdir(real):
+            continue
+        if any(real.startswith(root.rstrip("/") + "/") for root in temp_roots):
+            continue
+        if name in _GENERATED_DIRS and _repo_worktree_root(parent):
+            continue
+        is_bare = all(os.path.exists(os.path.join(real, part)) for part in ("HEAD", "objects", "refs"))
+        if is_bare or os.path.exists(os.path.join(real, ".git")):
+            return "rm -rf of a git repository root"
+        if os.path.exists(os.path.join(parent, ".git")) and _is_tracked_dir(parent, name):
+            return "rm -rf of a tracked top-level directory"
+    return None
+
+
+def _irreversible_operation(command: str) -> str | None:
+    """Describe an operation that cannot be undone, else None.
+
+    Judges each executed command by its own arguments, so the same words in a
+    heredoc body, a commit message, or an `echo`/`grep` argument do not match.
+    """
+    if not _IRREVERSIBLE_HINT_RE.search(command) or _oversized_for_segment_scan(command, "dangerous-command"):
+        return None
+    for name, segment, cwd in _executed_commands(command):
+        description = None
+        if name == "git":
+            parsed = _git_parts_from_tokens(_command_tokens(segment))
+            if parsed and parsed[0] == "stash" and _positional_args(parsed[1])[:1] in (["drop"], ["clear"]):
+                description = "git stash drop/clear (discards stashed work)"
+        elif name == "gh":
+            words = _positional_args(_command_tokens(segment)[1:], frozenset({"-R", "--repo"}))
+            if words[:2] == ["repo", "delete"]:
+                description = "gh repo delete (deletes a hosted repository)"
+        elif name in {"npm", "pnpm", "yarn"}:
+            description = _publish_operation(name, _command_tokens(segment)[1:])
+        elif name == "systemctl":
+            words = _positional_args(_command_tokens(segment)[1:], _SYSTEMCTL_VALUE_FLAGS)
+            if words and words[0] in {"stop", "disable", "mask"}:
+                description = f"systemctl {words[0]} (takes a service down)"
+        elif name == "crontab":
+            if _crontab_removal(_command_tokens(segment)[1:]):
+                description = "crontab -r (deletes every scheduled job)"
+        elif name in _SQL_CLIENTS:
+            description = _sql_operation(name, _command_tokens(segment)[1:])
+        elif name in {"ssh", "autossh"}:
+            description = _ssh_reverse_tunnel(name, _command_tokens(segment)[1:])
+        elif name == "rm":
+            description = _rm_repository_target(_command_tokens(segment)[1:], cwd)
+        if description:
+            return description
+    return None
+
+
 # ═══════════════════════════════════════════════════════════════
 # 4. CREATION GATE PATTERNS (pretool-creation-gate.py)
 # ═══════════════════════════════════════════════════════════════
@@ -1176,6 +1652,15 @@ _EXEC_RUNNER_PREFIXES = (
 _WRAPPER_VALUE_FLAGS = frozenset(
     {"-u", "-g", "-C", "-p", "-r", "-t", "-U", "-i", "-o", "-e", "-h", "-n", "-c", "-s", "-k"}
 )
+# Flags from the set above that take no value for a given wrapper. Without this,
+# `sudo -n systemctl …` loses `systemctl` as the value of `-n`.
+_WRAPPER_BARE_FLAGS: dict[str, frozenset[str]] = {
+    "sudo": frozenset({"-n", "-i", "-s", "-k", "-e"}),
+    "doas": frozenset({"-n", "-s"}),
+    "env": frozenset({"-i"}),
+    "command": frozenset({"-p"}),
+    "time": frozenset({"-p"}),
+}
 # Long wrapper value-flags in space-separated form (`sudo --user nobody`,
 # `nice --adjustment 5`, `timeout --signal KILL`). The `--key=value` form is a
 # single token (no value skip); this set covers `--key value`.
@@ -1315,8 +1800,13 @@ def _strip_compound_syntax(seg: str) -> str:
 
 
 def _strip_leading_prefixes(segment: str) -> str:
-    """Strip leading env-assignments, transparent wrappers, and exec-runner
-    prefixes so the real executable is at the front.
+    """Return `_command_tokens(segment)` joined with spaces (argument quoting is lost)."""
+    return " ".join(_command_tokens(segment))
+
+
+def _command_tokens(segment: str) -> list[str]:
+    """Tokenize a segment after stripping leading env-assignments, transparent wrappers, and exec-runner
+    prefixes, so the real executable is the first token.
 
     Handles `FOO=bar`, wrappers and THEIR option flags (`sudo -u nobody`, `env -i`,
     `nice -n 5`, `sudo --user nobody`), path-qualified wrappers (`/usr/bin/env`),
@@ -1361,7 +1851,9 @@ def _strip_leading_prefixes(segment: str) -> str:
                 i += 1
                 # `-u nobody` / `--user nobody`: skip the value token too — unless it
                 # is itself an executable (then it is the wrapped command, not a value).
-                takes_value = flag in _WRAPPER_VALUE_FLAGS or flag in _WRAPPER_LONG_VALUE_FLAGS
+                takes_value = (
+                    flag in _WRAPPER_VALUE_FLAGS and flag not in _WRAPPER_BARE_FLAGS.get(wrapper, ())
+                ) or flag in _WRAPPER_LONG_VALUE_FLAGS
                 if takes_value and i < len(toks) and not toks[i].startswith("-") and not _is_executable_token(toks[i]):
                     i += 1
             # mandatory positional value (`timeout DURATION cmd`): skip it unless it
@@ -1402,7 +1894,7 @@ def _strip_leading_prefixes(segment: str) -> str:
                 break
         if matched:
             continue
-    return " ".join(toks[i:])
+    return toks[i:]
 
 
 def _command_token(segment: str) -> str:
@@ -2036,6 +2528,11 @@ _DANGEROUS_SAFE_PATH_HINTS = {
         "could not be verified. Use `git branch -d <name>` for a merged branch, check "
         "`gh pr list --state merged --head <name>`, and ask the user before discarding unmerged work."
     ),
+    "git stash drop/clear (discards stashed work)": "`git stash pop` applies an entry and then removes it.",
+    "rm -rf of a git repository root": (
+        "Use `git worktree remove <path>` for a worktree. Ask the user before deleting a clone."
+    ),
+    "rm -rf of a tracked top-level directory": "Use `git rm -r <dir>` so the removal can be reviewed and restored.",
 }
 
 
@@ -2054,6 +2551,7 @@ def check_dangerous_command(command: str) -> None:
         (_rm_destructive_target, "filesystem"),
         (_force_push_protected, "git"),
         (_destructive_git_operation, "git"),
+        (_irreversible_operation, "irreversible"),
     ):
         description = check(command)
         if description and not _is_whitelisted(command, whitelist):
@@ -2066,6 +2564,7 @@ def check_dangerous_command(command: str) -> None:
                 reason=f"Dangerous command blocked: {description} (category: {category}). "
                 + (f"{hint} " if hint else "")
                 + "To allow, add a pattern to .guard-whitelist.",
+                sub_rule="irreversible-operation" if category == "irreversible" else "",
             )
 
     # Intentionally scans full command including heredoc bodies.
