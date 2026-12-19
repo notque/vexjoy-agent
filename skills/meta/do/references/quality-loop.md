@@ -98,8 +98,9 @@ required failed checks block merge. A draft may document unfinished work honestl
 - **9 — PR:** Use `pr-workflow` to push and create the PR. Describe the resulting
   behavior, relevant validation, and unresolved limitations. Follow existing
   authorization; do not request approval again for an authorized action. Merge
-  only the reviewed revision after all required GitHub checks pass. Report pending
-  work if merge is outside the authorized scope.
+  only the reviewed revision, after the full local test suite passes (owned repos)
+  or all required GitHub checks pass (every other repo). Report
+  pending work if merge is outside the authorized scope.
 - **11 — Reconcile:** Compare the actual PR/merge diff with the ADR checklist or
   plan acceptance criteria. Use the PR's base and head or recorded merge commit,
   not an assumed `main~1`. Document deviations in the ADR's Implementation Notes

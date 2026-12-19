@@ -111,10 +111,9 @@ curl -X POST https://api.example.com/v1/users \
 
 **Fix**: Test the curl against a running service before publishing:
 ```bash
-# Test with a real token against staging
-TOKEN=$(cat .env | grep API_TOKEN | cut -d= -f2)
+# Test against staging. Export API_TOKEN in your shell first; do not read it from a file here.
 curl -X POST https://api-staging.example.com/v1/users \
-  -H "Authorization: Bearer $TOKEN" \
+  -H "Authorization: Bearer $API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name": "testuser"}' \
   -w "\nHTTP Status: %{http_code}\n"

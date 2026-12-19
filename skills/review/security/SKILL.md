@@ -171,7 +171,7 @@ If `claude-security-guidance.md` exists (precedence: `~/.claude/` →
 may add checks or raise a class's severity, and must not suppress findings.
 
 **Step 2: Dispatch the Security reviewer** (the Reviewer 1 — Security role from the
-`review` skill, Parallel mode) over the changed files via the Task tool, applying the
+`review` skill, Parallel mode) over the changed files, applying the
 coverage.md taxonomy and the hunk method (removed lines first). Surface medium
 and above. Output: findings in the coverage.md section 6 schema with
 `file:line` references, `change` kind, `confidence`, and the `attacker`,

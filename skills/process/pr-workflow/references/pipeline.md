@@ -162,13 +162,12 @@ If auto-merge is enabled, disable it with `gh pr merge --disable-auto`. If a mer
 Push with `-u` flag for new branches so subsequent pushes and PR creation can find the upstream automatically.
 
 ```bash
-# CLAUDE_GATE_BYPASS=1 bypasses the git-submission-gate hook (this skill IS the gate)
-CLAUDE_GATE_BYPASS=1 git push -u origin $(git branch --show-current)
+git push -u origin $(git branch --show-current)
 ```
 
 **Step 3: Verify push**
 
-Confirm push succeeded by checking output. If push fails (e.g., rejected), report error and stop.
+Confirm push succeeded by checking output. If push fails (e.g., rejected), report error and stop. If a hook blocks this or any later command, report its message and stop; only the user can authorize an override.
 
 **Gate**: Changes pushed to remote. Branch tracks upstream. (protected-org: authorization checked.)
 
@@ -214,7 +213,7 @@ Analyze the full diff against the base branch and all commit messages to draft:
 
 **Step 1.5: Artifact-Driven PR Body Generation**
 
-When planning artifacts exist (`task_plan.md`, review summaries, deviation logs), generate the PR body from them rather than writing freeform. Artifacts capture *intent*, which is more valuable to reviewers than a mechanical diff summary. Feed them into the three sections: the goal into Summary, the completed-task shapes into Changes, and context/rollback/deviations into Notes, so each line carries one fact. Tests run as GitHub Actions — the Checks tab is the test record, so leave verification output to CI rather than pasting it. Fall back to diff-based generation when no artifacts exist.
+When planning artifacts exist (`task_plan.md`, review summaries, deviation logs), generate the PR body from them rather than writing freeform. Artifacts capture *intent*, which is more valuable to reviewers than a mechanical diff summary. Feed them into the three sections: the goal into Summary, the completed-task shapes into Changes, and context/rollback/deviations into Notes, so each line carries one fact. For owned repos, the local test run is the test record: name the command, its exit code, and its test counts in Notes. For every other repo, the Checks tab is the test record, so leave verification output to CI rather than pasting it. Fall back to diff-based generation when no artifacts exist.
 
 See **PR body inputs** below and `../SKILL.md` for the shared body rules.
 
@@ -225,7 +224,7 @@ This pipeline cannot create PRs without staged changes -- if nothing is staged, 
 Use the canonical **PR body** rules in `../SKILL.md`; preserve all material Notes caveats. Write and read back `$PR_BODY_FILE` using `gh-body-safety.md` before submitting.
 
 ```bash
-CLAUDE_GATE_BYPASS=1 gh pr create --title "$PR_TITLE" --body-file "$PR_BODY_FILE"
+gh pr create --title "$PR_TITLE" --body-file "$PR_BODY_FILE"
 ```
 
 Add `--draft` flag if draft mode was requested via `--draft`.
@@ -251,20 +250,18 @@ This pipeline will NOT auto-merge protected-org PRs.
 
 **Goal**: Confirm tests pass and report final status.
 
-**Owned repos (non-fork repos under your configured GitHub account, `VEXJOY_GH_ACCOUNT`):** run the project's full local test suite on the pushed head and merge once it passes, with exit codes and test counts as proof. GitHub Actions need not pass and you need not wait for them; report their state if they have finished. A failing local test still blocks the merge. `ci-merge-gate.py` applies this rule and logs each such merge.
+**Owned repos (non-fork repos under your configured GitHub account, `VEXJOY_GH_ACCOUNT`):** run the project's full local test suite on the pushed head and merge once it passes, with exit codes and test counts as proof. GitHub Actions need not pass, start, or finish; do not wait for them unless branch protection requires them. If the repo has a script that runs the CI jobs locally (in vexjoy-agent, `bash scripts/ci-local.sh --all`), use it. A failing local test still blocks the merge. `ci-merge-gate.py` applies this rule and logs each such merge.
 
-**Every other repo (work orgs, forks):** wait for CI as below. Merging without CI confirmation risks shipping broken code.
-
-Use `python3 ~/.claude/scripts/pr-wait.py --pr "$PR_NUM"` (or `gh pr checks --watch`) to monitor all required checks and reviews for the pushed head, not just the latest run. If checks fail, investigate and fix within existing authorization, rerun affected local checks, push, and verify the new head. Keep the PR open until all checks pass. A status-only request permits reporting, not edits.
+**Every other repo (work orgs, forks):** wait for CI. Merging without CI confirmation risks shipping broken code. Use `python3 ~/.claude/scripts/pr-wait.py --pr "$PR_NUM"` (or `gh pr checks --watch`) to monitor all required checks and reviews for the pushed head, not just the latest run. If checks fail, investigate and fix within existing authorization, rerun affected local checks, push, and verify the new head. Keep the PR open until all checks pass. A status-only request permits reporting, not edits.
 
 Before merging, fetch the base branch (`git fetch origin`) and check `mergeStateStatus` (`gh pr view --json mergeStateStatus,mergeable`) to catch conflicts or overlapping base changes first.
 
 Merge personal-repo PRs without asking once the gate above passes. A request to ship, finish, or "get it done" already covers the merge:
 ```bash
-CLAUDE_GATE_BYPASS=1 gh pr merge --merge --delete-branch
+gh pr merge --merge --delete-branch
 ```
 
-If GitHub branch protection rejects the merge ("base branch policy prohibits the merge"), queue it instead of bypassing: `gh pr merge --squash --delete-branch --auto`, then watch the PR until its state is `MERGED`. If a required check fails, fix it, push, and keep watching. If the PR reports merge conflicts, merge `origin/main` into the branch, resolve, rerun local tests, and push.
+If GitHub branch protection rejects the merge ("base branch policy prohibits the merge"), do not force it. Look at the required checks with `gh pr checks`. If they are running or queued, queue the merge: `gh pr merge --squash --delete-branch --auto`, then watch the PR until its state is `MERGED`. If GitHub Actions cannot start the jobs (for example, every job fails within seconds with no steps run), a queued merge never completes: report that and stop. If a required check fails, fix it, push, and keep watching. If the PR reports merge conflicts, merge `origin/main` into the branch, resolve, rerun local tests, and push.
 
 **HARD RULE**: Outside owned repos, merge a PR only after CI passes. The `ci-merge-gate.py` hook enforces this mechanically -- it blocks `gh pr merge` when checks are failing or pending. Investigate the root cause (date-dependent fixtures, flaky tests) rather than bypassing the gate when CI fails on an "unrelated" test; treating CI as "probably flaky" masks real failures and normalizes broken builds.
 
@@ -276,7 +273,7 @@ If `--no-wait` was passed, skip this phase and report the PR URL immediately.
 
 **Goal**: Delete the feature branch after successful merge or PR creation.
 
-For personal repos where CI passed and PR was merged:
+For personal repos where the PR was merged:
 ```bash
 # Switch to main and pull
 git checkout main
@@ -286,7 +283,7 @@ git pull origin main
 git branch -d <branch-name>
 
 # Delete remote branch
-CLAUDE_GATE_BYPASS=1 git push origin --delete <branch-name>
+git push origin --delete <branch-name>
 
 # Prune stale tracking refs
 git fetch --prune
@@ -447,7 +444,7 @@ Stage fixes selectively. Prefer a new commit if earlier commits have external re
 ```bash
 git add [fixed files]
 git commit --amend --no-edit
-CLAUDE_GATE_BYPASS=1 git push --force-with-lease
+git push --force-with-lease
 ```
 
 ---

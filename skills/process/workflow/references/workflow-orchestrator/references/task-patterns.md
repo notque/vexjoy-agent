@@ -443,17 +443,16 @@ This document describes common task patterns and their verification strategies. 
     "Add validation in application startup"
   ],
   "verification": {
-    "command": "grep -q 'VAR_NAME' /path/to/.env && echo 'Found'",
+    "command": "grep -q '^VAR_NAME=' /path/to/.env.example && echo 'Found'",
     "expected_output": "Found",
-    "success_criteria": "Variable exists in both .env and .env.example"
+    "success_criteria": "Variable exists in .env.example, and the load test below shows it is set"
   }
 }
 ```
 
 **Verification Alternatives**:
-- Load test: `python3 -c 'import os; from dotenv import load_dotenv; load_dotenv(); print(os.getenv("VAR_NAME"))'`
-- Validation: `python3 -c 'from config import settings; print(settings.VAR_NAME)'`
-- Example check: `diff <(sort .env) <(sort .env.example)`
+- Load test: `python3 -c 'import os; from dotenv import load_dotenv; load_dotenv(); print("set" if os.getenv("VAR_NAME") else "missing")'`
+- Validation: `python3 -c 'from config import settings; print("set" if settings.VAR_NAME else "missing")'`
 
 ### Pattern: Update Nginx Configuration
 

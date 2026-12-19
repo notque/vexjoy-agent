@@ -76,7 +76,7 @@ cat > .git/hooks/pre-commit << 'EOF'
 # Check for sensitive files in staged changes
 if git diff --cached --name-only | grep -iE '\.(env|pem|key)$|credentials|secret|\.npmrc|\.pypirc'; then
   echo "Commit blocked: sensitive files detected in staging area"
-  echo "Fix issues and try again, or bypass with: git commit --no-verify"
+  echo "Unstage the files and try again"
   exit 1
 fi
 EOF

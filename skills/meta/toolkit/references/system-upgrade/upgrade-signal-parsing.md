@@ -10,7 +10,7 @@
 
 Upgrade signals arrive in three forms: Claude Code release notes (feature additions, deprecations,
 breaking changes), user goal-change statements (new workflows to support), and retro-driven signals
-from the learning.db graduation queue. Each form requires a different parsing strategy. The most
+from `/retro` reports and recurring learning.db rows. Each form requires a different parsing strategy. The most
 common failure is treating a feature mention as an upgrade requirement without identifying *which
 component type* is affected.
 
@@ -22,7 +22,7 @@ component type* is affected.
 |-------------|-------------|--------------------|--------------------|
 | Claude Code release note | `feat:` / `fix:` / `BREAKING:` prefix | Hooks (new events), agents (new capabilities), routing tables | BREAKING = Critical; new tool = Important; fix = Minor |
 | User goal change | "from now on", "whenever X", "always Y" | Hooks (behavioral automation), agents (routing triggers) | User-stated = Critical |
-| Retro graduation | `learning.db` rows with `graduated_to IS NULL` | Agent failure modes, skill instructions | Recurrence count drives priority |
+| Retro finding | `/retro` reports; older `learning.db` rows with `graduated_to IS NULL` | Agent failure modes, skill instructions | Recurrence count drives priority |
 
 ---
 
@@ -81,7 +81,8 @@ If no existing hook covers the trigger, `create-new` is the right action.
 
 ### Classifying Retro-Driven Signals
 
-Query learning.db for graduated patterns and map to component updates.
+Run `/retro` for current route and review findings. The learning-capture loop is retired, so the
+`learnings` rows below are older evidence: confirm each one still happens before you act on it.
 
 ```bash
 # learning-db.py has no list subcommand: read the learnings table directly, read-only.

@@ -43,7 +43,7 @@ Read `AGENTS.md` first.
 | Trivial | No | No | Main thread; ONLY named file path |
 | Simple | When dispatch pays | Yes | Main thread; dispatch only when it pays |
 | Medium | `general-purpose` | Required | Route |
-| Complex | 2+ `general-purpose` | 2+ | Route |
+| Complex | `general-purpose`; 2+ when parts are independent | 2+ | Route |
 
 Beyond a named file = Simple+ (uncertain → UP; `references/progressive-depth.md`). Never Trivial: repos/URLs, opinions, git, codebase Qs, process, comparisons. Parallel FIRST for 2+ failures or 3+ subtasks (`research`, `workflow`, `process`).
 
@@ -86,7 +86,7 @@ PIPELINE-SELECTION RULE: 26 pipelines are available in PIPELINES:. Pick one when
 (3) Phase 1 classified Complex.
 Return null for single-step single-worker tasks (`references/routing-examples.md`).
 
-FAN-OUT RULE: `workers` holds EXTRA `general-purpose` workers (`skill` + `scope`), `[]` if one suffices. Fan out for independent parallel parts on separate files (2+ failures, 3+ subtasks, per-language review, multi-domain gather); stay single when files overlap or stages depend sequentially. Complex starts from fan-out. Approved multi-subagent plans/specs must dispatch every defined subagent individually — never collapse them.
+FAN-OUT RULE: `workers` holds EXTRA `general-purpose` workers (`skill` + `scope`), `[]` if one suffices. Fan out for independent parallel parts on separate files (2+ failures, 3+ subtasks, per-language review, multi-domain gather); stay single when files overlap or stages depend sequentially. For Complex, look for independent parts first. Approved multi-subagent plans/specs must dispatch every defined subagent individually — never collapse them.
 
 SPECIFICITY RULES:
 - Most specific match ("Go tests" → `testing` + stack `programming`).
@@ -106,7 +106,7 @@ GAME GEOMETRY RULE: Select `game-dev` and load its `references/forma.md` for Scu
 - Keep manual UVs, texture baking, sculpting, custom weights and editable Blender rigs in Blender. Honor explicit tool constraints. Skip the geometry route for flat sprites, web layouts, stock searches and format conversion alone.
 ```
 
-**COMBINATION DOCTRINE.** Four surfaces compose (`workers` for fan-out, `skill`, `pipeline`, Phase 3 `stack`); fill every slot earned (`references/routing-examples.md`). Floor = one real surface: Simple = `skill`; Medium = `skill` + `stack`; Complex = 2+ workers + 2+ skills + `pipeline` when staged. A pipeline structures phases while `skill` fills its slot; `anti-rationalization-core` and `decisions` always ride in `stack` (`build-dispatch.py` adds `decisions` and its short block on every route, Trivial included); FORCE skill + FORCE pipeline compose. Contradictions keep one: `quick` drops pipeline; `right-size-review.py` (`tier_signal: true`) beats `comprehensive-review`; domain skill beats `workflow` fallback; two pipelines pick outer, nest inner via Step 1c.
+**COMBINATION DOCTRINE.** Four surfaces compose (`workers` for fan-out, `skill`, `pipeline`, Phase 3 `stack`); fill every slot earned (`references/routing-examples.md`). Floor = one real surface: Simple = `skill`; Medium = `skill` + `stack`; Complex = worker (2+ when parts are independent) + 2+ skills + `pipeline` when staged. A pipeline structures phases while `skill` fills its slot; `anti-rationalization-core` and `decisions` always ride in `stack` (`build-dispatch.py` adds `decisions` and its short block on every route, Trivial included); FORCE skill + FORCE pipeline compose. Contradictions keep one: `quick` drops pipeline; `right-size-review.py` (`tier_signal: true`) beats `comprehensive-review`; domain skill beats `workflow` fallback; two pipelines pick outer, nest inner via Step 1c.
 
 **Step 0b: Apply the routing decision** — use `skill`, `pipeline`, `workers`; verify low confidence in `skills/INDEX.json`.
 
@@ -218,9 +218,9 @@ python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_JSON"; rm -f "$DISPATCH
 | Task type | Model / effort |
 |---|---|
 | read-only gathering: locate, lookup, cite lines, excerpts, research fetch, log reading | haiku |
-| code writing and edits, debugging, features, reviews that decide, decisions, no row fits | opus / medium, then high |
+| code writing and edits, debugging, features, refactors, planning, research synthesis, reviews that decide, decisions, no row fits | opus / medium, then high |
 | high-risk: auth, data, security, concurrency, irreversible | opus / medium, then high |
-| major refactor or migration, architecture planning, lead of a many-worker fan-out, deep research synthesis, quantitative analysis, long unattended run, or Opus at high fell short | fable / medium, then high |
+| the user asked for Fable, or Opus at high fell short | fable / medium, then high |
 
 Opus runs at medium effort by default; use high only as an escalation step. Escalate on a failed objective check: verify, then effort up one level (max high), then next model: haiku → opus/medium → opus/high → fable/medium → fable/high. Tiers, overrides, `inherit`, and history: `skills/meta/do/references/model-selection.md`.
 

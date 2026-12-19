@@ -159,8 +159,8 @@ Default thresholds: `--min-primary 3` and `--max-agent-share 0.75`. Override per
 See `skills/voice-shared/workflow-refs/voice-pipeline/references/generation-checklist.md` for the full 12-item generation checklist, architectural patterns application rules, and em-dash prohibition details.
 
 **Step 4c: Apply writing quality patterns** -- Load and enforce during generation:
-- `skills/shared-patterns/anti-rhetorical-pivot.md` -- eliminate "It's not X. It's Y" negation-contrast structures; state claims directly
-- `skills/shared-patterns/wabi-sabi-authenticity.md` -- preserve natural imperfections (run-ons, fragments, loose punctuation); do not over-polish
+- `voice-shared/shared-patterns/anti-rhetorical-pivot.md` -- eliminate "It's not X. It's Y" negation-contrast structures; state claims directly
+- `voice-shared/shared-patterns/wabi-sabi-authenticity.md` -- preserve natural imperfections (run-ons, fragments, loose punctuation); do not over-polish
 
 **Step 5: Write to temp file**
 

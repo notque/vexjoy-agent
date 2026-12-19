@@ -101,9 +101,11 @@ Repos that are not non-fork repos under your configured GitHub account (`VEXJOY_
 All pushes use standard `git push`, never `--force`, because force pushing destroys remote history and teammates lose work. If push is rejected due to the branch being behind remote, pull with rebase and resolve conflicts rather than forcing.
 
 ```bash
-# Push with upstream tracking (CLAUDE_GATE_BYPASS=1 bypasses the git-submission-gate hook)
-CLAUDE_GATE_BYPASS=1 git push -u origin "$CURRENT_BRANCH"
+# Push with upstream tracking
+git push -u origin "$CURRENT_BRANCH"
 ```
+
+If a hook blocks the push or PR creation, report its message and stop; only the user can authorize an override.
 
 If the user requested a rebase before push, run `git pull --rebase origin $MAIN_BRANCH` first, but this is off by default.
 
@@ -134,7 +136,7 @@ Use the canonical **PR body** rules in `../SKILL.md`; preserve all material Note
 ```bash
 EXISTING_PR=$(gh pr list --head "$CURRENT_BRANCH" --json number --jq '.[0].number')
 if [[ -z "$EXISTING_PR" ]]; then
-    CLAUDE_GATE_BYPASS=1 gh pr create --title "$PR_TITLE" --body-file "$PR_BODY_FILE"
+    gh pr create --title "$PR_TITLE" --body-file "$PR_BODY_FILE"
 else
     gh pr view "$EXISTING_PR" --json url --jq .url
 fi
