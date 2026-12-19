@@ -96,7 +96,7 @@ def test_missing_region_anchor_fails(tmp_path: Path, public_index_repo: Path) ->
 
 def test_phantom_in_cold_reference_fails(tmp_path: Path, public_index_repo: Path) -> None:
     """A phantom name in a scanned cold reference file exits 1 and names it."""
-    modified = _skill_copy(tmp_path, "# /do - Smart Router", "# /do - Smart Router")
+    modified = _skill_copy(tmp_path, "# /do - Graph Loop Router", "# /do - Graph Loop Router")
     ref = tmp_path / "references" / "error-handling.md"
     text = ref.read_text(encoding="utf-8")
     anchor = "process"
@@ -109,7 +109,7 @@ def test_phantom_in_cold_reference_fails(tmp_path: Path, public_index_repo: Path
 
 def test_missing_cold_reference_fails(tmp_path: Path, public_index_repo: Path) -> None:
     """Deleting a scanned cold reference fails loudly — coverage cannot drop."""
-    modified = _skill_copy(tmp_path, "# /do - Smart Router", "# /do - Smart Router")
+    modified = _skill_copy(tmp_path, "# /do - Graph Loop Router", "# /do - Graph Loop Router")
     (tmp_path / "references" / "routing-telemetry.md").unlink()
     result = _run(modified, public_index_repo)
     assert result.returncode == 1

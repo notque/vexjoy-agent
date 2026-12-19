@@ -27,7 +27,7 @@ def test_default_stand_in_model_is_the_decision_model() -> None:
 def test_system_text_holds_the_skill_the_rules_and_the_manifest() -> None:
     with mock.patch.object(drm, "manifest_for", return_value="AGENTS: a\nSKILLS: b\nPIPELINES: c"):
         text = drm.system_text("fix it")
-    assert "# /d — Jev router, main loop" in text
+    assert "# /d — Decisions intent check, then graph loop" in text
     assert "SECTION-INTEGRITY RULE" in text
     assert "AGENTS: a" in text
     assert text.index("SECTION-INTEGRITY RULE") < text.index("AGENTS: a")
