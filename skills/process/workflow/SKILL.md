@@ -64,6 +64,16 @@ mode's instructions.
 
 Verification phases and hill-climb harnesses count what they checked: a pass over zero tests, cases, or samples is vacuous (`skills/shared-patterns/system-correctness.md`). User-facing features apply `skills/shared-patterns/interaction-feel.md`.
 
+## Default Execution Model
+
+All Simple+ work runs on the shared loop-and-graph model (`skills/meta/do/references/graph-loop-default.md`, backed by `scripts/graph-loop.py`):
+
+- **Loop:** each node is a bounded `execute -> verify -> fix` cycle with explicit `max_iterations` and exit-code checks.
+- **Graph:** nodes connect via `pass`, `fail` (loop-back), `gap` (builder escalation), and `always` edges, with parallel fan-out barriers.
+- **Builder node:** a `gap` signal escalates once per source node to a gated `toolkit` builder node (skill reference, new skill, or workflow scaffold) that must verify before returning control.
+
+Feature Lifecycle, Objective Loop, Hill Climb, and Ad-Hoc DAG workflows are specializations of this model.
+
 ## Mode Selection
 
 | Request pattern | Mode |

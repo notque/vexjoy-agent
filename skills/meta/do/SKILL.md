@@ -20,9 +20,11 @@ routing:
   category: meta-tooling
 ---
 
-# /do - Smart Router
+# /do - Graph Loop Router
 
-Classify the request, pick skill + pipeline + stack, then run in-thread or dispatch `general-purpose` workers (or an `AGENTS:` overlay agent). `/d` is `/do`'s Jev-gated main-loop mode sharing the exact same manifest (`get-routing-manifest.sh`), rule text (`print-route-rules.py`), `build-dispatch.py`, and `d-preflight.py`.
+`/do` is a **graph loop**: classify the request, pick skill + pipeline + stack, and execute it inside a bounded `execute -> verify` loop (or a multi-node graph with fan-out barriers and loop-backs) via `scripts/graph-loop.py` (`references/graph-loop-default.md`). When any node hits a missing capability (`gap`), the graph escalates once to a gated `builder` node (`toolkit`) and returns to `verify`. Pure Q&A and single-file Trivial edits stay direct.
+
+`/d` adds a decisions check of intent first, then enters this exact same graph loop (sharing `get-routing-manifest.sh`, `print-route-rules.py`, `build-dispatch.py`, and `d-preflight.py`).
 
 Run Trivial/Simple in-thread across Claude Code and Antigravity unless dispatch pays (fan-out, ~5+ files, worktree, read-only gather, or overlay agent). Medium/Complex dispatch workers (`general-purpose` on Claude Code; `self`/`research` on Antigravity); reading ≤5 files for Task Spec is routing work (more → Explore/research). Deliver tested, documented work in Dense-Complete + Google DevDocs style (`build-dispatch.py` injects both).
 
@@ -190,10 +192,13 @@ Review overlap: real-diff row wins; fallback only without diff. Unresolved decis
 
 ### Phase 4: EXECUTE
 
+Default execution model for Simple+ work: run a bounded **loop** (`execute -> verify`, looping back on `fail`) or a **graph** for multi-step/Complex work, with `builder` escalation (`toolkit`) when a capability `gap` appears. Engine, invariants, and CLI: `references/graph-loop-default.md` (`scripts/graph-loop.py`). Pure Q&A and single-file Trivial edits stay direct.
+
 - **Step 0: Creation** — ADR `adr/{name}.md`, `adr-query.py register`, plan.
-- **Step 1: Plan** (Simple+) — `task_plan.md`; skip Trivial.
+- **Step 1: Plan & Graph** (Simple+) — `task_plan.md` (skip Trivial). For multi-step, multi-domain, or repeatable loops, scaffold and initialize `.graph/<run-id>/state.json` via `python3 scripts/graph-loop.py scaffold-default` + `init`.
 - **Step 1b: Quality-loop** (Medium+ code mod) — `references/quality-loop.md` 14 phases (`general-purpose` + implementation skill; skip non-code/Trivial/Simple).
 - **Step 1c: Workflow** — Pipeline pick, Complex without pick, or explicit → `references/workflow-dispatch.md` (with 1b: quality-loop OUTER, workflow in IMPLEMENT).
+- **Step 1d: Builder-node escalation** — When `execute` or `verify` hits a missing skill, recurring failure mode, or novel workflow pattern, advance the graph node with `--result gap` so it escalates to a gated `builder` node (`toolkit` Create Skill / reference / `pipeline-scaffolder`) and returns to `verify`.
 
 **Step 2: Invoke worker**
 
@@ -248,5 +253,5 @@ On routing error → `references/error-handling.md`.
 
 ## References
 
-- `references/{interview-and-triage,prompt-compiler,routing-examples,progressive-depth,antigravity-execution}.md`
-- `skills/INDEX.json`, `skills/process/workflow/references/pipeline-index.json`, `scripts/routing-manifest.py`
+- `references/{interview-and-triage,prompt-compiler,routing-examples,progressive-depth,antigravity-execution,graph-loop-default}.md`
+- `skills/INDEX.json`, `skills/process/workflow/references/pipeline-index.json`, `scripts/routing-manifest.py`, `scripts/graph-loop.py`
