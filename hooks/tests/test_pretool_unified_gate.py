@@ -395,7 +395,7 @@ class TestCheckCreationGate:
             assert _run_main(payload) == 0
 
     def test_non_voice_skill_still_blocked(self):
-        """Allowlist must not leak: a generic skill name still routes through skill-creator."""
+        """Allowlist must not leak: a generic skill name still routes through the toolkit skill."""
         payload = _make_write_event("/project/skills/some-other-skill/SKILL.md")
         with patch("os.path.exists", return_value=False):
             assert _run_main(payload) == 2
@@ -721,6 +721,17 @@ class TestCheckSensitiveFileRead:
     def test_bypassed_read_prints_nothing(self):
         stdout = _run_main_stdout(_make_read_event("/project/.env"), env={"SENSITIVE_FILE_GUARD_BYPASS": "1"})
         assert stdout == ""
+
+
+def test_creation_gate_message_names_only_the_toolkit_skill(capsys):
+    event = _make_write_event("/project/skills/brand-new-thing/SKILL.md")
+    stdout = _run_main_stdout(event)
+    assert _run_main(event) == 2
+    reason = json.loads(stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+    for text in (reason, capsys.readouterr().err):
+        assert "[fix-with-skill] toolkit" in text
+        assert "skill-creator" not in text
+        assert "fix-with-agent" not in text
 
 
 def _run_main_stdout(stdin_payload: str, env: dict | None = None) -> str:

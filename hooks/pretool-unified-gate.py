@@ -27,7 +27,7 @@ Exit 0 always. Blocks emit JSON permissionDecision:deny to stdout. Entire main()
 a crash is recorded with hook_error() so it shows in hook-errors.jsonl.
 
 Creation-gate allowlist: see _CREATION_PATH_ALLOWLIST. Path shapes produced
-by named non-skill-creator skills (e.g. writing → skills/voice-*/SKILL.md)
+by other named skills (e.g. writing → skills/voice-*/SKILL.md)
 pass through. Without this, those skills had to bypass via /tmp + cp.
 
 Performance: target <50ms. Early-exit for non-matching tools. Patterns compile on
@@ -983,10 +983,8 @@ _WORKFLOW_REF_NAME_RE = _rx(r"/skills/workflow/references/([^/]+)\.md$")
 
 # ADR-registration handshake (the worktree-observable creation path).
 #
-# Why this exists: the gate's named remedy — dispatch skill-creator via the
-# Task tool — is unobservable from worktree agents, which lack the Task tool;
-# the gate also cannot observe Skill-tool invocation of skill-creator. That
-# structural gap forced annotated CREATION_GATE_BYPASS writes (PR #770).
+# Why this exists: the gate's named remedy is the `toolkit` skill, and the gate
+# cannot observe a Skill-tool call, so it needs a marker on disk to check.
 #
 # The handshake anchors on a step the legitimate flow already performs: ADR
 # registration via `python3 scripts/adr-query.py register --adr adr/<name>.md`,
@@ -1003,13 +1001,13 @@ _WORKFLOW_REF_NAME_RE = _rx(r"/skills/workflow/references/([^/]+)\.md$")
 _ADR_SESSION_FILE = ".adr-session.json"
 _ADR_SESSION_WALK_LIMIT = 20
 
-# Path-shape allowlist for components produced by non-skill-creator paths.
+# Path-shape allowlist for components produced by other skills.
 #
 # Why this exists: the creation gate's default policy is "all new skills must
-# route through skill-creator." That is correct for general-purpose skills,
+# route through the `toolkit` skill." That is correct for general-purpose skills,
 # but several specialised skills are themselves the documented authoring
 # pipeline for a specific kind of component. Forcing those outputs through
-# skill-creator would break their methodology and (as observed) silently
+# it would break their methodology and (as observed) silently
 # pushes agents into bypass workarounds (Write to /tmp/, then `cp`).
 #
 # Each entry must point to a path shape produced by exactly one well-known
@@ -1019,7 +1017,7 @@ _ADR_SESSION_WALK_LIMIT = 20
 # Maintainer note: this allowlist is intentionally narrow. Do NOT add broad
 # patterns like `/skills/.+/SKILL\.md$` — that would defeat the gate. The
 # correct test for a new entry is: "Is there a single, named skill whose
-# documented output is this path shape?" If not, route through skill-creator.
+# documented output is this path shape?" If not, route through `toolkit`.
 _CREATION_PATH_ALLOWLIST: list[tuple[re.Pattern[str], str]] = [
     # voice-* skills are produced by the `writing` skill's Voice Creation mode
     # (skills/content/writing/SKILL.md and skills/content/writing/references/
@@ -2222,15 +2220,13 @@ def check_creation_gate(file_path: str, cwd: str = "") -> None:
     _block(
         f"[creation-gate] BLOCKED: New {component_type} must follow the skill creation workflow.\n"
         f"[creation-gate] Path: {file_path}\n"
-        f"[creation-gate] No Task tool (worktree agent)? Use the skill path, write the ADR, and register it:\n"
-        f"[creation-gate] Call the Skill tool with `toolkit`.\n"
+        f"[creation-gate] Call the Skill tool with `toolkit`, write the ADR, and register it:\n"
         f"[creation-gate]   python3 scripts/adr-query.py register --adr adr/{component_label}.md\n"
         f"[creation-gate] A registered ADR named '{component_label}' unlocks this path; retry the Write after registering.\n"
-        f"[fix-with-agent] skill-creator",
+        f"[fix-with-skill] toolkit",
         reason=(
-            f"New {component_type} files must be created via the skill-creator agent "
-            f"([fix-with-agent] skill-creator). Worktree agents without the Task tool must use the skill path. "
-            f"Call the Skill tool with `toolkit`. Write "
+            f"New {component_type} files must follow the `toolkit` skill's creation workflow. "
+            f"[fix-with-skill] toolkit\nCall the Skill tool with `toolkit`. Write "
             f"adr/{component_label}.md, run "
             f"`python3 scripts/adr-query.py register --adr adr/{component_label}.md`, then retry this Write."
         ),
