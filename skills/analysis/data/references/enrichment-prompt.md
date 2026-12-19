@@ -16,8 +16,8 @@ These targets were identified by `scripts/audit-reference-depth.py` as having Le
 ## If Dry-Run Mode is "yes"
 
 Only perform the audit analysis. For each target:
-1. Run `python3 scripts/audit-reference-depth.py --agent {name} --verbose` (or `--skill {name}`)
-2. Run `python3 skills/analysis/data/scripts/gap-analyzer.py --agent {name}` (or `--skill {name}`)
+1. Run `python3 scripts/audit-reference-depth.py --skill {name} --verbose` (`--agent {name}` only for a private overlay agent)
+2. Run `python3 skills/analysis/data/scripts/gap-analyzer.py --skill {name}` (`--agent {name}` only for a private overlay agent)
 3. Report what WOULD be enriched: domains, gaps, recommended reference files
 4. Report findings only — file creation happens in a later phase
 
@@ -53,7 +53,7 @@ For each target name in the targets list:
    - Error-fix mappings from common issues
    - Maximum 500 lines per file
 7. **Update the agent/skill body:** Add a loading table that maps task types to the new reference files (or update existing table)
-8. **Audit after:** Run `python3 scripts/audit-reference-depth.py --agent {name} --verbose` to verify improvement
+8. **Audit after:** Run `python3 scripts/audit-reference-depth.py --skill {name} --verbose` to verify improvement (`--agent {name}` only for a private overlay agent)
 9. **Lint:** Run `ruff check . --config pyproject.toml` and `ruff format --check . --config pyproject.toml` if any .py files were created
 
 ### Phase 2.5: Validate Enrichment Quality (Keep-or-Revert Gate)
