@@ -250,7 +250,7 @@ This pipeline will NOT auto-merge protected-org PRs.
 
 **Goal**: Confirm tests pass and report final status.
 
-**Owned repos (non-fork repos under your configured GitHub account, `VEXJOY_GH_ACCOUNT`):** run the project's full local test suite on the pushed head and merge once it passes, with exit codes and test counts as proof. GitHub Actions need not pass, start, or finish; do not wait for them or rerun them. If the repo has a script that runs the CI jobs locally (in vexjoy-agent, `bash scripts/ci-local.sh --all`), use it. A failing local test still blocks the merge. `ci-merge-gate.py` applies this rule and logs each such merge.
+**Owned repos (non-fork repos under your configured GitHub account, `VEXJOY_GH_ACCOUNT`):** run the project's full local test suite on the pushed head and merge once it passes, with exit codes and test counts as proof. GitHub Actions need not pass, start, or finish; do not wait for them unless branch protection requires them. If the repo has a script that runs the CI jobs locally (in vexjoy-agent, `bash scripts/ci-local.sh --all`), use it. A failing local test still blocks the merge. `ci-merge-gate.py` applies this rule and logs each such merge.
 
 **Every other repo (work orgs, forks):** wait for CI. Merging without CI confirmation risks shipping broken code. Use `python3 ~/.claude/scripts/pr-wait.py --pr "$PR_NUM"` (or `gh pr checks --watch`) to monitor all required checks and reviews for the pushed head, not just the latest run. If checks fail, investigate and fix within existing authorization, rerun affected local checks, push, and verify the new head. Keep the PR open until all checks pass. A status-only request permits reporting, not edits.
 
@@ -261,7 +261,7 @@ Merge personal-repo PRs without asking once the gate above passes. A request to 
 gh pr merge --merge --delete-branch
 ```
 
-If GitHub branch protection rejects the merge ("base branch policy prohibits the merge"), do not force it. In an owned repo, report the rule that blocked it and stop: a queued merge would wait for checks that may never run. In every other repo, queue it: `gh pr merge --squash --delete-branch --auto`, then watch the PR until its state is `MERGED`. If a required check fails, fix it, push, and keep watching. If the PR reports merge conflicts, merge `origin/main` into the branch, resolve, rerun local tests, and push.
+If GitHub branch protection rejects the merge ("base branch policy prohibits the merge"), do not force it. Look at the required checks with `gh pr checks`. If they are running or queued, queue the merge: `gh pr merge --squash --delete-branch --auto`, then watch the PR until its state is `MERGED`. If GitHub Actions cannot start the jobs (for example, every job fails within seconds with no steps run), a queued merge never completes: report that and stop. If a required check fails, fix it, push, and keep watching. If the PR reports merge conflicts, merge `origin/main` into the branch, resolve, rerun local tests, and push.
 
 **HARD RULE**: Outside owned repos, merge a PR only after CI passes. The `ci-merge-gate.py` hook enforces this mechanically -- it blocks `gh pr merge` when checks are failing or pending. Investigate the root cause (date-dependent fixtures, flaky tests) rather than bypassing the gate when CI fails on an "unrelated" test; treating CI as "probably flaky" masks real failures and normalizes broken builds.
 

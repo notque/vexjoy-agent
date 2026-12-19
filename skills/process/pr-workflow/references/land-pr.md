@@ -192,4 +192,4 @@ Solution: Ask the contributor to enable "Allow edits by maintainers", or post th
 
 ### Error: Merge blocked by required checks
 Cause: CI has not finished or failed on the rebased head.
-Solution: In an owned repo (non-fork, under `VEXJOY_GH_ACCOUNT`), run the full local test suite on the rebased head and merge once it passes; do not wait for GitHub Actions. If branch protection still rejects the merge, report the rule and stop. In every other repo, wait for CI with `python3 ~/.claude/scripts/pr-wait.py --pr "$PR"` (or `gh pr checks --watch`); if checks fail, fix from Step 4 and leave the PR open, never close it.
+Solution: In an owned repo (non-fork, under `VEXJOY_GH_ACCOUNT`), run the full local test suite on the rebased head and merge once it passes; do not wait for GitHub Actions unless branch protection requires them. If it does, queue the merge as `pipeline.md` Phase 6 describes. In every other repo, wait for CI with `python3 ~/.claude/scripts/pr-wait.py --pr "$PR"` (or `gh pr checks --watch`); if checks fail, fix from Step 4 and leave the PR open, never close it.
