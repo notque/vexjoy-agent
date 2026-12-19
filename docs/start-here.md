@@ -149,7 +149,8 @@ The prefix and the grant need no restart. Only the user authorizes a bypass. [ho
 - `git add -f` on ignored paths, and shell writes to `.gitignore`;
 - destructive commands such as a broad `rm -rf`, `DROP DATABASE`, `TRUNCATE TABLE`, `chmod 777`, a force-push to `main` or `master`, `git branch -D`, `mkfs`, `dd if=`, and `terraform destroy` without `-target`;
 - a new agent or skill without a registered ADR;
-- writes to credential and other sensitive files (reading one only warns);
+- writes to credential and other sensitive files, and shell commands that print, load, or copy one (the Read tool only warns);
+- shell operations that cannot be undone, such as `git stash drop`, `gh repo delete`, `npm publish`, `systemctl stop`, and `crontab -r`;
 - dev servers bound to a public interface;
 - sysadmin footguns such as piping a download into a shell;
 - edits to the live hooks or a `.claude/settings.json` outside a feature branch;

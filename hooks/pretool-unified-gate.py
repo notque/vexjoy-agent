@@ -25,7 +25,8 @@ Consolidates 5 PreToolUse gate hooks into a single entry point:
 7. claude-link-gate          — Bash: blocks commits, tags and gh writes that carry a claude.ai link or
                               Claude attribution; settings.json {"attribution": false} stops Claude Code adding them.
 Each check preserves its original stderr prefix and bypass mechanism.
-Exit 0 always. Blocks emit JSON permissionDecision:deny to stdout. Entire main() wrapped in try/except to fail OPEN;
+Exit 0, except that a crash exits 1 under the Codex and Antigravity adapters
+(VEXJOY_HOOK_RUNTIME) so --failure-policy applies. Blocks emit JSON permissionDecision:deny to stdout. Entire main() wrapped in try/except to fail OPEN;
 a crash is recorded with hook_error() so it shows in hook-errors.jsonl.
 
 Creation-gate allowlist: see _CREATION_PATH_ALLOWLIST. Path shapes produced
@@ -4800,14 +4801,16 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    exit_code = 0
     try:
         main()
     except SystemExit:
-        raise  # Let sys.exit(0) propagate normally
+        pass  # a deny is JSON on stdout; the exit code stays 0
     except Exception as e:
-        # Fail OPEN — a crashed hook must never block tools. Record the crash so
-        # it shows in hook-errors.jsonl instead of only in unseen stderr.
+        # Record the crash so it shows in hook-errors.jsonl instead of only in unseen stderr.
         print(f"[unified-gate] HOOK-CRASH: {type(e).__name__}: {e}", file=sys.stderr)
         hook_error("pretool-unified-gate", e)
-    finally:
-        sys.exit(0)
+        # Run directly, a crashed hook must not block tools. The adapters read exit 1
+        # as a failed hook and apply --failure-policy; exit 0 reads as an allow.
+        exit_code = 1 if os.environ.get("VEXJOY_HOOK_RUNTIME") in ("codex", "antigravity") else 0
+    sys.exit(exit_code)
