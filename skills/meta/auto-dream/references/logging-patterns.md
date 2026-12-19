@@ -170,7 +170,7 @@ grep 'complete' run-2026-04-16-020712.log
 
 **Why this matters**: The dream cycle writes "phase X complete" at the end of each phase. If CONSOLIDATE crashes mid-write, the log contains "ANALYZE complete" but no "CONSOLIDATE complete". Grepping for any "complete" produces a false positive.
 
-**Preferred action**: Check for every phase marker (SCAN, ANALYZE, CONSOLIDATE, SYNTHESIZE, SELECT, REPORT) individually, or rely on `last-dream.md` as the canonical success signal — it is only written when REPORT completes, so its presence confirms all prior phases ran.
+**Preferred action**: Check for every phase marker (SCAN, ANALYZE, CONSOLIDATE, SYNTHESIZE, SELECT, REPORT) individually, or look for the closing `[dream] ... memories consolidated` line, which prints only after the final REPORT. `last-dream.md` alone does not prove success: its first version, with planned changes, is written before CONSOLIDATE.
 
 **Preferred action**:
 ```bash
@@ -178,8 +178,8 @@ grep 'complete' run-2026-04-16-020712.log
 for phase in SCAN ANALYZE CONSOLIDATE SYNTHESIZE SELECT REPORT; do
   grep -q "${phase}" "${LAST_LOG}" && echo "PASS: ${phase}" || echo "MISSING: ${phase}"
 done
-# Or simply read last-dream.md which only gets written if REPORT runs
-cat ~/.claude/state/last-dream.md | head -20
+# Or check for the closing line, printed after the final REPORT
+grep -F '[dream]' "${LAST_LOG}" || echo "MISSING: final REPORT"
 ```
 
 ---
