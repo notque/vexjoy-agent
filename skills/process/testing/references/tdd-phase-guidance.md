@@ -174,17 +174,19 @@ Track which code paths are tested and suggest missing coverage, because untested
 
 ## Phase 6: Commit
 
-Commit the test and implementation together as an atomic unit, because separating them creates a window where the repository is in an inconsistent state -- either tests exist for unimplemented code, or code exists without its test coverage.
+Commit only when the user asked for commits; otherwise leave the change uncommitted and report it. Commit the test and implementation together as an atomic unit, because separating them creates a window where the repository is in an inconsistent state -- either tests exist for unimplemented code, or code exists without its test coverage.
 
 1. **Review changes** -- verify test + implementation are complete
 2. **Run full test suite** -- ensure nothing broke
-3. **Commit with descriptive message**
+3. **Commit when asked**, with a one-sentence lowercase message in the AGENTS.md writing style (what changed and why)
 
-After committing, clean up any temporary test files, coverage reports, or debug outputs created during the TDD cycle. Keep only files explicitly needed for the project.
+Then clean up any temporary test files, coverage reports, or debug outputs created during the TDD cycle. Keep only files explicitly needed for the project.
 
 Report facts without self-congratulation. Show command output rather than describing it.
 
 ## Cycle Discipline
+
+Strict TDD prevents most quality issues: RED catches incomplete assertions, GREEN minimum prevents over-specification, watching failure confirms you test behavior not mocks, incremental cycles prevent interdependence, refactor phase reveals implementation coupling.
 
 Each feature gets its own RED-GREEN-REFACTOR cycle. Do not batch multiple features into one cycle:
 

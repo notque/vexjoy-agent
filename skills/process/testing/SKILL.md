@@ -119,6 +119,9 @@ Write ONLY enough code to make the failing test pass. No extra features.
 Hardcoded values are acceptable initially. Run the test and the full suite;
 show complete output.
 
+If tests are green but the feature is broken, the tests miss actual usage: add
+integration tests and test with real data.
+
 **Gate** -- proceed only when all true:
 - New test passes
 - Full suite executed
@@ -139,15 +142,6 @@ internals.
 Run the full suite first. Commit only when the user asked for commits: then commit test and
 implementation together as one unit, with a one-sentence lowercase message in the AGENTS.md
 writing style (what changed and why). Otherwise leave the change uncommitted and report it.
-
-### TDD Error Recovery
-
-| Symptom | Cause | Fix |
-|---|---|---|
-| Test passes in RED phase | Weak assertions or feature exists | Strengthen assertions; check for existing implementation |
-| Wrong failure reason | Setup incomplete, missing deps | Fix syntax/imports first, re-run |
-| Tests green but feature broken | Tests miss actual usage | Add integration tests; test with real data |
-| Refactoring breaks tests | Tests coupled to internals | Test behavior not implementation; refactor in smaller steps |
 
 ---
 
@@ -318,20 +312,3 @@ Load when the signal applies.
 | Pattern Quality, Agent Testing, E2E (Playwright) phase playbooks | `references/mode-playbooks.md` | Full scan/prioritize/fix/verify, agent TDD, and Playwright E2E phases |
 | Cosmic-ray mutation testing for `jev_limits.py` and `jev_router_common.py` | `references/mutation-testing.md` | Disposable venv commands, operator filters, and baseline scores |
 | Long or unknown-length suite, build, or sim that may outlast a tool call | `references/bounded-runs.md` | `run-bounded.py` foreground window, detach record, poll, wait, stop, exit codes |
-
----
-
-## Quick Reference: Red Flags
-
-- `@skip`, `@ignore`, `xit`, `.skip` without expiration date
-- `time.sleep()`, `setTimeout()` in test code
-- Test names with sequential numbers (`test1`, `test2`)
-- Global mutable state accessed by multiple tests
-- Mock setup spanning 20+ lines
-- Empty catch blocks in tests
-- Assertions like `!= nil`, `> 0`, `toBeTruthy()` without value checks
-
-Strict TDD prevents most quality issues: RED catches incomplete assertions,
-GREEN minimum prevents over-specification, watching failure confirms you test
-behavior not mocks, incremental cycles prevent interdependence, refactor phase
-reveals implementation coupling.
