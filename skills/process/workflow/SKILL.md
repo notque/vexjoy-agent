@@ -2,7 +2,6 @@
 name: workflow
 description: "Structured multi-phase work: feature design to ship, specs and plans, objective loops and hill climbing, performance tuning, refactors, and pipeline creation."
 user-invocable: true
-context: fork
 allowed-tools:
   - Read
   - Write

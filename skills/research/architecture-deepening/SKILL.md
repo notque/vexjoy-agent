@@ -4,7 +4,6 @@ version: "1.2.0"
 description: "Improve architecture across modules by deepening interfaces."
 user-invocable: true
 command: architecture-deepening
-context: fork
 allowed-tools:
   - Agent
   - Bash
