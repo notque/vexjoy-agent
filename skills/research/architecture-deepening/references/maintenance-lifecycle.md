@@ -183,7 +183,7 @@ python3 scripts/handoff.py validate --stdin --repo-root .
   "proposed_interface": "<summary or null>",
   "migration": "<incremental path or null>",
   "success_criteria": ["<measurable conditions>"],
-  "next_skill": "workflow | feature-lifecycle | null",
+  "next_skill": "workflow | null",
   "next_pipeline": "systematic-refactoring | null"
 }
 ```
@@ -196,7 +196,7 @@ The shared schema encodes each result's nullability, persistence, ADR, successor
 |---|---|---|
 | `close` | `next_skill: null`, `next_pipeline: null` | HIGH-risk no-change requires a canonical registered ADR path/hash; other close results carry no consultation ADR. |
 | `behavior-preserving-refactor` | `next_skill: workflow`, `next_pipeline: systematic-refactoring` | LOW risk needs no ADR. MEDIUM/HIGH creates, registers, validates, and consults one ADR before workflow intake. |
-| `interface-migration` | `next_skill: feature-lifecycle`, `next_pipeline: null` | Incoming handoff has null ADR fields. Feature DESIGN adopts the handoff and creates/registers its canonical feature ADR. The existing pre-IMPLEMENT gate runs consultation once. |
-| `new-behavior` | `next_skill: feature-lifecycle`, `next_pipeline: null` | Same feature DESIGN and pre-IMPLEMENT consultation ownership as interface migration. |
+| `interface-migration` | `next_skill: workflow`, `next_pipeline: null` | Incoming handoff has null ADR fields. Feature DESIGN adopts the handoff and creates/registers its canonical feature ADR. The existing pre-IMPLEMENT gate runs consultation once. |
+| `new-behavior` | `next_skill: workflow`, `next_pipeline: null` | Same feature DESIGN and pre-IMPLEMENT consultation ownership as interface migration. |
 
 Never encode a skill and pipeline as one slash-delimited identifier. Both names must exist in the generated skill/pipeline registries. For any non-null consultation ADR, first run `adr-query.py register`, capture its `sha256:` hash, and run `adr-query.py validate-registration`; consumers repeat that validation. Durable decision memory remains separate from the consultation ADR. The human approves the successor before dispatch.

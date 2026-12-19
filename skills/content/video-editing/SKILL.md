@@ -68,7 +68,7 @@ This skill implements a **6-layer pipeline** where AI handles judgment tasks (wh
 | 2 | AI STRUCTURE | Transcript to EDL | LLM judgment |
 | 3 | FFMPEG CUTS | EDL to segment files | FFmpeg (deterministic) |
 | 4 | REMOTION COMPOSITION | Segments to TSX composition | Remotion + TypeScript |
-| 5 | AI GENERATION | Fill gaps with generated assets | ElevenLabs / fal.ai (conditional) |
+| 5 | AI GENERATION | Fill gaps with generated assets | ElevenLabs / `google-ultra` / fal.ai (conditional) |
 | 6 | FINAL POLISH | Human taste layer | Human + NLE |
 
 ---
@@ -158,7 +158,7 @@ Steps: initialize Remotion (`npm create video@latest` first time; otherwise `npm
 
 **Constraint**: Check whether existing footage covers the gap before generating anything. Generate only what doesn't exist.
 
-Decision tree: cut around the gap → update cuts.txt and re-run Phase 3; voiceover → ElevenLabs (authorization required); music → fal.ai (defer to fal-ai-media); b-roll → fal.ai (defer to fal-ai-media). ElevenLabs Python helper, authorization pattern, and save-to-disk flow: `references/phase-commands.md` -> Phase 5.
+Decision tree: cut around the gap → update cuts.txt and re-run Phase 3; voiceover → ElevenLabs (authorization required); music → Lyria and b-roll → Veo, both through the `google-ultra` skill (paid; follow its stop rule); without that access, pick a fal.ai model from its docs (https://fal.ai/models). ElevenLabs Python helper, authorization pattern, and save-to-disk flow: `references/phase-commands.md` -> Phase 5.
 
 **Gate**: All required generated assets saved to `assets/` directory before proceeding.
 

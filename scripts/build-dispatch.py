@@ -346,7 +346,7 @@ DECISIONS_BLOCK = (
     "genuinely unsure (for example on a design, scope, cut, plan, or readiness call); when you are sure, "
     "decide and say why. Tests, measurements, and user judgment own the call. On first real use, load the "
     "`decisions` skill (`skills/meta/decisions/SKILL.md`; load it now when building decision programs) and "
-    "call `jev_transport.evaluate_packed(state, questions, timeout=60)` with scrubbed minimal state, the "
+    "call `jev_transport.evaluate_packed(state, questions, timeout=60)` with scrubbed minimal state, "
     "the user's intent, and one clear-answer judgment per question. Report questions, primitive, answer, "
     "probabilities, and `_meta.provider`; when `_meta.fallback_from` is `gemini`, note the Jev fallback. "
     "A decisions answer is never user approval."
@@ -442,9 +442,11 @@ ROUTER_ENTRY_POINT_SKILLS = frozenset({"d", "do"})
 # stay exempt (they carry no skill by design).
 _SKILL_REQUIRED_COMPLEXITY = frozenset({"simple", "medium", "complex"})
 
-# Complexity -> thinking directive. Trivial never dispatches; medium is
-# adaptive (no directive). Overrides: "slow" => THINKING_SLOW, "fast" =>
-# THINKING_FAST, regardless of complexity.
+# Complexity -> thinking directive, for providers with no effort setting.
+# Trivial never dispatches; medium is adaptive (no directive). Providers in
+# AUTO_POLICIES_BY_PROVIDER take an effort setting, so they get the resolved
+# effort instead of a sentence. Overrides: "slow" => THINKING_SLOW, "fast" =>
+# THINKING_FAST, regardless of complexity and provider.
 _THINKING_BY_COMPLEXITY = {"simple": THINKING_FAST, "complex": THINKING_SLOW}
 
 # Complexities that must carry a non-empty task_spec (thin-handoff gate).
@@ -1205,7 +1207,12 @@ def build_model_instruction(decision: dict) -> str:
 
 
 def build_thinking(decision: dict) -> str:
-    """Thinking directive for the dispatch, or "" when adaptive/none."""
+    """Thinking directive or effort recommendation for the dispatch, or "" when adaptive/none.
+
+    An explicit override always returns its sentence. Otherwise a provider with
+    an effort setting gets the resolved effort, or "" when none was resolved
+    (inherited, or a model picked without an effort).
+    """
     override = (decision.get("flags") or {}).get("thinking_override")
     if override is not None:
         directive = {"slow": THINKING_SLOW, "fast": THINKING_FAST}.get(str(override).lower())
@@ -1213,7 +1220,12 @@ def build_thinking(decision: dict) -> str:
             raise InputError(f"'flags.thinking_override' {override!r} — must be 'slow', 'fast', or null")
         return directive
     complexity = str(decision.get("complexity") or "").lower()
-    return _THINKING_BY_COMPLEXITY.get(complexity, "")
+    directive = _THINKING_BY_COMPLEXITY.get(complexity, "")
+    provider = _resolve_provider(decision)
+    if not directive or provider not in AUTO_POLICIES_BY_PROVIDER:
+        return directive
+    _model, effort = resolve_model_selection(decision, provider)
+    return f"Recommended reasoning effort: {effort}." if effort else ""
 
 
 def read_token_budget(settings_path: Path = SETTINGS_PATH) -> int:
@@ -1593,6 +1605,10 @@ def build_preamble(
     marker = build_marker(decision)
     presets = resolve_prompt_presets(decision)
     preset_banner = _prompt_presets.format_preset_banner(presets) if presets and _prompt_presets else ""
+    # A review-only brief makes no changes, so it has nothing to ship or instrument.
+    review_only = any(preset["name"] == "review-only" for preset in presets)
+    completeness = "" if review_only else INJ_COMPLETENESS
+    telemetry = "" if review_only else INJ_TELEMETRY
     skill_calls = render_skill_calls(decision)
     stack = _key_list(decision.get("stack") or [], "stack")
     craft = INJ_CRAFT if str(decision.get("complexity", "")).lower() in {"medium", "complex"} else ""
@@ -1621,7 +1637,7 @@ def build_preamble(
             if d_verify_required(decision):
                 spec = decision.get("task_spec") if isinstance(decision.get("task_spec"), dict) else {}
                 extra.append(d_gate.verify_step(spec))
-        blocks = (marker, preset_banner, skill_calls, note, INJ_TELEMETRY, DECISIONS_BLOCK, *extra)
+        blocks = (marker, preset_banner, skill_calls, note, telemetry, DECISIONS_BLOCK, *extra)
         return "\n\n".join(block for block in blocks if block) + "\n"
     if references:
         skill_calls += "\nRead these references before work: " + ", ".join(f"`{r}`" for r in references) + "."
@@ -1640,12 +1656,12 @@ def build_preamble(
         task_spec,
         build_gather_block(decision, repo_root) if gather else "",
         INJ_REFERENCE_LOADING,
-        INJ_COMPLETENESS,
+        completeness,
         craft,
         INJ_DENSE_COMPLETE,
         INJ_GOOGLE_DEVDOCS,
         INJ_BASE_INSTRUCTIONS,
-        INJ_TELEMETRY,
+        telemetry,
         INJ_ROUTE_FIT,
         DECISIONS_BLOCK,
         WORKTREE_RULES if flags.get("worktree") else "",

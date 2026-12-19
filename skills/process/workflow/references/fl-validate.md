@@ -102,7 +102,7 @@ If `BLOCK`: explain blocking issues.
 
 3. Suggest next step:
    ```
-   Validation passed. Run /feature-lifecycle to continue to the release phase.
+   Validation passed. Run the workflow skill feature lifecycle to continue to the release phase.
    ```
 
 ## Error Handling

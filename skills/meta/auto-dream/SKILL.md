@@ -39,21 +39,23 @@ For cron invocation: the dream prompt is passed directly to `claude -p` and runs
 
 ## Phases
 
+Run order: SCAN → ANALYZE → REPORT (planned changes) → CONSOLIDATE → SYNTHESIZE → SELECT → REPORT (actual results). Phase numbers are labels, not the order: REPORT is phase 6 and runs twice.
+
 1. **SCAN** — Read all memory files and the recent git log. Write the scan document to `~/.claude/state/dream-scan-{date}.md`.
 2. **ANALYZE** — Identify stale, duplicate, conflicting memories and cross-session patterns. Write analysis to `~/.claude/state/dream-analysis-{date}.md`.
 3. **CONSOLIDATE** — Apply consolidation actions (max 5 changes). Archive stale/merged files, update MEMORY.md atomically.
 4. **SYNTHESIZE** — Create insight memories from cross-session patterns (max 2 new memories per cycle).
 5. **SELECT** — Build the injection-ready payload for session start. Write to `~/.claude/state/dream-injection-{project-hash}.md`.
-6. **REPORT** — Write the dream summary to `~/.claude/state/last-dream.md`.
+6. **REPORT** — Write the dream summary to `~/.claude/state/last-dream-{date}.md` and `~/.claude/state/last-dream.md`. The first write, after ANALYZE, lists the planned changes. The second, after SELECT, replaces it with the actual results.
 
 ## Safety constraints (always enforced)
 
 - Never delete files — archive to `memory/archive/`, never `rm`
-- Write the REPORT before executing any CONSOLIDATE filesystem operations
+- Write the planned-changes REPORT before executing any CONSOLIDATE filesystem operations, so an interrupted run leaves an audit trail
 - Maximum 5 memory changes per cycle — excess items deferred to next cycle
 - Flag conflicts for human review, never auto-resolve
 - Preserve YAML frontmatter when merging; use `merged_from` field for provenance
-- Memory files are the only write target. Knowledge reaches an agent or skill file through a reviewed human edit, never through this cycle.
+- Write only memory files and the state files listed under Phases. Knowledge reaches an agent or skill file through a reviewed human edit, never through this cycle.
 - In dry-run mode (the default), CONSOLIDATE and SYNTHESIZE describe proposed changes only — no filesystem writes. The wrapper script sets `DREAM_DRY_RUN_MODE=yes`, substituted into the prompt at runtime.
 
 ## Testing

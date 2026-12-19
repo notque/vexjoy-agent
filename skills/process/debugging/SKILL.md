@@ -38,10 +38,11 @@ routing:
 
 # Debugging Skill
 
-Two modes. Pick one based on the request:
+Two modes, plus a handoff for ordinary bugs. Pick the first row that matches:
 
 | Signal | Mode |
 |---|---|
+| Ordinary bug: code fails, errors, or gives a wrong result, and the user wants it found and fixed | Call the Skill tool with `workflow` and run its systematic-debugging pipeline (`skills/process/workflow/references/systematic-debugging.md`) |
 | Guide me, teach debugging, ask me questions, coaching | **Socratic** |
 | What went wrong, post-mortem, stuck loop, session crashed | **Forensics** |
 

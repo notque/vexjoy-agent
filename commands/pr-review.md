@@ -32,7 +32,7 @@ When no argument is provided, the command reads `git diff` to determine changed 
 /pr-review all parallel # All agents in parallel
 ```
 
-**Related**: `/pr-review-address-feedback` — Process existing GitHub reviewer comments (validate-then-fix workflow)
+**Related**: the `pr-workflow` skill, `references/feedback.md` — process existing GitHub reviewer comments (validate, then fix)
 
 ## Review Aspects
 
@@ -88,14 +88,14 @@ If any check passes → **org domain**: add organization-specific reviewer to th
 
 When Go files are detected in the changed files, use gopls MCP tools to give every downstream review agent type-aware context:
 
-1. Run `ToolSearch("gopls")` to fetch gopls tool schemas
+1. Find the gopls MCP tools (on Claude Code, load them with `ToolSearch("gopls")`)
 2. Call `go_workspace` to understand module structure, build configuration, and workspace layout
 3. Call `go_file_context` on EACH changed `.go` file to get intra-package dependency context (what other files in the same package this file depends on)
 4. Collect all type-aware context (module structure, package dependencies, symbol relationships) and pass it as structured input to every review agent dispatched in Phase 4
 
 This replaces text-only grep analysis with type-aware understanding — catching interface implementations, cross-package symbol usage, and dependency relationships that text search misses.
 
-If gopls MCP is unavailable (ToolSearch returns no results), fall back to Grep-based analysis but note the limitation in the review output.
+If gopls MCP is unavailable, fall back to Grep-based analysis but note the limitation in the review output.
 
 This determines which retro topics are relevant in Phase 8.
 
@@ -151,7 +151,7 @@ This determines which retro topics are relevant in Phase 8.
 
 ### Phase 4: Launch Review Agents
 
-Use the pr-review-toolkit plugin agents (they're already available):
+Use one reviewer per applicable review. If agents with the names in Phase 2 are installed (the pr-review-toolkit plugin), use them. Otherwise dispatch a `general-purpose` worker (or your runtime's equivalent) per review, and start its brief with the `review` skill and the matching lens from "Review lenses" below.
 
 **Sequential approach** (default):
 - Easier to understand and act on
@@ -213,7 +213,7 @@ The script refuses open findings, a dirty tree, and a findings file that is miss
 
 ### Phase 7: Apply Fixes (if requested)
 
-If the user asks to fix issues, apply the fixes using the code-simplifier agent or direct edits. Commit the fixes, then re-run the review on the new commit before Phase 6b.
+If the user asks to fix issues, apply the fixes using the code-simplifier agent or lens, or direct edits. Commit the fixes, then re-run the review on the new commit before Phase 6b.
 
 ### Phase 8: Retro Learning (run after every review)
 
@@ -268,7 +268,7 @@ LEARNED: [key] → [topic]
 
 Only record findings that are specific enough to be actionable guidance for future reviews.
 
-## Agent Descriptions
+## Review lenses
 
 **comment-analyzer**: Verifies comment accuracy vs code, identifies comment rot, checks documentation completeness.
 

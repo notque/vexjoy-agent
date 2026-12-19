@@ -21,7 +21,7 @@ Execute all phases sequentially. Verify each gate before advancing. Load the tem
 
 On explicit user request, two optional modes are available:
 - **Subdirectory AGENTS.md**: Generate per-package AGENTS.md files for monorepos. Merge and delete any per-package CLAUDE.md the same way as Phase 1 Step 1.
-- **Minimal Mode** ("minimal agents.md" or "minimal claude.md"): Only 3 sections — Overview, Commands, Architecture.
+- **Minimal Mode** ("minimal agents.md" or "minimal claude.md"): Only 3 sections — Overview, Commands, Common Pitfalls.
 
 > See `references/examples-and-errors.md` for worked examples by language and the complete language indicator table.
 
@@ -78,7 +78,7 @@ ls -d */ 2>/dev/null
 ls internal/ cmd/ pkg/ 2>/dev/null
 ```
 
-Categorize directories by role (source, test, config, docs, build, vendor).
+Categorize directories by role (source, test, config, docs, build, vendor). Use the map to find commands, conventions, and pitfalls. Do not copy it into the output.
 
 **Step 5: Find test patterns**
 
@@ -192,7 +192,7 @@ Read `${CLAUDE_SKILL_DIR}/references/CLAUDEMD_TEMPLATE.md` for the output struct
 
 **Step 2: Fill required sections**
 
-Fill all 6 required sections from Phase 1 scan results. Every section must be derived from actual repo analysis — no guesses, no fabricated content.
+Fill all 5 required sections from Phase 1 scan results. Every section must be derived from actual repo analysis — no guesses, no fabricated content.
 
 > See `references/examples-and-errors.md` (Phase 3: Section Descriptions) for the full per-section rules, optional section guidelines, and banned generic phrases list.
 
@@ -202,7 +202,7 @@ Based on the Phase 2 enrichment plan, fill applicable optional sections. Optiona
 
 **Step 4: Apply domain enrichment**
 
-> See `references/examples-and-errors.md` (Sapcc Go Enrichment) for the patterns to integrate into Code Style, Testing Conventions, and Common Pitfalls sections when sapcc imports were detected in Phase 2.
+> See `references/examples-and-errors.md` (Sapcc Go Enrichment) for the patterns to integrate into Conventions, Testing Conventions, and Common Pitfalls sections when sapcc imports were detected in Phase 2.
 
 **Step 5: Write output**
 
@@ -269,4 +269,4 @@ Display the validation report from `references/examples-and-errors.md` (Phase 4 
 ### Companion Skills
 
 - `go-patterns`: Domain-specific patterns for sapcc Go repositories (loaded during Phase 2 enrichment)
-- `codebase-overview`: Deeper codebase exploration when AGENTS.md generation needs more architectural context
+- `codebase-overview`: Deeper codebase exploration when finding conventions and pitfalls needs a closer look at the code

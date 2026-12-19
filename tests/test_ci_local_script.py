@@ -175,3 +175,63 @@ def test_workflow_strict_gates_mypy_and_windows_expansion() -> None:
         "scripts/tests/test_vexinstall_rollback.py",
     ):
         assert expected in win_runs, f"missing from test-windows-shard: {expected}"
+
+
+def _run_with_stubs(tmp_path: Path, *args: str, failing: str = "", tools: tuple[str, ...] = ("ruff", "mypy", "node")):
+    """Run the real script in an empty repo; stub commands fail when their arguments contain ``failing``."""
+    repo = tmp_path / "repo"
+    (repo / ".github" / "workflows").mkdir(parents=True)
+    (repo / ".github" / "workflows" / "test.yml").write_text("run: pip install ruff==0.0.0\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    for name in ("bash", "env", "git", "grep", "head", "cut", "awk", "nice", "mktemp", "mkdir", "cp", "rm"):
+        (bindir / name).symlink_to(str(shutil.which(name)))
+    stub = '#!/usr/bin/env bash\n[[ -n "$STUB_FAIL" && "$*" == *"$STUB_FAIL"* ]] && exit 1\nexit 0\n'
+    for name in ("python3", *tools):
+        (bindir / name).write_text(stub, encoding="utf-8")
+        (bindir / name).chmod(0o755)
+    return subprocess.run(
+        [str(bindir / "bash"), str(_SCRIPT), *args],
+        cwd=str(repo),
+        env={"PATH": str(bindir), "HOME": str(tmp_path), "STUB_FAIL": failing},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+_needs_bash = pytest.mark.skipif(
+    os.name == "nt" or shutil.which("bash") is None, reason="needs a POSIX bash and symlinks"
+)
+
+
+@_needs_bash
+def test_failed_steps_do_not_stop_the_run_and_are_summarized(tmp_path: Path) -> None:
+    proc = _run_with_stubs(tmp_path, failing="validate-doc-")
+    steps = [line for line in proc.stdout.splitlines() if line.startswith("==> ")]
+    failed = [line for line in steps if "validate-doc-" in line]
+    assert proc.returncode == 1
+    assert len(failed) > 1
+    assert steps[-1] == '==> "$PY" scripts/validate-workflow-conformance.py'
+    summary = proc.stderr.split(f"ci-local: {len(failed)} of {len(steps)} steps failed:\n")[1].splitlines()
+    assert [line.split(": ", 1)[1] for line in summary] == [line.removeprefix("==> ") for line in failed]
+    assert "steps passed" not in proc.stdout
+
+
+@_needs_bash
+def test_clean_run_exits_zero(tmp_path: Path) -> None:
+    proc = _run_with_stubs(tmp_path)
+    assert proc.returncode == 0, proc.stderr
+    assert re.search(r"^ci-local: all \d+ steps passed$", proc.stdout, re.MULTILINE)
+
+
+@_needs_bash
+def test_missing_tools_fail_the_run_without_stopping_it(tmp_path: Path) -> None:
+    proc = _run_with_stubs(tmp_path, "--all", failing="pytest", tools=("ruff",))
+    assert proc.returncode == 1
+    assert "==> pytest (fast tier)" in proc.stdout
+    summary = proc.stderr.split(" steps failed:\n")[1]
+    assert "mypy not installed" in summary
+    assert "node not installed" in summary
+    assert summary.rstrip().endswith(": pytest")

@@ -39,7 +39,7 @@ routing:
 # google-ultra
 
 Use the Google AI Ultra plan's machine-usable benefits from any runtime this
-toolkit installs to. Two lanes, in this order:
+toolkit installs to. Three lanes, in this order:
 
 1. **Gemini CLI quota** through `scripts/second_opinion.py` (`gemini -p`), signed
    in with the Ultra account. Text work runs on the signed-in quota, never on

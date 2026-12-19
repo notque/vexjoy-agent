@@ -18,7 +18,7 @@ The auto-dream cycle modifies shared state: `MEMORY.md`, the memory files it ind
 |---------|-----------|------------------------|
 | Concurrent cron runs | `flock -n` on lockfile | Two `auto-dream` PIDs visible simultaneously |
 | Partial MEMORY.md write | `mv .tmp → .md` atomic rename | `.tmp` file left behind after cycle, index truncated |
-| Interrupted cycle | REPORT written before CONSOLIDATE | No `last-dream.md` but scan/analysis files exist |
+| Interrupted cycle | REPORT written before CONSOLIDATE, then again at the end | `last-dream.md` lists planned changes and `cron.log` has no `=== Dream complete: ... exit: 0 ===` line for that run |
 
 ---
 
