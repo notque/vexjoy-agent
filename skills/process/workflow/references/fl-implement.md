@@ -130,7 +130,7 @@ Quick validation before the formal validation phase:
 
 3. Suggest next step:
    ```
-   Implementation complete. Run /feature-lifecycle to continue to the validate phase.
+   Implementation complete. Run the workflow skill feature lifecycle to continue to the validate phase.
    ```
 
 ## Error Handling

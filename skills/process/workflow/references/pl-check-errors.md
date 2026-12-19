@@ -4,7 +4,7 @@ Verbatim error matrix.
 
 | Error | Cause | Solution |
 |-------|-------|----------|
-| No plan found | No plan file at expected locations | Provide explicit path, or run /feature-lifecycle (plan phase) first |
+| No plan found | No plan file at expected locations | Provide explicit path, or run the workflow skill feature lifecycle (plan phase) first |
 | No goal found | Plan lacks ## Goal or ## Success Criteria | Add a goal section to the plan before checking |
 | File verification fails | Referenced file doesn't exist in codebase | Fix the file path in the plan, or create the file first |
 | AGENTS.md not found | No AGENTS.md in target repo | Dimension 9 passes automatically; note in findings |

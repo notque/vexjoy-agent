@@ -210,7 +210,7 @@ If gate is `auto`: verify checklist passes.
 
 5. Suggest next step:
    ```
-   Design complete. Run /feature-lifecycle to continue to the plan phase.
+   Design complete. Run the workflow skill feature lifecycle to continue to the plan phase.
    ```
 
 **Gate**: Artifacts saved. Learnings recorded. Phase finished.

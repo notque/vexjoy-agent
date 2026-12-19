@@ -188,7 +188,7 @@ report tier.
 
 ## Reviewer Role Cross-Reference
 
-When review runs via `parallel-code-review`, its three roles map to audit categories:
+When review runs in parallel mode, its three roles map to audit categories:
 
 | Reviewer | Primary categories | Secondary (cross-check) |
 |---|---|---|
