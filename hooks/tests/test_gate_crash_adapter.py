@@ -16,7 +16,12 @@ from pathlib import Path
 import pytest
 
 HOOKS = Path(__file__).resolve().parent.parent
-GATES = ["ci-merge-gate.py", "pretool-synthesis-gate.py", "pipeline-phase-gate.py"]
+GATES = [
+    "ci-merge-gate.py",
+    "pretool-synthesis-gate.py",
+    "pipeline-phase-gate.py",
+    "pretool-unified-gate.py",
+]
 ADAPTERS = {
     "codex": ("codex-hook-adapter.py", ["--matcher", "Bash", "--mode", "native"]),
     "antigravity": ("agy-hook-adapter.py", []),

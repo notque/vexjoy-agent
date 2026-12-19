@@ -246,14 +246,14 @@ class TestCheckDangerousCommand:
         payload = _make_bash_event("psql -c 'DROP DATABASE mydb'")
         assert _run_main(payload) == 2
 
-    def test_drop_database_with_user_bypass_prefix_allowed(self, capsys):
+    def test_bypass_prefix_on_drop_database_is_ignored(self):
+        """The bypass counts only in the hook's environment, never as a command prefix."""
         payload = _make_bash_event("DANGEROUS_GUARD_BYPASS=1 psql -c 'DROP DATABASE mydb'")
-        assert _run_main(payload) == 0
-        assert "[dangerous-command] AUDIT" in capsys.readouterr().err
+        assert _run_main(payload) == 2
 
-    def test_rm_rf_with_user_bypass_prefix_allowed(self):
+    def test_bypass_prefix_on_rm_rf_is_ignored(self):
         payload = _make_bash_event("DANGEROUS_GUARD_BYPASS=1 rm -rf /")
-        assert _run_main(payload) == 0
+        assert _run_main(payload) == 2
 
     def test_dangerous_bypass_prefix_mid_command_still_blocked(self):
         payload = _make_bash_event("echo x && DANGEROUS_GUARD_BYPASS=1 psql -c 'DROP DATABASE mydb'")
@@ -395,7 +395,7 @@ class TestCheckCreationGate:
             assert _run_main(payload) == 0
 
     def test_non_voice_skill_still_blocked(self):
-        """Allowlist must not leak: a generic skill name still routes through skill-creator."""
+        """Allowlist must not leak: a generic skill name still routes through the toolkit skill."""
         payload = _make_write_event("/project/skills/some-other-skill/SKILL.md")
         with patch("os.path.exists", return_value=False):
             assert _run_main(payload) == 2
@@ -652,11 +652,9 @@ class TestCheckSensitiveFile:
 class TestCheckSensitiveFileRead:
     """check_sensitive_file(deny=False) on Read: warns on a match, never blocks.
 
-    A Read is not a mutation, and this repo's agents routinely read a
-    project's own .env or config during ordinary debugging — hard-blocking
-    Read would break that common, legitimate work for less benefit than
-    Write's block gives. So Read gets the same pattern match as Write/Edit
-    but only logs an advisory (see check_sensitive_file's docstring).
+    Read gets the same pattern match as Write and Edit but only logs an
+    advisory. Shell reads of a credential file are denied (see
+    check_sensitive_file's docstring).
     """
 
     def test_env_file_read_emits_advisory(self):
@@ -721,6 +719,17 @@ class TestCheckSensitiveFileRead:
     def test_bypassed_read_prints_nothing(self):
         stdout = _run_main_stdout(_make_read_event("/project/.env"), env={"SENSITIVE_FILE_GUARD_BYPASS": "1"})
         assert stdout == ""
+
+
+def test_creation_gate_message_names_only_the_toolkit_skill(capsys):
+    event = _make_write_event("/project/skills/brand-new-thing/SKILL.md")
+    stdout = _run_main_stdout(event)
+    assert _run_main(event) == 2
+    reason = json.loads(stdout)["hookSpecificOutput"]["permissionDecisionReason"]
+    for text in (reason, capsys.readouterr().err):
+        assert "[fix-with-skill] toolkit" in text
+        assert "skill-creator" not in text
+        assert "fix-with-agent" not in text
 
 
 def _run_main_stdout(stdin_payload: str, env: dict | None = None) -> str:

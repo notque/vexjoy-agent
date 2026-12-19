@@ -93,7 +93,16 @@ A grant is a file at `~/.claude/state/hook-bypass/<session id>/<NAME>.json` (mod
 
 Only the user may authorize a bypass: an agent uses one only when the user says so for the current task, and reports which one it used (AGENTS.md, "Hook Contract").
 
-Non-blocking hooks (context injectors, recorders) stay env-only. The seven `pretool-unified-gate.py` guards (`DANGEROUS_GUARD_BYPASS`, `SENSITIVE_FILE_GUARD_BYPASS`, `PUBLIC_SERVER_GUARD_BYPASS`, `SYSADMIN_GUARD_BYPASS`, `GUARD_INTEGRITY_BYPASS`, `CLAUDE_LINK_GATE_BYPASS`, `CREATION_GATE_BYPASS`) also stay env-only on purpose, so no agent can switch them off mid-session. Do not convert them without an explicit user request.
+Non-blocking hooks (context injectors, recorders) stay env-only. The seven `pretool-unified-gate.py` guards (`DANGEROUS_GUARD_BYPASS`, `SENSITIVE_FILE_GUARD_BYPASS`, `PUBLIC_SERVER_GUARD_BYPASS`, `SYSADMIN_GUARD_BYPASS`, `GUARD_INTEGRITY_BYPASS`, `CLAUDE_LINK_GATE_BYPASS`, `CREATION_GATE_BYPASS`) also stay env-only on purpose, so no agent can switch them off mid-session. A prefix on the command does not turn them off. Do not convert them without an explicit user request.
+
+`pretool-unified-gate.py` judges these two groups by each command a shell line runs, so the same words in a heredoc body, a commit message, or an `echo` or `grep` argument pass:
+
+| Group | Denied | Allowed |
+|---|---|---|
+| Credential reads | `cat`, `head`, `tail`, `less`, `more`, `grep`, `rg`, `sed`, `awk`, `source`, `.`, the source of `cp`, `< file`, and inline python or node code that opens `.env`, `.env.*`, private SSH keys, `~/.aws`, `~/.gnupg`, `*.pem`, `*.key`, or a token file | `.env.example`, `.env.sample`, `.env.template`, `.env.dist`, `*.pub`, `known_hosts`, `ssh -i` and `scp -i`, metadata commands such as `ls`, `stat`, `test -f`, and `wc -c`, and a program that opens its own credential file |
+| Irreversible operations | `git stash drop` and `clear`, `gh repo delete`, `npm`, `pnpm`, and `yarn publish`, `systemctl stop`, `disable`, and `mask`, `crontab -r`, `DROP TABLE` or `DELETE FROM` without `WHERE` through `sqlite3`, `psql`, or `mysql`, `ssh -R`, and `rm -rf` of a repository root or a tracked top-level directory | `npm publish --dry-run`, `systemctl restart`, `rm -rf` of build output such as `node_modules` or `dist`, and anything under `/tmp` or `$TMPDIR` |
+
+The Read tool only warns on a credential file. A `.guard-whitelist` entry that equals the whole command allows an irreversible operation; it does not allow a credential read.
 
 A new hook must follow the same pattern: a module constant `_BYPASS_ENV = "<HOOK_NAME>_BYPASS"`, checked with `os.environ.get(_BYPASS_ENV) == "1"` at the top of `main()`. A new blocking hook also calls `bypass_source(_BYPASS_ENV, ..., session_id=event.get("session_id"))` after it parses the event and appends `bypass_hint()` to its deny reason. [`tests/test_every_hook_has_bypass.py`](tests/test_every_hook_has_bypass.py) fails when any `hooks/*.py` lacks a bypass, or when a listed blocking hook skips `bypass_source()`.
 

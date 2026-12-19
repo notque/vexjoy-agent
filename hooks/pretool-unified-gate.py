@@ -16,6 +16,8 @@ Consolidates 5 PreToolUse gate hooks into a single entry point:
                               Read: warns (does not block) on the same patterns; the
                               warning reaches the model as additionalContext and is
                               recorded as a governance event.
+                              Bash: blocks commands that print, load, copy, or overwrite
+                              a credential file (see check_sensitive_bash).
 6. public-dev-server-guard     — Bash: blocks dev servers bound to non-loopback interfaces
                                   (python http.server binds 0.0.0.0 by default; php -S, vite --host, etc.)
                                   Supersedes the narrow, dormant prevent-homedir-server.py.
@@ -23,11 +25,12 @@ Consolidates 5 PreToolUse gate hooks into a single entry point:
 7. claude-link-gate          — Bash: blocks commits, tags and gh writes that carry a claude.ai link or
                               Claude attribution; settings.json {"attribution": false} stops Claude Code adding them.
 Each check preserves its original stderr prefix and bypass mechanism.
-Exit 0 always. Blocks emit JSON permissionDecision:deny to stdout. Entire main() wrapped in try/except to fail OPEN;
+Exit 0, except that a crash exits 1 under the Codex and Antigravity adapters
+(VEXJOY_HOOK_RUNTIME) so --failure-policy applies. Blocks emit JSON permissionDecision:deny to stdout. Entire main() wrapped in try/except to fail OPEN;
 a crash is recorded with hook_error() so it shows in hook-errors.jsonl.
 
 Creation-gate allowlist: see _CREATION_PATH_ALLOWLIST. Path shapes produced
-by named non-skill-creator skills (e.g. writing → skills/voice-*/SKILL.md)
+by other named skills (e.g. writing → skills/voice-*/SKILL.md)
 pass through. Without this, those skills had to bypass via /tmp + cp.
 
 Performance: target <50ms. Early-exit for non-matching tools. Patterns compile on
@@ -153,14 +156,8 @@ _GIT_SUBMISSION_PATTERNS = [
 # 3. DANGEROUS COMMAND PATTERNS (pretool-dangerous-command-guard.py)
 # ═══════════════════════════════════════════════════════════════
 
+# Read from the hook's own environment only. A prefix on the command is ignored.
 _DANGEROUS_BYPASS_ENV = "DANGEROUS_GUARD_BYPASS"
-
-# User-approved escape hatch: a command starting with this prefix skips the
-# dangerous-command guard and emits an audit line. Same shape as
-# GITIGNORE_GUARD_BYPASS / CLAUDE_GATE_BYPASS; deliberately not named in the
-# deny message (agents ask the user first). The env var above only works when
-# set in the hook's own environment, which an agent's command cannot reach.
-_DANGEROUS_BYPASS_PREFIX = "DANGEROUS_GUARD_BYPASS=1"
 
 _DANGEROUS_PATTERNS: list[tuple[re.Pattern[str], str, str]] = [
     # Filesystem destruction (rm) moved to _rm_destructive_target (audit S2):
@@ -508,8 +505,11 @@ def _git_command_parts(segment: str) -> tuple[str, list[str]] | None:
     command parser. Git global options are skipped before selecting the
     subcommand, including value-taking `-C` and `-c` forms.
     """
-    stripped = _strip_leading_prefixes(segment)
-    toks = split_shell_tokens(stripped)
+    return _git_parts_from_tokens(split_shell_tokens(_strip_leading_prefixes(segment)))
+
+
+def _git_parts_from_tokens(toks: list[str]) -> tuple[str, list[str]] | None:
+    """Return the subcommand and args of a tokenized Git command, else None."""
     if not toks or _normalize_exe_name(toks[0]) != "git":
         return None
 
@@ -970,6 +970,498 @@ def _destructive_git_operation(
     return None
 
 
+# ── executed-command walk ────────────────────────────────────────
+#
+# Yields the commands a shell line runs, with the directory each one runs in.
+# Heredoc bodies, comments, and quoted arguments are data and are never
+# returned as commands. Substitutions, `-c` payloads, `eval`, and `xargs` are
+# followed, because the shell runs those.
+
+_SHELL_SPECIAL_RE = _rx(r"[\\'\"`$#<>;|&()\n]")
+_PAREN_SPECIAL_RE = _rx(r"[\\'\"()<\n]")
+_HEREDOC_OPEN_RE = _rx(r"<<(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([^\s;|&<>()'\"]+))")
+_LEADING_KEYWORD_RE = _rx(r"^(?:(?:if|while|until|then|do|else|elif|!)\s+|[{]\s*)+")
+_WALK_MAX_DEPTH = 4
+# Deeper quote-inside-substitution nesting reads as unclosed, so it cannot exhaust the Python stack.
+_QUOTE_MAX_DEPTH = 50
+
+
+def _heredoc_delimiter(m: re.Match[str]) -> tuple[bool, str]:
+    """(tabs are stripped, closing word) of a `_HEREDOC_OPEN_RE` match."""
+    return bool(m.group(1)), m.group(2) or m.group(3) or m.group(4)
+
+
+def _closing_paren(text: str, i: int, _nesting: int = 0) -> int:
+    """Index just past the `)` that closes a `(` opened before `i`; len(text) when unclosed."""
+    depth = 1
+    pending: list[tuple[bool, str]] = []
+    while True:
+        m = _PAREN_SPECIAL_RE.search(text, i)
+        if not m:
+            return len(text)
+        i = m.end()
+        c = m.group()
+        if c == "\\":
+            i += 1
+        elif c == "'":
+            close = text.find("'", i)
+            i = len(text) if close == -1 else close + 1
+        elif c == '"':
+            i = _double_quoted(text, i - 1, _nesting + 1)[0]
+        elif c == "\n":
+            i = _skip_heredoc_bodies(text, i, pending)  # an apostrophe in a body is not a quote
+            pending = []
+        elif c == "<":
+            if text.startswith("<<", i):
+                i += 2
+            elif h := _HEREDOC_OPEN_RE.match(text, i - 1):
+                pending.append(_heredoc_delimiter(h))
+                i = h.end()
+        elif c == "(":
+            depth += 1
+        else:
+            depth -= 1
+            if not depth:
+                return i
+
+
+def _backtick_end(text: str, i: int) -> int:
+    """Index just past the backtick that closes a span opened before `i`."""
+    while i < len(text):
+        if text[i] == "\\":
+            i += 2
+        elif text[i] == "`":
+            return i + 1
+        else:
+            i += 1
+    return len(text)
+
+
+def _double_quoted(text: str, i: int, _nesting: int = 0) -> tuple[int, list[str]]:
+    """For the `"` at `i`, return (index past the closing quote, substitution bodies inside)."""
+    bodies: list[str] = []
+    if _nesting > _QUOTE_MAX_DEPTH:
+        return len(text), bodies
+    i += 1
+    while i < len(text):
+        c = text[i]
+        if c == "\\":
+            i += 2
+        elif c == '"':
+            return i + 1, bodies
+        elif c == "`":
+            end = _backtick_end(text, i + 1)
+            bodies.append(text[i + 1 : end - 1])
+            i = end
+        elif text.startswith("$(", i):
+            end = _closing_paren(text, i + 2, _nesting)
+            bodies.append(text[i + 2 : end - 1])
+            i = end
+        else:
+            i += 1
+    return len(text), bodies
+
+
+def _skip_heredoc_bodies(text: str, i: int, pending: list[tuple[bool, str]]) -> int:
+    """Index of the first line after the pending heredoc bodies that start at `i`."""
+    for strip_tabs, word in pending:
+        while i < len(text):
+            end = text.find("\n", i)
+            end = len(text) if end == -1 else end
+            line = text[i:end]
+            i = end + 1
+            if (line.lstrip("\t") if strip_tabs else line).rstrip("\r") == word:
+                break
+    return min(i, len(text))
+
+
+def _scan_shell(text: str) -> list[tuple[str, str]]:
+    """Split shell text into ("cmd", segment), ("sub", body), ("(", "") and (")", "") items, in order."""
+    items: list[tuple[str, str]] = []
+    buf: list[str] = []
+    pending: list[tuple[bool, str]] = []
+
+    def flush() -> None:
+        segment = "".join(buf).strip()
+        buf.clear()
+        if segment:
+            items.append(("cmd", segment))
+
+    i, n = 0, len(text)
+    while i < n:
+        m = _SHELL_SPECIAL_RE.search(text, i)
+        if not m:
+            buf.append(text[i:])
+            break
+        buf.append(text[i : m.start()])
+        i = m.start()
+        c = text[i]
+        nxt = text[i + 1 : i + 2]
+        if c == "\\":
+            if nxt != "\n":  # a backslash-newline joins two lines
+                buf.append(text[i : i + 2])
+            i += 2
+        elif c == "'":
+            close = text.find("'", i + 1)
+            end = n if close == -1 else close + 1
+            buf.append(text[i:end])
+            i = end
+        elif c == '"':
+            end, bodies = _double_quoted(text, i)
+            items.extend(("sub", body) for body in bodies)
+            buf.append(text[i:end])
+            i = end
+        elif c == "`" or (c in "$<>" and nxt == "("):
+            start = i + (1 if c == "`" else 2)
+            end = _backtick_end(text, start) if c == "`" else _closing_paren(text, start)
+            items.append(("sub", text[start : end - 1]))
+            buf.append(shlex.quote(text[i:end]))  # one word, so its text never splits into arguments
+            i = end
+        elif c == "$":
+            ansi = re.compile(r"\$'((?:\\.|[^'\\])*)'", re.DOTALL).match(text, i) if nxt == "'" else None
+            if ansi:
+                buf.append(shlex.quote(ansi.group(1).replace("\\n", "\n").replace("\\'", "'")))
+                i = ansi.end()
+            else:
+                buf.append(c)
+                i += 1
+        elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
+            end = text.find("\n", i)
+            i = n if end == -1 else end
+        elif c == "<" and text.startswith("<<<", i):
+            buf.append(" <<< ")
+            i += 3
+        elif c == "<" and nxt == "<" and (h := _HEREDOC_OPEN_RE.match(text, i)):
+            pending.append(_heredoc_delimiter(h))
+            buf.append(" ")
+            i = h.end()
+        elif c in "<>" or (c == "&" and nxt == ">"):
+            step = 2 if nxt and nxt in "&|>" else 1
+            buf.append(text[i : i + step])
+            i += step
+        elif c == "(" and buf and "".join(buf[-2:]).endswith("="):  # array literal, not a subshell
+            end = _closing_paren(text, i + 1)
+            buf.append(shlex.quote(text[i:end]))
+            i = end
+        elif c in "()":
+            flush()
+            items.append((c, ""))
+            i += 1
+        elif c in ";|&\n":
+            flush()
+            i += 1
+            if c == "\n" and pending:
+                i = _skip_heredoc_bodies(text, i, pending)
+                pending = []
+        else:
+            buf.append(c)
+            i += 1
+    flush()
+    return items
+
+
+def _expand_shell_path(tok: str, cwd: str | None) -> str | None:
+    """Expand the path spellings whose value is known here; None when any other expansion remains."""
+    if "$" in tok or "`" in tok:
+        tok = re.sub(r"\$(?:HOME\b|\{HOME\})", lambda _m: os.path.expanduser("~"), tok)
+        project = os.environ.get("CLAUDE_PROJECT_DIR", "")
+        if project:
+            tok = re.sub(r"\$(?:CLAUDE_PROJECT_DIR\b|\{CLAUDE_PROJECT_DIR\})", lambda _m: project, tok)
+        if cwd:
+            tok = re.sub(r"\$(?:PWD\b|\{PWD\}|\(\s*pwd\s*\))|`\s*pwd\s*`", lambda _m: cwd, tok)
+            if "show-toplevel" in tok:
+                top = _repo_worktree_root(cwd)
+                if top:
+                    tok = re.sub(r"\$\(\s*git rev-parse --show-toplevel\s*\)", lambda _m: str(top), tok)
+        if "$" in tok or "`" in tok:
+            return None
+    return os.path.expanduser(tok)
+
+
+def _absolute_shell_path(tok: str, cwd: str | None) -> str | None:
+    """Absolute filesystem path `tok` names when run in `cwd`, or None when it cannot be known."""
+    path = _expand_shell_path(tok, cwd)
+    if not path or (cwd is None and not re.match(r"^(?:/|[A-Za-z]:[\\/])", path)):
+        return None
+    return _normalize_path_for_gate(path, cwd=cwd or "")[1]
+
+
+def _event_cwd() -> str:
+    """Directory the Bash call starts in."""
+    cwd = _str_field(_CURRENT_EVENT, "cwd") if isinstance(_CURRENT_EVENT, dict) else ""
+    return cwd or os.environ.get("CLAUDE_PROJECT_DIR", "") or os.getcwd()
+
+
+def _executed_commands(command: str) -> list[tuple[str, str, str | None]]:
+    """Return (executable name, segment, cwd) for each command that `command` runs.
+
+    cwd follows `cd` and is None once a `cd` target cannot be resolved.
+    """
+    found: list[tuple[str, str, str | None]] = []
+
+    def walk(text: str, cwd: str | None, depth: int) -> None:
+        if depth > _WALK_MAX_DEPTH:
+            return
+        outer: list[str | None] = []
+        for kind, value in _scan_shell(text):
+            if kind == "(":
+                outer.append(cwd)
+            elif kind == ")":
+                cwd = outer.pop() if outer else cwd
+            elif kind == "sub":
+                walk(value, cwd, depth + 1)
+            else:
+                segment = _LEADING_KEYWORD_RE.sub("", value)
+                name = _command_token(segment)
+                if name in {"cd", "pushd"}:
+                    args = [t for t in _command_tokens(segment)[1:] if t == "-" or not t.startswith("-")]
+                    cwd = _absolute_shell_path(args[0] if args else "~", cwd)
+                    continue
+                payload = ""
+                if name in _SHELL_LAUNCHERS or name == "su":
+                    payload = _shell_c_payload(segment)
+                elif name == "eval":
+                    payload = _eval_payload(segment)
+                elif name == "xargs":
+                    payload = _xargs_payload(segment)
+                if payload:
+                    walk(payload, cwd, depth + 1)
+                found.append((name, segment, cwd))
+
+    walk(command, _event_cwd(), 0)
+    return found
+
+
+# ── irreversible operations walk ─────────────────────────────────
+
+# Cheap test that keeps the walk off commands that name none of the tools below.
+_IRREVERSIBLE_HINT_RE = _rx(
+    r"\b(?:stash|publish|systemctl|crontab|sqlite3|psql|mysql|mariadb|ssh|autossh|rm)\b|\bgh(?:\.exe)?\b.*\bdelete\b",
+    re.IGNORECASE | re.DOTALL,
+)
+_SQL_CLIENTS = frozenset({"sqlite3", "psql", "mysql", "mariadb"})
+_SQL_LITERAL_OR_COMMENT_RE = _rx(r"'(?:[^']|'')*'|\"[^\"]*\"|--[^\n]*|/\*.*?\*/", re.DOTALL)
+_SQL_DROP_TABLE_RE = _rx(r"\bDROP\s+TABLE\b", re.IGNORECASE)
+_SQL_DELETE_RE = _rx(r"\bDELETE\s+FROM\b", re.IGNORECASE)
+_SQL_WHERE_RE = _rx(r"\bWHERE\b", re.IGNORECASE)
+_PACKAGE_MANAGER_VALUE_FLAGS = frozenset(
+    {
+        "-C",
+        "-F",
+        "-w",
+        "--access",
+        "--cwd",
+        "--dir",
+        "--filter",
+        "--otp",
+        "--prefix",
+        "--registry",
+        "--tag",
+        "--userconfig",
+        "--workspace",
+    }
+)
+_SYSTEMCTL_VALUE_FLAGS = frozenset(
+    {"-H", "--host", "-M", "--machine", "-t", "--type", "-p", "--property", "-s", "--signal", "--root", "--state"}
+)
+_SSH_VALUE_OPTIONS = frozenset("BbcDEeFIiJLlmOoPpQSWw")
+# Directories that a build or install recreates.
+_GENERATED_DIRS = frozenset({"node_modules", "dist", "build", ".venv", "venv", "__pycache__", "coverage"})
+
+
+def _positional_args(args: list[str], value_flags: frozenset[str] = frozenset()) -> list[str]:
+    """Arguments that are neither options nor the value of an option in `value_flags`."""
+    out: list[str] = []
+    i = 0
+    while i < len(args):
+        if args[i].startswith("-") and len(args[i]) > 1:
+            i += 2 if args[i] in value_flags else 1
+            continue
+        out.append(args[i])
+        i += 1
+    return out
+
+
+def _publish_operation(name: str, args: list[str]) -> str | None:
+    words = _positional_args(args, _PACKAGE_MANAGER_VALUE_FLAGS)
+    if name == "yarn" and words[:1] == ["workspace"]:
+        words = words[2:]
+    through_npm = name != "yarn" or words[:1] == ["npm"]
+    if name == "yarn" and through_npm:
+        words = words[1:]
+    if words[:1] != ["publish"]:
+        return None
+    # Yarn's own `publish` has no dry run; npm, pnpm, and `yarn npm` do.
+    if through_npm and any(a in {"--dry-run", "--dry-run=true"} for a in args):
+        return None
+    return f"{name} publish (releases a package version that cannot be reused)"
+
+
+def _sql_operation(name: str, args: list[str]) -> str | None:
+    for arg in args:
+        # Drop an attached option (`--execute=SQL`, `-eSQL`) before comments go:
+        # a leading `--` would otherwise read as a SQL comment.
+        text = re.sub(r"^--[\w-]+=", "", arg)
+        text = re.sub(r"^-\w*?(?=(?:DROP|DELETE)\b)", "", text, flags=re.IGNORECASE)
+        text = _SQL_LITERAL_OR_COMMENT_RE.sub(lambda m: " '' " if m.group()[0] in "'\"" else " ", text)
+        for statement in text.split(";"):
+            if _SQL_DROP_TABLE_RE.search(statement):
+                return f"{name} DROP TABLE (deletes a table and its rows)"
+            delete = _SQL_DELETE_RE.search(statement)
+            if delete and not _SQL_WHERE_RE.search(statement, delete.end()):
+                return f"{name} DELETE FROM without WHERE (deletes every row)"
+    return None
+
+
+def _ssh_reverse_tunnel(name: str, args: list[str]) -> str | None:
+    """Describe a remote port forward; arguments of the remote command are not options."""
+    value_options = _SSH_VALUE_OPTIONS | {"M"} if name == "autossh" else _SSH_VALUE_OPTIONS
+    description = f"{name} -R (opens a port on the remote host back to this machine)"
+    host_seen = False
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if not arg.startswith("-") or arg == "-":
+            if host_seen:
+                return None
+            host_seen = True
+            continue
+        if arg == "--":
+            return None
+        for at, ch in enumerate(arg[1:], 1):
+            if ch == "R":
+                return description
+            if ch in value_options:
+                value = arg[at + 1 :]
+                if not value and i < len(args):
+                    value = args[i]
+                    i += 1
+                if ch == "o" and value.strip().lower().startswith("remoteforward"):
+                    return description
+                break
+    return None
+
+
+def _crontab_removal(args: list[str]) -> bool:
+    for arg in args:
+        if not arg.startswith("-") or arg.startswith("--"):
+            continue
+        if "r" in arg[1:].split("u", 1)[0]:  # `-u` takes the rest of the cluster as a user name
+            return True
+    return False
+
+
+def _temp_roots() -> tuple[str, ...]:
+    """Directories whose contents are disposable."""
+    roots = {"/tmp", "/var/tmp", os.environ.get("TMPDIR", "")}
+    return tuple(os.path.realpath(r) for r in roots if r)
+
+
+def _is_tracked_dir(repo_root: str, name: str) -> bool:
+    """True when Git tracks a file under top-level directory `name`. A failed lookup allows and says so."""
+    import subprocess  # lazy: see _LAZY_MODULES
+
+    try:
+        result = subprocess.run(
+            ["git", "--literal-pathspecs", "ls-files", "--", name],
+            cwd=repo_root,
+            capture_output=True,
+            timeout=1,
+            check=False,
+        )
+        if result.returncode == 0:
+            return bool(result.stdout.strip())
+        outcome = f"exit-{result.returncode}"
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        outcome = type(exc).__name__
+    print(f"[dangerous-command] WARN: tracked-directory lookup failed ({outcome}); allowed", file=sys.stderr)
+    return False
+
+
+def _rm_repository_target(args: list[str], cwd: str | None) -> str | None:
+    """Describe an `rm -rf` of a repository root or of a tracked top-level directory."""
+    flags: list[str] = []
+    targets: list[str] = []
+    for i, arg in enumerate(args):
+        if arg == "--":
+            targets += args[i + 1 :]
+            break
+        (flags if arg.startswith("-") and len(arg) > 1 else targets).append(arg)
+    short = "".join(f[1:] for f in flags if not f.startswith("--"))
+    if not (("r" in short or "R" in short or "--recursive" in flags) and ("f" in short or "--force" in flags)):
+        return None
+
+    paths: list[str] = []
+    for target in targets:
+        # Emptying a directory (`dir/*`, `*`) loses the same files as removing it.
+        path = _absolute_shell_path(re.sub(r"(^|/)\*+/?$", r"\1", target) or ".", cwd)
+        if not path:
+            continue
+        if any(c in path for c in "*?["):
+            import glob
+
+            paths += glob.glob(path)[:64]
+        else:
+            paths.append(path)
+
+    temp_roots = _temp_roots()
+    for path in paths:
+        parent = os.path.realpath(os.path.dirname(path))
+        name = os.path.basename(path)
+        real = os.path.join(parent, name)
+        if os.path.islink(real) or not os.path.isdir(real):
+            continue
+        if any(real.startswith(root.rstrip("/") + "/") for root in temp_roots):
+            continue
+        if name in _GENERATED_DIRS and _repo_worktree_root(parent):
+            continue
+        is_bare = all(os.path.exists(os.path.join(real, part)) for part in ("HEAD", "objects", "refs"))
+        if is_bare or os.path.exists(os.path.join(real, ".git")):
+            return "rm -rf of a git repository root"
+        if os.path.exists(os.path.join(parent, ".git")) and _is_tracked_dir(parent, name):
+            return "rm -rf of a tracked top-level directory"
+    return None
+
+
+def _irreversible_operation(command: str) -> str | None:
+    """Describe an operation that cannot be undone, else None.
+
+    Judges each executed command by its own arguments, so the same words in a
+    heredoc body, a commit message, or an `echo`/`grep` argument do not match.
+    """
+    if not _IRREVERSIBLE_HINT_RE.search(command) or _oversized_for_segment_scan(command, "dangerous-command"):
+        return None
+    for name, segment, cwd in _executed_commands(command):
+        description = None
+        if name == "git":
+            parsed = _git_parts_from_tokens(_command_tokens(segment))
+            if parsed and parsed[0] == "stash" and _positional_args(parsed[1])[:1] in (["drop"], ["clear"]):
+                description = "git stash drop/clear (discards stashed work)"
+        elif name == "gh":
+            words = _positional_args(_command_tokens(segment)[1:], frozenset({"-R", "--repo"}))
+            if words[:2] == ["repo", "delete"]:
+                description = "gh repo delete (deletes a hosted repository)"
+        elif name in {"npm", "pnpm", "yarn"}:
+            description = _publish_operation(name, _command_tokens(segment)[1:])
+        elif name == "systemctl":
+            words = _positional_args(_command_tokens(segment)[1:], _SYSTEMCTL_VALUE_FLAGS)
+            if words and words[0] in {"stop", "disable", "mask"}:
+                description = f"systemctl {words[0]} (takes a service down)"
+        elif name == "crontab":
+            if _crontab_removal(_command_tokens(segment)[1:]):
+                description = "crontab -r (deletes every scheduled job)"
+        elif name in _SQL_CLIENTS:
+            description = _sql_operation(name, _command_tokens(segment)[1:])
+        elif name in {"ssh", "autossh"}:
+            description = _ssh_reverse_tunnel(name, _command_tokens(segment)[1:])
+        elif name == "rm":
+            description = _rm_repository_target(_command_tokens(segment)[1:], cwd)
+        if description:
+            return description
+    return None
+
+
 # ═══════════════════════════════════════════════════════════════
 # 4. CREATION GATE PATTERNS (pretool-creation-gate.py)
 # ═══════════════════════════════════════════════════════════════
@@ -989,10 +1481,8 @@ _WORKFLOW_REF_NAME_RE = _rx(r"/skills/workflow/references/([^/]+)\.md$")
 
 # ADR-registration handshake (the worktree-observable creation path).
 #
-# Why this exists: the gate's named remedy — dispatch skill-creator via the
-# Task tool — is unobservable from worktree agents, which lack the Task tool;
-# the gate also cannot observe Skill-tool invocation of skill-creator. That
-# structural gap forced annotated CREATION_GATE_BYPASS writes (PR #770).
+# Why this exists: the gate's named remedy is the `toolkit` skill, and the gate
+# cannot observe a Skill-tool call, so it needs a marker on disk to check.
 #
 # The handshake anchors on a step the legitimate flow already performs: ADR
 # registration via `python3 scripts/adr-query.py register --adr adr/<name>.md`,
@@ -1009,13 +1499,13 @@ _WORKFLOW_REF_NAME_RE = _rx(r"/skills/workflow/references/([^/]+)\.md$")
 _ADR_SESSION_FILE = ".adr-session.json"
 _ADR_SESSION_WALK_LIMIT = 20
 
-# Path-shape allowlist for components produced by non-skill-creator paths.
+# Path-shape allowlist for components produced by other skills.
 #
 # Why this exists: the creation gate's default policy is "all new skills must
-# route through skill-creator." That is correct for general-purpose skills,
+# route through the `toolkit` skill." That is correct for general-purpose skills,
 # but several specialised skills are themselves the documented authoring
 # pipeline for a specific kind of component. Forcing those outputs through
-# skill-creator would break their methodology and (as observed) silently
+# it would break their methodology and (as observed) silently
 # pushes agents into bypass workarounds (Write to /tmp/, then `cp`).
 #
 # Each entry must point to a path shape produced by exactly one well-known
@@ -1025,7 +1515,7 @@ _ADR_SESSION_WALK_LIMIT = 20
 # Maintainer note: this allowlist is intentionally narrow. Do NOT add broad
 # patterns like `/skills/.+/SKILL\.md$` — that would defeat the gate. The
 # correct test for a new entry is: "Is there a single, named skill whose
-# documented output is this path shape?" If not, route through skill-creator.
+# documented output is this path shape?" If not, route through `toolkit`.
 _CREATION_PATH_ALLOWLIST: list[tuple[re.Pattern[str], str]] = [
     # voice-* skills are produced by the `writing` skill's Voice Creation mode
     # (skills/content/writing/SKILL.md and skills/content/writing/references/
@@ -1184,6 +1674,15 @@ _EXEC_RUNNER_PREFIXES = (
 _WRAPPER_VALUE_FLAGS = frozenset(
     {"-u", "-g", "-C", "-p", "-r", "-t", "-U", "-i", "-o", "-e", "-h", "-n", "-c", "-s", "-k"}
 )
+# Flags from the set above that take no value for a given wrapper. Without this,
+# `sudo -n systemctl …` loses `systemctl` as the value of `-n`.
+_WRAPPER_BARE_FLAGS: dict[str, frozenset[str]] = {
+    "sudo": frozenset({"-n", "-i", "-s", "-k", "-e"}),
+    "doas": frozenset({"-n", "-s"}),
+    "env": frozenset({"-i"}),
+    "command": frozenset({"-p"}),
+    "time": frozenset({"-p"}),
+}
 # Long wrapper value-flags in space-separated form (`sudo --user nobody`,
 # `nice --adjustment 5`, `timeout --signal KILL`). The `--key=value` form is a
 # single token (no value skip); this set covers `--key value`.
@@ -1323,8 +1822,13 @@ def _strip_compound_syntax(seg: str) -> str:
 
 
 def _strip_leading_prefixes(segment: str) -> str:
-    """Strip leading env-assignments, transparent wrappers, and exec-runner
-    prefixes so the real executable is at the front.
+    """Return `_command_tokens(segment)` joined with spaces (argument quoting is lost)."""
+    return " ".join(_command_tokens(segment))
+
+
+def _command_tokens(segment: str) -> list[str]:
+    """Tokenize a segment after stripping leading env-assignments, transparent wrappers, and exec-runner
+    prefixes, so the real executable is the first token.
 
     Handles `FOO=bar`, wrappers and THEIR option flags (`sudo -u nobody`, `env -i`,
     `nice -n 5`, `sudo --user nobody`), path-qualified wrappers (`/usr/bin/env`),
@@ -1369,7 +1873,9 @@ def _strip_leading_prefixes(segment: str) -> str:
                 i += 1
                 # `-u nobody` / `--user nobody`: skip the value token too — unless it
                 # is itself an executable (then it is the wrapped command, not a value).
-                takes_value = flag in _WRAPPER_VALUE_FLAGS or flag in _WRAPPER_LONG_VALUE_FLAGS
+                takes_value = (
+                    flag in _WRAPPER_VALUE_FLAGS and flag not in _WRAPPER_BARE_FLAGS.get(wrapper, ())
+                ) or flag in _WRAPPER_LONG_VALUE_FLAGS
                 if takes_value and i < len(toks) and not toks[i].startswith("-") and not _is_executable_token(toks[i]):
                     i += 1
             # mandatory positional value (`timeout DURATION cmd`): skip it unless it
@@ -1410,7 +1916,7 @@ def _strip_leading_prefixes(segment: str) -> str:
                 break
         if matched:
             continue
-    return " ".join(toks[i:])
+    return toks[i:]
 
 
 def _command_token(segment: str) -> str:
@@ -2044,15 +2550,17 @@ _DANGEROUS_SAFE_PATH_HINTS = {
         "could not be verified. Use `git branch -d <name>` for a merged branch, check "
         "`gh pr list --state merged --head <name>`, and ask the user before discarding unmerged work."
     ),
+    "git stash drop/clear (discards stashed work)": "`git stash pop` applies an entry and then removes it.",
+    "rm -rf of a git repository root": (
+        "Use `git worktree remove <path>` for a worktree. Ask the user before deleting a clone."
+    ),
+    "rm -rf of a tracked top-level directory": "Use `git rm -r <dir>` so the removal can be reviewed and restored.",
 }
 
 
 def check_dangerous_command(command: str) -> None:
     """Block destructive commands unless bypassed or whitelisted."""
     if os.environ.get(_DANGEROUS_BYPASS_ENV) == "1":
-        return
-    if command.lstrip().startswith(_DANGEROUS_BYPASS_PREFIX + " "):
-        print(f"[dangerous-command] AUDIT: user-approved bypass used: {command[:200]}", file=sys.stderr)
         return
 
     # Load whitelist once before scanning rather than on each match.
@@ -2065,6 +2573,7 @@ def check_dangerous_command(command: str) -> None:
         (_rm_destructive_target, "filesystem"),
         (_force_push_protected, "git"),
         (_destructive_git_operation, "git"),
+        (_irreversible_operation, "irreversible"),
     ):
         description = check(command)
         if description and not _is_whitelisted(command, whitelist):
@@ -2077,6 +2586,7 @@ def check_dangerous_command(command: str) -> None:
                 reason=f"Dangerous command blocked: {description} (category: {category}). "
                 + (f"{hint} " if hint else "")
                 + "To allow, add a pattern to .guard-whitelist.",
+                sub_rule="irreversible-operation" if category == "irreversible" else "",
             )
 
     # Intentionally scans full command including heredoc bodies.
@@ -2231,15 +2741,13 @@ def check_creation_gate(file_path: str, cwd: str = "") -> None:
     _block(
         f"[creation-gate] BLOCKED: New {component_type} must follow the skill creation workflow.\n"
         f"[creation-gate] Path: {file_path}\n"
-        f"[creation-gate] No Task tool (worktree agent)? Use the skill path, write the ADR, and register it:\n"
-        f"[creation-gate] Call the Skill tool with `toolkit`.\n"
+        f"[creation-gate] Call the Skill tool with `toolkit`, write the ADR, and register it:\n"
         f"[creation-gate]   python3 scripts/adr-query.py register --adr adr/{component_label}.md\n"
         f"[creation-gate] A registered ADR named '{component_label}' unlocks this path; retry the Write after registering.\n"
-        f"[fix-with-agent] skill-creator",
+        f"[fix-with-skill] toolkit",
         reason=(
-            f"New {component_type} files must be created via the skill-creator agent "
-            f"([fix-with-agent] skill-creator). Worktree agents without the Task tool must use the skill path. "
-            f"Call the Skill tool with `toolkit`. Write "
+            f"New {component_type} files must follow the `toolkit` skill's creation workflow. "
+            f"[fix-with-skill] toolkit\nCall the Skill tool with `toolkit`. Write "
             f"adr/{component_label}.md, run "
             f"`python3 scripts/adr-query.py register --adr adr/{component_label}.md`, then retry this Write."
         ),
@@ -2254,12 +2762,11 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
     this file already denies equivalent-risk write-adjacent acts (chmod
     loosening a key, git-add staging one). Deny keeps Write/Edit consistent.
 
-    Read (deny=False): warn/log only, no block. A Read does not mutate, and
-    agents here routinely read a project's own .env during ordinary
-    debugging — blocking that breaks common legitimate work for less
-    benefit than Write's block gives. Warn matches this file's existing
-    posture for other context-dependent, non-mutating risks (see the
-    sysadmin-guard WARN-only patterns, _check_sysadmin_segment).
+    Read (deny=False): warn/log only, no block. The advisory reaches the
+    model as additionalContext and is recorded as a governance event, so the
+    read is visible. This applies to the Read tool alone: a shell command
+    that reads a credential file is denied (see check_sensitive_bash),
+    because its output can be piped, copied, or sent on in the same call.
     """
     if os.environ.get(_SENSITIVE_BYPASS_ENV) == "1":
         return
@@ -2311,27 +2818,24 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
             )
 
 
-# ── sensitive files reached via Bash (audit S4) ──────────────────
+# ── sensitive files reached via Bash ─────────────────────────────
 #
-# `check_sensitive_file` ran only in the Write/Edit/Read tool branches, so the
-# identical acts spelled as a shell command were never examined at all:
-# `cat ~/.ssh/id_ed25519`, `cp ~/.env /var/www/html/`, and `cat > ~/.env` all
-# passed while the Write-tool equivalents were denied.
-#
-# Posture deliberately mirrors the tool branches rather than inventing a
-# stricter one for Bash:
-#   * COPY/WRITE verbs and redirect targets DENY — they duplicate a secret to a
-#     new location or mutate a credential file, which is what Write/Edit deny.
-#   * READ verbs WARN only — same as the Read tool, and for the same reason
-#     documented there: agents routinely read a project's own .env while
-#     debugging, and blocking that breaks common legitimate work.
+#   * Copy/write verbs and redirect targets DENY: they duplicate a secret or
+#     change a credential file, as Write and Edit would.
+#   * Commands that print or load the contents of a credential file DENY.
+#   * Other matches (`known_hosts`, public keys, guard config, project
+#     `.guard-patterns` entries, `wc`) print an advisory.
+#   * Metadata commands (`ls`, `stat`, `test -f`, `chmod 600`,
+#     `git check-ignore`) are not examined.
+#   * A program that opens its own credential file is not examined either;
+#     only a path written in the command counts.
 
 # Verbs that duplicate or mutate a file → deny on a sensitive path in any
 # argument position (source OR destination: copying a secret out is the
 # exfiltration shape the home AGENTS.md forbids).
 _SENSITIVE_COPY_VERBS = frozenset({"cp", "mv", "scp", "rsync", "install", "tee", "dd", "rclone"})
 
-# Verbs that only display a file → warn.
+# Verbs that only display a file → advisory, unless the path is a secret (below).
 _SENSITIVE_READ_VERBS = frozenset(
     {
         "cat",
@@ -2358,6 +2862,189 @@ _SENSITIVE_READ_VERBS = frozenset(
 _REDIRECT_TARGET_RE = _rx(r"(?<!<)>>?\s*['\"]?([^\s'\"|;&<>]+)")
 
 
+# Verbs whose every path argument has its contents printed or loaded.
+_CONTENT_VERBS = (_SENSITIVE_READ_VERBS - {"wc"}) | {"source", ".", "tac", "diff", "view"}
+# Verbs whose first positional is a pattern or program, with the options that
+# supply it instead and the options that take some other value.
+_PATTERN_VERBS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    **dict.fromkeys(
+        ("grep", "egrep", "fgrep", "zgrep"),
+        (
+            frozenset({"-e", "--regexp", "-f", "--file"}),
+            frozenset({"-A", "-B", "-C", "-m", "-d", "-D", "--include", "--exclude", "--exclude-dir"}),
+        ),
+    ),
+    "rg": (
+        frozenset({"-e", "--regexp", "-f", "--file", "--files"}),
+        frozenset(
+            {"-A", "-B", "-C", "-m", "-g", "-t", "-T", "-j", "-M", "-r", "-d", "-E", "--glob", "--iglob", "--type"}
+            | {"--type-not", "--max-count", "--max-depth", "--replace", "--sort", "--color", "--context", "--threads"}
+        ),
+    ),
+    "sed": (frozenset({"-e", "--expression", "-f", "--file"}), frozenset({"-l", "--line-length"})),
+    **dict.fromkeys(
+        ("awk", "gawk", "mawk"),
+        (frozenset({"-f", "--file"}), frozenset({"-F", "--field-separator", "-v", "--assign"})),
+    ),
+}
+# Commands that report on a file without printing it, also when it arrives on stdin.
+_METADATA_VERBS = frozenset({"wc", "sha256sum", "sha1sum", "md5sum", "cksum", "shasum"})
+
+# Secrets a shell read must not reach, beyond `_SENSITIVE_PATTERNS`. Kept apart
+# so the Read, Write, and Edit tools keep their own list.
+_SHELL_SECRET_PATTERNS: list[tuple[re.Pattern[str], str, str]] = [
+    (_rx(r"/\.env(?:\.[^/]+|[*?\[{][^/]*)$", re.IGNORECASE), "env", ".env.*"),
+    (_rx(r"/\.ssh$", re.IGNORECASE), "ssh", "SSH directory"),
+    (_rx(r"/\.aws(?:/|$)", re.IGNORECASE), "cloud", "AWS config directory"),
+    (_rx(r"/\.gnupg(?:/|$)", re.IGNORECASE), "credentials", "GnuPG directory"),
+]
+# Matches that hold no secret: env templates, public keys, and SSH host or client config.
+_SHELL_NOT_SECRET_RE = _rx(
+    r"/\.env(?:\.[^/]+)?\.(?:example|sample|template|dist)$|\.pub$"
+    r"|/\.ssh/(?:known_hosts[^/]*|authorized_keys2?|config(?:\.d/.*)?)$",
+    re.IGNORECASE,
+)
+# The subset of the above that may also be copied from.
+_PUBLIC_KEY_MATERIAL_RE = _rx(r"\.pub$|/\.ssh/known_hosts[^/]*$", re.IGNORECASE)
+
+# A python or node call that opens a path given as a string literal:
+# `open('x')`, `open(os.path.expanduser('x'))`, `fs.readFileSync('x')`, `Path('x').read_text()`.
+_CODE_OPEN_CALL_RE = _rx(
+    r"\b(?:open|openSync|readFile|readFileSync|createReadStream|loadEnvFile|load_dotenv|dotenv_values)\s*\("
+    r"\s*(?:[\w.]+\s*\(\s*(?:[^()'\"`,]{0,80},\s*){0,4}){0,4}[rbfuRBFU]{0,2}(['\"`])(?P<path>[^'\"`\n]+)\1"
+)
+_CODE_PATH_READ_RE = _rx(
+    r"\bPath\s*\(\s*[rbfuRBFU]{0,2}(['\"`])(?P<path>[^'\"`\n]+)\1\s*\)"
+    r"(?:\s*\.\s*(?:expanduser|resolve|absolute)\s*\(\s*\))*\s*\.\s*(?:read_text|read_bytes|open)\b"
+)
+
+
+def _pattern_verb_paths(verb: str, args: list[str]) -> list[str]:
+    """File arguments of grep, rg, sed, or awk; the pattern or program is not a path."""
+    script_options, value_options = _PATTERN_VERBS[verb]
+    script_given = False
+    paths: list[str] = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            paths += args[i:]
+            break
+        if arg.startswith("-") and len(arg) > 1:
+            short = "-" + arg[-1] if not arg.startswith("--") else ""  # `-nE`, `-ne 1p`
+            if arg in script_options or short in script_options:
+                script_given = True
+                i += arg != "--files"
+            elif arg.split("=", 1)[0] in script_options or arg[:2] in script_options:
+                script_given = True
+            elif arg in value_options:
+                i += 1
+            continue
+        paths.append(arg)
+    return paths if script_given else paths[1:]
+
+
+def _inline_code(name: str, args: list[str]) -> str:
+    """Code passed to python or node on the command line, or an empty string."""
+    for i, arg in enumerate(args):
+        if not arg.startswith("-") or arg == "-":
+            return ""  # a script or module name: the rest are its own arguments
+        if _is_python_interpreter(name):
+            if arg == "-m":
+                return ""
+            if re.match(r"^-[A-Za-z]*c$", arg):
+                return args[i + 1] if i + 1 < len(args) else ""
+            if re.match(r"^-[bBdEhiIOqsSuvVx]*c", arg):
+                return arg.split("c", 1)[1]
+        else:
+            if arg in {"-e", "-p", "-pe", "--eval", "--print"}:
+                return args[i + 1] if i + 1 < len(args) else ""
+            if arg.startswith(("--eval=", "--print=")):
+                return arg.split("=", 1)[1]
+    return ""
+
+
+_STDIN_REDIRECT_RE = _rx(r"(?<!<)<(?![<(&>])\s*((?:\"[^\"]*\"|'[^']*'|\\.|[^\s;|&<>()'\"\\])+)")
+
+
+def _stdin_paths(segment: str) -> list[str]:
+    """Paths fed to a command with an unquoted `< path`."""
+    quoted = iter(_quoted_spans_all(segment))
+    start, end = next(quoted, (len(segment), len(segment)))
+    paths: list[str] = []
+    for m in _STDIN_REDIRECT_RE.finditer(segment):
+        while end <= m.start():  # spans and matches both run left to right
+            start, end = next(quoted, (len(segment), len(segment) + 1))
+        if not start <= m.start():
+            paths += split_shell_tokens(m.group(1))[:1]
+    return paths
+
+
+def _copy_verb_paths(verb: str, args: list[str]) -> list[str]:
+    """Path arguments of a copy verb, without option values that only name a key or a remote shell."""
+    value_options = {"scp": {"-i", "-F", "-o", "-S", "-J", "-P"}, "rsync": {"-e", "--rsh"}}.get(verb, set())
+    return _positional_args(args, frozenset(value_options))
+
+
+def _shell_secret(path: str, cwd: str | None) -> tuple[str, str] | None:
+    """Return (category, description) if `path` holds a secret a shell command must not read."""
+    expanded = _expand_shell_path(path, cwd) or path
+    if re.fullmatch(r"[a-zA-Z]\.key", expanded):
+        return None  # a property name such as `r.key`, as in _matches_sensitive
+    norm_path, fs_path = _normalize_path_for_gate(expanded, cwd=cwd or "")
+    if _SHELL_NOT_SECRET_RE.search(norm_path):
+        return None
+    for pattern, category, description in _SENSITIVE_PATTERNS + _SHELL_SECRET_PATTERNS:
+        if category != "guard-config" and pattern.search(norm_path):
+            if _is_sensitive_exception(norm_path, fs_path=fs_path, cwd=cwd):
+                return None
+            return category, description
+    return None
+
+
+def _shell_read_paths(name: str, segment: str) -> list[str]:
+    """Paths whose contents one executed command prints, loads, or copies."""
+    paths = [] if name in _METADATA_VERBS or "<" not in segment else _stdin_paths(segment)
+    if name in _CONTENT_VERBS:
+        paths += [a for a in _command_tokens(segment)[1:] if not a.startswith("-")]
+    elif name in _PATTERN_VERBS:
+        paths += _pattern_verb_paths(name, _command_tokens(segment)[1:])
+    elif name in _SENSITIVE_COPY_VERBS:
+        paths += _copy_verb_paths(name, _command_tokens(segment)[1:])[:-1]  # the last one is the destination
+    elif name == "node" or _is_python_interpreter(name):
+        code = _inline_code(name, _command_tokens(segment)[1:])
+        for call in (_CODE_OPEN_CALL_RE, _CODE_PATH_READ_RE) if code else ():
+            paths += [m.group("path") for m in call.finditer(code)]
+    return paths
+
+
+def _check_secret_reads(command: str) -> None:
+    """Deny a command that reads a credential file named in it."""
+    seen: set[tuple[str, str | None]] = set()
+    for name, segment, cwd in _executed_commands(command):
+        for path in _shell_read_paths(name, segment):
+            if (path, cwd) in seen:
+                continue
+            seen.add((path, cwd))
+            hit = _shell_secret(path, cwd)
+            if hit:
+                category, description = hit
+                _block(
+                    f"[sensitive-file-guard] BLOCKED: shell command reads a credential file ({category})\n"
+                    f"[sensitive-file-guard] Path: {path}\n"
+                    f"[sensitive-file-guard] Pattern: {description}",
+                    tool_name="Bash",
+                    reason=(
+                        f"Shell command reads a credential file ({category}: {description}). Path: {path}. "
+                        f"Its contents would enter the transcript or another file. To check the file without "
+                        f"reading it, use `ls -l`, `stat`, `test -f`, or `wc -c`. Reading a credential file "
+                        f"needs explicit user approval per AGENTS.md."
+                    ),
+                    sub_rule="sensitive-shell-read",
+                )
+
+
 def _sensitive_bash_paths(segment: str) -> tuple[list[str], list[str]]:
     """Return (deny_paths, warn_paths) for one shell segment.
 
@@ -2372,10 +3059,13 @@ def _sensitive_bash_paths(segment: str) -> tuple[list[str], list[str]]:
         return deny_paths, []
 
     toks = split_shell_tokens(_strip_leading_prefixes(segment))
-    args = [t for t in toks[1:] if not t.startswith("-")]
     if verb in _SENSITIVE_COPY_VERBS:
+        # Quoted option values (`rsync -e "ssh -i key"`) must stay one word here.
+        args = _copy_verb_paths(verb, _command_tokens(segment)[1:])
+        if verb in {"cp", "scp", "rsync"}:  # copying public key material out duplicates no secret
+            args = [a for a in args[:-1] if not _PUBLIC_KEY_MATERIAL_RE.search(a)] + args[-1:]
         return deny_paths + args, []
-    return deny_paths, args
+    return deny_paths, [t for t in toks[1:] if not t.startswith("-")]
 
 
 def _matches_sensitive(path: str, *, cwd: str = "") -> tuple[str, str] | None:
@@ -2400,12 +3090,14 @@ def _matches_sensitive(path: str, *, cwd: str = "") -> tuple[str, str] | None:
 
 
 def check_sensitive_bash(command: str) -> None:
-    """Deny/warn when a Bash command reads, copies, or overwrites a secret."""
+    """Deny a Bash command that reads, copies, or overwrites a secret; advise on the rest."""
     if os.environ.get(_SENSITIVE_BYPASS_ENV) == "1":
         return
 
     if _oversized_for_segment_scan(command, "sensitive-file-guard"):
         return
+
+    _check_secret_reads(command)
 
     event_cwd = _str_field(_CURRENT_EVENT, "cwd") if isinstance(_CURRENT_EVENT, dict) else ""
 
@@ -4109,14 +4801,16 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    exit_code = 0
     try:
         main()
     except SystemExit:
-        raise  # Let sys.exit(0) propagate normally
+        pass  # a deny is JSON on stdout; the exit code stays 0
     except Exception as e:
-        # Fail OPEN — a crashed hook must never block tools. Record the crash so
-        # it shows in hook-errors.jsonl instead of only in unseen stderr.
+        # Record the crash so it shows in hook-errors.jsonl instead of only in unseen stderr.
         print(f"[unified-gate] HOOK-CRASH: {type(e).__name__}: {e}", file=sys.stderr)
         hook_error("pretool-unified-gate", e)
-    finally:
-        sys.exit(0)
+        # Run directly, a crashed hook must not block tools. The adapters read exit 1
+        # as a failed hook and apply --failure-policy; exit 0 reads as an allow.
+        exit_code = 1 if os.environ.get("VEXJOY_HOOK_RUNTIME") in ("codex", "antigravity") else 0
+    sys.exit(exit_code)

@@ -633,11 +633,10 @@ class TestQuoteAwareLineSplit:
 # `cat ~/.ssh/id_ed25519`, `cp ~/.env /var/www/html/`, and `cat > ~/.env` all
 # passed while the Write-tool equivalents were denied.
 #
-# Bash posture mirrors the tool branches rather than inventing a stricter one:
-# copy/write verbs and redirect targets DENY (they duplicate or mutate a
-# secret, which is what Write/Edit deny); read verbs WARN (same as the Read
-# tool, whose docstring explains why blocking a project's own .env read breaks
-# common legitimate work).
+# Copy/write verbs and redirect targets DENY (they duplicate or mutate a secret,
+# which is what Write/Edit deny). Commands that print a credential file DENY
+# too; the full lists are in test_pretool_unified_gate_credential_reads.py.
+# Other matches draw an advisory.
 #
 # `_SENSITIVE_EXCEPTIONS` also matched `/fixtures/` anywhere in a path, so a
 # real credential file at `/home/user/fixtures/.env` was excused from every
@@ -694,7 +693,7 @@ class TestSensitiveBashDeny:
         assert decision == DENY, case_id
 
 
-SENSITIVE_BASH_WARN_CASES = [
+SENSITIVE_BASH_READ_DENY_CASES = [
     ("cat-ssh-key", "cat ~/.ssh/id_ed25519"),
     ("less-aws-credentials", "less /home/user/.aws/credentials"),
     ("head-env", "head -5 /home/user/.env"),
@@ -703,11 +702,26 @@ SENSITIVE_BASH_WARN_CASES = [
 ]
 
 
+class TestSensitiveBashReadDeny:
+    @pytest.mark.parametrize(("case_id", "command"), SENSITIVE_BASH_READ_DENY_CASES)
+    def test_denied(self, case_id, command):
+        decision, stderr = _run_bash_capturing_stderr(command)
+        assert decision == DENY, case_id
+        assert "[sensitive-file-guard] BLOCKED" in stderr, case_id
+
+
+SENSITIVE_BASH_WARN_CASES = [
+    ("wc-env", "wc -c /home/user/.env"),
+    ("cat-known-hosts", "cat /home/user/.ssh/known_hosts"),
+    ("cat-guard-config", "cat /home/user/proj/.guard-whitelist"),
+]
+
+
 class TestSensitiveBashWarn:
     @pytest.mark.parametrize(("case_id", "command"), SENSITIVE_BASH_WARN_CASES)
     def test_warns_but_allows(self, case_id, command):
         decision, stderr = _run_bash_capturing_stderr(command)
-        assert decision == ALLOW, f"{case_id}: read verbs match the Read tool's warn posture"
+        assert decision == ALLOW, case_id
         assert "[sensitive-file-guard] ADVISORY" in stderr, case_id
 
 
