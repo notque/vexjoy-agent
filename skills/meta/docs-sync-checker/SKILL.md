@@ -193,32 +193,6 @@ Remove any helper scripts and debug outputs created during execution.
 
 **Gate**: Report generated with actionable suggestions for every issue.
 
-### Examples
-
-#### Example 1: New Skill Missing from the Catalog
-User created `skills/process/my-new-skill/SKILL.md` but did not regenerate `docs/skills.md`.
-Actions:
-1. SCAN discovers `my-new-skill` in filesystem
-2. CROSS-REFERENCE parses docs/skills.md, does not find `my-new-skill`
-3. DETECT flags as HIGH severity missing entry
-4. REPORT suggests `python3 scripts/generate-skills-doc.py`
-
-#### Example 2: Removed Command Still Documented
-User deleted `commands/old-command.md` but `docs/REFERENCE.md` still lists `/old-command`.
-Actions:
-1. SCAN does not find `old-command` in filesystem
-2. CROSS-REFERENCE finds `/old-command` in docs/REFERENCE.md
-3. DETECT flags as MEDIUM severity stale entry
-4. REPORT suggests removing the `/old-command` row from docs/REFERENCE.md
-
-#### Example 3: Batch Changes After Refactor
-User created 3 new skills and deleted 2 old ones in a refactoring PR.
-Actions:
-1. SCAN discovers 3 new skills in filesystem, does not find 2 removed skills
-2. CROSS-REFERENCE finds 2 stale entries and 3 absent entries in docs/skills.md
-3. DETECT flags 3 HIGH (missing) + 2 MEDIUM (stale) issues
-4. REPORT suggests one regeneration of docs/skills.md, which fixes all 5
-
 ## Error Handling
 
 ### Error: "YAML Parse Error"

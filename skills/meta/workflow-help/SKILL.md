@@ -50,7 +50,7 @@ Parse the user's topic and $ARGUMENTS. Common categories:
 
 ### Phase 2: GATHER ACCURATE INFORMATION
 
-**Goal**: Read actual files before explaining anything.
+**Goal**: Read actual files before explaining anything. Read and follow the repository AGENTS.md before you answer any question.
 
 **Step 1: Get authoritative data from the catalog script**
 
@@ -78,7 +78,7 @@ Extract: name, description, version, what it CAN and CANNOT do, how to invoke it
 
 **Staleness**: `summary` and `skills` exit 2 and print a stderr warning when source files are newer than `skills/INDEX.json`. If you see that warning, tell the user to regenerate with `python3 scripts/generate-skill-index.py` (or `python3 scripts/generate-agent-index.py --include-private` for local overlay agents), then re-run.
 
-**Constraint (No Fabrication)**: If a skill or agent does not exist, say so rather than inventing capabilities. If a skill or agent was recently deleted or merged, search with Glob for similar names and suggest the closest match.
+**Constraint (No Fabrication)**: If a skill or agent does not exist, say so rather than inventing capabilities. If a skill or agent was recently renamed, deleted, or merged, search with Glob for similar names and suggest the closest match.
 
 **Gate**: Information gathered from actual files, not memory. Proceed only when gate passes.
 
@@ -134,51 +134,9 @@ After explaining, ask if the user wants to:
 
 ---
 
-## Error Handling
+## Optional modes
 
-### Error: "Skill or Agent Not Found"
-Cause: User asked about a component that does not exist or was renamed
-Solution:
-1. Search with Glob for similar names
-2. Check if it was recently deleted or merged
-3. Suggest the closest matching component
-
-### Error: "User Wants Execution, Not Explanation"
-Cause: User asked "how do I debug X" meaning "debug X for me"
-Solution:
-1. Recognize the intent is execution, not education
-2. Call the Skill tool with `workflow`.
-3. Run the `systematic-debugging` pipeline instead of explaining the debugging process.
-
-### Error: "Stale INDEX"
-Cause: `scripts/list-capabilities.py` exited 2 with a stderr warning — source files are newer than the generated INDEX
-Solution:
-1. Tell the user to regenerate: `python3 scripts/generate-skill-index.py` (and `python3 scripts/generate-agent-index.py --include-private` if using local overlay agents)
-2. Re-run the catalog command; the counts now reflect current files
-3. For deep content, read the file fresh rather than relying on cached descriptions
-
----
-
-## References
-
-### Core Constraints Embedded in Workflow
-
-This skill is built on five hardcoded constraints that must always apply:
-
-1. **AGENTS.md Compliance**: Read and follow repository AGENTS.md before answering any question
-2. **Accuracy Over Speed**: Get counts and listings from `scripts/list-capabilities.py` (deterministic, INDEX-backed); read the actual SKILL.md and agent file for any deeper detail. Describe components from these sources, not from memory.
-3. **Show Real Examples**: Reference actual skill names, commands, and file paths from this repository
-4. **No Fabrication**: If a skill or agent does not exist, say so rather than inventing capabilities
-5. **Route When Appropriate**: If user actually wants to execute a workflow, route to the correct skill instead of explaining it
-
-The skill's default behaviors reinforce accuracy:
-- Scope to the specific question asked (over-engineering prevention)
-- Use tables for presenting lists of skills, agents, and commands
-- Include invocation syntax for every component mentioned
-- Apply progressive disclosure: start with overview, deepen on request
-- Cross-reference related components when explaining one
-
-Optional advanced modes (disabled by default):
+Off by default; use one only when the user asks for it:
 - Full Architecture Dump: Explain the entire Router → Agent → Skill → Script pipeline
 - Comparison Mode: Compare two skills or agents side-by-side
 - Troubleshooting Guide: Help diagnose why a skill or route isn't working as expected
