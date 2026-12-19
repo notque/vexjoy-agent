@@ -652,11 +652,9 @@ class TestCheckSensitiveFile:
 class TestCheckSensitiveFileRead:
     """check_sensitive_file(deny=False) on Read: warns on a match, never blocks.
 
-    A Read is not a mutation, and this repo's agents routinely read a
-    project's own .env or config during ordinary debugging — hard-blocking
-    Read would break that common, legitimate work for less benefit than
-    Write's block gives. So Read gets the same pattern match as Write/Edit
-    but only logs an advisory (see check_sensitive_file's docstring).
+    Read gets the same pattern match as Write and Edit but only logs an
+    advisory. Shell reads of a credential file are denied (see
+    check_sensitive_file's docstring).
     """
 
     def test_env_file_read_emits_advisory(self):

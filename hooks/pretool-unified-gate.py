@@ -16,6 +16,8 @@ Consolidates 5 PreToolUse gate hooks into a single entry point:
                               Read: warns (does not block) on the same patterns; the
                               warning reaches the model as additionalContext and is
                               recorded as a governance event.
+                              Bash: blocks commands that print, load, copy, or overwrite
+                              a credential file (see check_sensitive_bash).
 6. public-dev-server-guard     — Bash: blocks dev servers bound to non-loopback interfaces
                                   (python http.server binds 0.0.0.0 by default; php -S, vite --host, etc.)
                                   Supersedes the narrow, dormant prevent-homedir-server.py.
@@ -975,15 +977,23 @@ def _destructive_git_operation(
 # followed, because the shell runs those.
 
 _SHELL_SPECIAL_RE = _rx(r"[\\'\"`$#<>;|&()\n]")
-_PAREN_SPECIAL_RE = _rx(r"[\\'\"()]")
+_PAREN_SPECIAL_RE = _rx(r"[\\'\"()<\n]")
 _HEREDOC_OPEN_RE = _rx(r"<<(-?)[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([^\s;|&<>()'\"]+))")
 _LEADING_KEYWORD_RE = _rx(r"^(?:(?:if|while|until|then|do|else|elif|!)\s+|[{]\s*)+")
 _WALK_MAX_DEPTH = 4
+# Deeper quote-inside-substitution nesting reads as unclosed, so it cannot exhaust the Python stack.
+_QUOTE_MAX_DEPTH = 50
 
 
-def _closing_paren(text: str, i: int) -> int:
+def _heredoc_delimiter(m: re.Match[str]) -> tuple[bool, str]:
+    """(tabs are stripped, closing word) of a `_HEREDOC_OPEN_RE` match."""
+    return bool(m.group(1)), m.group(2) or m.group(3) or m.group(4)
+
+
+def _closing_paren(text: str, i: int, _nesting: int = 0) -> int:
     """Index just past the `)` that closes a `(` opened before `i`; len(text) when unclosed."""
     depth = 1
+    pending: list[tuple[bool, str]] = []
     while True:
         m = _PAREN_SPECIAL_RE.search(text, i)
         if not m:
@@ -996,7 +1006,16 @@ def _closing_paren(text: str, i: int) -> int:
             close = text.find("'", i)
             i = len(text) if close == -1 else close + 1
         elif c == '"':
-            i = _double_quoted(text, i - 1)[0]
+            i = _double_quoted(text, i - 1, _nesting + 1)[0]
+        elif c == "\n":
+            i = _skip_heredoc_bodies(text, i, pending)  # an apostrophe in a body is not a quote
+            pending = []
+        elif c == "<":
+            if text.startswith("<<", i):
+                i += 2
+            elif h := _HEREDOC_OPEN_RE.match(text, i - 1):
+                pending.append(_heredoc_delimiter(h))
+                i = h.end()
         elif c == "(":
             depth += 1
         else:
@@ -1017,9 +1036,11 @@ def _backtick_end(text: str, i: int) -> int:
     return len(text)
 
 
-def _double_quoted(text: str, i: int) -> tuple[int, list[str]]:
+def _double_quoted(text: str, i: int, _nesting: int = 0) -> tuple[int, list[str]]:
     """For the `"` at `i`, return (index past the closing quote, substitution bodies inside)."""
     bodies: list[str] = []
+    if _nesting > _QUOTE_MAX_DEPTH:
+        return len(text), bodies
     i += 1
     while i < len(text):
         c = text[i]
@@ -1032,7 +1053,7 @@ def _double_quoted(text: str, i: int) -> tuple[int, list[str]]:
             bodies.append(text[i + 1 : end - 1])
             i = end
         elif text.startswith("$(", i):
-            end = _closing_paren(text, i + 2)
+            end = _closing_paren(text, i + 2, _nesting)
             bodies.append(text[i + 2 : end - 1])
             i = end
         else:
@@ -1110,7 +1131,7 @@ def _scan_shell(text: str) -> list[tuple[str, str]]:
             buf.append(" <<< ")
             i += 3
         elif c == "<" and nxt == "<" and (h := _HEREDOC_OPEN_RE.match(text, i)):
-            pending.append((bool(h.group(1)), h.group(2) or h.group(3) or h.group(4)))
+            pending.append(_heredoc_delimiter(h))
             buf.append(" ")
             i = h.end()
         elif c in "<>" or (c == "&" and nxt == ">"):
@@ -2740,12 +2761,11 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
     this file already denies equivalent-risk write-adjacent acts (chmod
     loosening a key, git-add staging one). Deny keeps Write/Edit consistent.
 
-    Read (deny=False): warn/log only, no block. A Read does not mutate, and
-    agents here routinely read a project's own .env during ordinary
-    debugging — blocking that breaks common legitimate work for less
-    benefit than Write's block gives. Warn matches this file's existing
-    posture for other context-dependent, non-mutating risks (see the
-    sysadmin-guard WARN-only patterns, _check_sysadmin_segment).
+    Read (deny=False): warn/log only, no block. The advisory reaches the
+    model as additionalContext and is recorded as a governance event, so the
+    read is visible. This applies to the Read tool alone: a shell command
+    that reads a credential file is denied (see check_sensitive_bash),
+    because its output can be piped, copied, or sent on in the same call.
     """
     if os.environ.get(_SENSITIVE_BYPASS_ENV) == "1":
         return
@@ -2797,27 +2817,24 @@ def check_sensitive_file(file_path: str, *, deny: bool = True, cwd: str = "") ->
             )
 
 
-# ── sensitive files reached via Bash (audit S4) ──────────────────
+# ── sensitive files reached via Bash ─────────────────────────────
 #
-# `check_sensitive_file` ran only in the Write/Edit/Read tool branches, so the
-# identical acts spelled as a shell command were never examined at all:
-# `cat ~/.ssh/id_ed25519`, `cp ~/.env /var/www/html/`, and `cat > ~/.env` all
-# passed while the Write-tool equivalents were denied.
-#
-# Posture deliberately mirrors the tool branches rather than inventing a
-# stricter one for Bash:
-#   * COPY/WRITE verbs and redirect targets DENY — they duplicate a secret to a
-#     new location or mutate a credential file, which is what Write/Edit deny.
-#   * READ verbs WARN only — same as the Read tool, and for the same reason
-#     documented there: agents routinely read a project's own .env while
-#     debugging, and blocking that breaks common legitimate work.
+#   * Copy/write verbs and redirect targets DENY: they duplicate a secret or
+#     change a credential file, as Write and Edit would.
+#   * Commands that print or load the contents of a credential file DENY.
+#   * Other matches (`known_hosts`, public keys, guard config, project
+#     `.guard-patterns` entries, `wc`) print an advisory.
+#   * Metadata commands (`ls`, `stat`, `test -f`, `chmod 600`,
+#     `git check-ignore`) are not examined.
+#   * A program that opens its own credential file is not examined either;
+#     only a path written in the command counts.
 
 # Verbs that duplicate or mutate a file → deny on a sensitive path in any
 # argument position (source OR destination: copying a secret out is the
 # exfiltration shape the home AGENTS.md forbids).
 _SENSITIVE_COPY_VERBS = frozenset({"cp", "mv", "scp", "rsync", "install", "tee", "dd", "rclone"})
 
-# Verbs that only display a file → warn.
+# Verbs that only display a file → advisory, unless the path is a secret (below).
 _SENSITIVE_READ_VERBS = frozenset(
     {
         "cat",
@@ -2844,6 +2861,189 @@ _SENSITIVE_READ_VERBS = frozenset(
 _REDIRECT_TARGET_RE = _rx(r"(?<!<)>>?\s*['\"]?([^\s'\"|;&<>]+)")
 
 
+# Verbs whose every path argument has its contents printed or loaded.
+_CONTENT_VERBS = (_SENSITIVE_READ_VERBS - {"wc"}) | {"source", ".", "tac", "diff", "view"}
+# Verbs whose first positional is a pattern or program, with the options that
+# supply it instead and the options that take some other value.
+_PATTERN_VERBS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
+    **dict.fromkeys(
+        ("grep", "egrep", "fgrep", "zgrep"),
+        (
+            frozenset({"-e", "--regexp", "-f", "--file"}),
+            frozenset({"-A", "-B", "-C", "-m", "-d", "-D", "--include", "--exclude", "--exclude-dir"}),
+        ),
+    ),
+    "rg": (
+        frozenset({"-e", "--regexp", "-f", "--file", "--files"}),
+        frozenset(
+            {"-A", "-B", "-C", "-m", "-g", "-t", "-T", "-j", "-M", "-r", "-d", "-E", "--glob", "--iglob", "--type"}
+            | {"--type-not", "--max-count", "--max-depth", "--replace", "--sort", "--color", "--context", "--threads"}
+        ),
+    ),
+    "sed": (frozenset({"-e", "--expression", "-f", "--file"}), frozenset({"-l", "--line-length"})),
+    **dict.fromkeys(
+        ("awk", "gawk", "mawk"),
+        (frozenset({"-f", "--file"}), frozenset({"-F", "--field-separator", "-v", "--assign"})),
+    ),
+}
+# Commands that report on a file without printing it, also when it arrives on stdin.
+_METADATA_VERBS = frozenset({"wc", "sha256sum", "sha1sum", "md5sum", "cksum", "shasum"})
+
+# Secrets a shell read must not reach, beyond `_SENSITIVE_PATTERNS`. Kept apart
+# so the Read, Write, and Edit tools keep their own list.
+_SHELL_SECRET_PATTERNS: list[tuple[re.Pattern[str], str, str]] = [
+    (_rx(r"/\.env(?:\.[^/]+|[*?\[{][^/]*)$", re.IGNORECASE), "env", ".env.*"),
+    (_rx(r"/\.ssh$", re.IGNORECASE), "ssh", "SSH directory"),
+    (_rx(r"/\.aws(?:/|$)", re.IGNORECASE), "cloud", "AWS config directory"),
+    (_rx(r"/\.gnupg(?:/|$)", re.IGNORECASE), "credentials", "GnuPG directory"),
+]
+# Matches that hold no secret: env templates, public keys, and SSH host or client config.
+_SHELL_NOT_SECRET_RE = _rx(
+    r"/\.env(?:\.[^/]+)?\.(?:example|sample|template|dist)$|\.pub$"
+    r"|/\.ssh/(?:known_hosts[^/]*|authorized_keys2?|config(?:\.d/.*)?)$",
+    re.IGNORECASE,
+)
+# The subset of the above that may also be copied from.
+_PUBLIC_KEY_MATERIAL_RE = _rx(r"\.pub$|/\.ssh/known_hosts[^/]*$", re.IGNORECASE)
+
+# A python or node call that opens a path given as a string literal:
+# `open('x')`, `open(os.path.expanduser('x'))`, `fs.readFileSync('x')`, `Path('x').read_text()`.
+_CODE_OPEN_CALL_RE = _rx(
+    r"\b(?:open|openSync|readFile|readFileSync|createReadStream|loadEnvFile|load_dotenv|dotenv_values)\s*\("
+    r"\s*(?:[\w.]+\s*\(\s*(?:[^()'\"`,]{0,80},\s*){0,4}){0,4}[rbfuRBFU]{0,2}(['\"`])(?P<path>[^'\"`\n]+)\1"
+)
+_CODE_PATH_READ_RE = _rx(
+    r"\bPath\s*\(\s*[rbfuRBFU]{0,2}(['\"`])(?P<path>[^'\"`\n]+)\1\s*\)"
+    r"(?:\s*\.\s*(?:expanduser|resolve|absolute)\s*\(\s*\))*\s*\.\s*(?:read_text|read_bytes|open)\b"
+)
+
+
+def _pattern_verb_paths(verb: str, args: list[str]) -> list[str]:
+    """File arguments of grep, rg, sed, or awk; the pattern or program is not a path."""
+    script_options, value_options = _PATTERN_VERBS[verb]
+    script_given = False
+    paths: list[str] = []
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg == "--":
+            paths += args[i:]
+            break
+        if arg.startswith("-") and len(arg) > 1:
+            short = "-" + arg[-1] if not arg.startswith("--") else ""  # `-nE`, `-ne 1p`
+            if arg in script_options or short in script_options:
+                script_given = True
+                i += arg != "--files"
+            elif arg.split("=", 1)[0] in script_options or arg[:2] in script_options:
+                script_given = True
+            elif arg in value_options:
+                i += 1
+            continue
+        paths.append(arg)
+    return paths if script_given else paths[1:]
+
+
+def _inline_code(name: str, args: list[str]) -> str:
+    """Code passed to python or node on the command line, or an empty string."""
+    for i, arg in enumerate(args):
+        if not arg.startswith("-") or arg == "-":
+            return ""  # a script or module name: the rest are its own arguments
+        if _is_python_interpreter(name):
+            if arg == "-m":
+                return ""
+            if re.match(r"^-[A-Za-z]*c$", arg):
+                return args[i + 1] if i + 1 < len(args) else ""
+            if re.match(r"^-[bBdEhiIOqsSuvVx]*c", arg):
+                return arg.split("c", 1)[1]
+        else:
+            if arg in {"-e", "-p", "-pe", "--eval", "--print"}:
+                return args[i + 1] if i + 1 < len(args) else ""
+            if arg.startswith(("--eval=", "--print=")):
+                return arg.split("=", 1)[1]
+    return ""
+
+
+_STDIN_REDIRECT_RE = _rx(r"(?<!<)<(?![<(&>])\s*((?:\"[^\"]*\"|'[^']*'|\\.|[^\s;|&<>()'\"\\])+)")
+
+
+def _stdin_paths(segment: str) -> list[str]:
+    """Paths fed to a command with an unquoted `< path`."""
+    quoted = iter(_quoted_spans_all(segment))
+    start, end = next(quoted, (len(segment), len(segment)))
+    paths: list[str] = []
+    for m in _STDIN_REDIRECT_RE.finditer(segment):
+        while end <= m.start():  # spans and matches both run left to right
+            start, end = next(quoted, (len(segment), len(segment) + 1))
+        if not start <= m.start():
+            paths += split_shell_tokens(m.group(1))[:1]
+    return paths
+
+
+def _copy_verb_paths(verb: str, args: list[str]) -> list[str]:
+    """Path arguments of a copy verb, without option values that only name a key or a remote shell."""
+    value_options = {"scp": {"-i", "-F", "-o", "-S", "-J", "-P"}, "rsync": {"-e", "--rsh"}}.get(verb, set())
+    return _positional_args(args, frozenset(value_options))
+
+
+def _shell_secret(path: str, cwd: str | None) -> tuple[str, str] | None:
+    """Return (category, description) if `path` holds a secret a shell command must not read."""
+    expanded = _expand_shell_path(path, cwd) or path
+    if re.fullmatch(r"[a-zA-Z]\.key", expanded):
+        return None  # a property name such as `r.key`, as in _matches_sensitive
+    norm_path, fs_path = _normalize_path_for_gate(expanded, cwd=cwd or "")
+    if _SHELL_NOT_SECRET_RE.search(norm_path):
+        return None
+    for pattern, category, description in _SENSITIVE_PATTERNS + _SHELL_SECRET_PATTERNS:
+        if category != "guard-config" and pattern.search(norm_path):
+            if _is_sensitive_exception(norm_path, fs_path=fs_path, cwd=cwd):
+                return None
+            return category, description
+    return None
+
+
+def _shell_read_paths(name: str, segment: str) -> list[str]:
+    """Paths whose contents one executed command prints, loads, or copies."""
+    paths = [] if name in _METADATA_VERBS or "<" not in segment else _stdin_paths(segment)
+    if name in _CONTENT_VERBS:
+        paths += [a for a in _command_tokens(segment)[1:] if not a.startswith("-")]
+    elif name in _PATTERN_VERBS:
+        paths += _pattern_verb_paths(name, _command_tokens(segment)[1:])
+    elif name in _SENSITIVE_COPY_VERBS:
+        paths += _copy_verb_paths(name, _command_tokens(segment)[1:])[:-1]  # the last one is the destination
+    elif name == "node" or _is_python_interpreter(name):
+        code = _inline_code(name, _command_tokens(segment)[1:])
+        for call in (_CODE_OPEN_CALL_RE, _CODE_PATH_READ_RE) if code else ():
+            paths += [m.group("path") for m in call.finditer(code)]
+    return paths
+
+
+def _check_secret_reads(command: str) -> None:
+    """Deny a command that reads a credential file named in it."""
+    seen: set[tuple[str, str | None]] = set()
+    for name, segment, cwd in _executed_commands(command):
+        for path in _shell_read_paths(name, segment):
+            if (path, cwd) in seen:
+                continue
+            seen.add((path, cwd))
+            hit = _shell_secret(path, cwd)
+            if hit:
+                category, description = hit
+                _block(
+                    f"[sensitive-file-guard] BLOCKED: shell command reads a credential file ({category})\n"
+                    f"[sensitive-file-guard] Path: {path}\n"
+                    f"[sensitive-file-guard] Pattern: {description}",
+                    tool_name="Bash",
+                    reason=(
+                        f"Shell command reads a credential file ({category}: {description}). Path: {path}. "
+                        f"Its contents would enter the transcript or another file. To check the file without "
+                        f"reading it, use `ls -l`, `stat`, `test -f`, or `wc -c`. Reading a credential file "
+                        f"needs explicit user approval per AGENTS.md."
+                    ),
+                    sub_rule="sensitive-shell-read",
+                )
+
+
 def _sensitive_bash_paths(segment: str) -> tuple[list[str], list[str]]:
     """Return (deny_paths, warn_paths) for one shell segment.
 
@@ -2858,10 +3058,13 @@ def _sensitive_bash_paths(segment: str) -> tuple[list[str], list[str]]:
         return deny_paths, []
 
     toks = split_shell_tokens(_strip_leading_prefixes(segment))
-    args = [t for t in toks[1:] if not t.startswith("-")]
     if verb in _SENSITIVE_COPY_VERBS:
+        # Quoted option values (`rsync -e "ssh -i key"`) must stay one word here.
+        args = _copy_verb_paths(verb, _command_tokens(segment)[1:])
+        if verb in {"cp", "scp", "rsync"}:  # copying public key material out duplicates no secret
+            args = [a for a in args[:-1] if not _PUBLIC_KEY_MATERIAL_RE.search(a)] + args[-1:]
         return deny_paths + args, []
-    return deny_paths, args
+    return deny_paths, [t for t in toks[1:] if not t.startswith("-")]
 
 
 def _matches_sensitive(path: str, *, cwd: str = "") -> tuple[str, str] | None:
@@ -2886,12 +3089,14 @@ def _matches_sensitive(path: str, *, cwd: str = "") -> tuple[str, str] | None:
 
 
 def check_sensitive_bash(command: str) -> None:
-    """Deny/warn when a Bash command reads, copies, or overwrites a secret."""
+    """Deny a Bash command that reads, copies, or overwrites a secret; advise on the rest."""
     if os.environ.get(_SENSITIVE_BYPASS_ENV) == "1":
         return
 
     if _oversized_for_segment_scan(command, "sensitive-file-guard"):
         return
+
+    _check_secret_reads(command)
 
     event_cwd = _str_field(_CURRENT_EVENT, "cwd") if isinstance(_CURRENT_EVENT, dict) else ""
 

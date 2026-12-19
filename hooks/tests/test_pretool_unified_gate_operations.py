@@ -81,6 +81,8 @@ MUST_DENY = [
     'echo "$(git stash drop)"',
     "bash -c 'git stash drop'",
     "cat <<EOF > notes.txt\nsome text\nEOF\ngit stash drop",
+    "git commit -m \"$(cat <<'EOF'\ndon't drop it\nEOF\n)\" && git stash drop",
+    "echo $((1 << 2)) && git stash drop",
     "gh repo delete acme/widgets --yes",
     "gh repo -R acme/widgets delete",
     "npm publish",
@@ -154,6 +156,7 @@ MUST_ALLOW = [
     "git commit -F - <<'EOF'\ngit stash drop\ncrontab -r\nrm -rf skills\nEOF",
     "cat > notes.md <<EOF\nsystemctl stop nginx\nssh -R 80:localhost:80 host\nEOF",
     "cat <<-EOF\n\tgit stash clear\n\tEOF",
+    "git commit -m \"$(cat <<'EOF'\ndon't run git stash drop\ngit stash drop\nEOF\n)\"",
     "echo 'git stash drop'",
     "echo git stash drop",
     "echo 'rm -rf skills; npm publish'",
@@ -287,3 +290,8 @@ def test_oversized_command_skips_the_walk_and_says_so(repo):
 )
 def test_unbalanced_shell_text_does_not_crash_the_scan(text):
     mod._scan_shell(text)
+
+
+def test_deep_quote_nesting_does_not_crash_the_scan():
+    """A crash would fail open and skip every later check."""
+    assert mod._scan_shell('"$(' * 15000)
