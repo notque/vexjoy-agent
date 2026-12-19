@@ -141,15 +141,7 @@ Load data. Assess quality. No interpretation.
 
 1. **Detect tools**: try `import pandas`; fall back to `csv.DictReader` + `statistics`.
 2. **Profile**: row count, column types, missing values, date range, distribution stats.
-3. **Quality checks** (load `references/rigor-gates.md` Gate 1):
-
-| Check | Minimum | If failed |
-|-------|---------|-----------|
-| Sample fraction | Report N of M | Warn if <5% coverage |
-| Time window | No gaps >10% | Adjust or note limitation |
-| Segment size | 30+ per segment | Merge small segments or exclude |
-| Missing rate | <20% per critical column | Impute with disclosure or exclude |
-
+3. **Quality checks**: load `references/rigor-gates.md` and apply Gate 1 (sample fraction, time-window gaps, segment size, missing rate) with its minimums and failure actions.
 4. Save `data-quality-report.md`.
 
 **Gate**: Data loaded, quality assessed, failures documented as limitations.
@@ -194,11 +186,13 @@ Lead with insights. Return to the decision.
 
 Enrich agent/skill reference files from Level 0-2 to Level 3+, or decompose bloated body files by extracting domain content into references.
 
+The repo ships no agents, so use `--skill {name}`. Use `--agent {name}` only for a private overlay agent; `validate-references.py` then also needs `--agents-dir private-agents`.
+
 ### Phase 0: DECOMPOSE (when `--decompose` or "extract references")
 
 Extract domain-heavy content from a bloated SKILL.md into reference files.
 
-1. Run `python3 scripts/detect-decomposition-targets.py --skill {name}` (or `--agent`).
+1. Run `python3 scripts/detect-decomposition-targets.py --skill {name}`.
 2. If no extractable blocks, report "nothing to decompose" and stop.
 3. Snapshot: `cp {path} /tmp/decomp-before-{name}.md`.
 4. For each block: create reference file, remove from body (MOVE, not copy), add loading table entry.
@@ -212,7 +206,7 @@ Load `references/decomposition-prompt.md` for the autonomous decomposition promp
 
 ### Phase 1: DISCOVER
 
-1. Run `python3 skills/analysis/data/scripts/gap-analyzer.py --agent {name}` (or `--skill`).
+1. Run `python3 skills/analysis/data/scripts/gap-analyzer.py --skill {name}`.
 2. Read the component's .md and existing references. Map coverage.
 3. Compare stated domains against covered domains. Output gap report.
 
@@ -230,13 +224,13 @@ Create one reference file per sub-domain (max 500 lines) following `references/r
 
 **Do-pairing rule**: every failure mode needs a "Do instead" counterpart. No bare negative blocks.
 
-Validate: `python3 scripts/validate-references.py --agent {name}` and `--check-do-framing`. Both must exit 0. Then run the Condense mode of `writing` (`skills/content/writing/references/condense.md`) on each file.
+Validate: `python3 scripts/validate-references.py --check-do-framing` and `--check-size`. Both must exit 0. Then run the Condense mode of `writing` (`skills/content/writing/references/condense.md`) on each file.
 
 **Gate**: Each file 80-500 lines. Both validations pass.
 
 ### Phase 4: VALIDATE
 
-**Tier 1**: `python3 scripts/audit-reference-depth.py --agent {name} --json`. Level must be 3.
+**Tier 1**: `python3 scripts/audit-reference-depth.py --skill {name} --json`. Level must be 3. The script always exits 0, so read the level; a "not found" result is a failure.
 **Tier 2**: Apply `references/quality-rubric.md`. For each pattern: detection command present? Would a reviewer using only this file produce Level 3 output?
 
 **Gate**: Both tiers pass. Max 2 loops per gap before flagging for manual review.
@@ -244,7 +238,7 @@ Validate: `python3 scripts/validate-references.py --agent {name}` and `--check-d
 ### Phase 5: INTEGRATE
 
 1. Add/update loading table in the component body.
-2. Validate: `python3 scripts/validate-references.py --agent {name}` and `python3 -m pytest scripts/tests/test_reference_loading.py -k {name} -v`.
+2. Validate: `python3 scripts/validate-references.py` with `--check-skill-paths`, with `--check-placeholders`, and with `--report-skill-orphans --strict`. Each run must exit 0.
 3. Stage changes.
 
 **Gate**: Validation passes. Report level change (was N, now M) and new file list.

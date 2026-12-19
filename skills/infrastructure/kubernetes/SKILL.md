@@ -136,10 +136,10 @@ Follow this sequence for every pod or workload issue. Do not skip steps -- many 
 ```bash
 kubectl get pods -n <namespace> -o wide
 kubectl describe pod <pod-name> -n <namespace>
+kubectl logs <pod-name> -n <namespace> -c <container-name> --previous   # restarted or crashed containers
 kubectl logs <pod-name> -n <namespace> -c <container-name>
-kubectl logs <pod-name> -n <namespace> -c <container-name> --previous
 kubectl get events -n <namespace> --sort-by='.lastTimestamp'
-kubectl exec -it <pod-name> -n <namespace> -c <container-name> -- /bin/sh
+kubectl exec <pod-name> -n <namespace> -c <container-name> -- <command> [args]   # one command per call, no TTY
 ```
 
 Always check `--previous` logs for crashed containers before current logs -- restarting destroys them permanently.
@@ -159,7 +159,7 @@ Always check `--previous` logs for crashed containers before current logs -- res
 # Verify service has endpoints
 kubectl get endpoints <service-name> -n <namespace>
 # DNS lookup from inside cluster
-kubectl run dns-debug --rm -it --restart=Never --image=busybox:1.36 -n <namespace> -- \
+kubectl run dns-debug --rm -i --restart=Never --image=busybox:1.36 -n <namespace> -- \
   nslookup <service-name>.<namespace>.svc.cluster.local
 # Check CoreDNS
 kubectl get pods -n kube-system -l k8s-app=kube-dns

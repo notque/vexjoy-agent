@@ -127,16 +127,8 @@ time, prompts, top files). Scenes change by opacity only; with
 weight; green and red only for line counts and test status. This is a web
 tool, so console-game UI rules do not apply.
 
-## Code map
+## Changing the script
 
-`scripts/session_reels.py`: `redact()` and `is_sensitive_file()` →
-`parse_session()` (beats: prompt, say, edit, command, test, commit, image,
-web) → `chapters()` → `make_reel()` → `render_html()`. Runtimes plug in
-through `SOURCES`; each source has `files(root)`, `peek_cwd(path)`, and
-`parse(path)`. Tests: `scripts/tests/test_session_reels.py`.
-
-## Follow-ups
-
-- Sources for Codex, Gemini CLI, and Antigravity transcripts, with a
-  `--source` flag and notes files prefixed by source.
-- MP4 export of a single reel, with a review of every word and screen first.
+Read `references/code-map.md` when you change `scripts/session_reels.py` or add a
+transcript source: it holds the function flow, the source interface, the test
+file, and open follow-ups.

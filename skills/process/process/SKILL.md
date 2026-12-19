@@ -228,25 +228,38 @@ Implement condition-based polling and retry patterns with bounded timeouts.
 ### Simple poll core
 
 ```python
-start = time.monotonic()
-while time.monotonic() < start + timeout:
-    if condition():
-        return result
-    time.sleep(interval)
-raise TimeoutError(f"Timeout waiting for: {description}")
+import time
+
+
+def wait_for(condition, description, timeout=30.0, interval=0.1):
+    deadline = time.monotonic() + timeout
+    while True:
+        result = condition()
+        if result:
+            return result
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"Timeout after {timeout}s waiting for: {description}")
+        time.sleep(interval)
 ```
 
 ### Exponential backoff core
 
 ```python
-for attempt in range(max_retries + 1):
-    try:
-        return operation()
-    except retryable_exceptions:
-        if attempt >= max_retries: raise
-        jitter = 1.0 + random.uniform(-0.5, 0.5)
-        time.sleep(min(delay * jitter, max_delay))
-        delay = min(delay * backoff_factor, max_delay)
+import logging
+import random
+import time
+
+
+def retry(operation, retryable, max_retries=3, delay=1.0, max_delay=30.0, backoff_factor=2.0):
+    for attempt in range(max_retries + 1):
+        try:
+            return operation()
+        except retryable as exc:
+            logging.warning("attempt %d/%d failed: %s", attempt + 1, max_retries + 1, exc)
+            if attempt == max_retries:
+                raise
+            time.sleep(min(delay * random.uniform(0.5, 1.5), max_delay))
+            delay = min(delay * backoff_factor, max_delay)
 ```
 
 For full implementations (rate-limited client, health check waiter, circuit
