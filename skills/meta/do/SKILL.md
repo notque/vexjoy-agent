@@ -192,7 +192,7 @@ Review overlap: real-diff row wins; fallback only without diff. Unresolved decis
 
 ### Phase 4: EXECUTE
 
-Default execution model for Simple+ work: run a bounded **loop** (`execute -> verify`, looping back on `fail`) or a **graph** for multi-step/Complex work, with `builder` escalation (`toolkit`) when a capability `gap` appears. Engine, invariants, and CLI: `references/graph-loop-default.md` (`scripts/graph-loop.py`). Pure Q&A and single-file Trivial edits stay direct.
+Default execution model for Simple+ work: run a bounded **loop** (`execute -> verify`, looping back on `fail`) or a **graph** for multi-step/Complex work, with `builder` escalation (`toolkit`) when a capability `gap` appears. In graph/fan-out runs, the orchestrator holds the graph and hard gates while skills attach only to worker nodes (command `verify` gates carry no skills). Engine, invariants, and CLI: `references/graph-loop-default.md` (`scripts/graph-loop.py`). Pure Q&A and single-file Trivial edits stay direct.
 
 - **Step 0: Creation** — ADR `adr/{name}.md`, `adr-query.py register`, plan.
 - **Step 1: Plan & Graph** (Simple+) — `task_plan.md` (skip Trivial). For multi-step, multi-domain, or repeatable loops, scaffold and initialize `.graph/<run-id>/state.json` via `python3 "$SDIR/graph-loop.py" scaffold-default` + `init`.

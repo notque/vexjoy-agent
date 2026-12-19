@@ -40,6 +40,11 @@ the state machine from the real exit code. Passing a `list[str]` argv in
 
 ## Graph invariants
 
+- **Skills belong on workers.** In graph/fan-out runs, the orchestrator holds
+  only the graph topology, hard gates, and dispatch calls. Each worker node
+  loads only its own `skill` and scoped `stack`. Deterministic `command`
+  `verify` nodes carry no skills (only `rubric` gates carry a grader skill).
+  Single-node `Trivial`/`Simple` runs keep the fast-path in-thread.
 - **Deterministic hard gate required.** Every `loop` node must either declare
   `verify_cmd` or route on `pass` to a `verify` node. Every `verify` node must
   declare a deterministic `verify_cmd` (exit code, byte/schema check, or unit

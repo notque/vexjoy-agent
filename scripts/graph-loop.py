@@ -320,6 +320,17 @@ def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
                 w_skill = skill
             else:
                 w_skill = w_skill.strip()
+            raw_w_stack = worker.get("stack")
+            w_stack: list[str] = []
+            if isinstance(raw_w_stack, list):
+                for item in raw_w_stack:
+                    if (
+                        isinstance(item, str)
+                        and item.strip()
+                        and item.strip() not in w_stack
+                        and item.strip() != w_skill
+                    ):
+                        w_stack.append(item.strip())
             scope = str(worker.get("scope") or f"part {idx}").strip()
             nid = f"worker-{idx}"
             nodes.append(
@@ -327,7 +338,7 @@ def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
                     "id": nid,
                     "kind": "loop",
                     "skill": w_skill,
-                    "stack": stack,
+                    "stack": w_stack,
                     "description": f"Execute {scope}",
                     "max_iterations": max_iter,
                     "on_fail": "retry",
@@ -352,13 +363,14 @@ def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
         edges.append({"from": "execute", "to": "builder", "when": "gap"})
         back_target = "execute"
 
+    verify_gate_kind = "command" if verify_cmd else "rubric"
     verify_node: dict[str, Any] = {
         "id": "verify",
         "kind": "verify",
-        "skill": skill,
-        "stack": stack,
+        "skill": None if verify_gate_kind == "command" else skill,
+        "stack": [] if verify_gate_kind == "command" else stack,
         "description": "Verify acceptance criteria against observed output",
-        "gate_kind": "command" if verify_cmd else "rubric",
+        "gate_kind": verify_gate_kind,
         "max_iterations": max_iter,
         "on_fail": back_target,
     }
@@ -403,14 +415,26 @@ def format_graph_summary(graph: dict[str, Any]) -> str:
     exec_nodes = [n for n in nodes if n.get("kind") == "loop"]
     if len(exec_nodes) > 1:
         topology = f"[{', '.join(n['id'] for n in exec_nodes)}] -> verify -> done (fail loops back, gap -> builder)"
+        worker_parts = []
+        for n in exec_nodes:
+            w_stack = n.get("stack") or []
+            suffix = f" + {', '.join(w_stack)}" if w_stack else ""
+            worker_parts.append(f"`{n['id']}`: `{n.get('skill', 'workflow')}`{suffix}")
+        skill_line = f"- Worker skills: {'; '.join(worker_parts)}"
     else:
         topology = "execute -> verify -> done (fail loops back, gap -> builder)"
-    stack = verify_node.get("stack") or []
-    stack_text = ", ".join(stack) if stack else "none"
+        node = exec_nodes[0] if exec_nodes else verify_node
+        stack = node.get("stack") or []
+        stack_text = ", ".join(stack) if stack else "none"
+        skill_line = f"- Primary skill: `{node.get('skill', 'workflow')}` | Attached stack: {stack_text}"
+    if gate_kind == "command":
+        gate_line = f"- Hard gate: `command` — `{gate_detail}` (no skills)"
+    else:
+        gate_line = f"- Hard gate: `rubric` — {gate_detail} (grader skill: `{verify_node.get('skill', 'workflow')}`)"
     return (
         f"**Auto Graph Plan** (`scripts/graph-loop.py`): `{topology}`\n"
-        f"- Primary skill: `{verify_node.get('skill', 'workflow')}` | Attached stack: {stack_text}\n"
-        f"- Hard gate: `{gate_kind}` — `{gate_detail}`\n"
+        f"{skill_line}\n"
+        f"{gate_line}\n"
         f'- Track/resume: `python3 "$SDIR/graph-loop.py" compile-route --json-file <route.json> --init-dir .graph`'
     )
 
