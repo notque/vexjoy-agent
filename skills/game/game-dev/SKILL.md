@@ -272,10 +272,10 @@ Route by asset type:
 | Level blockouts and navigation with Caulker, procedural nature with Rootcause | `references/world-tools.md` |
 | Vector decals or profiles with Clipen, tileable materials with hypbr | `references/vector-and-materials.md` |
 | Mesh-derived 2.5D sprite stacks | `references/sprite-stacking.md` |
-| Create or revise rigid props, modular kits and static GLB parts. Use Sculta for CSG cuts, extrusions, sweeps, assembly previews, transparent prop cutouts, simplification, part and group pivots, weighted normals, automatic UV0 and tangents, vertex colors and decal anchors | `references/forma.md` |
-| Author UV seams or lightmaps, bake texture maps, or edit an existing Blender modifier stack | `references/blender-headless-pipeline.md` |
+| Create or revise rigid props, modular kits and static GLB parts. Use Sculta (formerly Forma) for CSG cuts, extrusions, sweeps, assembly previews, transparent prop cutouts, simplification, part and group pivots, weighted normals, automatic UV0 and tangents, vertex colors and decal anchors | `references/forma.md` |
+| Author UV seams or lightmaps, bake texture maps, edit an existing Blender modifier stack, run headless Blender builds, upgrade Blender, or use 5.3 features (bake, KTX2) | `references/blender-headless-pipeline.md` |
 | Animate named GLB parts, build procedural rigs, solve authored IK or simulate a cape, skirt or hair with XPBD | `references/bonedry.md` |
-| Sculpt, rig, animate, bake, or export an existing character | `references/blender-character-rigging.md` + `references/blender-headless-pipeline.md` |
+| Sculpt, rig, animate, bake, or export an existing character, creature, or weapon in Blender | `references/blender-character-rigging.md` + `references/blender-headless-pipeline.md` |
 | Find an existing 3D model or determine the asset workflow | `references/game-asset-generator.md` |
 | Sprite, pixel art, tile | Load Sprite mode below |
 | Image, texture, concept art | `references/fal-ai-image.md` |
@@ -341,6 +341,7 @@ Load `references/core-patterns.md` for scene lifecycle, transitions, and input h
 | Screen shake, particles, hit-stop | `references/game-feel-patterns.md` |
 | Polish scaffolds | `references/polish-scaffolds.md` |
 | Animate scaffolds | `references/animate-scaffolds.md` |
+| Performance patterns | `references/performance.md` |
 
 ---
 
@@ -372,8 +373,9 @@ or classic `Unity.exe -batchmode`. Load the reference that matches the task:
 Evidence-to-live implementation for large GM programs (multi-system, multi-wave,
 CPU-intensive). Load `references/gm-brilliant-implementation.md` for the full
 methodology.
-GM programs use the canonical registry, snapshot, and validator owned by
-`gm-brilliant-implementation`; do not redefine that evidence and closure contract.
+GM programs use the canonical registry, snapshot, and validator defined
+in that reference and checked by `scripts/validate-gm-governance.py`; do not
+redefine that evidence and closure contract.
 
 ### Applicability Gate
 
@@ -389,21 +391,20 @@ If the gate fails, route to quick, workflow, or the target project's skill.
 | CPU systems harmony | `references/cpu-systems-harmony.md` |
 | Quality gates | `references/quality-gates.md` |
 | Workflow DAG (34 stages) | `references/workflow-dag.md` |
+| Anchor alignment | `references/anchor-alignment.md` |
 
 ---
 
 ## Deep References
 
-Load when the task needs detailed patterns, catalogs, or specifications.
+Load when the task needs detailed patterns, catalogs, or specifications. These files add to the mode sections above.
 
 ### Design
 
 | Signal | Reference |
 |--------|-----------|
-| 61 runnable capabilities | `references/capability-catalog.md` |
 | Capability coverage matrix | `references/capability-matrix.md` |
 | Maintenance or coverage audit only: upstream capability group to local reference | `references/capability-map.md` |
-| Full diagnostic report format | `references/full-diagnostic.md` |
 | Individual capability specs | `references/capabilities/*.md` (61 files) |
 | VFX containment rules | `references/vfx-containment.md` |
 | Menus, HUD, shop, settings, or other screen UI (load first) | `skills/shared-patterns/console-game-ui.md` (binding), then `skills/shared-patterns/ui-design-judgment.md` (game genre conventions win over web defaults), then `skills/frontend/frontend/references/distinctive-frontend-design-refs/game-ui-polish.md` |
@@ -412,48 +413,18 @@ Load when the task needs detailed patterns, catalogs, or specifications.
 
 | Signal | Reference |
 |--------|-----------|
-| Full phase steps, entry detection, engine handoffs | `references/game-pipeline.md` |
-| Local engine selection and multi-stage game asset jobs | `references/nebula.md` |
-| Game asset generator | `references/game-asset-generator.md` |
-| BoneDry for rigged props, procedural clips, cloth previews and optional engine handoffs | `references/bonedry.md` |
-| Sculta (formerly Forma) for rigid game props, static GLB edits and finishing | `references/forma.md` |
-| Fal.ai image generation | `references/fal-ai-image.md` |
-| WorldLabs environments | `references/worldlabs.md` |
-| Asset sources catalog | `references/asset-sources.md` |
-| Motion pipeline | `references/motion-pipeline.md` |
-| Blender headless builds, Blender upgrade, 5.3 features (bake, KTX2) | `references/blender-headless-pipeline.md` |
-| Rigging and animating characters, creatures and weapons in Blender with an agent | `references/blender-character-rigging.md` |
-| Game audio | `references/game-audio.md` |
-| Game QA | `references/game-qa.md` |
-| Release audits: netcode, accessibility, save data, determinism and replay, crash and error telemetry, localization | `references/game-release-audits.md` |
 | Game performance audit: frame pacing, shader warmup, load time, asset size, vertex and GPU memory budgets, soak, mobile sustained, shading, overdraw, culling, resident drawing and batching, tilemaps, baked layers, animation culling, staggered updates, sleeping physics, catch-up simulation, dirty flags, spatial grids, allocations, pooling, chunk streaming, camera-local weather (three.js, Phaser, Pixi, Unity, Unreal 5) | `references/game-perf-audit.md` |
-| Deploy targets | `references/deploy.md` |
-| Capacitor iOS | `references/capacitor-ios.md` |
 
 ### Sprite
 
 | Signal | Reference |
 |--------|-----------|
-| Full sprite pipeline | `references/game-sprite-pipeline.md` |
-| Backend dispatch | `references/backend-chain.md` |
-| Style presets | `references/style-presets.md` |
 | Pixel art patterns | `references/pixel-art-sprites.md` |
 | Output formats | `references/output-formats.md` |
 | Prompt rules | `references/prompt-rules.md` |
 | Background removal | `references/bg-removal-local.md` |
 | Frame detection | `references/frame-detection.md` |
 | Error catalog | `references/error-catalog.md` |
-
-### Phaser
-
-| Signal | Reference |
-|--------|-----------|
-| Full Phaser methodology | `references/phaser-gamedev.md` |
-| Core patterns, scene lifecycle | `references/core-patterns.md` |
-| Arcade physics | `references/arcade-physics.md` |
-| Tilemaps and physics | `references/tilemaps-and-physics.md` |
-| Game feel patterns | `references/game-feel-patterns.md` |
-| Performance patterns | `references/performance.md` |
 
 ### Combat Rendering and Animation
 
@@ -464,14 +435,3 @@ Each file holds the workflow, hard rules, and its own loading table for `referen
 | PixiJS, pixi.js, `@pixi/react`, 2D WebGL, GPU particles, normal map 2D, pixi filters, combat renderer | `references/pixijs-combat-renderer.md` |
 | Rive, `@rive-app/react-canvas`, `.riv` files, skeletal or character animation, Spine, animation state machine, idle or hit reaction animation | `references/rive-skeletal-animator.md` |
 | Combat effects, CSS particles, particle replacement, `effects.ts`, Framer Motion combat juice, CSS 3D card transforms, combat polish (no new deps) | `references/combat-effects-upgrade.md` |
-
-### GM
-
-| Signal | Reference |
-|--------|-----------|
-| Full GM methodology | `references/gm-brilliant-implementation.md` |
-| Stage contracts | `references/stage-contracts.md` |
-| CPU systems harmony | `references/cpu-systems-harmony.md` |
-| Quality gates | `references/quality-gates.md` |
-| Workflow DAG | `references/workflow-dag.md` |
-| Anchor alignment | `references/anchor-alignment.md` |

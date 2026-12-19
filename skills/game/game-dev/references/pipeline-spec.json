@@ -17,7 +17,7 @@
       "name": "large-gm-program",
       "task_type": "generation",
       "description": "Coordinate a large GM implementation from evidence through exact live verification and feedback closure.",
-      "skill_name": "gm-brilliant-implementation",
+      "skill_name": "game-dev",
       "pairs_with_agent": "general-purpose",
       "references_needed": [
         "workflow-dag.md",
