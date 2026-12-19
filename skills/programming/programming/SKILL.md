@@ -13,7 +13,7 @@ allowed-tools:
   - Skill
 routing:
   force_route: true
-  not_for: "go used as a verb (go ahead, go fix this); rust used as an adjective (rust-colored, rusty); C++ ownership patterns; WebAssembly-only tasks without Rust source; using existing MCP tools or servers (only building local-docs MCP servers); general debugging (use debugging); TypeScript components, state, build config, React Native, or Core Web Vitals (use frontend); SQLite and Peewee ORM (use data); writing documentation content (use writing). When a dedicated language skill exists (php, swift, kotlin), prefer it over this umbrella"
+  not_for: "go used as a verb (go ahead, go fix this); rust used as an adjective (rust-colored, rusty); C++ ownership patterns; WebAssembly-only tasks without Rust source; using existing MCP tools or servers (only building local-docs MCP servers); general debugging (use debugging); TypeScript components, state, build config, React Native, or Core Web Vitals (use frontend); SQLite and Peewee ORM (use data); writing documentation content (use writing). When a dedicated language skill is installed, prefer it over this umbrella"
   triggers:
     # Highest signal first: the routing manifest shows only the first 5 triggers not already in the description
     - golang
@@ -165,9 +165,8 @@ routing:
 # Programming
 
 Language rules, workflows, and tooling. Identify the language or domain, load
-the matching reference, then follow it and any deep references it names. Every
-listed reference replaces a retired specialist agent: load it in the main
-thread. When dispatch pays (parallel fan-out, a long lane), send a
+the matching reference in the main thread, then follow it and any deep
+references it names. When dispatch pays (parallel fan-out, a long lane), send a
 `general-purpose` worker told to load this skill and that reference.
 
 For concurrent, async, distributed, or stateful code (queues, workers, locks, retries, caches, syncs, loaders), check `skills/shared-patterns/system-correctness.md`: liveness, deadlock freedom, linearizability, and no vacuous passes.

@@ -134,6 +134,14 @@ Static analysis of cron scripts against a 9-point reliability checklist. Read-on
 
 Load `references/cron-automation.md` for the best-practices reference script.
 
+When you write a fix, load the reference for the failed check:
+
+| Failed check | Reference |
+|---|---|
+| Error handling, exit codes, cleanup traps (1, 2, 8) | `references/shell-error-handling.md` |
+| Lock file, overlapping runs (7) | `references/concurrency-and-locks.md` |
+| Logging, timestamps, rotation (3, 4) | `references/logging-and-rotation.md` |
+
 ---
 
 ## D. Headless Cron Creator
@@ -218,35 +226,3 @@ Load deep references for specific tasks:
 | Signal and trap discipline | `references/signals-and-traps.md` |
 | Kill verification, stale PID | `references/cleanup-verification.md` |
 | Shell gotchas (`set -e`, `|| true`) | `references/preferred-patterns.md` |
-
----
-
-## Deep References
-
-All references below are >100 lines of domain-specific content. Load as directed by the sections above.
-
-| Reference | Lines | Domain |
-|-----------|-------|--------|
-| `references/public-web-deploy.md` | 259 | Full public deploy workflow + security checklist |
-| `references/cron-automation.md` | 194 | 9-point cron audit checklist |
-| `references/headless-cron-creator.md` | 150 | Headless cron job creation |
-| `references/install.md` | 195 | Toolkit install and health check |
-| `references/shell-error-handling.md` | 226 | Shell error handling patterns |
-| `references/concurrency-and-locks.md` | 219 | Concurrency and locking |
-| `references/logging-and-rotation.md` | 231 | Logging and rotation |
-| `references/starting-processes.md` | 152 | Process start patterns |
-| `references/shell-process-patterns.md` | 247 | Process lifecycle patterns |
-| `references/pid-resolution.md` | 200 | PID capture and resolution |
-| `references/signals-and-traps.md` | 259 | Signal and trap discipline |
-| `references/cleanup-verification.md` | 253 | Kill-and-check verification |
-| `references/preferred-patterns.md` | 354 | Shell gotchas and fixes |
-| `references/fish-shell-config.md` | 247 | Fish shell configuration |
-| `references/fish-bash-migration.md` | 149 | Bash-to-Fish migration |
-| `references/fish-quick-reference.md` | 229 | Fish variable scope guide |
-| `references/fish-preferred-patterns.md` | 240 | Fish failure modes |
-| `references/fish-tool-integrations.md` | 318 | Fish dev tool patterns |
-| `references/zsh-shell-config.md` | 310 | Zsh shell configuration |
-| `references/zsh-bash-migration.md` | 248 | Bash-to-Zsh migration |
-| `references/zsh-quick-reference.md` | 332 | Zsh parameter expansion |
-| `references/zsh-preferred-patterns.md` | 290 | Zsh failure modes |
-| `references/zsh-tool-integrations.md` | 368 | Zsh dev tool patterns |

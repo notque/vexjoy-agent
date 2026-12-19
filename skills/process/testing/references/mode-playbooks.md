@@ -13,15 +13,15 @@ Locate test files (`*_test.go`, `test_*.py`, `*.test.ts`, `*.spec.js`) and scan 
 | # | Pattern | Detection Signal |
 |---|---|---|
 | 1 | Testing implementation details | Asserts on private fields, spy on private methods |
-| 2 | Over-mocking / brittle selectors | Mock setup > 50% of test code, CSS nth-child |
-| 3 | Order-dependent tests | Shared mutable state, numbered test names |
+| 2 | Over-mocking / brittle selectors | Mock setup > 50% of test code or spanning 20+ lines, CSS nth-child |
+| 3 | Order-dependent tests | Global mutable state shared by multiple tests, numbered test names (`test1`, `test2`) |
 | 4 | Incomplete assertions | `!= nil`, `> 0`, `toBeTruthy()`, missing value checks |
 | 5 | Over-specification | Exact timestamps, hardcoded IDs, asserting defaults |
-| 6 | Ignored failures | `@skip`, `.skip`, `xit`, empty catch, `_ = err` |
+| 6 | Ignored failures | `@skip`, `@ignore`, `.skip`, `xit` (worst with no expiration date), empty catch, `_ = err` |
 | 7 | Poor naming | `testFunc2`, `it('works')`, `it('handles case')` |
 | 8 | Missing edge cases | Happy path only, missing empty/null/boundary/error tests |
 | 9 | Slow test suites | Full DB reset per test, single-threaded runs |
-| 10 | Flaky tests | `sleep()`, `time.Sleep()`, unsynchronized goroutines |
+| 10 | Flaky tests | `time.sleep()`, `sleep()`, `time.Sleep()`, `setTimeout()`, unsynchronized goroutines |
 
 Document each finding with `file:line`, severity, issue, and impact. **Gate:** at least one quality issue documented with `file:line`.
 

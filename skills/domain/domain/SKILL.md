@@ -222,12 +222,11 @@ correlation, and SOC incident escalation.
 7. **Escalation** (when alert fires): Build 9-field package, apply SLA, hand off
    per RACI.
 
-### Verification STOP Blocks
+### Recheck points
 
-After authoring: "Have I verified every field via `GET {index}/_mapping`?"
-After escalation: "Does the package include all 9 fields?"
-After chained monitor: "Does this create a new query index per run?"
-After MITRE mapping: "Did I include both technique ID and tactic?"
+Stop and recheck the Hard Gates table after authoring, after MITRE mapping, after
+an escalation, and after adding a chained monitor (it must not create a new query
+index per run).
 
 ---
 

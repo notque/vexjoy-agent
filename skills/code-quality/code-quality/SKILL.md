@@ -134,16 +134,7 @@ python3 ~/.claude/skills/code-quality/scripts/run_quality_gate.py
 
 Options: `--staged` (pre-commit), `--lang python` (single language), `--fix` (apply fixes), `-v` (verbose).
 
-Language detection uses `hooks/lib/language_registry.json`:
-
-| Language | Markers | Tools |
-|----------|---------|-------|
-| Python | pyproject.toml, requirements.txt | ruff, mypy, bandit |
-| Go | go.mod | gofmt, golangci-lint, go vet |
-| JavaScript | package.json | eslint, biome |
-| TypeScript | tsconfig.json | tsc, eslint, biome |
-| Rust | Cargo.toml | clippy, cargo fmt |
-| Shell | *.sh | shellcheck |
+Language markers and tool commands come from `hooks/lib/language_registry.json`: Python, Go, JavaScript, TypeScript, Rust, Ruby, Java, shell, YAML, and Markdown. Read it when you need the exact markers or commands for a language.
 
 A gate pass means required tools passed; it does not prove tests, builds, or business behavior passed.
 
