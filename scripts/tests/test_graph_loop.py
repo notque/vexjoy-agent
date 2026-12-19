@@ -196,9 +196,7 @@ def test_run_check_executes_real_command(tmp_path: Path) -> None:
 
 def test_cli_roundtrip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     graph_file = tmp_path / "g.json"
-    assert (
-        gl.main(["scaffold-default", "--goal", "cli smoke", "--out", str(graph_file)]) == 0
-    )
+    assert gl.main(["scaffold-default", "--goal", "cli smoke", "--out", str(graph_file)]) == 0
     assert gl.main(["validate", str(graph_file)]) == 0
     assert gl.main(["init", str(graph_file), "--state-dir", str(tmp_path / "state"), "--run-id", "cli1"]) == 0
     out = capsys.readouterr().out

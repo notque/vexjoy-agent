@@ -118,9 +118,7 @@ def validate_graph(graph: dict[str, Any]) -> list[str]:
             continue
         kind = node.get("kind")
         if kind not in NODE_KINDS:
-            errors.append(
-                f"node {node_id!r}: invalid kind {kind!r} (expected one of {sorted(NODE_KINDS)})"
-            )
+            errors.append(f"node {node_id!r}: invalid kind {kind!r} (expected one of {sorted(NODE_KINDS)})")
             continue
         max_iter = node.get("max_iterations", DEFAULT_MAX_NODE_ITERATIONS[kind])
         if not isinstance(max_iter, int) or isinstance(max_iter, bool) or max_iter < 1:
@@ -150,9 +148,7 @@ def validate_graph(graph: dict[str, Any]) -> list[str]:
             errors.append(f"edges[{idx}].to references unknown node {dst!r}")
             continue
         if when not in EDGE_WHEN:
-            errors.append(
-                f"edges[{idx}].when invalid value {when!r} (expected one of {sorted(EDGE_WHEN)})"
-            )
+            errors.append(f"edges[{idx}].when invalid value {when!r} (expected one of {sorted(EDGE_WHEN)})")
             continue
         outgoing[src].append((dst, when))
 
@@ -173,9 +169,7 @@ def validate_graph(graph: dict[str, Any]) -> list[str]:
         has_verify_cmd = _has_verify_cmd(node.get("verify_cmd"))
         gate_kind = node.get("gate_kind", "command")
         if gate_kind not in {"command", "rubric"}:
-            errors.append(
-                f"node {node_id!r}: invalid gate_kind {gate_kind!r} (expected 'command' or 'rubric')"
-            )
+            errors.append(f"node {node_id!r}: invalid gate_kind {gate_kind!r} (expected 'command' or 'rubric')")
             continue
         if kind == "verify" and gate_kind == "command" and not has_verify_cmd:
             errors.append(
@@ -183,24 +177,16 @@ def validate_graph(graph: dict[str, Any]) -> list[str]:
             )
         if kind == "loop":
             has_verify_edge = any(
-                node_map[dst].get("kind") == "verify"
-                for dst, when in outgoing[node_id]
-                if when in {"pass", "always"}
+                node_map[dst].get("kind") == "verify" for dst, when in outgoing[node_id] if when in {"pass", "always"}
             )
             if not has_verify_cmd and not has_verify_edge:
-                errors.append(
-                    f"loop node {node_id!r} must declare verify_cmd or route to a verify node"
-                )
+                errors.append(f"loop node {node_id!r} must declare verify_cmd or route to a verify node")
         if kind == "builder":
             has_verify_edge = any(
-                node_map[dst].get("kind") == "verify"
-                for dst, when in outgoing[node_id]
-                if when in {"pass", "always"}
+                node_map[dst].get("kind") == "verify" for dst, when in outgoing[node_id] if when in {"pass", "always"}
             )
             if not has_verify_cmd and not has_verify_edge:
-                errors.append(
-                    f"builder node {node_id!r} must declare verify_cmd or route to a verify node"
-                )
+                errors.append(f"builder node {node_id!r} must declare verify_cmd or route to a verify node")
 
     # Every directed cycle must contain at least one bounded node (all nodes have positive max_iterations,
     # so explicitly check for unbounded self/cycle pass-only loops that lack a finite guard).
@@ -556,10 +542,7 @@ def _parse_argv(cmd: str | list[str]) -> list[str]:
     argv = shlex.split(cmd, posix=(os.name != "nt"))
     if os.name == "nt":
         # On Windows shlex.split(..., posix=False) retains surrounding quotes on tokens.
-        argv = [
-            tok[1:-1] if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in {'"', "'"} else tok
-            for tok in argv
-        ]
+        argv = [tok[1:-1] if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in {'"', "'"} else tok for tok in argv]
     if not argv:
         raise ValueError("verify_cmd parsed to an empty command")
     return argv
