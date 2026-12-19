@@ -212,7 +212,7 @@ Load `references/decomposition-prompt.md` for the autonomous decomposition promp
 
 ### Phase 1: DISCOVER
 
-1. Run `python3 scripts/gap-analyzer.py --agent {name}` (or `--skill`).
+1. Run `python3 skills/analysis/data/scripts/gap-analyzer.py --agent {name}` (or `--skill`).
 2. Read the component's .md and existing references. Map coverage.
 3. Compare stated domains against covered domains. Output gap report.
 

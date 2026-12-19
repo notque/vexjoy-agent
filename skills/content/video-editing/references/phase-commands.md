@@ -175,8 +175,8 @@ test -f assembled/remotion-output.mp4 && echo "remotion-output.mp4: OK" || echo 
 Gap in source material?
 ├── Can it be cut around? -> Update cuts.txt, re-run Phase 3
 ├── Need voiceover narration? -> ElevenLabs API (authorization required)
-├── Need background music? -> fal.ai (deferred to fal-ai-media skill)
-└── Need b-roll? -> fal.ai (deferred to fal-ai-media skill)
+├── Need background music? -> Lyria via the google-ultra skill, else a model from https://fal.ai/models
+└── Need b-roll? -> Veo via the google-ultra skill, else a model from https://fal.ai/models
 ```
 
 ### ElevenLabs voiceover (authorization required)

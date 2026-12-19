@@ -13,6 +13,8 @@ Save each to a temp file.
 
 ### Run Validation
 
+`voice-validator.py` does not ship with this toolkit. When `~/.claude/scripts/voice-validator.py` is missing, skip both commands below and the score table, and run the fallback checks in `SKILL.md` Mode 2, Phase 6.
+
 For each test piece:
 
 ```bash

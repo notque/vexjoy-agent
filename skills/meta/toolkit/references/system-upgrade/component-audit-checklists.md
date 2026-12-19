@@ -1,6 +1,6 @@
 # Component Audit Checklists Reference
 
-> **Scope**: Per-component-type audit checklists for agents, skills, hooks, and routing tables. Covers what to inspect, detection commands, and stale-pattern signals.
+> **Scope**: Per-component-type audit checklists for skills, hooks, routing tables, and private overlay agents (the repo ships no agents). Covers what to inspect, detection commands, and stale-pattern signals.
 > **Version range**: vexjoy-agent, all versions
 > **Generated**: 2026-04-15 — adapt checks to current frontmatter schema
 
@@ -9,7 +9,7 @@
 ## Overview
 
 The AUDIT phase scans affected component types to identify what needs upgrading, deprecating,
-or creating. The default scope is the 10 most-recently-modified agents + all hooks + affected
+or creating. The default scope is the 10 most-recently-modified skills + all hooks + affected
 routing tables. Comprehensive audit (all 120+ components) is opt-in. The most common failure
 is reading file names without opening the components — that detects presence, not stale patterns.
 

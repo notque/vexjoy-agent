@@ -116,7 +116,7 @@ With `--full`, run tests for affected packages/modules, configured lint on chang
 
 ### 4. Commit and log
 
-Unless `--no-commit`, stage specific intended files with `git add <specific-files>`, use the conventional commit format from `references/templates.md`, and include `Quick task <task-id>` in the body. Verify with `git log -1 --oneline`.
+Unless `--no-commit`, stage specific intended files with `git add <specific-files>`, write the subject in the target repo's commit style (its `AGENTS.md`), and include `Quick task <task-id>` in the body. Verify with `git log -1 --oneline`.
 
 Create or append to root `STATE.md` using the reference schema. Use tier `trivial->quick` after escalation; otherwise `quick`. Record skipped commits explicitly. Emit the completion summary with changes, checks, commit or skipped status, branch, flags, and log location. Continue any already-authorized delivery steps.
 

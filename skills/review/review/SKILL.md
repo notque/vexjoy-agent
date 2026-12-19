@@ -148,7 +148,7 @@ Three modes. Pick one by request shape, default to systematic.
 
 ## Severity Classification
 
-Shared across all modes. When in doubt, classify UP.
+Shared across all modes. Rate each finding by the impact you can show: the input or state that triggers it and what breaks. When you cannot confirm a finding, do not raise its severity to cover the doubt. Start its text with `Unverified:`, rate it by the impact the evidence supports, and say what would confirm it. For a possible security, data-loss, or outage risk, try to confirm it before you report.
 
 | Level | Scope | Examples |
 |---|---|---|
@@ -282,10 +282,18 @@ Options: `--directory [dir]` (scope to one dir), `--skip-precheck`, `--min-sever
 
 ### Step 1: Discover and Pre-check
 
-Scan all source files (scripts/, hooks/, skills/, agents/, docs/). Never fall back to git diff.
+List every tracked file. Never fall back to git diff.
 
 ```bash
-python3 ~/.claude/scripts/score-component.py --all-agents --all-skills --json
+git ls-files            # add -- <dir> for --directory
+```
+
+Drop vendored, generated, lock, and binary files, and record what you dropped. Review the rest.
+
+When the repo holds agent or skill components (`agents/*.md`, `skills/**/SKILL.md`) and its own `scripts/score-component.py`, score them. Otherwise skip this step and write "no component scores" in the report:
+
+```bash
+python3 scripts/score-component.py --all-agents --all-skills --json
 ```
 
 Save scores as triage context. A score alone never determines severity.
@@ -296,9 +304,9 @@ Call `comprehensive-review` with `--review-only` and the full file list. Run all
 
 ### Step 3: Report
 
-Merge deterministic scores with LLM findings. Identify systemic patterns (3+ files). Write `full-repo-review-report.md` using `references/report-template.md`.
+Merge component scores, when you have them, with LLM findings. Identify systemic patterns (3+ files). Write `full-repo-review-report.md` using `references/report-template.md`.
 
-**Gate:** Report exists with severity sections and deterministic scores.
+**Gate:** Report exists with severity sections, and component scores or the reason there are none.
 
 ---
 
@@ -310,4 +318,4 @@ Merge deterministic scores with LLM findings. Identify systemic patterns (3+ fil
 | Disprove pass fails or returns unparseable output | Keep all findings, note the gap in the verdict |
 | Validator script missing | Run review without validation, note gap in verdict |
 | score-component.py fails | Proceed with LLM review only, note gap in report |
-| Too many files for single session | Split by directory: scripts/, hooks/, agents/, skills/ |
+| Too many files for single session | Split by top-level directory from `git ls-files` |

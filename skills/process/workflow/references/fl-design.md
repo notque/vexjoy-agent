@@ -37,7 +37,7 @@ Transform a feature idea into a structured design document through collaborative
    python3 scripts/handoff.py validate \
      --repo-root . \
      --handoff 'adr/handoffs/{handoff-name}.json' \
-     --expected-skill feature-lifecycle \
+     --expected-skill workflow \
      --expected-pipeline none
    ```
 
@@ -210,7 +210,7 @@ If gate is `auto`: verify checklist passes.
 
 5. Suggest next step:
    ```
-   Design complete. Run /feature-lifecycle to continue to the plan phase.
+   Design complete. Run the workflow skill feature lifecycle to continue to the plan phase.
    ```
 
 **Gate**: Artifacts saved. Learnings recorded. Phase finished.

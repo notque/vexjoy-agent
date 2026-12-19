@@ -210,6 +210,41 @@ def test_handoff_schema_rejects_invalid_terminal_or_successor(handoff: dict) -> 
         jsonschema.validate(handoff, schema)
 
 
+def _documented_validate_args(doc: Path) -> list[str]:
+    """Return the flags the doc's handoff.py validate command passes after --handoff."""
+    command = doc.read_text(encoding="utf-8").split("handoff.py validate", 1)[1].split("```", 1)[0]
+    words = command.replace("\\\n", " ").split()
+    return words[words.index("--expected-skill") :]
+
+
+@pytest.mark.parametrize(
+    ("doc", "overrides"),
+    [
+        ("systematic-refactoring.md", {}),
+        (
+            "fl-design.md",
+            {
+                "change_class": "interface-migration",
+                "success_criteria": ["Move both callers.", "Keep an adapter.", "Pass both contract tests."],
+                "next_pipeline": None,
+            },
+        ),
+    ],
+)
+def test_documented_intake_command_accepts_its_handoff(tmp_path: Path, doc: str, overrides: dict) -> None:
+    for relative in ("pkg/auth", "cmd/api"):
+        (tmp_path / relative).mkdir(parents=True)
+    args = _documented_validate_args(REPO_ROOT / "skills/process/workflow/references" / doc)
+    result = subprocess.run(
+        [sys.executable, str(HANDOFF), "validate", "--repo-root", str(tmp_path), "--stdin", *args],
+        input=json.dumps(_handoff(**overrides)),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 def test_decision_memory_round_trip_uses_canonical_exact_latest_entry(tmp_path: Path) -> None:
     memory = _load_decision_memory()
     fingerprint = memory.canonical_fingerprint("pkg/auth", "Authenticate", "duplicated-coordination")

@@ -54,7 +54,7 @@ Fix hint: [specific suggestion for how to fix it]
 
 If verdict is PASS or PASS with warnings, suggest:
 ```
-Plan validated. Proceed to execution with /feature-lifecycle (implement phase) or
+Plan validated. Proceed to execution with the workflow skill feature lifecycle (implement phase) or
 continue with workflow-orchestrator EXECUTE phase.
 ```
 

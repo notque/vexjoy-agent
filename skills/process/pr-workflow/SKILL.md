@@ -179,7 +179,7 @@ cat <<'EOF' > /tmp/pr-body.md
 ## Summary
 Add `--dry-run` flag; `$HOME` paths now resolve before staging.
 EOF
-gh pr create --title "feat: scoped-commit dry-run" --body-file /tmp/pr-body.md
+gh pr create --title "added a dry-run flag to scoped commits" --body-file /tmp/pr-body.md
 ```
 
 Read fetched bodies into a file too (`gh pr view NUM --json body --jq .body > /tmp/body.md`),

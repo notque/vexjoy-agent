@@ -220,7 +220,7 @@ If gate is `auto`: verify all checklist items pass.
 
 3. Suggest next step:
    ```
-   Plan complete. Run /feature-lifecycle to continue to the implement phase.
+   Plan complete. Run the workflow skill feature lifecycle to continue to the implement phase.
    ```
 
 ## Error Handling

@@ -169,7 +169,7 @@ def _add_validation_args(parser: argparse.ArgumentParser, *, writing: bool) -> N
         source.add_argument("--handoff")
         source.add_argument("--stdin", action="store_true")
     parser.add_argument("--schema", type=Path, default=DEFAULT_SCHEMA)
-    parser.add_argument("--expected-skill", choices=("workflow", "feature-lifecycle"))
+    parser.add_argument("--expected-skill", choices=("workflow",))
     parser.add_argument("--expected-pipeline", choices=("systematic-refactoring", "none"))
 
 
