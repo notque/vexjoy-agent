@@ -23,10 +23,6 @@ This file provides guidance to AI coding agents (Claude Code, Codex, Antigravity
 ## Project Overview
 
 {Project name} is {one-sentence description of what it does}.
-
-**Key Concepts:**
-- **{Concept}**: {Brief explanation}
-- **{Concept}**: {Brief explanation}
 ```
 
 ### Section 2: Build and Test Commands (always include)
@@ -49,36 +45,19 @@ This file provides guidance to AI coding agents (Claude Code, Codex, Antigravity
 | `{package test command}` | Run tests for a package |
 ```
 
-### Section 3: Architecture (always include)
+### Section 3: Conventions (always include)
+
+List only what an agent would get wrong from the code alone. Skip rules a linter or formatter already enforces, beyond naming the command.
 
 ```markdown
-## Architecture
+## Conventions
 
-### Directory Structure
-```
-{root}/
-  {dir}/    # {purpose}
-  {dir}/    # {purpose}
-  {dir}/    # {purpose}
-```
-
-### Key Components
-1. **{Component}** (`{path}`): {What it does}
-2. **{Component}** (`{path}`): {What it does}
-```
-
-### Section 4: Code Style (always include)
-
-```markdown
-## Code Style
-
-- {Convention specific to this project}
-- {Import ordering rule}
-- {Naming convention}
+- {Convention the code does not show, e.g., "never edit gen/ by hand; run make generate"}
+- {Import ordering or naming rule that no tool enforces}
 - {Tooling that enforces style — e.g., "go-makefile-maker manages the Makefile"}
 ```
 
-### Section 5: Testing Conventions (always include)
+### Section 4: Testing Conventions (always include)
 
 ```markdown
 ## Testing Conventions
@@ -89,7 +68,7 @@ This file provides guidance to AI coding agents (Claude Code, Codex, Antigravity
 - {Integration test requirements: e.g., "PostgreSQL required for integration tests"}
 ```
 
-### Section 6: Common Pitfalls (always include)
+### Section 5: Common Pitfalls (always include)
 
 ```markdown
 ## Common Pitfalls
@@ -158,6 +137,9 @@ This file provides guidance to AI coding agents (Claude Code, Codex, Antigravity
 
 ## Scope Boundaries
 
+Leave these out:
+
+- Directory trees, component lists, and architecture overviews (an agent reads them from the code, and they go stale). Name a path only when a rule or pitfall needs it
 - Generic language advice ("use meaningful variable names")
 - IDE setup instructions (user-specific)
 - CI/CD pipeline details (that's for CI config, not AGENTS.md)

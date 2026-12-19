@@ -9,7 +9,7 @@ User says: "generate claude.md"
 Actions:
 1. SCAN: Detect go.mod, parse Makefile targets (`make build`, `make check`, `make lint`), map `cmd/`, `internal/`, `pkg/` directories, find `_test.go` files with `testify` assertions
 2. DETECT: Find `github.com/sapcc` imports in go.mod, load sapcc conventions (anti-over-engineering, error wrapping, go-makefile-maker)
-3. GENERATE: Fill template with Go-specific content, add sapcc enrichment to Code Style and Testing sections, include error handling section
+3. GENERATE: Fill template with Go-specific content, add sapcc enrichment to Conventions and Testing sections, include error handling section
 4. VALIDATE: Verify all `internal/` paths exist, confirm `make check` target exists in Makefile, no placeholders
 
 Result: AGENTS.md with sapcc-aware conventions, real Makefile commands, verified paths
@@ -50,7 +50,7 @@ Result: AGENTS.md.generated alongside existing file, with diff for comparison
 
 **Cause**: No Makefile, package.json scripts, Taskfile, or other build configuration found.
 
-**Solution**: Generate a minimal AGENTS.md documenting only what can be verified (directory structure, language, test patterns). Note prominently in the Build and Test Commands section: "No build system detected — add build commands manually." Continue with all other phases.
+**Solution**: Generate a minimal AGENTS.md documenting only what can be verified (language, test patterns, conventions). Note prominently in the Build and Test Commands section: "No build system detected — add build commands manually." Continue with all other phases.
 
 ---
 
@@ -74,7 +74,7 @@ Result: AGENTS.md.generated alongside existing file, with diff for comparison
 
 **Cause**: No recognized language indicator files in the repository root.
 
-**Solution**: Produce a language-agnostic AGENTS.md focusing on directory structure, Makefile targets (if present), and any README content. Note the gap: "Language could not be auto-detected — add language-specific sections manually."
+**Solution**: Produce a language-agnostic AGENTS.md focusing on Makefile targets (if present), conventions, pitfalls, and any README content. Note the gap: "Language could not be auto-detected — add language-specific sections manually."
 
 ---
 
@@ -82,17 +82,15 @@ Result: AGENTS.md.generated alongside existing file, with diff for comparison
 
 ### Required Section Details
 
-**Section 1 — Project Overview**: Use project name from config file and a description derived from README.md (first paragraph), go.mod module path, or package.json description. List 3-5 key concepts extracted from directory names and core module names. Extract relevant facts from README (project purpose, key concepts) but reframe for Claude's needs — README is for GitHub visitors, AGENTS.md is for Claude sessions, so skip installation guides, badges, and user-facing documentation.
+**Section 1 — Project Overview**: Use project name from config file and a description derived from README.md (first paragraph), go.mod module path, or package.json description. Keep it to one or two sentences. Extract relevant facts from README (project purpose, domain terms the code does not explain) but reframe for Claude's needs — README is for GitHub visitors, AGENTS.md is for Claude sessions, so skip installation guides, badges, and user-facing documentation.
 
 **Section 2 — Build and Test Commands**: Use ONLY commands found in Makefile, package.json scripts, or equivalent. Format as table. Include "check everything" command prominently. Include single-test and package-test commands. Never write `go test ./...` without checking the Makefile first because the project's canonical command may include flags, coverage, or race detection.
 
-**Section 3 — Architecture**: Map directory structure from Phase 1 Step 4. Identify key components by reading entry points and core modules. Use absolute directory descriptions, not guesses.
+**Section 3 — Conventions**: Document what the code does not show: generated files and how to regenerate them, required ordering between steps, naming or import rules no tool enforces, and the tooling that enforces the rest. Document CLI commands for linting and formatting — do not include IDE/editor setup because AGENTS.md is read by Claude, not by editors.
 
-**Section 4 — Code Style**: Document linter config findings, import ordering, naming conventions, and tooling that enforces style. Document CLI commands for linting and formatting — do not include IDE/editor setup because AGENTS.md is read by Claude, not by editors.
+**Section 4 — Testing Conventions**: Document test framework, assertion library, mocking approach, file naming pattern, and integration test requirements from Phase 1 Step 5.
 
-**Section 5 — Testing Conventions**: Document test framework, assertion library, mocking approach, file naming pattern, and integration test requirements from Phase 1 Step 5.
-
-**Section 6 — Common Pitfalls**: Derive from actual codebase analysis. Keep the pitfalls grounded in observed repository behavior because fabricated warnings erode trust. If nothing notable was found, include 1-2 based on the build system (e.g., "run make check before committing").
+**Section 5 — Common Pitfalls**: Derive from actual codebase analysis. Keep the pitfalls grounded in observed repository behavior because fabricated warnings erode trust. If nothing notable was found, include 1-2 based on the build system (e.g., "run make check before committing").
 
 ### Optional Section Details
 
@@ -103,7 +101,7 @@ Result: AGENTS.md.generated alongside existing file, with diff for comparison
 
 ### Sapcc Go Enrichment (apply when sapcc imports detected in Phase 2 Step 1)
 
-In Code Style, add:
+In Conventions, add:
 - Anti-over-engineering: prefer simple, readable solutions over clever abstractions
 - Scope `must.Return` to init functions and test helpers only
 - Error wrapping: always add context with `fmt.Errorf("during X: %w", err)`
