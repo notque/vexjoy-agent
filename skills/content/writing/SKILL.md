@@ -137,9 +137,9 @@ Set `VOICE_WRITER_ACTIVE=1` before writing the final post.
 
 Gather 50+ writing samples across contexts and lengths. Mix sources: Reddit, HN, blog, forum, email, chat, social. Do not clean typos -- imperfections ARE the voice. Do not cherry-pick. Save to `skills/voice-{name}/references/samples/*.md`.
 
-### Phase 2: EXTRACT (Gate: profile.json valid, script exit 0)
+### Phase 2: EXTRACT (Gate: profile.json valid, every script you ran exits 0)
 
-Run deterministic analysis:
+`voice-analyzer.py` does not ship with this toolkit. When `~/.claude/scripts/voice-analyzer.py` is present, run it:
 
 ```bash
 python3 ~/.claude/scripts/voice-analyzer.py analyze \
@@ -147,7 +147,16 @@ python3 ~/.claude/scripts/voice-analyzer.py analyze \
   --output skills/voice-{name}/profile.json
 ```
 
-Add stylometry bands: `python3 scripts/voice-stylometry.py band --samples skills/voice-{name}/references/samples/*.md`. Merge into `profile.json`.
+Then add stylometry bands: `python3 scripts/voice-stylometry.py band --samples skills/voice-{name}/references/samples/*.md`. Merge into `profile.json`.
+
+When it is missing, the bands are the whole profile:
+
+```bash
+python3 scripts/voice-stylometry.py band \
+  --samples skills/voice-{name}/references/samples/*.md > skills/voice-{name}/profile.json
+```
+
+The bands cover sentence burstiness, punctuation, and contractions. Collect the rest (openers, sentence starters, function words, phrase fingerprints) by reading the samples in Phase 3. Report which path you used.
 
 ### Phase 3: PATTERN (Gate: 10+ phrase fingerprints, 3+ thinking patterns, 2/4 architectures)
 
@@ -161,9 +170,9 @@ Transform KEEP/FOOTNOTE patterns into rules. Load `references/cv-voice-rules-tem
 
 Generate the voice skill files. Load `references/cv-skill-generation.md`. Create `skills/voice-{name}/SKILL.md` and `config.json`. Most line count is SAMPLES, not rules (V7-V9 failed with rules-only; V10 passed with 100+ samples).
 
-### Phase 6: VALIDATE (Gate: score >= 60, 0 errors)
+### Phase 6: VALIDATE (Gate: score >= 60 and 0 errors, or every fallback check exits 0)
 
-Generate 3 test pieces (short, medium, long). Run:
+Generate 3 test pieces (short, medium, long). `voice-validator.py` does not ship with this toolkit. When `~/.claude/scripts/voice-validator.py` is present, run it on each piece:
 
 ```bash
 python3 ~/.claude/scripts/voice-validator.py validate \
@@ -173,7 +182,16 @@ python3 ~/.claude/scripts/voice-validator.py check-banned \
   --content /tmp/voice-sample-{name}-{N}.md --voice {name}
 ```
 
-If validation flags natural imperfections as errors, adjust config.json thresholds, not the content. Max 3 iterations.
+When it is missing, run these checks on each piece. They give no score, so the gate is exit 0 from all three. Also check the piece by hand against the Phase 4 prohibitions, and report which path you used:
+
+```bash
+python3 scripts/voice-stylometry.py check \
+  --profile skills/voice-{name}/profile.json --draft /tmp/voice-sample-{name}-{N}.md
+python3 scripts/scan-ai-patterns.py --errors-only /tmp/voice-sample-{name}-{N}.md
+python3 scripts/scan-negative-framing.py /tmp/voice-sample-{name}-{N}.md
+```
+
+If validation flags natural imperfections as errors, adjust the thresholds (`config.json`, or the bands in `profile.json` on the fallback path), not the content. Max 3 iterations.
 
 **Triad eval (new or changed skill).** Run the voice triad eval against the held-out set with a no-skill baseline arm.  A skill that loses to no skill is worse than useless.  Load `references/cv-triad-eval.md` for the method and commands.  Keep the skill change only when it wins on held-out pieces; revert otherwise.
 
