@@ -25,7 +25,7 @@ parameters:
         description of goal change, or "retro" to use learning.db graduation candidates
   optional:
     - name: scope
-      description: "comprehensive | default (default: recent 10 agents + all hooks + all routing tables)"
+      description: "comprehensive | default (default: recent 10 skills + all hooks + all routing tables)"
       default: "default"
     - name: auto
       description: "Skip Phase 3 approval gate and apply all changes automatically"
@@ -51,7 +51,7 @@ Entry point for the System Upgrade Pipeline.
 1. **CHANGELOG** — Parse the trigger, extract actionable change signals
 2. **AUDIT** — Scan agents/skills/hooks for affected components
 3. **PLAN** — Rank changes (Critical/Important/Minor), present to user for approval
-4. **IMPLEMENT** — Dispatch domain specialists in parallel for approved changes
+4. **IMPLEMENT** — Apply approved changes with each component's domain skill; dispatch workers in parallel only for independent components
 5. **VALIDATE** — Score modified components before/after with agent-evaluation
 6. **DEPLOY** — Commit, sync to `~/.claude`, create PR
 

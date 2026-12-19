@@ -31,7 +31,7 @@ routing:
 
 Check that components are connected and receive real data. A function can pass unit tests yet never be called; an endpoint can exist without being registered.
 
-This skill reads and reports. Return fixes to the active implementation task or `feature-lifecycle`; do not create another approval round when fixes are already authorized.
+This skill reads and reports. Return fixes to the active implementation task or `workflow`; do not create another approval round when fixes are already authorized.
 
 A wiring check that traced zero calls or zero records passed vacuously: confirm real data flowed (`skills/shared-patterns/system-correctness.md`).
 

@@ -3,8 +3,8 @@ description: "Run the complete 34-stage implementation workflow for a large, mul
 version: 1.0.0
 route_to:
   agent: general-purpose
-  skill: gm-brilliant-implementation
-  pipeline: gm-brilliant-implementation
+  skill: game-dev
+  reference: skills/game/game-dev/references/gm-brilliant-implementation.md
 trigger:
   phrases:
     - large GM implementation
@@ -28,8 +28,8 @@ Invoke through `/do`:
 /do run gm-brilliant-implementation for a multi-system GM feature
 ```
 
-The route uses a `general-purpose` worker with the `workflow` skill's `project-coordinator` reference to execute the first-class
-`gm-brilliant-implementation` skill and pipeline. It presents seven canonical
+The route uses a `general-purpose` worker with the `workflow` skill's `project-coordinator` reference to execute the
+`game-dev` reference `gm-brilliant-implementation.md`. It presents seven canonical
 operator phases while executing 34 validated runtime stages.
 
 Small isolated fixes do not use this command. Route them through `quick`, the

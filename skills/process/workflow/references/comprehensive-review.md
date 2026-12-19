@@ -44,7 +44,7 @@ routing:
 
 Four-wave review with per-package deep analysis and adversarial challenge. Wave 0 auto-discovers packages and dispatches one language worker per package (`general-purpose` loading `programming` `golang-general.md` or `python-general.md`, or `frontend` `typescript-frontend.md`) to read ALL code in that package. Wave 1 (12 foundation agents) runs in parallel with Wave 0 context. Wave 2 (10 deep-dive agents) receives Wave 0+1 findings for targeted analysis. Wave 3 (4 adversarial agents, 5 with the SAPCC reviewer) challenges Wave 1+2 consensus. A wave "agent" is one fresh `general-purpose` worker with one lens. It calls the Skill tool with `review` and loads one review reference (`reviewer-system.md`, `reviewer-domain.md`, `reviewer-code.md`, or `reviewer-perspectives.md` from `~/.claude/skills/review/references/`), or a language reference for the language workers. Separate workers keep each lens independent. The rosters live in `references/wave-*.md`. All findings are aggregated with wave-agreement labels, deduplicated, and auto-fixed.
 
-**vs `/parallel-code-review`**: 3 agents (security, business, arch) — report only
+**vs the `review` skill parallel mode**: 3 agents (security, business, arch) — report only
 **vs `/comprehensive-review`**: 26-27 agents in Waves 1-3, plus one per package in Wave 0 — per-package + cross-cutting + adversarial AND fix everything
 
 ---
@@ -151,7 +151,7 @@ The script returns `{tier, tier_signal, waves, agent_estimate, native_agent_esti
 
 | Tier | Scope | Waves run | Agents, prose path | Agents, native path |
 |------|-------|-----------|--------------------|---------------------|
-| 1 | 1-5 files, 1 pkg | none here — use `/parallel-code-review` (3 agents) | 3 | 4 (Wave 1; the script has no smaller run) |
+| 1 | 1-5 files, 1 pkg | none here — use the `review` skill parallel mode (3 agents) | 3 | 4 (Wave 1; the script has no smaller run) |
 | 2 | 6-20 files, 1-2 pkg | Wave 1 only | 12 | 4 |
 | 3 | 21-50 files, 3-5 pkg | Wave 1 + Wave 2 subset; Wave 3 only if a CRITICAL is found | 12 + 5 = 17 (+Wave 3 on CRITICAL) | 4 + 3 = 7 (+4 on CRITICAL) |
 | 4, or no tier | 50+ files, 5+ pkg | Wave 1 + Wave 2 + Wave 3 (full) | 12 + 10 + 5 = 27 (Wave 3 is 4 without the SAPCC reviewer: 26) | 4 + 5 + 4 = 13 |
@@ -591,7 +591,7 @@ Review findings persisted at: $REVIEW_DIR/
 | Any PR, any language, full review+fix+challenge | `/comprehensive-review` (4 waves) |
 | Fast review, skip per-package | `/comprehensive-review --skip-wave0` (3 waves: 1+2+3) |
 | Quick review, Wave 1 only (12 agents prose, 4 native) | `/comprehensive-review --wave1-only` |
-| Quick 3-reviewer check, no fix | `/parallel-code-review` |
+| Quick 3-reviewer check, no fix | the `review` skill parallel mode |
 | PR comment validation | `/pr-review-address-feedback` |
 | Sequential deep dive | `systematic-code-review` skill |
 

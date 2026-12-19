@@ -8,7 +8,8 @@
 #   bash scripts/ci-local.sh --all                  # lint, hook health, routing checks, node tests, then fast pytest
 #   bash scripts/ci-local.sh --allow-missing-tools  # warn instead of failing if mypy or node is absent
 #
-# Exit: 0 when every step passes, 1 on the first failure.
+# Every step runs, even after a failure. A summary at the end lists the failures.
+# Exit: 0 when every step passes, 1 when any step fails, 2 on an unknown argument.
 # tests/test_ci_local_script.py fails when this list and the workflow differ.
 set -euo pipefail
 
@@ -40,13 +41,23 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 
+# A step that fails does not stop the run; Ctrl-C does.
+trap 'echo "ci-local: interrupted" >&2; exit 130' INT
+
 COUNT=0
+FAILED_COUNT=0
+FAILURES=""
+record_failure() {
+    echo "ci-local: FAILED at step $COUNT: $1" >&2
+    FAILED_COUNT=$((FAILED_COUNT + 1))
+    FAILURES+="  step $COUNT: $1"$'\n'
+}
+
 step() {
     COUNT=$((COUNT + 1))
     echo "==> $1"
     if ! eval "$1"; then
-        echo "ci-local: FAILED at step $COUNT: $1" >&2
-        exit 1
+        record_failure "$1"
     fi
 }
 
@@ -71,8 +82,8 @@ if command -v mypy >/dev/null 2>&1; then
 elif [[ "$ALLOW_MISSING_TOOLS" -eq 1 ]]; then
     echo "warning: mypy not installed; skipping mypy hooks/lib scripts/vexinstall scripts/lib" >&2
 else
-    echo "ci-local: FAILED: mypy not installed (install mypy or pass --allow-missing-tools)" >&2
-    exit 1
+    COUNT=$((COUNT + 1))
+    record_failure "mypy not installed (install mypy or pass --allow-missing-tools)"
 fi
 step '"$PY" scripts/validate-references.py --check-do-framing'
 step '"$PY" scripts/validate-references.py --check-placeholders'
@@ -93,8 +104,7 @@ COUNT=$((COUNT + 1))
 echo "==> no tracked INDEX.local.json"
 if git ls-files | grep -E '(^|/)INDEX\.local\.json$'; then
     echo "tracked INDEX.local.json found (private-inclusive index must stay local)"
-    echo "ci-local: FAILED at step $COUNT: no tracked INDEX.local.json" >&2
-    exit 1
+    record_failure "no tracked INDEX.local.json"
 fi
 
 step '"$PY" scripts/generate-routing-map.py && git diff --exit-code -- docs/routing-map.md'
@@ -142,8 +152,8 @@ if [[ "$RUN_ALL" -eq 1 ]]; then
     elif [[ "$ALLOW_MISSING_TOOLS" -eq 1 ]]; then
         echo "warning: node not installed; skipping node tests" >&2
     else
-        echo "ci-local: FAILED: node not installed (install node or pass --allow-missing-tools)" >&2
-        exit 1
+        COUNT=$((COUNT + 1))
+        record_failure "node not installed (install node or pass --allow-missing-tools)"
     fi
 fi
 
@@ -152,9 +162,14 @@ if [[ "$RUN_TESTS" -eq 1 ]]; then
     COUNT=$((COUNT + 1))
     echo "==> pytest (fast tier)"
     if ! nice -n 10 "$PY" -m pytest --tb=short -q; then
-        echo "ci-local: FAILED at step $COUNT: pytest" >&2
-        exit 1
+        record_failure "pytest"
     fi
+fi
+
+if [[ "$FAILED_COUNT" -gt 0 ]]; then
+    echo "ci-local: $FAILED_COUNT of $COUNT steps failed:" >&2
+    printf '%s' "$FAILURES" >&2
+    exit 1
 fi
 
 echo "ci-local: all $COUNT steps passed"

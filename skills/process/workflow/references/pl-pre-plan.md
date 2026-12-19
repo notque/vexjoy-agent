@@ -194,7 +194,7 @@ Save this document:
 1. Summarize: "[N] decisions resolved, [M] carried forward, [K] canonical references accumulated."
 
 2. Suggest next step based on context:
-   - If in feature lifecycle: "Run `/feature-lifecycle` to create the implementation plan."
+   - If in feature lifecycle: "Run the `workflow` skill feature lifecycle to create the implementation plan."
    - If standalone: "Proceed to planning. The context document is at [path]."
 
 3. If any assumptions were marked "Unclear" and not resolved by the user, flag them:

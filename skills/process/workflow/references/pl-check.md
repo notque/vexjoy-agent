@@ -22,7 +22,7 @@ Accept the plan from one of these sources (in priority order):
 3. **Active plans**: Check `plan/active/` for workflow-orchestrator plans
 4. **Inline plan**: User pastes plan content directly
 
-If no plan is found, BLOCK with a message telling the user to provide a plan path or run `/feature-lifecycle` first.
+If no plan is found, BLOCK with a message telling the user to provide a plan path or run the `workflow` skill feature lifecycle first.
 
 **Step 2: Extract the goal**
 
@@ -86,7 +86,7 @@ Compile findings and issue verdict.
 
 **Step 3: Format output** — Full verdict output template (headers, findings block, coverage matrix block) lives in `pl-check-verdict-format.md`.
 
-If verdict is PASS or PASS with warnings, direct the user to proceed with `/feature-lifecycle` (implement phase) or workflow-orchestrator EXECUTE.
+If verdict is PASS or PASS with warnings, direct the user to proceed with the `workflow` skill feature lifecycle (implement phase) or workflow-orchestrator EXECUTE.
 
 If verdict is BLOCK, proceed to Phase 4 (Revision Loop).
 

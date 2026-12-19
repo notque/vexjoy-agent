@@ -275,10 +275,10 @@ Load `references/drift-audit.md` for checks, reason codes, and allowlist rules.
 
 1. **SCAN.** Check for existing AGENTS.md. If present, write to `AGENTS.md.generated` for comparison. If a `CLAUDE.md` or `.claude/CLAUDE.md` exists, merge its content into AGENTS.md and delete the CLAUDE.md after user confirmation, because a CLAUDE.md makes Claude Code skip AGENTS.md. Detect language, framework, build system from repo files.
 2. **DETECT.** Identify domain enrichment opportunities. Load `references/generate-claudemd/examples-and-errors.md` for language-specific patterns.
-3. **GENERATE.** Load template from `references/generate-claudemd/CLAUDEMD_TEMPLATE.md`. Fill sections: overview, commands, architecture, conventions, testing, deployment.
+3. **GENERATE.** Load template from `references/generate-claudemd/CLAUDEMD_TEMPLATE.md`. Fill sections: one-line overview, commands, conventions the code does not show, testing, and pitfalls. Leave out directory maps and architecture tours: an agent reads those from the code, and they go stale.
 4. **VALIDATE.** Run all documented commands. Verify paths exist. Check for secrets in output.
 
-Optional modes: subdirectory AGENTS.md for monorepos; minimal mode (overview + commands + architecture only).
+Optional modes: subdirectory AGENTS.md for monorepos; minimal mode (overview + commands + pitfalls only).
 
 ---
 

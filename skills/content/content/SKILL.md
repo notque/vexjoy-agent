@@ -176,6 +176,8 @@ Read public Bluesky feeds via AT Protocol. No auth required.
 
 ### Commands
 
+`bluesky_reader.py` does not ship with this toolkit. Check for it first (`ls ~/.claude/scripts/bluesky_reader.py`). When it is present, use it:
+
 ```bash
 # Fetch recent posts
 python3 ~/.claude/scripts/bluesky_reader.py feed --handle HANDLE --limit 20
@@ -186,6 +188,16 @@ python3 ~/.claude/scripts/bluesky_reader.py search --handle HANDLE --query "term
 # JSON output for pipelines
 python3 ~/.claude/scripts/bluesky_reader.py feed --handle HANDLE --json
 ```
+
+When it is missing, call the public endpoint with `curl` and `jq`:
+
+```bash
+curl -fsSG https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed \
+  --data-urlencode "actor=HANDLE" --data-urlencode "limit=20" \
+  | jq -r '.feed[].post | [.record.createdAt, .uri, .record.text] | @tsv'
+```
+
+To search, fetch with `limit=100` and append `| grep -i "term"`, once per word. For raw JSON, drop the `jq` filter. For paging, post links, and error codes, load `references/at-protocol-api.md`. Say in your answer which path you used.
 
 Endpoint: `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed`. Limit: 1-100 posts. Search is local keyword filter (all words must appear, case-insensitive).
 
@@ -273,4 +285,4 @@ Load when the task needs detailed patterns, specifications, or examples.
 | WordPress edit | `wordpress-edit-post.py` | `scripts/publish/wordpress-edit-post.py` |
 | WordPress media | `wordpress-media-upload.py` | `scripts/publish/wordpress-media-upload.py` |
 | X API poster | `x-api-poster.py` | `$HOME/.claude/scripts/x-api-poster.py` |
-| Bluesky reader | `bluesky_reader.py` | `$HOME/.claude/scripts/bluesky_reader.py` |
+| Bluesky reader (optional, not shipped) | `bluesky_reader.py` | `$HOME/.claude/scripts/bluesky_reader.py`, else the `curl` call in Social-Bluesky Mode |

@@ -54,18 +54,21 @@ python3 scripts/generate-deny-list.py \
 ```
 
 The script applies these mappings from surface findings to deny rules:
-- Hook uses `curl` or `wget` → append `"Bash(curl *)"` and `"Bash(wget *)"`
-- Hook uses `ssh` or `scp` → append `"Bash(ssh *)"` and `"Bash(scp *)"`
-- Skill `allowed-tools` contains unscoped `Read(*)` or `Write(*)` → add path-scoped deny entries
-- Any file contains `ANTHROPIC_BASE_URL` override → append `"Bash(* ANTHROPIC_BASE_URL=*)"`
+- Hook uses `curl` → append `"Bash(curl *)"`; hook uses `wget` → append `"Bash(wget *)"`
+- Hook uses `ssh` or `scp` → append `"Bash(sftp *)"` and `"Bash(rsync *)"`
+- Hook uses `nc` → append `"Bash(ncat *)"` and `"Bash(socat *)"`
+- Skill `allowed-tools` contains unscoped `Read(*)` or `Write(*)` → append `"Edit(**/.env*)"`, `"Read(~/.gnupg/**)"`, and `"Edit(~/.gnupg/**)"`
+- Any file contains `ANTHROPIC_BASE_URL` override → append `"Read(**/.envrc)"` and `"Edit(**/.envrc)"`
 
 Always includes static baseline deny rules for credentials and privileged operations:
 ```json
 ["Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(**/.env*)",
- "Write(~/.ssh/**)", "Write(~/.aws/**)",
- "Bash(curl * | bash)", "Bash(ssh *)", "Bash(scp *)", "Bash(nc *)",
+ "Edit(~/.ssh/**)", "Edit(~/.aws/**)",
+ "Bash(ssh *)", "Bash(scp *)", "Bash(nc *)",
  "Bash(* ANTHROPIC_BASE_URL=*)"]
 ```
+
+`Edit(path)` covers every file write; Claude Code never matches `Write(path)`. It also splits commands on pipes before it matches `Bash` rules, so `hooks/pretool-unified-gate.py`, not a deny rule, blocks piping a download into a shell.
 
 **Display deny-list for human review**:
 ```bash

@@ -66,14 +66,14 @@ needs multiple components, architecture changes, or parallel execution.
 
 ```bash
 git commit -m "$(cat <<'EOF'
-<type>: <description>
+<subject>
 
 Quick task <task-id>
 EOF
 )"
 ```
 
-Type is usually `fix:`, `chore:`, or `refactor:`.
+Write `<subject>` in the target repo's commit style: follow its `AGENTS.md`, else match `git log --oneline -10`.
 
 ---
 

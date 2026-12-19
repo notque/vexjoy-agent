@@ -86,7 +86,7 @@ This feature does NOT:
    - Otherwise: save to `SPEC.md` in project root
 5. Report the artifact location and suggest next step:
    ```
-   Spec saved to [path]. Run /feature-lifecycle to begin design exploration.
+   Spec saved to [path]. Run the workflow skill feature lifecycle to begin design exploration.
    ```
 
 ### Step 4: Optional Behaviors

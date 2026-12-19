@@ -103,7 +103,7 @@
       "uniqueItems": true
     },
     "next_skill": {
-      "enum": ["workflow", "workflow", null]
+      "enum": ["workflow", null]
     },
     "next_pipeline": {
       "enum": ["systematic-refactoring", null]
