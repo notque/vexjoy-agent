@@ -8,7 +8,7 @@
     "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e"
   },
   "ci-merge-gate.py": {
-    "ci-merge-gate.py": "f86fa7a3a1496dec7860238ee6a73380b9afb4d4c46dff0bd30cfccc39084773",
+    "ci-merge-gate.py": "72b0c470a6c7596fc4b7f889308276330fe497e1ab4ec54e04f5f77e96f5cb54",
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",
     "lib/bypass.py": "b56924e75b714623c2dc305e79f4f0b9ef0a02bd292007e5ad67a21c3eebbef4",
     "lib/gh_account.py": "9dd5a28fcf3d0e4952661b84c2490678d2339e5019281e312e6a82d910fb65ed",

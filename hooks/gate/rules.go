@@ -41,10 +41,12 @@ var rules = map[string]rule{
 		env:   []string{"BRANCH_SAFETY_BYPASS"},
 		check: bashCommandLacksAll("commit"),
 	},
-	// main(): `if "gh" not in cmd_lower or "merge" not in cmd_lower: return`.
+	// main(): `if "gh" not in cmd_lower or ("merge" not in cmd_lower and
+	// "graphql" not in cmd_lower): return`. A GraphQL merge can read its
+	// query from a file, so "graphql" alone must reach python.
 	"ci-merge-gate.py": {
 		env:   []string{"CI_MERGE_GATE_BYPASS"},
-		check: bashCommandLacksAny("gh", "merge"),
+		check: ciMergeNoop,
 	},
 	// main(): `not _QUICK_RE.search(command)` with
 	// _QUICK_RE = \bpush\b|\bgh(?:\.exe)?\b (IGNORECASE) returns at once.
@@ -162,22 +164,21 @@ func bashCommandLacksAll(words ...string) func(*payload) string {
 	}
 }
 
-// bashCommandLacksAny is a no-op check when the lower-cased command misses
-// at least one of words (Python: `a not in cmd or b not in cmd`).
-func bashCommandLacksAny(words ...string) func(*payload) string {
-	return func(p *payload) string {
-		cmd, why := bashCommand(p)
-		if why != "" {
-			return why
-		}
-		low := strings.ToLower(cmd)
-		for _, w := range words {
-			if !strings.Contains(low, w) {
-				return ""
-			}
-		}
-		return "command contains " + strings.Join(words, " and ")
+func ciMergeNoop(p *payload) string {
+	cmd, why := bashCommand(p)
+	if why != "" {
+		return why
 	}
+	low := strings.ToLower(cmd)
+	if !strings.Contains(low, "gh") {
+		return ""
+	}
+	for _, w := range []string{"merge", "graphql"} {
+		if strings.Contains(low, w) {
+			return "command contains gh and " + w
+		}
+	}
+	return ""
 }
 
 func ruffGateNoop(p *payload) string {

@@ -64,7 +64,7 @@ gated hook writes a file, runs a subprocess, or prints, except where the table s
 | Hook | Event | Python is a no-op when | Go rule (skip when) | Output on skip | Side effects skipped |
 |---|---|---|---|---|---|
 | `pretool-branch-safety.py` | Pre Bash | `GIT_COMMIT_RE` (ends in `commit`, `IGNORECASE`) does not match | no `commit` | none | none |
-| `ci-merge-gate.py` | Pre Bash | `"gh" not in cmd_lower or "merge" not in cmd_lower` | no `gh` or no `merge` | none | none |
+| `ci-merge-gate.py` | Pre Bash | `"gh" not in cmd_lower or ("merge" not in cmd_lower and "graphql" not in cmd_lower)` | no `gh`, or neither `merge` nor `graphql` | none | none |
 | `pretool-review-before-push-gate.py` | Pre Bash | `_QUICK_RE` (`\bpush\b\|\bgh(\.exe)?\b`, `IGNORECASE`) does not match | no `push` and no `gh` | none | none |
 | `pretool-ruff-format-gate.py` | Pre Bash | `_push_cwds()` finds no shlex token equal to `push` | no `push` after removing `'`, `"`, `\` (shlex drops them); no `~` in the command; `cwd` (or `CLAUDE_PROJECT_DIR`) is plain and does not start with `~` | none | none |
 | `pretool-private-name-leak-gate.py` | Pre Bash | `_CMD_RE` does not match; each branch holds `commit`, `push`, or `gh` | no `commit`, `push`, or `gh` | none | none |
