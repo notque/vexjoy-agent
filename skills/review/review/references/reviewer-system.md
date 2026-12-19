@@ -63,7 +63,7 @@ Based on the review request, load the appropriate reference(s):
 ### Phase 4: Assess Severity
 
 10. Assign severity based on blast radius and user impact, not based on how much work the fix requires or how many teams need to coordinate.
-11. When unsure between two severity levels, choose the higher one because under-classification is more dangerous than over-classification.
+11. When unsure between two severity levels, rate by the impact the evidence shows. If you cannot confirm the finding, start its text with `Unverified:` and say what would confirm it.
 
 **STOP. Do not downgrade severity because the fix would require coordination across teams.** Severity reflects blast radius, not organizational convenience. A CRITICAL security flaw that requires 3 teams to fix is still CRITICAL.
 
