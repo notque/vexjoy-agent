@@ -2384,9 +2384,13 @@ def check_gitignore_bypass(command: str) -> None:
         return
     # Block 1: .gitignore modification attempts
     cmd_part = command.split("<<")[0] if "<<" in command else command
+    # An editor counts only in the command that names the file: `sed -n 1p a; cat .gitignore`
+    # reads. A substitution can hold separators, so there the whole text is one command.
+    whole = "$(" in cmd_part or "`" in cmd_part
+    segments = [cmd_part] if whole else _split_executed_shell_segments(cmd_part)
     if (
         re.search(r"(>|>>)\s*\.gitignore", cmd_part)
-        or re.search(r"(sed|awk|tee)\b.*\.gitignore", cmd_part)
+        or any(re.search(r"(sed|awk|tee)\b.*\.gitignore", segment) for segment in segments)
         or re.search(r"mv\s+\S+\s+\.gitignore", cmd_part)
     ):
         _block(

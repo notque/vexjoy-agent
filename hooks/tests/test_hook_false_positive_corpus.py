@@ -292,6 +292,35 @@ def ignored_repo(tmp_path, monkeypatch):
     return tmp_path
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "sed -n 1,5p README.md; cat .gitignore",
+        "ls | tee out.txt && grep -n log .gitignore",
+        "awk '{print $1}' a.txt\ngit check-ignore -v .gitignore",
+    ],
+)
+def test_gitignore_read_beside_an_editor_allowed(command):
+    denied, reason = _gate(command)
+    assert not denied, reason
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "sed -i 's/a;b/c/' .gitignore",
+        "sed -i 's|a|b|' .gitignore",
+        "ls && sed -i 's/a/b/' .gitignore",
+        "cat x | tee -a .gitignore",
+        "bash -c 'true; sed -i s/a/b/ .gitignore'",
+        "sed -i s/a/$(echo b; echo c)/ .gitignore",
+    ],
+)
+def test_gitignore_edit_still_blocked(command):
+    denied, reason = _gate(command)
+    assert denied and ".gitignore" in reason, reason
+
+
 def test_gitignore_redirect_target_not_force_add(ignored_repo):
     # `rm -f` later in the chain tripped the old force-flag regex; the old path
     # scan then read the redirect target as a git add argument.

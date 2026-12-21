@@ -323,3 +323,13 @@ def test_report_skill_orphans_lists_unnamed_reference_and_strict_fails(tmp_path:
     orphans = [line.split("ORPHAN: ", 1)[1] for line in report.stdout.splitlines() if "ORPHAN: " in line]
     assert orphans == ["skills/demo/alpha/references/unused.md"]
     assert strict.returncode == 1, strict.stdout + strict.stderr
+
+
+def test_every_requested_check_runs(tmp_path: Path) -> None:
+    """A passing first check must not hide the ones after it."""
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--check-placeholders", "--check-size", "--check-skill-calls"],
+        capture_output=True,
+        text=True,
+    )
+    assert all(name in result.stdout for name in ("PLACEHOLDERS:", "SIZE:", "SKILL-CALLS:")), result.stdout

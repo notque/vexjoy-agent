@@ -5,6 +5,7 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -1030,21 +1031,23 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    allowlist = Path(args.allowlist) if args.allowlist else None
+    checks: list[Callable[[], int]] = []
     if args.check_do_framing:
-        allowlist = Path(args.allowlist) if args.allowlist else None
-        sys.exit(run_check_do_framing(json_output=args.json_output, allowlist_path=allowlist))
-
+        checks.append(lambda: run_check_do_framing(json_output=args.json_output, allowlist_path=allowlist))
     if args.check_placeholders:
-        sys.exit(run_check_placeholders(json_output=args.json_output))
-
+        checks.append(lambda: run_check_placeholders(json_output=args.json_output))
     if args.check_size:
-        sys.exit(run_check_size(json_output=args.json_output))
-
+        checks.append(lambda: run_check_size(json_output=args.json_output))
     if args.check_skill_calls:
-        sys.exit(run_check_skill_calls(json_output=args.json_output))
-
+        checks.append(lambda: run_check_skill_calls(json_output=args.json_output))
     if args.check_skill_paths:
-        sys.exit(run_check_skill_paths(json_output=args.json_output))
+        checks.append(lambda: run_check_skill_paths(json_output=args.json_output))
+    if args.json_output and len(checks) > 1:
+        parser.error("--json takes one --check-* flag at a time")
+    if checks:
+        # Run every requested check, so one failure or pass never hides another.
+        sys.exit(max([check() for check in checks]))
 
     if args.report_skill_orphans:
         sys.exit(run_report_skill_orphans(json_output=args.json_output, strict=args.strict))

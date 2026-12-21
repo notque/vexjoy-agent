@@ -253,7 +253,14 @@ def _evaluate_one_unlogged(
                 try:
                     result = json.loads(completed.stdout)
                 except json.JSONDecodeError as exc:
-                    message = "Vercel gateway bridge returned invalid JSON"
+                    # Never quote stdout: it can hold the answer. Size and stderr name the cause.
+                    out_bytes = len(completed.stdout.encode("utf-8", "replace"))
+                    message = (
+                        f"Vercel gateway bridge returned {'invalid JSON' if completed.stdout.strip() else 'no output'}"
+                    )
+                    if completed.stderr.strip():
+                        cause, _ = jev_redact.redact_payload({"state": _bridge_error(completed.stderr)["message"]})
+                        message += f": {cause['state']}"
                     raise JevGatewayError(
                         message,
                         telemetry=_telemetry(
@@ -262,6 +269,7 @@ def _evaluate_one_unlogged(
                                 *receipts,
                                 {
                                     "attempt": attempt,
+                                    "stdout_bytes": out_bytes,
                                     "error": message,
                                     "duration_ms": round((time.monotonic() - started) * 1000, 2),
                                 },

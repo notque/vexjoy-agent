@@ -1585,21 +1585,21 @@ def build_graph_block(decision: dict) -> str:
     if complexity == "trivial" or not complexity:
         return ""
     gl_path = Path(__file__).resolve().parent / "graph-loop.py"
-    if not gl_path.is_file():
-        return ""
     try:
-        from scripts.lib.script_loader import load_script_module
-    except ImportError:
-        _script_dir = str(Path(__file__).resolve().parent)
-        if _script_dir not in sys.path:
-            sys.path.insert(0, _script_dir)
-        from lib.script_loader import load_script_module
-    try:
+        try:
+            from scripts.lib.script_loader import load_script_module
+        except ImportError:
+            _script_dir = str(Path(__file__).resolve().parent)
+            if _script_dir not in sys.path:
+                sys.path.insert(0, _script_dir)
+            from lib.script_loader import load_script_module
         mod = load_script_module(gl_path, "graph_loop")
-        graph = mod.compile_route(decision)
-        return mod.format_graph_summary(graph)
-    except Exception:
-        return ""
+        return mod.format_graph_summary(mod.compile_route(decision))
+    except Exception as exc:
+        # A dispatch still goes out without its graph, but never silently.
+        detail = " ".join(f"{type(exc).__name__}: {exc}".split())[:300]
+        print(f"[build-dispatch] warning: auto graph unavailable: {detail}", file=sys.stderr)
+        return f"**Auto Graph Plan unavailable** ({detail}). Run `execute -> verify` by hand, at most 3 rounds."
 
 
 def build_preamble(
