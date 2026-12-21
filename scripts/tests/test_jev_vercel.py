@@ -221,3 +221,27 @@ def test_gateway_does_not_cache_an_invalid_answer(monkeypatch: pytest.MonkeyPatc
     for _ in range(2):
         jev_vercel.evaluate({"s": "bad"}, {"q": {"type": "noul"}}, timeout=5)
     assert run.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("stdout", "stderr", "expected"),
+    [
+        ("", "", "returned no output"),
+        ("<html>private answer", "", "returned invalid JSON"),
+        ("", "Error: Cannot find package 'ai'", "returned no output: Error: Cannot find package 'ai'"),
+    ],
+)
+def test_gateway_names_the_cause_of_unparseable_output(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stdout: str, stderr: str, expected: str
+) -> None:
+    bridge = tmp_path / "gateway.mjs"
+    bridge.write_text("// bridge")
+    monkeypatch.setattr(jev_vercel, "_BRIDGE", bridge)
+    monkeypatch.setattr(
+        jev_vercel.subprocess, "run", lambda *_a, **_k: subprocess.CompletedProcess([], 0, stdout, stderr)
+    )
+    with pytest.raises(jev_vercel.JevGatewayError) as err:
+        jev_vercel.evaluate({}, {}, timeout=1)
+    assert str(err.value).endswith(expected)
+    assert "private answer" not in str(err.value)
+    assert err.value.telemetry["attempt_receipts"][-1]["stdout_bytes"] == len(stdout)

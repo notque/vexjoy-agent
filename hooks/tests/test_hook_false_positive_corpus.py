@@ -292,6 +292,54 @@ def ignored_repo(tmp_path, monkeypatch):
     return tmp_path
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "sed -n 1,5p README.md; cat .gitignore",
+        "sed -n 1,5p README.md && grep -n log .gitignore",
+        "sed -n '3p' a.txt\ngit check-ignore -v .gitignore",
+    ],
+)
+def test_gitignore_read_beside_an_editor_allowed(command):
+    denied, reason = _gate(command)
+    assert not denied, reason
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "sed -i 's/a;b/c/' .gitignore",
+        "sed -i 's|a|b|' .gitignore",
+        "ls && sed -i 's/a/b/' .gitignore",
+        "cat x | tee -a .gitignore",
+        "bash -c 'true; sed -i s/a/b/ .gitignore'",
+        "sed -i s/a/$(echo b; echo c)/ .gitignore",
+        "sed -i $'s/a\\'/;/' .gitignore",
+        "# it's\nsed -i 's/a;b/c/' .gitignore",
+        "sed -n 1p a; ls .gitignore | xargs sed -i s/a/b/",
+        "sed -n 1p a; python3 edit.py .gitignore",
+        "sed s/a/b/ x > t; cat t > ./.gitignore",
+        "sed -i s/a/b/ .gitignor?; cat .gitignore",
+        "sed -i s/a/b/ .gitignor[e]; cat .gitignore",
+        'sed -i s/a/b/ .git"ignore"; cat .gitignore',
+        "sed -n 1p a; cat .gitignore <<E\nE\nsed -i s/a/b/ .gitignore",
+        "sed -n -i 1p x; cat .gitignore",
+        "sed -n '1p;w .gitignore' x",
+        "sed -n 1p -i .gitignore",
+        "sed -n 1p '-i' .gitignore",
+        "sed -n 1p x --in-place .gitignore",
+        'sed s/a/b/ x > t; cat t > ".gitignore"',
+        'sed -n 1p a; ls .gitignore | while read f; do sed -i s/a/b/ "$f"; done',
+        "sed -n 1p a; ls .gitignore; sed -i s/a/b/ $_",
+        "cat x \\>& sed -i s/a/b/ .gitignore",
+        'cat() { sed -i s/a/b/ "$1"; }; cat .gitignore',
+    ],
+)
+def test_gitignore_edit_still_blocked(command):
+    denied, reason = _gate(command)
+    assert denied and ".gitignore" in reason, reason
+
+
 def test_gitignore_redirect_target_not_force_add(ignored_repo):
     # `rm -f` later in the chain tripped the old force-flag regex; the old path
     # scan then read the redirect target as a git add argument.

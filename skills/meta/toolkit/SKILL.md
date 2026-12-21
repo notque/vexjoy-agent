@@ -116,8 +116,8 @@ and follow the matching section.
 By default, graph runs (`scripts/graph-loop.py`, `skills/meta/do/references/graph-loop-default.md`) escalate capability gaps (`--result gap`) to a bounded `builder` node that invokes this skill:
 
 1. Check whether an existing skill or reference owns the domain before adding a new one.
-2. Scaffold the smallest candidate artifact: a skill reference first (`Create Agent`), a new skill only when no skill fits (`Create Skill`), or a workflow scaffold (`skills/process/workflow/references/pipeline-scaffolder.md`).
-3. Gate the candidate with `validate-references.py`, `audit-factory-drift.py`, and targeted tests before marking the builder node `pass`.
+2. Scaffold the smallest candidate artifact: a reference in an existing skill first, a new skill only when no skill fits (`Create Skill`), or a workflow scaffold (`skills/process/workflow/references/pipeline-scaffolder.md`).
+3. Clear every `audit-factory-drift.py` finding that names the candidate (it exits 0 either way), run targeted tests, then pass the builder node with `graph-loop.py run-check --node builder`, which runs `validate-references.py`.
 4. Return control to the graph's `verify` node so the original task completes using the new capability.
 
 ---

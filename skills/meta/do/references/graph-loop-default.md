@@ -34,9 +34,29 @@ python3 scripts/graph-loop.py run-check .graph/<run-id>/state.json --node verify
 python3 scripts/graph-loop.py advance .graph/<run-id>/state.json --node execute --result pass|fail|gap --reason "<short reason>"
 ```
 
-`run-check` parses `verify_cmd` without a shell (`shell=False`) and advances
-the state machine from the real exit code. Passing a `list[str]` argv in
-`graph.json` is also supported for commands with complex quoting.
+`run-check` runs `verify_cmd` without a shell and advances the state machine from
+the real exit code. A command can chain steps with `&&`, start with `cd DIR`, and
+set `NAME=value`. Put pipes, redirects, globs, and `$` expansion in a script, or
+pass a `list[str]` argv in `graph.json`. If the command cannot start, `run-check`
+exits 2 and the node keeps its iterations.
+
+Read `next_nodes` and `run_status` in each result to choose the next step. Do not
+work out readiness yourself. Give parallel workers one node each: updates are locked.
+
+## Choose the shape
+
+- Use a plain loop when one agent can hold the task. Use a graph only for real
+  parallel work, a separate verifier, or a run that must resume.
+- Draw an edge only for a real dependency: a data handoff, a shared file, or a
+  shared limit. Two workers that write the same file need an edge between them.
+- Give each worker a contract: its input, its write scope, the result to return,
+  and its done condition. The result names the artifact, the open problems, and
+  what was checked. "Done" is not a result.
+- Give a `rubric` gate to a worker that did not do the work, and compare its
+  verdict with observable output.
+- Read the actual external state before you retry a step with outside effects. A
+  saved result does not prove that the effect happened once.
+- Stop for user approval before irreversible or outward-facing steps.
 
 ## Graph invariants
 
@@ -50,6 +70,20 @@ the state machine from the real exit code. Passing a `list[str]` argv in
   declare a deterministic `verify_cmd` (exit code, byte/schema check, or unit
   test) unless it explicitly sets `gate_kind: "rubric"` for a subjective
   artifact with no mechanical check.
+- **A gate cannot be waved through.** Only a ready node advances. A node with
+  `verify_cmd` passes only through `run-check`. A `rubric` `verify` node passes
+  only with `--evidence`. A `done` or `blocked` node does not advance. A check result is
+  refused if the node changed while the check ran.
+- **A command gate is named, never guessed.** Set `verify_cmd`, or start
+  `acceptance` with the command in backticks. Other text gives a `rubric` gate, and
+  the plan says so. An explicit `verify_cmd` that cannot be parsed is an error. Only
+  the exit code decides: text after `->` is not compared.
+- **Edges set the order.** `pass` and `always` edges must not form a cycle; the
+  order of `nodes` never matters. `fail` edges and `on_fail` return to an earlier
+  node, and every node after it runs again. An `always` edge also fires when its
+  source is blocked, for cleanup and reports.
+- **Send a failure to its cause.** A failed fan-out reopens every worker. When you
+  know which one failed, pass `--retry worker-2`.
 - **Bounded loops only.** Every node enforces a positive `max_iterations`
   (defaults: `task=3`, `loop=5`, `fanout=2`, `verify=3`, `builder=1`) and
   every graph enforces `max_total_iterations` (default `20`).
@@ -59,11 +93,14 @@ the state machine from the real exit code. Passing a `list[str]` argv in
   gate, test, or check. Stop and report the conflict if that is the only path.
 - **Builder nodes are gated.** A `builder` node must declare `verify_cmd` or
   route to a `verify` node. A source node can escalate to a builder node at
-  most once per run (`gap_already_escalated` prevents infinite self-building).
+  most once per run (`gap_already_escalated` prevents infinite self-building). The
+  source waits for the builder, and a node that spent its budget first gets one
+  more try. A builder budget covers one escalation. When the builder passes, the nodes it returns to run again.
 - **Observable transitions.** Every init, advance, loop-back, block, and
   escalation appends a structured JSONL event to `.graph/<run-id>/events.jsonl`
   with timestamp, node id, iteration, result, transition, reason, and duration.
-- **Resumable state.** Resume interrupted runs from `.graph/<run-id>/state.json`
+- **Resumable state.** `init` never overwrites a run, and `.graph/` ignores itself
+  in git. Resume interrupted runs from `.graph/<run-id>/state.json`
   instead of re-deriving progress from conversation history.
 
 ## Builder-node escalation contract
@@ -75,9 +112,9 @@ routes to a `builder` node with skill `toolkit`:
    scaffolding a new one.
 2. Scaffold the smallest candidate artifact (skill reference first, new skill
    only when no skill fits, or workflow scaffold via `pipeline-scaffolder`).
-3. Gate the candidate with deterministic checks (`validate-references.py`,
-   `audit-factory-drift.py`, and targeted tests) before marking the builder
-   node `pass`.
+3. Clear every `audit-factory-drift.py` finding that names the candidate (it
+   exits 0 either way) and run targeted tests, then pass the builder node with `run-check --node builder`, which runs
+   `validate-references.py`.
 4. Return control to `verify` (or the originating node) so the original goal
    completes using the new capability.
 5. Respect the repository's public-versus-private boundary and approval gates;

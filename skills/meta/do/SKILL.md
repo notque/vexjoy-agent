@@ -202,14 +202,14 @@ Default execution model for Simple+ work: run a bounded **loop** (`execute -> ve
 
 **Step 2: Invoke worker**
 
-- **Main thread (Trivial; Simple when dispatch does not pay):** `build-dispatch.py` with `{"execution":"main","skill":"<skill|->","complexity":"<trivial|simple>","task_spec":{"intent":"..."}}` (no model fields; `--no-record` skips telemetry). Load and run the printed skill in-thread.
+- **Main thread (Trivial; Simple when dispatch does not pay):** `build-dispatch.py` with `{"execution":"main","skill":"<skill|->","complexity":"<trivial|simple>","verify_cmd":"<cmd; omit if none>","task_spec":{"intent":"..."}}` (no model fields; `--no-record` skips telemetry). Load and run the printed skill in-thread.
 - **Dispatched workers:** always build `[do-route]` (sole telemetry signal), Skill-tool calls, injections, and budget via `build-dispatch.py` (`references/routing-examples.md`):
 
 ```bash
 DISPATCH_JSON=$(mktemp); cat > "$DISPATCH_JSON" << 'EOF'
 {"skill":"<skill>","pipeline":"<omit if null>","complexity":"<trivial|simple|medium|complex>",
  "model":"<haiku|opus|fable|gemini-*>","context_mode":"summary","provider":"<anthropic|openai|google|antigravity|other>",
- "manual_model_override":false,"health":"-","stack":["s1"],
+ "manual_model_override":false,"health":"-","stack":["s1"],"verify_cmd":"<command whose exit 0 proves the work; omit if none>",
  "task_spec":{"request_verbatim":"<unchanged>","intent":"...","constraints":"...","decisions":"...","prior_results":"...","gaps":"...","acceptance":"<cmd> -> <expected>","files":"<paths>","ownership":"<scope>"},
  "flags":{"worktree":false,"local_only":false,"thinking_override":null},"token_remaining":480000}
 EOF
