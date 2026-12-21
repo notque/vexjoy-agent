@@ -326,6 +326,8 @@ def test_gitignore_read_beside_an_editor_allowed(command):
         "sed -n -i 1p x; cat .gitignore",
         "sed -n '1p;w .gitignore' x",
         "sed -n 1p -i .gitignore",
+        "sed -n 1p '-i' .gitignore",
+        "sed -n 1p x --in-place .gitignore",
         'sed s/a/b/ x > t; cat t > ".gitignore"',
         'sed -n 1p a; ls .gitignore | while read f; do sed -i s/a/b/ "$f"; done',
         "sed -n 1p a; ls .gitignore; sed -i s/a/b/ $_",

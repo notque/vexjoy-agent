@@ -2378,7 +2378,7 @@ def _git_force_add_paths(command: str) -> list[str]:
 
 
 _READ_ONLY_COMMAND_RE = _rx(
-    r"(?:(?:cat|head|tail|wc|ls|grep|echo|git\s+check-ignore)\s.*|sed\s+-n\s+'?\d+(?:,\d+)?p'?\s.*)"
+    r"(?:(?:cat|head|tail|wc|ls|grep|echo|git\s+check-ignore)\s.*|sed\s+-n\s+'?\d+(?:,\d+)?p'?(?:\s+[\w./][\w./-]*)+)"
 )
 
 
