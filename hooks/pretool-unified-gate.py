@@ -2377,14 +2377,16 @@ def _git_force_add_paths(command: str) -> list[str]:
     return paths
 
 
-_GITIGNORE_READER_RE = _rx(r"(?:cat|head|tail|wc|ls|grep|git\s+check-ignore)\s")
+_READ_ONLY_COMMAND_RE = _rx(
+    r"(?:(?:cat|head|tail|wc|ls|grep|echo|git\s+check-ignore)\s.*|sed\s+-n\s+'?\d+(?:,\d+)?p'?\s.*)"
+)
 
 
 def _gitignore_only_read(command: str) -> bool:
-    """True when every command that names .gitignore is a plain reader: `sed -n 1p a; cat .gitignore`.
+    """True when the whole command line only reads: `sed -n 1,5p a; cat .gitignore`.
 
-    Fails closed. Only a flat list of simple commands qualifies: any redirect, pipe, variable,
-    substitution, escape, comment, group, function, or background job keeps the block.
+    Fails closed. Every command on the line must be a known reader, in a flat list with no
+    redirect, pipe, variable, substitution, escape, comment, group, or background job.
     """
     if re.search(r"[<>|$`\\#(){}]", command) or "&" in command.replace("&&", ""):
         return False
@@ -2392,8 +2394,7 @@ def _gitignore_only_read(command: str) -> bool:
         shlex.split(command)
     except ValueError:
         return False
-    named = [seg for seg in _split_executed_shell_segments(command) if ".gitignore" in seg]
-    return bool(named) and all(_GITIGNORE_READER_RE.match(seg) for seg in named)
+    return all(_READ_ONLY_COMMAND_RE.fullmatch(seg) for seg in _split_executed_shell_segments(command))
 
 
 def check_gitignore_bypass(command: str) -> None:
@@ -2405,7 +2406,7 @@ def check_gitignore_bypass(command: str) -> None:
     cmd_part = command.split("<<")[0] if "<<" in command else command
     if (
         re.search(r"(>|>>)\s*\.gitignore", cmd_part)
-        or (re.search(r"(sed|awk|tee)\b.*\.gitignore", cmd_part) and not _gitignore_only_read(cmd_part))
+        or (re.search(r"(sed|awk|tee)\b.*\.gitignore", cmd_part) and not _gitignore_only_read(command))
         or re.search(r"mv\s+\S+\s+\.gitignore", cmd_part)
     ):
         _block(

@@ -297,7 +297,7 @@ def ignored_repo(tmp_path, monkeypatch):
     [
         "sed -n 1,5p README.md; cat .gitignore",
         "sed -n 1,5p README.md && grep -n log .gitignore",
-        "awk 1 a.txt\ngit check-ignore -v .gitignore",
+        "sed -n '3p' a.txt\ngit check-ignore -v .gitignore",
     ],
 )
 def test_gitignore_read_beside_an_editor_allowed(command):
@@ -319,6 +319,13 @@ def test_gitignore_read_beside_an_editor_allowed(command):
         "sed -n 1p a; ls .gitignore | xargs sed -i s/a/b/",
         "sed -n 1p a; python3 edit.py .gitignore",
         "sed s/a/b/ x > t; cat t > ./.gitignore",
+        "sed -i s/a/b/ .gitignor?; cat .gitignore",
+        "sed -i s/a/b/ .gitignor[e]; cat .gitignore",
+        'sed -i s/a/b/ .git"ignore"; cat .gitignore',
+        "sed -n 1p a; cat .gitignore <<E\nE\nsed -i s/a/b/ .gitignore",
+        "sed -n -i 1p x; cat .gitignore",
+        "sed -n '1p;w .gitignore' x",
+        "sed -n 1p -i .gitignore",
         'sed s/a/b/ x > t; cat t > ".gitignore"',
         'sed -n 1p a; ls .gitignore | while read f; do sed -i s/a/b/ "$f"; done',
         "sed -n 1p a; ls .gitignore; sed -i s/a/b/ $_",

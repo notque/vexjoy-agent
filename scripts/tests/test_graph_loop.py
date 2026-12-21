@@ -727,5 +727,39 @@ def test_random_runs_never_finish_without_their_checks(tmp_path: Path) -> None:
             assert all(n["last_result"] == "pass" for n in state["nodes"].values() if n["kind"] != "builder"), graph
         escalated = {g["node_id"] for g in state["gaps"]}
         for nid, n in state["nodes"].items():
-            if n["kind"] != "builder":
-                assert n["iterations"] <= n["max_iterations"] + (nid in escalated), (nid, graph)
+            assert n["iterations"] <= n["max_iterations"] + (nid in escalated), (nid, graph)
+
+
+def test_builder_self_loop_keeps_its_source_waiting(tmp_path: Path) -> None:
+    graph = {
+        "goal": "x",
+        "nodes": [
+            {"id": "a", "kind": "task"},
+            {"id": "tk", "kind": "builder", "max_iterations": 2, "on_fail": "tk", "verify_cmd": FAIL_CMD},
+        ],
+        "edges": [{"from": "tk", "to": "tk", "when": "fail"}],
+    }
+    state = _start(graph, tmp_path)
+    gl.advance_state(state, "a", "gap")
+    gl.run_node_check(state, "tk")
+    assert gl.ready_nodes(state) == ["tk"]
+
+
+def test_auto_builder_returns_only_to_the_node_that_needs_it(tmp_path: Path) -> None:
+    graph = {
+        "goal": "x",
+        "nodes": [{"id": "a", "kind": "task", "max_iterations": 1}, {"id": "b", "kind": "task"}],
+        "edges": [{"from": "a", "to": "b"}],
+    }
+    state = _start(graph, tmp_path)
+    for node in ("a", "b"):
+        gl.advance_state(state, node, "gap")
+        gl.advance_state(state, "builder-a", "pass", checked=True)
+        assert gl.ready_nodes(state) == [node]
+        gl.advance_state(state, node, "pass")
+    assert state["status"] == "done"
+
+
+def test_validate_reports_a_bad_on_fail_type() -> None:
+    graph = {"goal": "x", "nodes": [{"id": "a", "kind": "task", "on_fail": ["x"]}]}
+    assert any("on_fail must be a string" in err for err in gl.validate_graph(graph))

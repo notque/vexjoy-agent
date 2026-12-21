@@ -261,7 +261,7 @@ def validate_graph(graph: dict[str, Any]) -> list[str]:
                 errors.append(f"node {src!r}: fail edge must target an earlier node, not {dst!r}")
     for node_id, node in node_map.items():
         on_fail = node.get("on_fail")
-        if on_fail is None or on_fail in ON_FAIL_ACTIONS or not isinstance(on_fail, str):
+        if not isinstance(on_fail, str) or on_fail in ON_FAIL_ACTIONS:
             continue
         if on_fail not in node_map:
             errors.append(f"node {node_id!r}: on_fail references unknown node {on_fail!r}")
@@ -790,6 +790,8 @@ def _reopen(state: dict[str, Any], targets: list[str]) -> str | None:
 def _loop_back_targets(state: dict[str, Any], node_def: dict[str, Any]) -> list[str]:
     if any(n["status"] == "blocked" for n in state["nodes"].values()):
         return []  # A cleanup node runs after a failure. It must not revive the blocked node.
+    if node_def["kind"] == "builder":
+        return []  # A builder has nothing before it. It retries in place while its source waits.
     on_fail = node_def.get("on_fail")
     if on_fail not in ON_FAIL_ACTIONS and on_fail in state["nodes"]:
         return [on_fail]
@@ -927,7 +929,6 @@ def _escalate_gap(state: dict[str, Any], source_id: str, reason: str) -> str:
                 "verify_cmd": list(BUILDER_VERIFY_CMD),
             }
         )
-        edges.append({"from": target, "to": source_id, "when": "pass"})
         nodes[target] = {
             "id": target,
             "kind": "builder",
@@ -942,6 +943,8 @@ def _escalate_gap(state: dict[str, Any], source_id: str, reason: str) -> str:
     note = f"gap from {source_id}: {reason}"
     if nodes[target]["status"] == "escalated":
         note = f"{nodes[target]['last_reason']}; {note}"
+    else:
+        nodes[target]["iterations"] = 0  # The builder budget covers one escalation.
     nodes[target]["last_reason"] = note
     _touch(nodes[target], "escalated")
     nodes[source_id]["waiting_on"] = target

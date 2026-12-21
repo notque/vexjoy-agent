@@ -95,7 +95,7 @@ work out readiness yourself. Give parallel workers one node each: updates are lo
   route to a `verify` node. A source node can escalate to a builder node at
   most once per run (`gap_already_escalated` prevents infinite self-building). The
   source waits for the builder, and a node that spent its budget first gets one
-  more try. When the builder passes, the nodes it returns to run again.
+  more try. A builder budget covers one escalation. When the builder passes, the nodes it returns to run again.
 - **Observable transitions.** Every init, advance, loop-back, block, and
   escalation appends a structured JSONL event to `.graph/<run-id>/events.jsonl`
   with timestamp, node id, iteration, result, transition, reason, and duration.
