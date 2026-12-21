@@ -296,8 +296,8 @@ def ignored_repo(tmp_path, monkeypatch):
     "command",
     [
         "sed -n 1,5p README.md; cat .gitignore",
-        "ls | tee out.txt && grep -n log .gitignore",
-        "awk '{print $1}' a.txt\ngit check-ignore -v .gitignore",
+        "sed -n 1,5p README.md && grep -n log .gitignore",
+        "awk 1 a.txt\ngit check-ignore -v .gitignore",
     ],
 )
 def test_gitignore_read_beside_an_editor_allowed(command):
@@ -314,6 +314,16 @@ def test_gitignore_read_beside_an_editor_allowed(command):
         "cat x | tee -a .gitignore",
         "bash -c 'true; sed -i s/a/b/ .gitignore'",
         "sed -i s/a/$(echo b; echo c)/ .gitignore",
+        "sed -i $'s/a\\'/;/' .gitignore",
+        "# it's\nsed -i 's/a;b/c/' .gitignore",
+        "sed -n 1p a; ls .gitignore | xargs sed -i s/a/b/",
+        "sed -n 1p a; python3 edit.py .gitignore",
+        "sed s/a/b/ x > t; cat t > ./.gitignore",
+        'sed s/a/b/ x > t; cat t > ".gitignore"',
+        'sed -n 1p a; ls .gitignore | while read f; do sed -i s/a/b/ "$f"; done',
+        "sed -n 1p a; ls .gitignore; sed -i s/a/b/ $_",
+        "cat x \\>& sed -i s/a/b/ .gitignore",
+        'cat() { sed -i s/a/b/ "$1"; }; cat .gitignore',
     ],
 )
 def test_gitignore_edit_still_blocked(command):

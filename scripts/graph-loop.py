@@ -50,6 +50,7 @@ NODE_KINDS = frozenset({"task", "loop", "fanout", "verify", "builder"})
 EDGE_WHEN = frozenset({"pass", "fail", "gap", "always"})
 NODE_STATUSES = frozenset({"pending", "done", "blocked", "escalated"})
 FORWARD = frozenset({"pass", "always"})
+ON_FAIL_ACTIONS = frozenset({"retry", "stop", "builder"})
 RESULTS = frozenset({"pass", "fail", "gap"})
 
 DEFAULT_MAX_TOTAL_ITERATIONS = 20
@@ -100,6 +101,13 @@ def _load_json(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"{path}: root must be a JSON object")
     return data
+
+
+def _load_state(path: Path) -> dict[str, Any]:
+    """Load a run. Its events sit beside it, from any working directory and after a move."""
+    state = _load_json(path)
+    state["events_path"] = str(path.resolve().parent / "events.jsonl")
+    return state
 
 
 def _save_json(path: Path, data: dict[str, Any]) -> None:
@@ -197,6 +205,9 @@ def validate_graph(graph: dict[str, Any]) -> list[str]:
         if node_id in node_map:
             errors.append(f"duplicate node id: {node_id!r}")
             continue
+        if node_id in ON_FAIL_ACTIONS - {"builder"}:
+            errors.append(f"node id {node_id!r} is reserved for on_fail")
+            continue
         kind = node.get("kind")
         if kind not in NODE_KINDS:
             errors.append(f"node {node_id!r}: invalid kind {kind!r} (expected one of {sorted(NODE_KINDS)})")
@@ -250,7 +261,7 @@ def validate_graph(graph: dict[str, Any]) -> list[str]:
                 errors.append(f"node {src!r}: fail edge must target an earlier node, not {dst!r}")
     for node_id, node in node_map.items():
         on_fail = node.get("on_fail")
-        if on_fail in (None, "retry", "stop", "builder") or not isinstance(on_fail, str):
+        if on_fail is None or on_fail in ON_FAIL_ACTIONS or not isinstance(on_fail, str):
             continue
         if on_fail not in node_map:
             errors.append(f"node {node_id!r}: on_fail references unknown node {on_fail!r}")
@@ -329,11 +340,8 @@ def _ancestors(deps: dict[str, list[str]], node_id: str) -> set[str]:
 
 
 def _has_verify_cmd(cmd: Any) -> bool:
-    if isinstance(cmd, str):
-        return bool(cmd.strip())
-    if isinstance(cmd, list):
-        return bool(cmd) and all(isinstance(part, str) and bool(part.strip()) for part in cmd)
-    return False
+    """True when a gate is named, valid or not. A bad one is an error, never a missing gate."""
+    return cmd is not None and not (isinstance(cmd, str) and not cmd.strip())
 
 
 def scaffold_default_graph(
@@ -355,7 +363,7 @@ def scaffold_default_graph(
     verify_node: dict[str, Any] = {
         "id": "verify",
         "kind": "verify",
-        "skill": skill,
+        "skill": None if verify_cmd else skill,
         "description": "Verify acceptance criteria against observed output",
         "gate_kind": gate_kind if not verify_cmd else "command",
         "max_iterations": max_iterations,
@@ -393,8 +401,9 @@ def scaffold_default_graph(
 def _extract_verify_cmd(decision: dict[str, Any]) -> tuple[str | list[str] | None, str | None]:
     """Return (command, note): a gate that can run, or None and why the rubric is used.
 
-    `verify_cmd` is explicit, so a bad one raises. `acceptance` is a command only in
-    the documented "<cmd> -> <expected>" form; any other text is a rubric.
+    A command is named, never guessed: `verify_cmd`, or acceptance that starts with a
+    command in backticks. English can start with a real command ("make sure ..."), so
+    any other text is a rubric.
     """
     direct = decision.get("verify_cmd")
     if _has_verify_cmd(direct):
@@ -405,19 +414,15 @@ def _extract_verify_cmd(decision: dict[str, Any]) -> tuple[str | list[str] | Non
     acceptance = spec.get("acceptance")
     if not isinstance(acceptance, str) or not acceptance.strip():
         return None, None
-    head, arrow, _ = acceptance.partition("->")
-    head = head.strip().strip("`").strip()
-    if not arrow or not head:
-        return None, 'acceptance is not "<cmd> -> <expected>"'
+    quoted = re.match(r"\s*`([^`]+)`", acceptance)
+    if not quoted:
+        return None, "set verify_cmd to gate on a command"
+    command = quoted.group(1).strip()
     try:
-        steps = _parse_steps(head)
+        _parse_steps(command)
     except ValueError as exc:
         return None, str(exc)
-    for step in steps:
-        name = step["argv"][0]
-        if name != "cd" and "/" not in name and _resolve_program(name) is None:
-            return None, f"acceptance does not start with an installed command: {name!r}"
-    return head, None
+    return command, None
 
 
 def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
@@ -653,7 +658,7 @@ def init_state(graph: dict[str, Any], state_dir: Path, run_id: str | None = None
         "updated_at": _utc_now(),
         "total_iterations": 0,
         "max_total_iterations": graph.get("max_total_iterations", DEFAULT_MAX_TOTAL_ITERATIONS),
-        "events_path": str(events_path),
+        "events_path": str(events_path.resolve()),
         "graph": graph,
         "nodes": node_states,
         "gaps": [],
@@ -755,26 +760,38 @@ def _update_run_status(state: dict[str, Any]) -> None:
         state["status"] = "running"
 
 
+def _touch(node_state: dict[str, Any], status: str) -> None:
+    """Set a status and a new revision, so a check that started earlier is refused as stale."""
+    node_state["status"] = status
+    node_state["rev"] = node_state.get("rev", 0) + 1
+
+
 def _reopen(state: dict[str, Any], targets: list[str]) -> str | None:
     """Set targets and everything downstream of them to pending.
 
-    Return the first target that has no iterations left. In that case, block it.
+    Return the first finished node that has no iterations left. In that case, block it.
     """
-    for target in targets:
-        tstate = state["nodes"][target]
-        if tstate["iterations"] >= tstate["max_iterations"]:
-            tstate["status"] = "blocked"
-            return target
     deps = _dependency_map(state["graph"])
-    for nid, nstate in state["nodes"].items():
-        if nstate["kind"] != "builder" and (nid in targets or _ancestors(deps, nid) & set(targets)):
-            nstate["status"] = "pending"
+    reopened = [
+        nid
+        for nid, n in state["nodes"].items()
+        if n["kind"] != "builder" and (nid in targets or _ancestors(deps, nid) & set(targets))
+    ]
+    for nid in reopened:
+        nstate = state["nodes"][nid]
+        if nstate["status"] == "done" and nstate["iterations"] >= nstate["max_iterations"]:
+            _touch(nstate, "blocked")
+            return nid
+    for nid in reopened:
+        _touch(state["nodes"][nid], "pending")
     return None
 
 
 def _loop_back_targets(state: dict[str, Any], node_def: dict[str, Any]) -> list[str]:
+    if any(n["status"] == "blocked" for n in state["nodes"].values()):
+        return []  # A cleanup node runs after a failure. It must not revive the blocked node.
     on_fail = node_def.get("on_fail")
-    if on_fail in state["nodes"]:
+    if on_fail not in ON_FAIL_ACTIONS and on_fail in state["nodes"]:
         return [on_fail]
     edges = state["graph"].get("edges", [])
     return [e["to"] for e in edges if e["from"] == node_def["id"] and e.get("when", "pass") == "fail"]
@@ -789,16 +806,20 @@ def advance_state(
     duration_ms: int = 0,
     retry: list[str] | None = None,
     checked: bool = False,
+    rev: int | None = None,
 ) -> dict[str, Any]:
     """Advance one ready node and return the transition summary.
 
     ``checked`` is set only by run_node_check, which saw the real exit code. ``retry``
-    narrows a failure to the earlier nodes that caused it.
+    narrows a failure to the earlier nodes that caused it. ``rev`` is the node revision
+    the check started from.
     """
     if result not in RESULTS:
         raise ValueError(f"invalid result {result!r} (expected one of {sorted(RESULTS)})")
     node_def = _require_ready(state, node_id)
     node_state = state["nodes"][node_id]
+    if rev is not None and rev != node_state.get("rev", 0):
+        raise ValueError(f"node {node_id!r} changed while its check ran: run the check again")
     if result == "pass" and not checked:
         if _has_verify_cmd(node_def.get("verify_cmd")):
             raise ValueError(f"node {node_id!r} has a verify_cmd: only `run-check --node {node_id}` can pass it")
@@ -815,9 +836,12 @@ def advance_state(
             raise ValueError("--retry applies only to a fail result")
         if unknown:
             raise ValueError(f"--retry must name nodes before {node_id!r}: {', '.join(unknown)}")
+        if any(n["status"] == "blocked" for n in state["nodes"].values()):
+            raise ValueError("the run is blocked: --retry cannot reopen it")
         back_targets = list(dict.fromkeys(retry))
 
-    node_state["iterations"] += 1
+    if result != "gap":  # A gap is not an attempt. It is limited to one per node instead.
+        node_state["iterations"] += 1
     state["total_iterations"] += 1
     node_state["last_result"] = result
     node_state["last_evidence"] = evidence
@@ -825,29 +849,38 @@ def advance_state(
     state["updated_at"] = _utc_now()
 
     on_fail = node_def.get("on_fail")
+    is_builder = node_state["kind"] == "builder"
+    spent = node_state["iterations"] >= node_state["max_iterations"]
     transition = result
     if result == "pass":
-        node_state["status"] = "done"
-        if node_state["kind"] == "builder":
+        _touch(node_state, "done")
+        if is_builder:
             for nstate in state["nodes"].values():
                 if nstate.get("waiting_on") == node_id:
                     nstate["waiting_on"] = None
+            edges = state["graph"].get("edges", [])
+            exhausted = _reopen(
+                state, [e["to"] for e in edges if e["from"] == node_id and e.get("when", "pass") in FORWARD]
+            )
+            if exhausted:
+                transition = f"max_iterations_exhausted:{exhausted}"
     elif result == "gap":
         transition = _escalate_gap(state, node_id, reason or "capability_gap")
-    elif on_fail == "builder" and not back_targets:
+    elif on_fail == "builder" and not is_builder and (spent or not back_targets):
         transition = _escalate_gap(state, node_id, reason or "failed")
-    elif node_state["iterations"] >= node_state["max_iterations"]:
-        node_state["status"] = "blocked"
+    elif spent:
+        _touch(node_state, "blocked")
         transition = "max_iterations_exhausted"
     elif back_targets:
-        node_state["status"] = "pending"
-        spent = _reopen(state, back_targets)
-        transition = f"max_iterations_exhausted:{spent}" if spent else f"loop_back:{','.join(back_targets)}"
+        _touch(node_state, "pending")
+        exhausted = _reopen(state, back_targets)
+        transition = f"max_iterations_exhausted:{exhausted}" if exhausted else f"loop_back:{','.join(back_targets)}"
     elif on_fail == "stop":
-        node_state["status"] = "blocked"
+        _touch(node_state, "blocked")
         transition = "stopped_on_fail"
     else:
-        node_state["status"] = "pending"
+        # A builder stays escalated, so the node that needs it keeps waiting.
+        _touch(node_state, "escalated" if is_builder else "pending")
         transition = "retry"
 
     _update_run_status(state)
@@ -872,7 +905,7 @@ def _escalate_gap(state: dict[str, Any], source_id: str, reason: str) -> str:
     """Send a capability gap to a builder node, once per source node. The source waits for it."""
     nodes = state["nodes"]
     if any(g.get("node_id") == source_id for g in state["gaps"]):
-        nodes[source_id]["status"] = "blocked"
+        _touch(nodes[source_id], "blocked")
         return "gap_already_escalated"
     state["gaps"].append({"key": f"{source_id}:{reason}", "node_id": source_id, "reason": reason, "ts": _utc_now()})
 
@@ -909,8 +942,10 @@ def _escalate_gap(state: dict[str, Any], source_id: str, reason: str) -> str:
     note = f"gap from {source_id}: {reason}"
     if nodes[target]["status"] == "escalated":
         note = f"{nodes[target]['last_reason']}; {note}"
-    nodes[target].update(status="escalated", last_reason=note)
-    nodes[source_id].update(status="pending", waiting_on=target)
+    nodes[target]["last_reason"] = note
+    _touch(nodes[target], "escalated")
+    nodes[source_id]["waiting_on"] = target
+    _touch(nodes[source_id], "pending")
     return f"escalate_builder:{target}"
 
 
@@ -952,8 +987,10 @@ def _parse_argv(cmd: str) -> list[str]:
 def _parse_steps(cmd: str | list[str]) -> list[dict[str, Any]]:
     """Parse a verify_cmd into steps of {argv, env}. A step may be `cd DIR`."""
     if isinstance(cmd, list):
-        if not _has_verify_cmd(cmd):
-            raise ValueError("verify_cmd list must contain non-empty strings")
+        if not cmd or not all(isinstance(part, str) for part in cmd) or not cmd[0].strip():
+            raise ValueError("verify_cmd list must be strings and start with a command")
+        if cmd[0] == "cd":
+            raise ValueError("verify_cmd list cannot start with cd: use the string form `cd DIR && command`")
         return [{"argv": list(cmd), "env": {}}]
     if not isinstance(cmd, str) or not cmd.strip():
         raise ValueError("verify_cmd must be a non-empty string or argv list")
@@ -1054,6 +1091,7 @@ def _run_check(state: dict[str, Any], node_id: str, timeout_s: int) -> dict[str,
         "reason": reason,
         "duration_ms": int((time.monotonic() - t0) * 1000),
         "checked": True,
+        "rev": state["nodes"][node_id].get("rev", 0),
     }
 
 
@@ -1076,7 +1114,7 @@ def _format_status(state: dict[str, Any]) -> str:
     for nid, n in state["nodes"].items():
         extra = f" ({n['last_reason']})" if n.get("last_reason") else ""
         lines.append(
-            f"  - {nid} [{n['kind']}] status={n['status']} iter={n['iterations']}/{n['max_iterations']} skill={n['skill']}{extra}"
+            f"  - {nid} [{n['kind']}] status={n['status']} iter={n['iterations']}/{n['max_iterations']} skill={n['skill'] or 'none'}{extra}"
         )
     if state.get("gaps"):
         lines.append("gaps:")
@@ -1186,7 +1224,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         if args.command == "status":
-            state = _load_json(args.state)
+            state = _load_state(args.state)
             if args.as_json:
                 out = {
                     "run_id": state["run_id"],
@@ -1204,7 +1242,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.command == "advance":
             with _state_lock(args.state):
-                state = _load_json(args.state)
+                state = _load_state(args.state)
                 event = advance_state(
                     state, args.node, args.result, evidence=args.evidence, reason=args.reason, retry=args.retry
                 )
@@ -1215,9 +1253,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "run-check":
             # The command runs outside the lock so a slow check never stalls other workers.
             # advance_state checks readiness again, so a second run of the same check is refused.
-            outcome = _run_check(_load_json(args.state), args.node, args.timeout)
+            outcome = _run_check(_load_state(args.state), args.node, args.timeout)
             with _state_lock(args.state):
-                state = _load_json(args.state)
+                state = _load_state(args.state)
                 event = advance_state(state, args.node, retry=args.retry, **outcome)
                 _save_json(args.state, state)
             print(json.dumps(event))

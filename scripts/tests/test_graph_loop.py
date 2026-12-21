@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -216,7 +217,7 @@ def test_compile_route_single_and_stack() -> None:
         "complexity": "medium",
         "task_spec": {
             "intent": "add regression test",
-            "acceptance": "pytest -q -> all pass",
+            "acceptance": "`pytest -q` -> all pass",
         },
     }
     graph = gl.compile_route(decision)
@@ -480,18 +481,15 @@ def test_two_gaps_share_one_builder(tmp_path: Path) -> None:
     ("acceptance", "command"),
     [
         ("All tests pass and the docs are updated", None),
-        ("All tests pass -> yes", None),
-        ("python3 -m pytest -q | tail -1 -> ok", None),
-        ("python3 -m pytest -q", None),
-        ("python3 -m pytest -q -> ok", "python3 -m pytest -q"),
-        ("`python3 -m pytest -q` -> ok", "python3 -m pytest -q"),
-        ("cd scripts && CI=1 python3 -m pytest -q -> ok", "cd scripts && CI=1 python3 -m pytest -q"),
+        ("make sure the docs build -> ok", None),
+        ("test coverage stays above 80% -> yes", None),
+        ("pytest -q -> ok", None),
+        ("`pytest -q | tail -1` -> ok", None),
+        ("`pytest -q` -> ok", "pytest -q"),
+        ("`cd scripts && CI=1 pytest -q` passes", "cd scripts && CI=1 pytest -q"),
     ],
 )
-def test_only_a_real_command_becomes_a_gate(
-    acceptance: str, command: str | None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(gl, "_resolve_program", lambda name: name if name == "python3" else None)
+def test_only_a_named_command_becomes_a_gate(acceptance: str, command: str | None) -> None:
     graph = gl.compile_route({"skill": "testing", "complexity": "simple", "task_spec": {"acceptance": acceptance}})
     verify = next(n for n in graph["nodes"] if n["id"] == "verify")
     assert verify.get("verify_cmd") == command
@@ -576,3 +574,158 @@ def test_dispatch_reports_a_graph_it_cannot_build(capsys: pytest.CaptureFixture[
     block = bd.build_graph_block({"skill": "testing", "complexity": "simple", "verify_cmd": "a | b"})
     assert "Auto Graph Plan unavailable" in block
     assert "auto graph unavailable" in capsys.readouterr().err
+
+
+def test_a_check_that_outlived_its_work_is_refused(tmp_path: Path) -> None:
+    state = _start(gl.scaffold_default_graph("x", verify_cmd=FAIL_CMD), tmp_path)
+    gl.advance_state(state, "execute", "pass")
+    stale = {**gl._run_check(state, "verify", 30), "result": "pass"}
+    gl.advance_state(state, "verify", "fail")
+    gl.advance_state(state, "execute", "pass")
+    with pytest.raises(ValueError, match="changed while its check ran"):
+        gl.advance_state(state, "verify", **stale)
+    assert state["status"] == "running"
+
+
+@pytest.mark.parametrize("cmd", [["cd", ".", "&&", "false"], [], ["grep", 1], ["", "x"], 7])
+def test_a_bad_gate_is_an_error_not_a_missing_gate(cmd: object) -> None:
+    graph = {"goal": "x", "nodes": [{"id": "a", "kind": "task", "verify_cmd": cmd}]}
+    assert gl.validate_graph(graph)
+    with pytest.raises(ValueError, match="verify_cmd"):
+        gl.compile_route({"skill": "testing", "verify_cmd": cmd})
+
+
+def test_a_gate_may_hold_an_empty_argument(tmp_path: Path) -> None:
+    state = _start({"goal": "x", "nodes": [{"id": "a", "kind": "task", "verify_cmd": [*FAIL_CMD, ""]}]}, tmp_path)
+    with pytest.raises(ValueError, match="only `run-check"):
+        gl.advance_state(state, "a", "pass")
+
+
+def test_failed_builder_keeps_its_source_waiting(tmp_path: Path) -> None:
+    graph = {
+        "goal": "x",
+        "nodes": [
+            {"id": "a", "kind": "task"},
+            {"id": "tk", "kind": "builder", "max_iterations": 2, "verify_cmd": FAIL_CMD},
+        ],
+        "edges": [{"from": "a", "to": "tk", "when": "gap"}],
+    }
+    state = _start(graph, tmp_path)
+    gl.advance_state(state, "a", "gap")
+    gl.run_node_check(state, "tk")
+    assert gl.ready_nodes(state) == ["tk"]
+    gl.run_node_check(state, "tk")
+    assert state["status"] == "blocked"
+
+
+def test_builder_output_is_verified_again(tmp_path: Path) -> None:
+    graph = {
+        "goal": "x",
+        "nodes": [
+            {"id": "a", "kind": "task"},
+            {"id": "v", "kind": "verify", "verify_cmd": PASS_CMD},
+            {"id": "c", "kind": "task"},
+            {"id": "tk", "kind": "builder"},
+        ],
+        "edges": [
+            {"from": "a", "to": "v"},
+            {"from": "v", "to": "c"},
+            {"from": "c", "to": "tk", "when": "gap"},
+            {"from": "tk", "to": "v"},
+        ],
+    }
+    state = _start(graph, tmp_path)
+    gl.advance_state(state, "a", "pass")
+    gl.run_node_check(state, "v")
+    gl.advance_state(state, "c", "gap")
+    gl.advance_state(state, "tk", "pass")
+    assert gl.ready_nodes(state) == ["v"]
+
+
+def test_on_fail_builder_escalates_to_a_node_named_builder(tmp_path: Path) -> None:
+    graph = {
+        "goal": "x",
+        "nodes": [
+            {"id": "a", "kind": "task", "on_fail": "builder"},
+            {"id": "builder", "kind": "builder", "verify_cmd": PASS_CMD},
+        ],
+    }
+    state = _start(graph, tmp_path)
+    assert gl.advance_state(state, "a", "fail")["transition"] == "escalate_builder:builder"
+    assert gl.ready_nodes(state) == ["builder"]
+
+
+def test_cleanup_cannot_revive_a_stopped_node(tmp_path: Path) -> None:
+    graph = {
+        "goal": "x",
+        "nodes": [{"id": "a", "kind": "task", "on_fail": "stop"}, {"id": "r", "kind": "task"}],
+        "edges": [{"from": "a", "to": "r", "when": "always"}, {"from": "r", "to": "a", "when": "fail"}],
+    }
+    state = _start(graph, tmp_path)
+    gl.advance_state(state, "a", "fail")
+    assert gl.advance_state(state, "r", "fail")["transition"] == "retry"
+    assert state["nodes"]["a"]["status"] == "blocked"
+    with pytest.raises(ValueError, match="cannot reopen"):
+        gl.advance_state(state, "r", "fail", retry=["a"])
+
+
+def test_nodes_between_target_and_check_keep_their_budget(tmp_path: Path) -> None:
+    graph = _chain(FAIL_CMD)
+    graph["nodes"][1]["max_iterations"] = 1
+    state = _start(graph, tmp_path)
+    gl.advance_state(state, "a", "pass")
+    gl.advance_state(state, "b", "pass")
+    assert gl.run_node_check(state, "v")["transition"] == "max_iterations_exhausted:b"
+
+
+def test_events_stay_with_the_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    path, _ = gl.init_state(gl.scaffold_default_graph("x"), Path(".graph"), run_id="r")
+    full = path.resolve()
+    (tmp_path / "other").mkdir()
+    monkeypatch.chdir(tmp_path / "other")
+    assert gl.main(["advance", str(full), "--node", "execute", "--result", "pass"]) == 0
+    assert not (tmp_path / "other" / ".graph").exists()
+    assert len((full.parent / "events.jsonl").read_text(encoding="utf-8").splitlines()) == 2
+
+
+def test_random_runs_never_finish_without_their_checks(tmp_path: Path) -> None:
+    """Drive random graphs: no deadlock, no overspent node, and done means every gate passed last."""
+    rng = random.Random(7)
+    for case in range(400):
+        size = rng.randint(1, 5)
+        ids = [f"n{i}" for i in range(size)]
+        nodes = [
+            {
+                "id": nid,
+                "kind": "task",
+                "max_iterations": rng.randint(1, 3),
+                "on_fail": rng.choice([None, "retry", "stop", "builder", *ids[:i]]),
+                **({"verify_cmd": PASS_CMD} if rng.random() < 0.5 else {}),
+            }
+            for i, nid in enumerate(ids)
+        ]
+        edges = [
+            {"from": ids[a], "to": ids[b], "when": rng.choice(["pass", "pass", "always"])}
+            for a in range(size)
+            for b in range(a + 1, size)
+            if rng.random() < 0.6
+        ]
+        rng.shuffle(nodes)
+        graph = {"goal": "g", "nodes": nodes, "edges": edges}
+        if gl.validate_graph(graph):
+            continue
+        _, state = gl.init_state(graph, tmp_path, run_id=f"c{case}")
+        while ready := gl.ready_nodes(state):
+            result = rng.choice(["pass", "pass", "pass", "fail", "gap"])
+            node = rng.choice(ready)
+            if result == "gap" and state["nodes"][node]["kind"] == "builder":
+                result = "fail"
+            gl.advance_state(state, node, result, evidence="e", checked=result == "pass")
+        assert state["status"] in {"done", "blocked"}, graph
+        if state["status"] == "done":
+            assert all(n["last_result"] == "pass" for n in state["nodes"].values() if n["kind"] != "builder"), graph
+        escalated = {g["node_id"] for g in state["gaps"]}
+        for nid, n in state["nodes"].items():
+            if n["kind"] != "builder":
+                assert n["iterations"] <= n["max_iterations"] + (nid in escalated), (nid, graph)

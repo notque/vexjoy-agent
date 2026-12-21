@@ -72,10 +72,12 @@ work out readiness yourself. Give parallel workers one node each: updates are lo
   artifact with no mechanical check.
 - **A gate cannot be waved through.** Only a ready node advances. A node with
   `verify_cmd` passes only through `run-check`. A `rubric` `verify` node passes
-  only with `--evidence`. A `done` or `blocked` node does not advance.
-- **Acceptance text is a gate only as `<cmd> -> <expected>`.** Other text gives a
-  `rubric` gate, and the plan prints the reason. An explicit `verify_cmd` that
-  cannot be parsed is an error.
+  only with `--evidence`. A `done` or `blocked` node does not advance. A check result is
+  refused if the node changed while the check ran.
+- **A command gate is named, never guessed.** Set `verify_cmd`, or start
+  `acceptance` with the command in backticks. Other text gives a `rubric` gate, and
+  the plan says so. An explicit `verify_cmd` that cannot be parsed is an error. Only
+  the exit code decides: text after `->` is not compared.
 - **Edges set the order.** `pass` and `always` edges must not form a cycle; the
   order of `nodes` never matters. `fail` edges and `on_fail` return to an earlier
   node, and every node after it runs again. An `always` edge also fires when its
@@ -91,7 +93,9 @@ work out readiness yourself. Give parallel workers one node each: updates are lo
   gate, test, or check. Stop and report the conflict if that is the only path.
 - **Builder nodes are gated.** A `builder` node must declare `verify_cmd` or
   route to a `verify` node. A source node can escalate to a builder node at
-  most once per run (`gap_already_escalated` prevents infinite self-building).
+  most once per run (`gap_already_escalated` prevents infinite self-building). The
+  source waits for the builder, and a node that spent its budget first gets one
+  more try. When the builder passes, the nodes it returns to run again.
 - **Observable transitions.** Every init, advance, loop-back, block, and
   escalation appends a structured JSONL event to `.graph/<run-id>/events.jsonl`
   with timestamp, node id, iteration, result, transition, reason, and duration.

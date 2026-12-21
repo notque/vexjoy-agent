@@ -2377,6 +2377,25 @@ def _git_force_add_paths(command: str) -> list[str]:
     return paths
 
 
+_GITIGNORE_READER_RE = _rx(r"(?:cat|head|tail|wc|ls|grep|git\s+check-ignore)\s")
+
+
+def _gitignore_only_read(command: str) -> bool:
+    """True when every command that names .gitignore is a plain reader: `sed -n 1p a; cat .gitignore`.
+
+    Fails closed. Only a flat list of simple commands qualifies: any redirect, pipe, variable,
+    substitution, escape, comment, group, function, or background job keeps the block.
+    """
+    if re.search(r"[<>|$`\\#(){}]", command) or "&" in command.replace("&&", ""):
+        return False
+    try:
+        shlex.split(command)
+    except ValueError:
+        return False
+    named = [seg for seg in _split_executed_shell_segments(command) if ".gitignore" in seg]
+    return bool(named) and all(_GITIGNORE_READER_RE.match(seg) for seg in named)
+
+
 def check_gitignore_bypass(command: str) -> None:
     """Block git add -f on gitignored paths and .gitignore edits."""
     if command.lstrip().startswith(_GITIGNORE_BYPASS + " "):
@@ -2384,13 +2403,9 @@ def check_gitignore_bypass(command: str) -> None:
         return
     # Block 1: .gitignore modification attempts
     cmd_part = command.split("<<")[0] if "<<" in command else command
-    # An editor counts only in the command that names the file: `sed -n 1p a; cat .gitignore`
-    # reads. A substitution can hold separators, so there the whole text is one command.
-    whole = "$(" in cmd_part or "`" in cmd_part
-    segments = [cmd_part] if whole else _split_executed_shell_segments(cmd_part)
     if (
         re.search(r"(>|>>)\s*\.gitignore", cmd_part)
-        or any(re.search(r"(sed|awk|tee)\b.*\.gitignore", segment) for segment in segments)
+        or (re.search(r"(sed|awk|tee)\b.*\.gitignore", cmd_part) and not _gitignore_only_read(cmd_part))
         or re.search(r"mv\s+\S+\s+\.gitignore", cmd_part)
     ):
         _block(
