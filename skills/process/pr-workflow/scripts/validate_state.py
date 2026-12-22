@@ -59,7 +59,7 @@ DEFAULT_BANNED_PATTERNS = [
     "AI-generated",
     "Automated commit by AI",
     "Claude-Session:",
-    "https://claude.ai/",
+    "claude.ai",
 ]
 
 
