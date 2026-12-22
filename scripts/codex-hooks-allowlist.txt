@@ -16,13 +16,14 @@
 #   48 entries = 26 native + 22 adapted: pretool-unified-gate.py has one Claude
 #   registration (Bash|Write|Edit|MultiEdit|Read) and two entries here, Bash and apply_patch.
 
-# Native SessionStart (7)
+# Native SessionStart (8)
 SessionStart:afk-mode.py matcher=startup|resume|clear|compact class=native mode=native failure=open
 SessionStart:session-context.py matcher=startup|resume|clear|compact class=native mode=native failure=open
 SessionStart:operator-context-detector.py matcher=startup|resume|clear|compact class=native mode=native failure=open
 SessionStart:session-adr-health-check.py matcher=startup|resume|clear|compact class=native mode=native failure=open
 SessionStart:session-manifest-cache.py matcher=startup|resume|clear|compact class=native mode=native failure=open
 SessionStart:session-no-agent-summary-check.py matcher=startup|resume|clear|compact class=native mode=native failure=open
+SessionStart:graph-run-guard.py matcher=compact class=native mode=native failure=open
 SessionStart:session-task-registry.py matcher=* class=native mode=native failure=open
 
 # Adapted SessionStart: path/environment normalization (1)
@@ -82,10 +83,11 @@ SubagentStart:subagent-start-warmstart.py matcher=* class=native mode=native fai
 SubagentStop:routing-outcome-recorder.py matcher=* class=native mode=native failure=open
 SubagentStop:session-task-registry.py matcher=* class=adapted mode=subagent-stop failure=open
 
-# Stop (0 native, 3 adapted). Codex lacks Claude session_data telemetry.
+# Stop (0 native, 4 adapted). Codex lacks Claude session_data telemetry.
 Stop:stop-drift-guard.py class=adapted mode=stop failure=open
 Stop:routing-outcome-stop-fallback.py class=adapted mode=stop failure=open
 Stop:receipts.py class=adapted mode=stop failure=open
+Stop:graph-run-guard.py class=adapted mode=stop failure=open
 
 # Unsupported 9 remain explicit in scripts/generate-codex-hooks-json.py:
 # PostToolUseFailure receipts (no such Codex event); one UserPromptSubmit; two PreToolUse:Agent; three PostToolUse:Skill/Agent/Workflow;

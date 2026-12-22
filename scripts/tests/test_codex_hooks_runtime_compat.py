@@ -115,6 +115,9 @@ def _semantic_contracts() -> dict[tuple[str, str], str]:
     # receipts.py records only check commands and speaks only with run records in the session.
     add("PostToolUse", "noaction:receipts-non-check", "receipts.py")
     add("Stop", "noaction:receipts-no-records", "receipts.py")
+    # graph-run-guard.py speaks only about a run this session opened under .graph/.
+    add("SessionStart", "noaction:no-graph-run", "graph-run-guard.py")
+    add("Stop", "noaction:no-graph-run", "graph-run-guard.py")
     return contracts
 
 
@@ -555,11 +558,11 @@ def _cleanup_global_state(session_id: str) -> None:
 
 
 def test_runtime_inventory_contains_all_supported_registrations() -> None:
-    # 47 entries for 46 Claude registrations: the unified gate runs on Bash and apply_patch.
-    assert len(REGISTRATIONS) == 47, "runtime matrix must execute every supported registration"
-    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 47
+    # 49 entries for 48 Claude registrations: the unified gate runs on Bash and apply_patch.
+    assert len(REGISTRATIONS) == 49, "runtime matrix must execute every supported registration"
+    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 49
     registrations = {(item["event"], item["filename"]) for item in REGISTRATIONS}
-    assert len(registrations) == 46
+    assert len(registrations) == 48
     assert set(SEMANTIC_CONTRACTS) == registrations, "every registration needs one explicit semantic contract"
 
 

@@ -74,6 +74,12 @@
             "description": "Warn inside session when agent_summary preload is not loaded or build anchors are missing; silent when working",
             "timeout": 5,
             "once": true
+          },
+          {
+            "type": "command",
+            "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/graph-run-guard.py\"",
+            "description": "Graph run guard: after a compaction, restore this session's open graph runs and refused approaches",
+            "timeout": 5
           }
         ]
       }
@@ -466,6 +472,15 @@
             "asyncRewake": true,
             "rewakeMessage": "A verification claim in your last message doesn't match this session's run records. Rerun the check or correct the claim, then continue with the user's request or keep waiting for their reply. This is supplementary, not a replacement for your previous response:",
             "rewakeSummary": "A verification claim doesn't match the run records"
+          },
+          {
+            "type": "command",
+            "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/graph-run-guard.py\"",
+            "description": "Graph run guard (advisory): re-wake once when a graph run this session opened is still open or ended blocked",
+            "timeout": 5,
+            "asyncRewake": true,
+            "rewakeMessage": "A graph run this session opened is not done. Finish it, close it with a reason, or keep waiting for a worker or the user. This is supplementary, not a replacement for your previous response:",
+            "rewakeSummary": "A graph run this session opened is not done"
           }
         ]
       }

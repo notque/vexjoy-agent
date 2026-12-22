@@ -31,6 +31,9 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import ast
+import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -40,6 +43,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -65,6 +69,44 @@ DEFAULT_CHECK_TIMEOUT_S = 120
 MAX_OUTPUT_CHARS = 2000
 LOCK_TIMEOUT_S = 30.0
 STATE_DIR_NAME = ".graph"
+STALL_LIMIT = 2  # Repeats of the same failure, with no change, before a node stops.
+OPEN_STATUSES = frozenset({"running", "blocked"})
+_CODE = r"(py|pyi|js|jsx|ts|tsx|mjs|cjs|mts|cts|vue|svelte|rb|go|rs|java|kt|kts|scala|groovy|cs|fs|vb|swift|m|mm|c|cc|cpp|h|hpp|php|lua|dart|ex|exs|erl|clj|hs|ml|pl|t|r|jl|sh|bats|sql)"
+_DOC_FILE_RE = re.compile(r"\.(md|mdx|rst|adoc)$", re.IGNORECASE)
+# Test folders may hold expected output, so any file there counts. A bare name must be code:
+# `.github/workflows/test.yml` and `spec/openapi.yaml` are not tests.
+_SPEC_CODE = r"(rb|js|jsx|ts|tsx|mjs|cjs|mts|cts|lua|cr)"
+_TEST_FILE_RE = re.compile(
+    rf"(^|/)(tests?|__tests__|e2e)/|(^|/)specs?/.*\.{_SPEC_CODE}$|(^|/)test_[^/]*\.{_CODE}$|(^|/)conftest\.py$"
+    rf"|(^|[/._-])tests?\.{_CODE}$|[._-]spec\.{_SPEC_CODE}$",
+    re.IGNORECASE,
+)
+_CAMEL_TEST_RE = re.compile(r"(^|/)[\w.]*[a-z0-9.](Tests?(/|\.[A-Za-z]+$)|Spec\.(scala|groovy|kt|swift)$)")
+_ARTIFACT_RE = re.compile(
+    r"(^|/)(__pycache__|node_modules|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.venv)/|(^|/)\.DS_Store$|\.pyc$"
+)
+_SKIP_MARKER_RE = re.compile(
+    r"\b(skipTest|SkipTest|importorskip|collect_ignore\w*)\b|\bpytest\.(skip|xfail)\b|\bmark\.(skip|xfail)"
+    r"|^\s*@([\w.]+\.)?(skip([iI]f|Unless)?|xfail|Ignore|Disabled)\b|\bt\.Skip(f|Now)?\(|\bthis\.skip\("
+    r"|\b(it|test|describe|context)(\.\w+)*\.(skip|only|todo|fixme)\b"
+    r"|(^|\s)[xf](it|describe|test|context)\(\s*[\"'`]"
+    r"|#\[ignore|\[Ignore[(\]]|\[(Fact|Theory)\(.*\bSkip\s*="
+)
+_BLOCK_COMMENT_RE = re.compile(r"^\s*/\*.*?\*/", re.MULTILINE | re.DOTALL)
+_VOLATILE_RE = re.compile(
+    r"\b\d+(\.\d+)?\s?(ms|s|secs?|seconds)\b|0x[0-9a-fA-F]+|(\d{4}-\d\d-\d\d[T ])?\b\d\d:\d\d:\d\d([.,]\d+)?Z?"
+    r"|\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|/tmp/\S+|\bpid[ =:]\d+"
+)
+_MAX_HASH_BYTES = 50_000_000
+_EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # What git compares with before the first commit.
+_SESSION_ENV = (
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_SESSION_ID",
+    "CODEX_THREAD_ID",
+    "CODEX_SESSION_ID",
+    "ANTIGRAVITY_CONVERSATION_ID",
+    "ANTIGRAVITY_SESSION_ID",
+)
 _RUN_ID_RE = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*")
 _ENV_ASSIGN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 _SCRIPT_DIR = Path(__file__).resolve().parent
@@ -176,6 +218,231 @@ def _append_event(events_path: Path, event: dict[str, Any]) -> None:
         handle.write(json.dumps(event, sort_keys=True) + "\n")
 
 
+def _session_id() -> str:
+    return next((os.environ[n] for n in _SESSION_ENV if os.environ.get(n)), "")
+
+
+def _git(root: Path | str, *args: str) -> str | None:
+    """Run a read-only git command. None means it failed."""
+    env = {k: v for k, v in os.environ.items() if k not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"}}
+    try:
+        proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, timeout=30, check=False, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return proc.stdout.decode("utf-8", errors="surrogateescape") if proc.returncode == 0 else None
+
+
+def _toplevel(start: Path) -> Path | None:
+    """Return the git work tree that holds ``start``. Outside a repository, no git runs."""
+    start = start.resolve()
+    if not any((p / ".git").exists() for p in (start, *start.parents)):
+        return None
+    out = _git(start, "rev-parse", "--show-toplevel")
+    return Path(out.strip()) if out and out.strip() else None
+
+
+def _fingerprint(path: Path) -> str | None:
+    """Identify a file's content. None means there is no such file."""
+    try:
+        if path.is_symlink():
+            return f"link:{os.readlink(path)}"
+        if path.is_dir():
+            return "dir"
+        info = path.stat()
+        if info.st_size > _MAX_HASH_BYTES:
+            return f"{info.st_size}:{info.st_mtime_ns}"
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def _changed_paths(root: Path, commit: str) -> list[str] | None:
+    """List tracked files that differ from ``commit``, and untracked files."""
+    tracked = _git(root, "diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", commit, "--")
+    untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    if tracked is None or untracked is None:
+        return None
+    new = [p for p in untracked.split("\0") if not _ARTIFACT_RE.search(p)]
+    return sorted({p for p in (*tracked.split("\0"), *new) if p})
+
+
+def _is_test(path: str) -> bool:
+    return not _DOC_FILE_RE.search(path) and bool(_TEST_FILE_RE.search(path) or _CAMEL_TEST_RE.search(path))
+
+
+def _copy_of(run_dir: Path, path: str) -> Path:
+    """Where the start content of an uncommitted test file is kept."""
+    return run_dir / "base" / hashlib.sha256(path.encode("utf-8", "surrogateescape")).hexdigest()
+
+
+def _take_baseline(run_dir: Path) -> dict[str, Any] | None:
+    """Record the work tree at the start, so work that was already there is not blamed on the run."""
+    root = _toplevel(run_dir)
+    if root is None:
+        return None
+    head = (_git(root, "rev-parse", "--verify", "-q", "HEAD") or _EMPTY_TREE).strip()
+    changed = _changed_paths(root, head)
+    if changed is None:
+        return None
+    dirty = {p: _fingerprint(root / p) for p in changed}
+    for path, mark in dirty.items():
+        if mark and _is_test(path) and (root / path).is_file():
+            copy = _copy_of(run_dir, path)
+            copy.parent.mkdir(exist_ok=True)
+            copy.write_bytes((root / path).read_bytes())
+    return {"root": str(root), "head": head, "dirty": dirty}
+
+
+def _start_commit(root: Path, head: str) -> tuple[str, list[str]]:
+    """Return the commit the run's own work is measured from, and upstream commits merged beside it.
+
+    Upstream changes are not the run's work. When the run's start is part of the remote default
+    branch, the start moves to the point that was pulled. When the two had diverged, the pulled
+    commit is returned, and a file equal to its version there is upstream's. Other remote
+    branches do not count: the run may have pushed its own work there.
+    """
+    start, merged = (_git(root, "merge-base", head, "HEAD") or head).strip(), []
+    patterns = [f"refs/remotes/*/{name}" for name in ("HEAD", "main", "master")]
+    refs = _git(root, "for-each-ref", "--format=%(refname)", *patterns) or ""
+    for pulled in dict.fromkeys((_git(root, "merge-base", ref, "HEAD") or "").strip() for ref in refs.split()):
+        if not pulled or _git(root, "merge-base", "--is-ancestor", pulled, start) is not None:
+            continue
+        if _git(root, "merge-base", "--is-ancestor", start, pulled) is not None:
+            start = pulled
+        else:
+            merged.append(pulled)
+    return start, merged
+
+
+def _in_scope(path: str, patterns: list[str]) -> bool:
+    return any(
+        pat in {".", ""} or path == pat or fnmatch.fnmatch(path, pat) or path.startswith(pat.rstrip("/") + "/")
+        for pat in (p.removeprefix("./") for p in patterns)
+    )
+
+
+def _test_names(text: str) -> set[str]:
+    """Return the test functions of a Python file that can run. Text that does not parse has none."""
+    try:
+        todo: list[ast.AST] = [ast.parse(text)]
+    except (SyntaxError, ValueError):
+        return set()
+    names = set()
+    while todo:
+        node = todo.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+            names.add(node.name)
+        dead = isinstance(node, ast.If) and isinstance(node.test, ast.Constant) and not node.test.value
+        todo += node.orelse if dead and isinstance(node, ast.If) else ast.iter_child_nodes(node)
+    return names
+
+
+def _line_counts(text: str) -> Counter[str]:
+    return Counter(line.strip() for line in text.splitlines() if line.strip())
+
+
+def _weakened_test(path: str, old: str, new: str | None) -> str | None:
+    """Say how an existing test lost strength, or None. New lines are fine unless they skip tests."""
+    if new is None:
+        return "deleted"
+    before, after = _line_counts(old), _line_counts(new)
+    removed = sum((before - after).values())
+    if removed:
+        return f"{removed} existing line(s) changed or removed"
+    if any(_SKIP_MARKER_RE.search(line) for line in after - before):
+        return "a skip was added"
+    if path.endswith(".py"):
+        return "a test no longer runs" if _test_names(old) - _test_names(new) else None
+    live_before, live_after = (_line_counts(_BLOCK_COMMENT_RE.sub("", text)) for text in (old, new))
+    return "existing lines are now a comment" if live_before - live_after else None
+
+
+def _guard_off(state: dict[str, Any], why: str) -> None:
+    """Say that part of the guard did not run. A silent gap would read as a clean result."""
+    _log(state, "guard_unavailable", reason=why)
+    print(f"[graph-loop] warning: change guard: {why}", file=sys.stderr)
+
+
+def _guard_changes(state: dict[str, Any]) -> list[str]:
+    """List changes that would let the work pass by moving the goal.
+
+    Two rules: existing tests keep every line they had, and with a ``write_scope`` nothing
+    outside it changes. ``test_edits`` in the graph and `allow-edit` name the exceptions.
+    A node that runs after a failure is cleanup, so nothing holds it back.
+    """
+    if any(n["status"] == "blocked" for n in state["nodes"].values()):
+        return []
+    base = state.get("base")
+    if not base:
+        _guard_off(state, "off, because this run has no git baseline")
+        return []
+    here = _toplevel(Path.cwd())
+    known = here is not None and (base["head"] == _EMPTY_TREE or _git(here, "cat-file", "-e", base["head"]) is not None)
+    same_tree = not known or str(here) == base["root"] or base["head"] == _EMPTY_TREE
+    root = Path(base["root"]) if same_tree or here is None else here
+    commit, merged = (_EMPTY_TREE, []) if base["head"] == _EMPTY_TREE else _start_commit(root, base["head"])
+    # A squash, amend, or rebase leaves the start commit behind. Its files are still what was there.
+    rewritten = base["head"] != _EMPTY_TREE and _git(root, "merge-base", "--is-ancestor", base["head"], "HEAD") is None
+    given = [*merged, base["head"]] if rewritten else merged
+    changed = _changed_paths(root, commit)
+    if changed is None:
+        _guard_off(state, f"off, because git cannot compare {root} with {commit[:12]}")
+        return []
+    dirty = base["dirty"] if same_tree else {}
+    graph = state["graph"]
+    allowed = [*(graph.get("test_edits") or []), *(e["path"] for e in state.get("allowed_edits", []))]
+    scope = graph.get("write_scope") or []
+    found = []
+    # A file that was dirty at the start and went back to its commit is a change too.
+    for path in sorted({*changed, *dirty}):
+        target = root / path
+        if target.is_dir() and not target.is_symlink():
+            _guard_off(state, f"changes inside the nested repository {path} are not checked")
+        if (path in dirty and _fingerprint(target) == dirty[path]) or _in_scope(path, allowed):
+            continue
+        if any(_git(root, "diff", "--quiet", "--no-ext-diff", m, "--", path) is not None for m in given):
+            continue
+        if scope and not _in_scope(path, scope):
+            found.append(f"{path}: outside write_scope")
+        if not _is_test(path):
+            continue
+        if path in dirty:
+            copy = _copy_of(Path(state["events_path"]).parent, path)
+            old = copy.read_text(encoding="utf-8", errors="surrogateescape") if copy.is_file() else None
+        else:
+            old = _git(root, "show", f"{base['head']}:{path}") if rewritten else None
+            old = _git(root, "show", f"{commit}:{path}") if old is None else old
+        if old is None:
+            # A new file cannot weaken a test, except a conftest.py that switches others off.
+            if Path(path).name != "conftest.py":
+                continue
+            old = ""
+        new = target.read_text(encoding="utf-8", errors="surrogateescape") if target.is_file() else None
+        problem = _weakened_test(path, old, new)
+        if problem:
+            found.append(f"{path}: {problem}")
+    return found
+
+
+GUARD_REASON = "guard: the change moves the goal"
+GUARD_HELP = (
+    "Restore these files and fix the work instead. If the task itself needs the edit, or another "
+    "session made it, record why: `allow-edit <state.json> --path FILE --reason WHY`."
+)
+
+
+def _signature(text: str) -> str:
+    """Reduce a failure to what identifies it, so timings and line order do not hide a repeat."""
+    lines = sorted(filter(None, (_VOLATILE_RE.sub("", line).strip() for line in text.splitlines())))
+    return hashlib.sha256("\n".join(lines).encode("utf-8", "surrogateescape")).hexdigest()[:16]
+
+
+def _log(state: dict[str, Any], event: str, **fields: Any) -> dict[str, Any]:
+    entry = {"ts": _utc_now(), "run_id": state["run_id"], "event": event, **fields}
+    _append_event(Path(state["events_path"]), entry)
+    return entry
+
+
 def validate_graph(graph: dict[str, Any]) -> list[str]:
     """Return a list of structural errors. Empty list means valid."""
     errors: list[str] = []
@@ -187,6 +454,10 @@ def validate_graph(graph: dict[str, Any]) -> list[str]:
     max_total = graph.get("max_total_iterations", DEFAULT_MAX_TOTAL_ITERATIONS)
     if not isinstance(max_total, int) or isinstance(max_total, bool) or max_total < 1:
         errors.append("graph.max_total_iterations must be a positive integer")
+    for key in ("write_scope", "test_edits"):
+        paths = graph.get(key)
+        if paths is not None and not (isinstance(paths, list) and all(isinstance(p, str) and p.strip() for p in paths)):
+            errors.append(f"graph.{key} must be a list of paths or globs")
 
     nodes = graph.get("nodes")
     if not isinstance(nodes, list) or not nodes:
@@ -549,13 +820,38 @@ def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
         "nodes": nodes,
         "edges": edges,
     }
+    for key in ("write_scope", "test_edits"):
+        if decision.get(key):
+            graph[key] = decision[key]
     errors = validate_graph(graph)
     if errors:
         raise ValueError("compiled graph failed validation: " + "; ".join(errors))
     return graph
 
 
-def format_graph_summary(graph: dict[str, Any]) -> str:
+def _run_steps_text(graph: dict[str, Any], state_path: Path) -> str:
+    """Tell the thread that opened a run how to finish it."""
+    runner = 'python3 "$SDIR/graph-loop.py"'
+    path = shlex.quote(str(state_path))
+    work = [n["id"] for n in graph["nodes"] if n["kind"] == "loop"]
+    verify = next(n for n in graph["nodes"] if n["kind"] == "verify")
+    if _has_verify_cmd(verify.get("verify_cmd")):
+        check = f"{runner} run-check {path} --node verify"
+    else:
+        check = (
+            f'{runner} advance {path} --node verify --result pass --evidence "<what was checked and what it showed>"'
+        )
+    return (
+        f"- Run opened: `{path}`. The thread that dispatches owns it. A dispatched worker does not advance it.\n"
+        f"- After the work of {', '.join(f'`{w}`' for w in work)}: "
+        f"`{runner} advance {path} --node {work[0] if len(work) == 1 else '<worker>'} --result pass`, then `{check}`\n"
+        f'- The task is done only at `"run_status": "done"`. After a fail, fix the work and repeat both steps. '
+        f"Existing tests stay as they are.\n"
+        f"- Refused idea: `reject {path} --approach A --why W`. Will not finish: `close {path} --reason R`"
+    )
+
+
+def format_graph_summary(graph: dict[str, Any], state_path: Path | None = None) -> str:
     """Render a compact deterministic auto-graph block for dispatch preambles."""
     nodes = graph.get("nodes", [])
     verify_node = next((n for n in nodes if n.get("id") == "verify"), {})
@@ -583,11 +879,12 @@ def format_graph_summary(graph: dict[str, Any]) -> str:
         gate_line = f"- Hard gate: `command` — `{gate_detail}` (no skills)"
     else:
         gate_line = f"- Hard gate: `rubric` — {gate_detail} (grader skill: `{verify_node.get('skill', 'workflow')}`)"
+    track = '- Track/resume: `python3 "$SDIR/graph-loop.py" compile-route --json-file <route.json> --init-dir .graph`'
     return (
         f"**Auto Graph Plan** (`scripts/graph-loop.py`): `{topology}`\n"
         f"{skill_line}\n"
         f"{gate_line}\n"
-        f'- Track/resume: `python3 "$SDIR/graph-loop.py" compile-route --json-file <route.json> --init-dir .graph`'
+        f"{_run_steps_text(graph, state_path) if state_path else track}"
     )
 
 
@@ -659,9 +956,13 @@ def init_state(graph: dict[str, Any], state_dir: Path, run_id: str | None = None
         "total_iterations": 0,
         "max_total_iterations": graph.get("max_total_iterations", DEFAULT_MAX_TOTAL_ITERATIONS),
         "events_path": str(events_path.resolve()),
+        "session_id": _session_id(),
+        "base": _take_baseline(run_dir.resolve()),
         "graph": graph,
         "nodes": node_states,
         "gaps": [],
+        "rejected": [],
+        "allowed_edits": [],
     }
     _save_json(state_path, state)
     _append_event(
@@ -692,7 +993,7 @@ def ready_nodes(state: dict[str, Any]) -> list[str]:
     once anything is blocked, only those nodes stay ready.
     """
     graph, nodes = state["graph"], state["nodes"]
-    if state["total_iterations"] >= state["max_total_iterations"]:
+    if state["status"] == "closed" or state["total_iterations"] >= state["max_total_iterations"]:
         return []
     deps = _dependency_map(graph)
     any_blocked = any(n["status"] == "blocked" for n in nodes.values())
@@ -720,6 +1021,8 @@ def ready_nodes(state: dict[str, Any]) -> list[str]:
 
 def _not_ready_reason(state: dict[str, Any], node_id: str) -> str:
     nstate = state["nodes"][node_id]
+    if state["status"] == "closed":
+        return "the run is closed"
     if state["total_iterations"] >= state["max_total_iterations"]:
         return "the run's iteration budget is spent"
     if nstate["status"] in {"done", "blocked"}:
@@ -809,12 +1112,14 @@ def advance_state(
     retry: list[str] | None = None,
     checked: bool = False,
     rev: int | None = None,
+    signature: str | None = None,
 ) -> dict[str, Any]:
     """Advance one ready node and return the transition summary.
 
     ``checked`` is set only by run_node_check, which saw the real exit code. ``retry``
     narrows a failure to the earlier nodes that caused it. ``rev`` is the node revision
-    the check started from.
+    the check started from. ``signature`` identifies the failure: the same one
+    STALL_LIMIT rounds after it first appeared ends the node before its budget does.
     """
     if result not in RESULTS:
         raise ValueError(f"invalid result {result!r} (expected one of {sorted(RESULTS)})")
@@ -852,7 +1157,13 @@ def advance_state(
 
     on_fail = node_def.get("on_fail")
     is_builder = node_state["kind"] == "builder"
-    spent = node_state["iterations"] >= node_state["max_iterations"]
+    if result == "fail" and signature is None and reason:
+        signature = _signature(f"{reason}\n{evidence or ''}")
+    repeated = result == "fail" and signature is not None and signature == node_state.get("fail_signature")
+    node_state["stalls"] = node_state.get("stalls", 0) + 1 if repeated else 0
+    node_state["fail_signature"] = signature if result == "fail" else None
+    stalled = node_state["stalls"] >= STALL_LIMIT
+    spent = stalled or node_state["iterations"] >= node_state["max_iterations"]
     transition = result
     if result == "pass":
         _touch(node_state, "done")
@@ -872,7 +1183,7 @@ def advance_state(
         transition = _escalate_gap(state, node_id, reason or "failed")
     elif spent:
         _touch(node_state, "blocked")
-        transition = "max_iterations_exhausted"
+        transition = "stalled" if stalled else "max_iterations_exhausted"
     elif back_targets:
         _touch(node_state, "pending")
         exhausted = _reopen(state, back_targets)
@@ -897,6 +1208,7 @@ def advance_state(
         "next_nodes": ready_nodes(state),
         "run_status": state["status"],
         "reason": reason,
+        "stalls": node_state["stalls"],
         "duration_ms": duration_ms,
     }
     _append_event(Path(state["events_path"]), event)
@@ -1073,6 +1385,19 @@ def _run_check(state: dict[str, Any], node_id: str, timeout_s: int) -> dict[str,
     if not _has_verify_cmd(node_def.get("verify_cmd")):
         raise ValueError(f"node {node_id!r} has no verify_cmd: use advance")
     t0 = time.monotonic()
+    rev = state["nodes"][node_id].get("rev", 0)
+    # A builder writes new skills and references, so only its own gate judges it.
+    problems = _guard_changes(state) if node_def["kind"] != "builder" else []
+    if problems:
+        text = "\n".join(problems)
+        return {
+            "result": "fail",
+            "evidence": _clip(f"{text}\n{GUARD_HELP}"),
+            "reason": GUARD_REASON,
+            "checked": True,
+            "rev": rev,
+            "signature": _signature(text),
+        }
     try:
         result, reason, output = _run_steps(_parse_steps(node_def["verify_cmd"]), timeout_s)
     except CheckStartError as exc:
@@ -1094,7 +1419,8 @@ def _run_check(state: dict[str, Any], node_id: str, timeout_s: int) -> dict[str,
         "reason": reason,
         "duration_ms": int((time.monotonic() - t0) * 1000),
         "checked": True,
-        "rev": state["nodes"][node_id].get("rev", 0),
+        "rev": rev,
+        "signature": _signature(f"{reason}\n{output}"),
     }
 
 
@@ -1103,6 +1429,74 @@ def run_node_check(
 ) -> dict[str, Any]:
     """Run a node's verify_cmd without a shell and advance state from the real exit code."""
     return advance_state(state, node_id, retry=retry, **_run_check(state, node_id, timeout_s))
+
+
+def _report(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
+    """Add what the next attempt needs: the exact failure and the ideas already refused."""
+    if event["result"] != "fail":
+        return event
+    out = {**event, "evidence": state["nodes"][event["node_id"]].get("last_evidence")}
+    if event["stalls"]:
+        out["hint"] = f"same failure {event['stalls'] + 1} times: change the approach, do not repeat the fix"
+    if state.get("rejected"):
+        out["rejected"] = [f"{r['approach']}: {r['why']}" for r in state["rejected"]]
+    return out
+
+
+def _earlier_runs(state_dir: Path, graph: dict[str, Any]) -> list[tuple[Path, dict[str, Any]]]:
+    """Return this session's unfinished runs of the same work, newest first.
+
+    That is the same goal, or the same gate when the change guard refused the earlier run:
+    a reworded goal must not clear that. A shared gate alone, such as `pytest`, proves nothing.
+    """
+
+    def gates(g: dict[str, Any]) -> list[Any]:
+        return [n["verify_cmd"] for n in g["nodes"] if n["kind"] == "verify" and _has_verify_cmd(n.get("verify_cmd"))]
+
+    session, found = _session_id(), []
+    if not session:
+        return []
+    for path in sorted(state_dir.glob("*/state.json"), reverse=True)[:50]:
+        try:
+            state = _load_json(path)
+        except (OSError, ValueError):
+            continue
+        if state.get("session_id") != session or state.get("status") == "done":
+            continue
+        other = state["graph"]
+        refused = any(n.get("last_reason") == GUARD_REASON for n in state["nodes"].values())
+        if other.get("goal") == graph["goal"] or (refused and gates(other) == gates(graph)):
+            found.append((path, state))
+    return found
+
+
+def open_run(decision: dict[str, Any], start: Path) -> tuple[Path, dict[str, Any]] | None:
+    """Open a run for a route that has something to enforce. None means it needs no run.
+
+    That is a command gate, parallel workers, or Medium and Complex work. A Simple task with
+    no command would only add bookkeeping.
+    """
+    root = _toplevel(start)
+    graph = compile_route(decision)
+    gated = any(n["kind"] == "verify" and _has_verify_cmd(n.get("verify_cmd")) for n in graph["nodes"])
+    if root is None or not (gated or decision.get("workers") or graph["complexity"] in {"medium", "complex"}):
+        return None
+    state_dir = root / STATE_DIR_NAME
+    earlier = _earlier_runs(state_dir, graph)
+    for path, state in earlier:
+        if state["status"] == "running" and state["graph"] == graph:
+            return path, graph
+    path, state = init_state(graph, state_dir)
+    if earlier:
+        # A second try keeps the first one's starting point. A new one would accept
+        # whatever the first try did to the tests.
+        source, first = min(earlier, key=lambda item: item[1]["created_at"])
+        state.update({k: first[k] for k in ("base", "rejected", "allowed_edits") if k in first})
+        if (source.parent / "base").is_dir():
+            shutil.copytree(source.parent / "base", path.parent / "base", dirs_exist_ok=True)
+        _save_json(path, state)
+        _log(state, "baseline_inherited", source=first["run_id"])
+    return path, graph
 
 
 def _format_status(state: dict[str, Any]) -> str:
@@ -1123,6 +1517,14 @@ def _format_status(state: dict[str, Any]) -> str:
         lines.append("gaps:")
         for gap in state["gaps"]:
             lines.append(f"  - {gap['node_id']}: {gap['reason']}")
+    if state.get("rejected"):
+        lines.append("rejected (do not repeat):")
+        lines.extend(f"  - {r['approach']}: {r['why']}" for r in state["rejected"])
+    if state.get("allowed_edits"):
+        lines.append("allowed edits:")
+        lines.extend(f"  - {e['path']}: {e['reason']}" for e in state["allowed_edits"])
+    if state.get("closed_reason"):
+        lines.append(f"closed: {state['closed_reason']}")
     return "\n".join(lines) + "\n"
 
 
@@ -1173,7 +1575,58 @@ def _build_parser() -> argparse.ArgumentParser:
         "--retry", action="append", metavar="NODE", help="If the check fails, loop back to this earlier node only."
     )
 
+    p_rej = sub.add_parser("reject", help="Record an approach that was refused, so no later attempt repeats it.")
+    p_rej.add_argument("state", type=Path)
+    p_rej.add_argument("--approach", required=True)
+    p_rej.add_argument("--why", required=True)
+
+    p_allow = sub.add_parser("allow-edit", help="Record why the task needs an edit that the change guard refuses.")
+    p_allow.add_argument("state", type=Path)
+    p_allow.add_argument("--path", required=True, help="One path or glob, relative to the repository root.")
+    p_allow.add_argument("--reason", required=True)
+
+    p_close = sub.add_parser("close", help="End a run that will not finish, and record why.")
+    p_close.add_argument("state", type=Path)
+    p_close.add_argument("--reason", required=True)
+
     return parser
+
+
+def _reopen_guarded(state: dict[str, Any]) -> None:
+    """Give a gate that only the change guard refused one more try, and everything after it."""
+    nodes, deps = state["nodes"], _dependency_map(state["graph"])
+    refused = {nid for nid, n in nodes.items() if n["last_result"] == "fail" and n["last_reason"] == GUARD_REASON}
+    for nid, nstate in nodes.items():
+        if nid in refused or (nstate["status"] == "done" and _ancestors(deps, nid) & refused):
+            _touch(nstate, "pending")
+            nstate["stalls"] = 0
+            nstate["iterations"] = min(nstate["iterations"], nstate["max_iterations"] - 1)
+        elif refused and nstate["status"] == "blocked" and nstate["last_result"] == "pass":
+            _touch(nstate, "done")  # The refused gate sent it back with no tries left. Its work still stands.
+    _update_run_status(state)
+
+
+def _record(state: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
+    """Apply reject, allow-edit, or close."""
+    if state["status"] not in OPEN_STATUSES:
+        raise ValueError(f"the run is already {state['status']}")
+    fields = {k: getattr(args, k).strip() for k in ("approach", "why", "path", "reason") if hasattr(args, k)}
+    if not all(fields.values()):
+        raise ValueError(f"{args.command} needs text in every option")
+    if args.command == "reject":
+        state.setdefault("rejected", []).append(fields)
+    elif args.command == "allow-edit":
+        if fields["path"].strip("*/.") == "":
+            raise ValueError("--path must name a file or folder, not the whole repository")
+        state.setdefault("allowed_edits", []).append(fields)
+        if state["status"] == "blocked":
+            _reopen_guarded(state)
+    else:
+        state["status"], state["closed_reason"] = "closed", fields["reason"]
+    state["updated_at"] = _utc_now()
+    return _log(
+        state, args.command.replace("-", "_"), **fields, run_status=state["status"], next_nodes=ready_nodes(state)
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1237,6 +1690,8 @@ def main(argv: list[str] | None = None) -> int:
                     "ready": ready_nodes(state),
                     "nodes": state["nodes"],
                     "gaps": state.get("gaps", []),
+                    "rejected": state.get("rejected", []),
+                    "allowed_edits": state.get("allowed_edits", []),
                 }
                 print(json.dumps(out, indent=2))
             else:
@@ -1246,9 +1701,21 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "advance":
             with _state_lock(args.state):
                 state = _load_state(args.state)
+                if args.result == "pass" and state["nodes"].get(args.node, {}).get("kind") == "verify":
+                    problems = _guard_changes(state)
+                    if problems:
+                        raise ValueError("the change moves the goal: " + "; ".join(problems) + f". {GUARD_HELP}")
                 event = advance_state(
                     state, args.node, args.result, evidence=args.evidence, reason=args.reason, retry=args.retry
                 )
+                _save_json(args.state, state)
+            print(json.dumps(_report(state, event)))
+            return 0
+
+        if args.command in {"reject", "allow-edit", "close"}:
+            with _state_lock(args.state):
+                state = _load_state(args.state)
+                event = _record(state, args)
                 _save_json(args.state, state)
             print(json.dumps(event))
             return 0
@@ -1261,7 +1728,7 @@ def main(argv: list[str] | None = None) -> int:
                 state = _load_state(args.state)
                 event = advance_state(state, args.node, retry=args.retry, **outcome)
                 _save_json(args.state, state)
-            print(json.dumps(event))
+            print(json.dumps(_report(state, event)))
             return 0 if event["result"] == "pass" else 1
 
     except FileNotFoundError as exc:
