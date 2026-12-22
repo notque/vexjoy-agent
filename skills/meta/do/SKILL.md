@@ -80,9 +80,9 @@ SECTION-INTEGRITY RULE (HARD — never violate):
 - FORCE skills fill `skill` only; FORCE pipelines fill `pipeline` only (run still needs `skill`).
 - `agent` comes from AGENTS: or is absent; never name retired specialist agents.
 
-FORCE-ROUTE RULE: FORCE entries match semantically on user intent, never idioms/metaphors (`references/routing-examples.md`). A FORCE pipeline (6 of the 26) binds `pipeline` the same way; `pre-route.py` enforces guards while semantic routing owns intent.
+FORCE-ROUTE RULE: FORCE entries match semantically on user intent, never idioms/metaphors (`references/routing-examples.md`). A FORCE pipeline (5 of the 18) binds `pipeline` the same way; `pre-route.py` enforces guards while semantic routing owns intent.
 
-PIPELINE-SELECTION RULE: 26 pipelines are available in PIPELINES:. Pick one when:
+PIPELINE-SELECTION RULE: 18 pipelines are available in PIPELINES:. Pick one when:
 (1) intent semantically matches a pipeline, OR
 (2) work has 3+ steps, gather-then-synthesize, mixed script+LLM, or durable artifacts, OR
 (3) Phase 1 classified Complex.
@@ -112,7 +112,7 @@ GAME GEOMETRY RULE: Select `game-dev` and load its `references/forma.md` for Scu
 
 **Step 0b: Apply the routing decision** — use `skill`, `pipeline`, `workers`; verify low confidence in `skills/INDEX.json`.
 
-**Skill-greediness gate (HARD — non-negotiable for Simple+).** Null skill → review→review, debug→workflow (systematic-debugging pipeline), refactor→workflow (systematic-refactoring pipeline), audit→review (whole-repo→review), explain→assessment, compare→assessment (component A/Bs→toolkit), plan→workflow, loop→workflow, TDD→testing. Fallback: `workflow`.
+**Skill-greediness gate (HARD — non-negotiable for Simple+).** Null skill → review→review, debug→debugging, refactor→workflow (systematic-refactoring pipeline), audit→review (whole-repo→review), explain→assessment, compare→assessment (component A/Bs→toolkit), plan→workflow, loop→workflow, TDD→testing. Fallback: `workflow`.
 
 **Section validator (before dispatch):**
 
@@ -238,7 +238,7 @@ Marker records requested selection, not observed identity; use scripts for deter
 
 **Step 4: Auto-Pipeline Fallback** (no match, Simple+) — `workflow` + `auto-pipeline`. None → closest+`workflow`. Never empty skill.
 
-**Lazy-completion check.** "Done" on enumerable scope → compare; short → reject, re-dispatch (`references/lazy-completion-detector.md`). Re-dispatch → route failure.
+**Lazy-completion check.** "Done" on enumerable scope → compare; short → reject, re-dispatch. Re-dispatch → route failure.
 
 **Gate**: Verify the delivered result in context. For substantial work apply `skills/process/craft/SKILL.md` within the chosen route. Compare the real outcome and an adjacent case, resolve material gaps in scope and report evidence. The coordinator checks the integrated result after fan-out.
 

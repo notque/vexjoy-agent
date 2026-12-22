@@ -15,15 +15,15 @@ Inspect the request, repository, supplied material, and prior decisions first. F
 
 ### Source precedence
 
-Route each gap by who holds the knowledge before counting decisions. Repository or public facts go to inspection or research. Facts, constraints, preferences, or approval held by another person always go to `human-source-elicitation.md`. Never ask the current user to answer for another person. Only current-user decisions count toward the interview threshold.
+Route each gap by who holds the knowledge before counting decisions. Repository or public facts go to inspection or research. Facts, constraints, preferences, or approval held by another person always go into a short written question list for that person. Never ask the current user to answer for another person. Only current-user decisions count toward the interview threshold.
 
 | Condition | Action |
 |---|---|
 | Low impact, reversible, or supported by convention | State the assumption and execute. |
-| Knowledge or authority belongs to another person | Load `human-source-elicitation.md`; create an artifact instead of blocking the live session or interviewing the current user. |
+| Knowledge or authority belongs to another person | Write a question list for that person: what is needed, why, and what happens without an answer. Continue independent work; do not interview the current user. |
 | One high-impact decision, current user is the source | Ask one question with a recommendation, then execute. |
-| Two or more linked high-impact decisions, or independent high-impact decisions worth resolving together | Load `depth-first-interview.md`; batch the independent decision frontier and traverse true dependencies in later rounds. |
-| Evidence, not preference, can settle the decision | Load `empirical-prototype.md`. |
+| Two or more linked high-impact decisions, or independent high-impact decisions worth resolving together | Load `pl-depth-first-interview.md`; batch the independent decision frontier and traverse true dependencies in later rounds. |
+| Evidence, not preference, can settle the decision | Build the smallest throwaway test that would change the decision, and run it. |
 
 Questions earn their cost only when the expected rework avoided exceeds the interruption. If the user says to proceed, use stated defaults and carry remaining decisions forward.
 

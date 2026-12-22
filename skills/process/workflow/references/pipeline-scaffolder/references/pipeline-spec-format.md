@@ -15,7 +15,7 @@ This is a **machine-readable contract**. Both sides must agree on every field.
   "adr_hash": "sha256:3a7f9b2c...",
   "subdomains": [ ... ],
   "shared_references": ["prometheus-domain-knowledge.md"],
-  "domain_reference": "kubernetes/references/prometheus-grafana.md",
+  "domain_reference": "{category}/{skill}/references/prometheus.md",
   "new_agent": null,
   "reuse_agent": "general-purpose",
   "operator_profile": "personal"
@@ -674,7 +674,7 @@ A full pipeline spec for the Prometheus domain with two subdomains:
     }
   ],
   "shared_references": ["prometheus-domain-knowledge.md"],
-  "domain_reference": "kubernetes/references/prometheus-grafana.md",
+  "domain_reference": "{category}/{skill}/references/prometheus.md",
   "new_agent": null,
   "reuse_agent": "general-purpose",
   "operator_profile": "personal"
@@ -693,7 +693,7 @@ Top-level checks:
   [PASS] reuse_agent is non-null, new_agent is null -- exactly one executor
   [PASS] operator_profile "personal" is valid
   [PASS] reuse_agent "general-purpose" is a built-in agent type
-  [PASS] domain_reference "kubernetes/references/prometheus-grafana.md" exists
+  [PASS] domain_reference "{category}/{skill}/references/prometheus.md" exists
 
 Subdomain 1: metrics-authoring
   [PASS] Chain starts with ADR (invariant)
@@ -726,7 +726,7 @@ Component manifest:
               prometheus-cluster-patterns.md, federation-topology.md,
               prometheus-domain-knowledge.md (shared)
   Scripts: promql-validator.py, prometheus-health-check.py
-  Domain reference: bind kubernetes/references/prometheus-grafana.md
+  Domain reference: bind {category}/{skill}/references/prometheus.md
   Worker: general-purpose (no overlay agent)
   Routing: 9 trigger phrases across 2 skills
 

@@ -1,4 +1,4 @@
-"""CLI contract for forecast-score.py: the scorer behind the data skill's Mode D.
+"""CLI contract for forecast-score.py: the scorer behind the data skill's Mode B.
 
 Every expected value is worked out by hand in the test, never taken from the
 script. Tests run the script as a subprocess, the way an agent runs it.

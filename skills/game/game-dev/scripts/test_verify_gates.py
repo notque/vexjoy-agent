@@ -321,7 +321,7 @@ def test_verify_anchor_consistency_clean() -> None:
 def test_verify_anchor_consistency_hop_fails() -> None:
     """One cell has its character translated up dramatically → stddev > 8 → fail.
 
-    Reproduces the user's '05 powerhouse hop': the bbox-bottom anchor
+    Reproduces a frame hop: the bbox-bottom anchor
     pinned the lunge frame's fist to the floor, lifting the trunk off-screen.
     Synthesis uses 128px cells so the dramatic 64px hop is well within the
     'big outlier' threshold (>= 2x stddev_threshold = 16px).

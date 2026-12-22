@@ -1,6 +1,6 @@
 {
   "$schema_version": "1.0",
-  "description": "Maps technologies to authoritative CVE/security feeds. See references/registry-schema.md to extend.",
+  "description": "Maps technologies to authoritative CVE/security feeds.",
   "kinds": ["advisory-list", "github-security", "mailing-list", "distro-tracker", "vendor-page", "mitre"],
   "priorities": ["primary", "secondary"],
   "technologies": [

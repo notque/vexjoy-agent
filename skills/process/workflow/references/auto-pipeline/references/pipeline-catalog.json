@@ -1,51 +1,8 @@
 {
   "version": "1.0",
-  "generated": "2026-08-15T15:25:52Z",
+  "generated": "2026-12-22T05:20:03Z",
   "generated_by": "scripts/generate-pipeline-catalog.py",
   "pipelines": [
-    {
-      "name": "agent-upgrade",
-      "description": "5-phase agent/skill improvement: AUDIT, DIFF, PLAN, IMPLEMENT, RE-EVALUATE.",
-      "phase_count": 5,
-      "phases": [
-        "AUDIT",
-        "DIFF",
-        "PLAN",
-        "IMPLEMENT",
-        "RE-EVALUATE"
-      ],
-      "chain": "AUDIT → DIFF → PLAN → IMPLEMENT → RE-EVALUATE",
-      "task_type": "meta",
-      "triggers": [
-        "upgrade agent",
-        "improve agent",
-        "agent upgrade",
-        "fix agent quality",
-        "align agent to template"
-      ]
-    },
-    {
-      "name": "article-evaluation-pipeline",
-      "description": "Wabi-sabi-aware 4-phase article evaluation for voice authenticity.",
-      "phase_count": 4,
-      "phases": [
-        "FETCH",
-        "VALIDATE",
-        "ANALYZE",
-        "REPORT"
-      ],
-      "chain": "FETCH → VALIDATE → ANALYZE → REPORT",
-      "task_type": "content",
-      "triggers": [
-        "evaluate article",
-        "check article voice",
-        "is this authentic",
-        "review my article",
-        "voice evaluation",
-        "article evaluation",
-        "check my voice"
-      ]
-    },
     {
       "name": "chain-composer",
       "description": "Compose valid pipeline chains from the step menu per subdomain.",
@@ -69,14 +26,23 @@
     {
       "name": "comprehensive-review",
       "description": "Four-wave code review pipeline for large or high-risk changes.",
-      "phase_count": 4,
+      "phase_count": 13,
       "phases": [
-        "CRITICAL",
-        "HIGH",
-        "MEDIUM",
-        "LOW"
+        "STATIC ANALYSIS",
+        "SCOPE",
+        "WAVE 0 DISPATCH",
+        "WAVE 0 AGGREGATE",
+        "LIBRARY CONTRACT VERIFICATION",
+        "WAVE 1 DISPATCH",
+        "WAVE 0+1 AGGREGATE",
+        "WAVE 2 DISPATCH",
+        "WAVE 0+1+2 AGGREGATE",
+        "WAVE 3 DISPATCH",
+        "FULL AGGREGATE",
+        "FIX",
+        "REPORT"
       ],
-      "chain": "CRITICAL → HIGH → MEDIUM → LOW",
+      "chain": "STATIC ANALYSIS → SCOPE → WAVE 0 DISPATCH → WAVE 0 AGGREGATE → LIBRARY CONTRACT VERIFICATION → WAVE 1 DISPATCH → WAVE 0+1 AGGREGATE → WAVE 2 DISPATCH → WAVE 0+1+2 AGGREGATE → WAVE 3 DISPATCH → FULL AGGREGATE → FIX → REPORT",
       "task_type": "review",
       "triggers": [
         "comprehensive review",
@@ -118,51 +84,6 @@
       ]
     },
     {
-      "name": "do-perspectives",
-      "description": "Inline multi-perspective analysis with 10 analytical lenses.",
-      "phase_count": 5,
-      "phases": [
-        "VALIDATE INPUTS",
-        "MULTI-PERSPECTIVE ANALYSIS",
-        "SYNTHESIZE",
-        "APPLY",
-        "VERIFY AND REPORT"
-      ],
-      "chain": "VALIDATE INPUTS → MULTI-PERSPECTIVE ANALYSIS → SYNTHESIZE → APPLY → VERIFY AND REPORT",
-      "task_type": "content",
-      "triggers": [
-        "multi-perspective analysis",
-        "do-perspectives",
-        "analyze from multiple angles"
-      ]
-    },
-    {
-      "name": "doc-pipeline",
-      "description": "Structured 5-phase documentation pipeline with research.",
-      "phase_count": 5,
-      "phases": [
-        "RESEARCH",
-        "OUTLINE",
-        "GENERATE",
-        "VERIFY",
-        "OUTPUT"
-      ],
-      "chain": "RESEARCH → OUTLINE → GENERATE → VERIFY → OUTPUT",
-      "task_type": "documentation",
-      "triggers": [
-        "document this",
-        "create readme",
-        "write documentation",
-        "document codebase",
-        "generate docs",
-        "technical documentation",
-        "create documentation",
-        "write docs",
-        "generate README",
-        "document the API"
-      ]
-    },
-    {
       "name": "domain-research",
       "description": "Discover and classify subdomains for pipeline generation.",
       "phase_count": 4,
@@ -180,38 +101,6 @@
         "domain decomposition",
         "what pipelines",
         "domain research"
-      ]
-    },
-    {
-      "name": "explore-pipeline",
-      "description": "Systematic codebase exploration with parallel subagents.",
-      "phase_count": 8,
-      "phases": [
-        "SCAN",
-        "MAP",
-        "ANALYZE",
-        "COMPILE",
-        "ASSESS",
-        "SYNTHESIZE",
-        "REFINE",
-        "REPORT"
-      ],
-      "chain": "SCAN → MAP → ANALYZE → COMPILE → ASSESS → SYNTHESIZE → REFINE → REPORT",
-      "task_type": "meta",
-      "triggers": [
-        "understand codebase",
-        "explore repo",
-        "how does this work",
-        "codebase exploration",
-        "understand this code",
-        "map architecture",
-        "analyze quality",
-        "assess consistency",
-        "evaluate patterns",
-        "explore codebase",
-        "understand this repo",
-        "map the codebase",
-        "what is in this repo"
       ]
     },
     {
@@ -339,52 +228,26 @@
       ]
     },
     {
-      "name": "research-pipeline",
-      "description": "Formal 5-phase research pipeline with artifact saving and source quality gates. Min 3 parallel agents.",
-      "phase_count": 5,
-      "phases": [
-        "SCOPE",
-        "GATHER",
-        "SYNTHESIZE",
-        "VALIDATE",
-        "DELIVER"
-      ],
-      "chain": "SCOPE → GATHER → SYNTHESIZE → VALIDATE → DELIVER",
-      "task_type": "meta",
-      "triggers": [
-        "research pipeline",
-        "formal research",
-        "research with artifacts",
-        "structured research",
-        "research topic",
-        "research this",
-        "investigate thoroughly",
-        "deep research",
-        "systematic research",
-        "multi-source research"
-      ]
-    },
-    {
-      "name": "research-to-article",
-      "description": "Multi-agent research pipeline for voice content generation.",
+      "name": "pr-fix-loop",
+      "description": "Fix, implement, or address review on PRs in repos you don't own: review locally, discuss, fix locally, publish only o...",
       "phase_count": 6,
       "phases": [
-        "GATHER",
-        "COMPILE",
-        "GROUND",
-        "GENERATE",
-        "VALIDATE",
-        "OUTPUT"
+        "GROUND RULES",
+        "REVIEW",
+        "DISCUSS",
+        "FIX",
+        "PUBLISH",
+        "TRACK"
       ],
-      "chain": "GATHER → COMPILE → GROUND → GENERATE → VALIDATE → OUTPUT",
-      "task_type": "content",
+      "chain": "GROUND RULES → REVIEW → DISCUSS → FIX → PUBLISH → TRACK",
+      "task_type": "devops",
       "triggers": [
-        "research then write",
-        "article with research",
-        "write about",
-        "research and article",
-        "full article pipeline",
-        "comprehensive article"
+        "pr fix loop",
+        "upstream PR",
+        "upstream pull request",
+        "repo I don't own",
+        "repo we don't own",
+        "someone else's repo"
       ]
     },
     {
@@ -434,32 +297,6 @@
       ]
     },
     {
-      "name": "systematic-debugging",
-      "description": "Evidence-based 5-phase debugging: OBSERVE, HYPOTHESIZE, TEST, FIX, RECORD.",
-      "phase_count": 5,
-      "phases": [
-        "OBSERVE",
-        "HYPOTHESIZE",
-        "TEST",
-        "FIX",
-        "RECORD"
-      ],
-      "chain": "OBSERVE → HYPOTHESIZE → TEST → FIX → RECORD",
-      "task_type": "process",
-      "triggers": [
-        "debug",
-        "find root cause",
-        "reproduce bug",
-        "fix this bug",
-        "this is broken",
-        "not working",
-        "why is this broken",
-        "getting an error",
-        "unexpected behavior",
-        "investigate error"
-      ]
-    },
-    {
       "name": "systematic-refactoring",
       "description": "Safe 5-phase refactoring with test characterization and learning.",
       "phase_count": 5,
@@ -488,9 +325,19 @@
     {
       "name": "toolkit-improvement",
       "description": "Multi-angle toolkit evaluation, ADR creation, and fix pipeline.",
-      "phase_count": 0,
-      "phases": [],
-      "chain": "—",
+      "phase_count": 9,
+      "phases": [
+        "EVALUATE",
+        "RESEARCH",
+        "SYNTHESIZE",
+        "CRITIQUE",
+        "REPORT",
+        "ADR",
+        "IMPLEMENT",
+        "VALIDATE",
+        "REMEDIATE"
+      ],
+      "chain": "EVALUATE → RESEARCH → SYNTHESIZE → CRITIQUE → REPORT → ADR → IMPLEMENT → VALIDATE → REMEDIATE",
       "task_type": "meta",
       "triggers": [
         "improve the toolkit",
@@ -544,26 +391,6 @@
         "agent swarm",
         "team evaluation",
         "dispatch evaluation agents"
-      ]
-    },
-    {
-      "name": "workflow-orchestrator",
-      "description": "Three-phase task orchestration: BRAINSTORM, WRITE-PLAN, EXECUTE-PLAN.",
-      "phase_count": 4,
-      "phases": [
-        "BRAINSTORM",
-        "WRITE-PLAN",
-        "VALIDATE-PLAN",
-        "EXECUTE-PLAN"
-      ],
-      "chain": "BRAINSTORM → WRITE-PLAN → VALIDATE-PLAN → EXECUTE-PLAN",
-      "task_type": "meta",
-      "triggers": [
-        "orchestrate",
-        "complex task",
-        "plan and execute",
-        "break this down",
-        "multi-step implementation"
       ]
     }
   ]

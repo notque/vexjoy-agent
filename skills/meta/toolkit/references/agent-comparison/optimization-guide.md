@@ -12,13 +12,13 @@ The current autoresearch loop supports two optimization scopes:
 This is useful for improving skill routing accuracy and for short, repeatable
 instruction-body improvements on real registered skills.
 
-It is not a replacement for the manual agent benchmark workflow in Phases 1-4.
+It does not replace the agent comparison in `references/blind-ab-tests.md`.
 If you want to compare real code-generation quality across benchmark tasks, use
 the normal A/B process.
 
 ## Supported Targets
 
-- `skills/<name>/SKILL.md`
+- `skills/<category>/<name>/SKILL.md`
 - Other markdown targets with valid YAML frontmatter and a non-empty
   `description`
 
@@ -201,7 +201,7 @@ Recommended search presets:
 
 `run_eval.py` now has three modes:
 
-- `auto`: default. If the target is a real repo skill at `skills/<name>/SKILL.md`, live eval runs in an isolated git worktree with the candidate content patched into the real path. Otherwise it falls back to alias mode.
+- `auto`: default. If the target is a real repo skill at `skills/<category>/<name>/SKILL.md`, live eval runs in an isolated git worktree with the candidate content patched into the real path. Otherwise it falls back to alias mode.
 - `registered`: force isolated worktree evaluation of a real registered skill.
 - `alias`: force legacy dynamic command-file evaluation.
 
@@ -296,50 +296,20 @@ When `--report` is set, it also writes a live HTML dashboard showing:
 - iteration table with diffs
 - review/export controls for accepted snapshot diffs from the original target
 
-## Current Validation Status
+## Known limits of live runs
 
-What is currently demonstrated:
-- deterministic end-to-end improvement runs with readable artifacts
-- isolated live optimization for existing registered skills via temporary git worktrees
-- blind body-eval runs that require actual skill-trigger evidence before scoring
-- score calculations and accept/reject decisions that match the weighted rubric
-- short live proof on `skills/process/read-only-ops/SKILL.md` using
-  `references/read-only-ops-short-tasks.json`, improving from one failed positive
-  to `2/2` live passes after the accepted description update
-- short live body optimization on `skills/process/socratic-debugging/SKILL.md` using
-  `references/socratic-debugging-body-short-tasks.json`, improving from `7.85`
-  to `8.45` after the accepted instruction-body update; the current baseline now
-  evaluates cleanly and non-improving body variants are rejected
+- Live runs work for registered repo skills, through a temporary git worktree. A renamed temporary copy of a skill shows no reliable improvement through the command alias path.
+- Blind body evaluation fails closed. A run scores as a failure when the skill does not trigger, or when the answer talks about blocked tools or falls back to generic guidance.
 
-What remains imperfect:
-- live optimization of temporary renamed skill copies still fails to show measured improvement through the dynamic command alias path
-
-So the current tooling is operational for real registered skills and deterministic proof runs, but not yet fully proven for arbitrary temporary renamed clones.
-
-## Short Live Commands
-
-Routing optimization on a real registered skill:
+Body optimization:
 
 ```bash
 python3 skills/meta/toolkit/scripts/agent-comparison/optimize_loop.py \
-  --target skills/process/read-only-ops/SKILL.md \
-  --goal "Improve read-only routing precision for realistic user prompts." \
-  --benchmark-tasks skills/meta/toolkit/references/agent-comparison/read-only-ops-short-tasks.json
-```
-
-Body optimization on a real registered skill:
-
-```bash
-python3 skills/meta/toolkit/scripts/agent-comparison/optimize_loop.py \
-  --target skills/process/socratic-debugging/SKILL.md \
-  --goal "Improve the first response so it asks exactly one question, avoids direct diagnosis, avoids code examples, and does not add tool-permission preamble." \
-  --benchmark-tasks skills/meta/toolkit/references/agent-comparison/socratic-debugging-body-short-tasks.json \
+  --target skills/{category}/{skill}/SKILL.md \
+  --goal "{one measurable goal}" \
+  --benchmark-tasks {tasks}.json \
   --optimization-scope body-only
 ```
-
-The blind body path now fails closed: if the intended skill does not trigger, or
-the response falls back into tool-blocked/direct-guidance chatter, the run is
-scored as a failure instead of being treated as a weak improvement.
 
 ## Choosing Good Eval Tasks
 
@@ -355,5 +325,4 @@ Current limitations are intentional and documented:
 - The loop does not execute full code-generation benchmarks.
 - Pattern-based benchmark tasks with `prompt`, `expected_patterns`, and
   `forbidden_patterns` are not supported by `optimize_loop.py`.
-- For full agent quality comparisons, continue to use the manual benchmark and
-  grading flow in Phases 1-4.
+- For full agent quality comparisons, use `references/blind-ab-tests.md`.

@@ -158,9 +158,9 @@ def test_d_defaults_to_the_main_loop_and_marks_the_router() -> None:
 
 def test_d_main_loop_pipeline_gets_the_in_order_note() -> None:
     _receipt()
-    out = _preamble(_decision(pipeline="systematic-debugging"))
+    out = _preamble(_decision(pipeline="systematic-refactoring"))
     assert "Run every pipeline phase in order in this thread" in out
-    assert "OBSERVE -> HYPOTHESIZE -> TEST -> FIX -> RECORD" in out
+    assert "CHARACTERIZE -> PLAN -> REFACTOR -> VERIFY -> RECORD" in out
     assert bd.INJ_REFERENCE_LOADING in out
 
 
@@ -316,20 +316,20 @@ def test_dispatch_must_hand_over_a_skill_reference() -> None:
 def test_dispatch_with_reason_and_reference_builds_the_worker_preamble() -> None:
     _receipt()
     refs = d_gate.available_references(REPO / "skills" / "programming" / "programming")
-    assert "references/golang-general.md" in refs
+    assert "references/go.md" in refs
     spec = {"request_verbatim": REQUEST, "intent": INTENT, "ownership": "pkg/api"}
     decision = _decision(
         execution="dispatch",
         model="opus",
         dispatch_reason="fan-out",
-        references=["golang-general"],
+        references=["go"],
         task_spec=spec,
     )
     out = _preamble(decision)
     marker = out.splitlines()[0]
     assert marker.startswith("[do-route] agent=general-purpose skill=programming")
     assert marker.endswith(" reason=fan-out router=d")
-    ref = REPO / "skills" / "programming" / "programming" / "references" / "golang-general.md"
+    ref = REPO / "skills" / "programming" / "programming" / "references" / "go.md"
     assert f"`{ref.resolve()}`" in out
     assert "## Task Specification" in out or "Request (verbatim)" in out
 
@@ -362,7 +362,7 @@ def test_recorder_reads_router_and_reason_tokens() -> None:
     _receipt()
     spec = {"request_verbatim": REQUEST, "intent": INTENT, "acceptance": "pytest -> pass"}
     decision = _decision(
-        execution="dispatch", model="opus", dispatch_reason="verifier", references=["golang-general"], task_spec=spec
+        execution="dispatch", model="opus", dispatch_reason="verifier", references=["go"], task_spec=spec
     )
     marker = _preamble(decision).splitlines()[0]
     assert recorder.parse_router(marker) == "d"
@@ -447,7 +447,7 @@ def test_dispatch_emits_local_only_block_from_stack_or_flag() -> None:
         execution="dispatch",
         model="opus",
         dispatch_reason="fan-out",
-        references=["golang-general"],
+        references=["go"],
         task_spec=spec,
     )
     assert bd.LOCAL_ONLY_BLOCK not in _preamble(base)
@@ -464,7 +464,7 @@ def test_check_d_route_forwards_explicit_repo_root(tmp_path: Path) -> None:
         execution="dispatch",
         model="opus",
         dispatch_reason="context-budget",
-        references=["golang-general"],
+        references=["go"],
         task_spec=spec,
     )
     # Without chdir, forwarding repo_root=tmp_path lets check_dispatch measure tmp_path.
@@ -582,7 +582,7 @@ def test_haiku_gather_accepts_google_low_risk_models(provider: str, model: str) 
         provider=provider,
         model=model,
         dispatch_reason="haiku-gather",
-        references=["golang-general"],
+        references=["go"],
         task_spec=spec,
     )
     out = _preamble(decision)
@@ -599,7 +599,7 @@ def test_haiku_gather_rejects_high_tier_google_model(provider: str) -> None:
         provider=provider,
         model="gemini-4-neon-high",
         dispatch_reason="haiku-gather",
-        references=["golang-general"],
+        references=["go"],
         task_spec=spec,
     )
     with pytest.raises(bd.InputError, match="low-risk gather model"):

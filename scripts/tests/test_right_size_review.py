@@ -197,8 +197,8 @@ def test_composition_tier3():
 def test_composition_tier4():
     comp = rsr.composition_for_tier(4)
     assert comp["waves"] == [1, 2, 3]
-    # 12 + 10 + 5 = 27 (Wave 3 upper bound of 4-5).
-    assert comp["agent_estimate"] == 27
+    # 12 + 10 + 4 = 26.
+    assert comp["agent_estimate"] == 26
 
 
 @pytest.mark.parametrize("tier,native", [(1, 4), (2, 4), (3, 7), (4, 13)])
@@ -240,7 +240,7 @@ def test_cli_includes_recommended_and_field_scope_tier():
 def test_cli_real_scope_carries_a_tier_signal_and_both_estimates():
     data = json.loads(_run("--files", "60", "--packages", "6").stdout)
     assert data["tier"] == 4 and data["tier_signal"] is True
-    assert data["agent_estimate"] == 27 and data["native_agent_estimate"] == 13
+    assert data["agent_estimate"] == 26 and data["native_agent_estimate"] == 13
 
 
 def test_cli_no_changed_files_is_not_a_tier_signal():

@@ -63,7 +63,7 @@ def test_phantom_in_phase3_row_fails(tmp_path: Path, public_index_repo: Path) ->
 
 def test_phantom_pipeline_in_overrides_fails(tmp_path: Path, public_index_repo: Path) -> None:
     """A pipeline annotation naming a nonexistent pipeline exits 1."""
-    modified = _skill_copy(tmp_path, "(systematic-debugging pipeline)", "(not-a-real-pipeline pipeline)")
+    modified = _skill_copy(tmp_path, "(systematic-refactoring pipeline)", "(not-a-real-pipeline pipeline)")
     result = _run(modified, public_index_repo)
     assert result.returncode == 1
     assert "not-a-real-pipeline" in result.stdout

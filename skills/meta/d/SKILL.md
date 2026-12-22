@@ -186,9 +186,9 @@ names exactly; `build-dispatch.py` rejects names absent from
 | Source | Attaches |
 |---|---|
 | `JEV_RESULT.stack` (pre-route, e.g. a `.go` file with PR or security work) | its entries, first |
-| Domain floor: your decision's `stack` | e.g. `programming` for Go, Kotlin, PHP, and Swift work; `kubernetes`; `frontend` |
+| Domain floor: your decision's `stack` | e.g. `programming` for Go and Python work; `frontend` |
 | A game runtime, geometry, motion, or asset step matches the GAME RUNTIME RULE or GAME GEOMETRY RULE printed in Phase 1 | Attach `game-dev` and load the reference the rule names. Keep the owning project route, its rigs and validation gates, and the approval gate for major rewrites. |
-| `domain_scores` at 0.6 or higher | `programming`, `frontend`, `kubernetes`, `testing`, `decisions`, `research` |
+| `domain_scores` at 0.6 or higher | `programming`, `frontend`, `testing`, `decisions`, `research` |
 | `tests_requested` / `comprehensive_review` / `objective_loop_worthy` | `testing` / `review` / `workflow` |
 | Request says "our rules", "our standards", "up to standard", "polish it", or "improve X" with no skill named | Load `skills/meta/do/references/standards-resolution.md`: classify the target, attach its domain skill and standards, run audit → fix → verify |
 | `local_only` | `local-only` shared pattern and `--local-only` preset |

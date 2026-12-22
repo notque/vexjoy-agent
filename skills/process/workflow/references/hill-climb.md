@@ -147,12 +147,5 @@ cost is irreducible at this design." Do not silently keep grinding past K.
 | Signal | Load These Files | Why |
 |---|---|---|
 | Writing or resuming the ledger | `references/hc-ledger.md` | Append-only template, slug rules, resume protocol |
-| Choosing a profiler, or reading its output | `references/hc-profiling-tools.md` | Per-domain commands, output reading, common traps |
 | Phase 1 in a named domain — frame rate, API latency, CI time, test runtime, bundle size, memory, token cost, game-design quality | `references/hc-domain-playbooks.md` | Pre-filled METRIC/MEASURE/FIXTURE/FLOOR blocks and typical hot spots |
 | The metric is a judgment score, or the request may not be measurable at all | `references/hc-domain-playbooks.md` | Frozen-rubric contract and the not-hill-climbable boundary |
-
-## References
-
-- `${CLAUDE_SKILL_DIR}/references/hc-ledger.md` — ledger template and resume protocol
-- `${CLAUDE_SKILL_DIR}/references/hc-profiling-tools.md` — per-domain profiling commands and traps
-- `${CLAUDE_SKILL_DIR}/references/hc-domain-playbooks.md` — pre-filled SPEC blocks per domain, rubric-metric contract, not-hill-climbable boundary

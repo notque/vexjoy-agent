@@ -1,20 +1,16 @@
-# Narrative Structure Patterns
+# Narrative structure patterns
 
-The 13-check Narrative rubric. Source: Russell et al. (2026), "StoryScope: Towards Comprehensive Narratological Evaluation of LLM-Generated Stories," arXiv:2604.03136v4, University of Maryland. 61,608 stories, 10,272 prompts, 304 narrative features, 5 AI models. The checks below adapt StoryScope's fiction features to nonfiction: arguments instead of plots, named actors and sources instead of characters, endings instead of resolutions.
+A 13-check rubric for content over 500 words. Skip it for captions, tweets, and short posts. Surface tells get edited away; narrative structure survives editing.
 
-**Applicability**: content over 500 words. Skip this checklist for captions, tweets, and short social posts. `voice-validator` runs this rubric as its Narrative category; the private de-AI editor skill runs the same checks as its Narrative Structure category (its own `references/narrative-patterns.md`).
+Source: Russell et al. (2026), "StoryScope", arXiv:2604.03136v4. The study compared 61,608 human and AI stories. It measured fiction, so its use on nonfiction is an adaptation, not a measured result.
 
-**Why narrative checks matter**: surface tells (word choice, cliches, sentence rhythm) get edited away; narrative structure survives stylistic editing. StoryScope reports 93.9% macro-F1 for human-vs-AI detection after LAMP rewriting stripped every stylistic cue. The structural fingerprint persists when every surface tell is patched.
-
-**Known limit**: StoryScope measured fiction. The nonfiction rephrasing here is an adaptation. Transfer to argumentative prose is assumed, not yet measured. StoryScope's Dream/Vision Avoidance feature (SHAP 0.116) is dropped deliberately: dream and vision sequences are fiction devices with no nonfiction counterpart.
-
-**How to run it**: these are LLM-judgment checks, not regex patterns. Read the whole piece, score each check pass or fail against its test, count the fails, apply the scoring table at the end. Every fail must cite a specific quote or location.
+**How to run it**: read the whole piece, judge each check by its test, count the fails, and apply the scoring table. Every fail must cite a quote or location.
 
 ---
 
 ## Universal Patterns (Checks 1-8)
 
-Present across all five models StoryScope tested, each with a measured human-vs-AI gap.
+Seen in all five models tested, each with a measured gap.
 
 ### 1. Theme Over-Explanation
 
@@ -84,7 +80,7 @@ Present across all five models StoryScope tested, each with a measured human-vs-
 
 ## Model Fingerprints and Adapted Checks (Checks 9-13)
 
-Checks 9, 10, and 13 are Claude-specific fingerprints (we generate with Claude; these are self-awareness checks). Checks 11 and 12 adapt StoryScope's discourse-structure and character-agency features to nonfiction; they carry no measured percentage gap yet.
+Checks 9, 10, and 13 are Claude fingerprints. Checks 11 and 12 adapt study features to nonfiction.
 
 ### 9. Flat Escalation
 
@@ -138,18 +134,4 @@ Count fails across all 13 checks.
 | 3-5 | Narrative revision warranted | Address the flagged checks |
 | 6+ | Structural rewrite needed | Rebuild the piece's architecture, not just surface edits |
 
-The percentages above ground the judgment: most measured checks carry a >=20-point gap (or a top SHAP value) between human and AI writing. Checks 11 and 12 are adapted features awaiting their own measurement; weight them as judgment calls, not measured gaps.
-
----
-
-## Evidence Summary
-
-| Metric | Value |
-|--------|-------|
-| Narrative features alone (macro-F1) | 93.2% |
-| After LAMP stylistic editing (macro-F1) | 93.9% |
-| Human structural rarity (mean percentile) | 0.71 |
-| AI structural rarity (mean percentile) | 0.49 |
-| Rarity effect size (Cohen's d) | 0.83 |
-| Core 30 features retain | 84.8% of full model performance |
-| Claude 6-way attribution without style features (F1) | 77.1% |
+Checks 11 and 12 have no measured gap. Weight them as judgment calls.

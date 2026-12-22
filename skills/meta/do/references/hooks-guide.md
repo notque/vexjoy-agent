@@ -1,28 +1,4 @@
-# Hooks System
-
-## Event Types
-
-| Event | When Fires | Use Case |
-|-------|------------|----------|
-| `SessionStart` | Session begins | Load context, sync files |
-| `UserPromptSubmit` | Before processing prompt | Inject context, score the pending routing outcome |
-| `PreToolUse` | Before tool execution | Gate dangerous ops, warm-start subagents |
-| `PostToolUse` | After tool execution | Record routing decisions, lint, security scan |
-| `PreCompact` | Before context compression | Archive the session transcript |
-| `PostCompact` | After context compression | Re-inject plan context |
-| `SubagentStart` | Before a subagent starts | Inject parent-session context |
-| `SubagentStop` | After subagent finishes | Enforce branch safety, reviewer contracts |
-| `StopFailure` | Session ends with error | Record the failure as a routing outcome |
-| `Stop` | After every turn | Generate summary, score errored or stale (over 6 hours) routing outcomes |
-| `SessionEnd` | Session ends | Resolve every routing outcome still pending |
-
-## Key Hook Features
-
-| Feature | Description |
-|---------|-------------|
-| `once: true` | Hook runs only once per session |
-| `timeout` | Maximum execution time in ms |
-| Cascading output | Hooks can inject context into prompts |
+# Routing hooks
 
 ## Routing outcome capture
 

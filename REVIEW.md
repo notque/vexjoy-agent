@@ -35,7 +35,7 @@ The reviewer checks only rows whose trigger matches the diff under review.
 | Diff adds module-level imports or top-level work in a hook | Hook stays lazy-loaded and works on Python 3.10; no `platform`, `subprocess`, or heavy stdlib at import time | 693bfe8e |
 | Diff adds a CI gate script | Script has a collected CLI negative test (`validate-negative-controls.py --strict` passes; `scripts/negative-control-allowlist.txt` is empty) | a134e0fe |
 | Diff interpolates user input into HTML, shell, YAML, or an HTTP header | Input is escaped or validated before interpolation | audit 2026-11-16 (publish scripts, account aliases) |
-| Diff adds `time.sleep` to a test | See the flaky-test policy in `skills/process/testing/references/patterns-quality-catalog.md` Pattern 11 | audit 2026-11-16 (timing-based router tests) |
+| Diff adds `time.sleep` to a test | See "Flaky tests" in `skills/process/testing/SKILL.md` | audit 2026-11-16 (timing-based router tests) |
 | Diff edits `scripts/ci-local.sh` or the lint job | `tests/test_ci_local_script.py` still passes | bad5247d |
 | Diff adds or changes runtime behavior, bug fixes, retries, fallbacks, catch/except blocks, or background jobs | Failure, degraded, retry, fallback, and key boundary paths emit structured telemetry (logs, counters, timings, or reason codes; redact secrets); flag silent catches/fallbacks or missing instrumentation | audit 2026-12-08 (telemetry standard) |
 

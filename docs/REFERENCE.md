@@ -36,7 +36,6 @@ These are the files in `commands/`:
 | `/create-pipeline` | Create a new pipeline from a task description |
 | `/system-upgrade` | Systematic upgrade of agents, skills, hooks |
 | `/github-profile-rules` | Extract coding conventions from GitHub profiles |
-| `/gm-brilliant-implementation` | The staged implementation workflow for a large 5 Star Booker GM program |
 
 Every skill marked user-invocable is also a slash command under its own name (for example `/frontend`, `/review`, `/workflow`).
 
@@ -46,7 +45,7 @@ These workflows are activated through `/do` with natural language:
 | Want This? | Try This | Routes to |
 |------------|----------|-----------|
 | Test-driven development | `/do write tests using TDD` | `testing` |
-| Systematic debugging | `/do debug authentication failure` | `workflow` (systematic-debugging) |
+| Systematic debugging | `/do debug authentication failure` | `debugging` |
 | Verification | `/do verify before marking done` | `testing` |
 | Code linting | `/do lint src/` | `code-quality` |
 | Multi-step task planning | `/do plan the payment system` | `workflow` |
@@ -97,7 +96,6 @@ What do you need?
 │
 ├─ Deep domain expertise ───────► /do names the domain skill
 │   ├─ Go code ─────────────────► programming
-│   ├─ Kubernetes ──────────────► kubernetes
 │   └─ React ───────────────────► frontend
 │
 ├─ Complex multi-step task ─────► /do plans first

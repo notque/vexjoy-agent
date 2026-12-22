@@ -54,7 +54,6 @@ def validate_required_files() -> list[ValidationResult]:
         "scripts/generate_report.py",
         "references/documentation-structure.md",
         "references/integration-guide.md",
-        "references/sync-rules.md",
     ]
     return [(f"file exists: {path}", (SKILL_DIR / path).is_file(), f"Missing {path}") for path in required]
 

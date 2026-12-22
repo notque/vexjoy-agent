@@ -3,15 +3,19 @@
 Commit message validation script.
 
 Validates:
-- Conventional commit format
+- Subject style: "house" (default) or "conventional"
 - Banned pattern detection
-- Subject line length
 - Body line wrapping
+
+House style: one lowercase sentence in the past tense, no type prefix, no
+trailing period. "auto" picks conventional when the repo's instruction file
+asks for it or most recent subjects on HEAD already use it.
 """
 
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
@@ -38,11 +42,28 @@ DEFAULT_BANNED_PATTERNS = [
     "🤖 Generated",
     "AI-generated",
     "Automated commit by AI",
+    "Claude-Session:",
+    "claude.ai",
 ]
 
 # Conventional commit regex
 # Format: type(scope): subject
-CONVENTIONAL_REGEX = r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9\-]+\))?: .+"
+CONVENTIONAL_REGEX = r"^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^()\s]+\))?!?: .+"
+
+STYLES = ("auto", "house", "conventional", "none")
+
+# "auto" reads this many recent subjects and needs at least the minimum to judge.
+HISTORY_SAMPLE = 20
+HISTORY_MINIMUM = 5
+
+# Subjects that git or GitHub writes; no style applies.
+GENERATED_SUBJECT_REGEX = r"^(Merge |Revert \"|fixup! |squash! |amend! )"
+
+IMPERATIVE_VERBS = {
+    "add", "allow", "bump", "change", "create", "delete", "document", "drop", "enable", "extend",
+    "fix", "handle", "implement", "improve", "make", "merge", "move", "refactor", "remove", "rename",
+    "replace", "revert", "rework", "simplify", "support", "switch", "update", "use",
+}  # fmt: skip
 
 
 class ValidationIssue:
@@ -86,6 +107,36 @@ def load_banned_patterns() -> List[str]:
         pass  # Use defaults
 
     return banned_patterns
+
+
+def detect_style() -> str:
+    """Return the commit style of the current repo: "conventional", "house", or "none".
+
+    With too little history the answer is "house". An established history that is
+    neither conventional nor mostly lowercase has its own style, so "none".
+    """
+    try:
+        sys.path.insert(0, str(Path(__file__).parent))
+        from validate_state import validate_claude_md
+
+        if validate_claude_md().get("conventional_commits_required"):
+            return "conventional"
+    except ImportError:
+        pass
+
+    command = ["git", "log", "--no-merges", f"-{HISTORY_SAMPLE}", "--format=%s"]
+    try:
+        log = subprocess.run(command, capture_output=True, text=True)
+    except OSError:
+        return "house"
+    subjects = log.stdout.splitlines() if log.returncode == 0 else []
+    matches = sum(bool(re.match(CONVENTIONAL_REGEX, subject)) for subject in subjects)
+    if len(subjects) >= HISTORY_MINIMUM and matches * 2 > len(subjects):
+        return "conventional"
+    lowercase = sum(subject[:1].islower() for subject in subjects)
+    if len(subjects) >= HISTORY_MINIMUM and lowercase * 2 <= len(subjects):
+        return "none"
+    return "house"
 
 
 def parse_commit_message(message: str) -> Dict[str, Any]:
@@ -142,7 +193,7 @@ def parse_commit_message(message: str) -> Dict[str, Any]:
         footer = "\n".join(footer_lines).strip()
 
     # Parse conventional commit format
-    conv_match = re.match(r"^([a-z]+)(\([a-z0-9\-]+\))?: (.+)", subject)
+    conv_match = re.match(r"^([a-z]+)(\([^()\s]+\))?!?: (.+)", subject)
     commit_type = None
     scope = None
     breaking = False
@@ -152,7 +203,7 @@ def parse_commit_message(message: str) -> Dict[str, Any]:
         scope = conv_match.group(2).strip("()") if conv_match.group(2) else None
 
     # Check for breaking change
-    if "BREAKING CHANGE:" in footer or "!" in subject:
+    if "BREAKING CHANGE:" in footer or re.match(r"^[a-z]+(\([^()\s]+\))?!:", subject):
         breaking = True
 
     return {
@@ -182,7 +233,7 @@ def validate_conventional_commit(message: str) -> Tuple[bool, List[ValidationIss
     # Check if it matches conventional format
     if not re.match(CONVENTIONAL_REGEX, subject, re.IGNORECASE):
         # Check if type is present but invalid
-        type_match = re.match(r"^([a-z]+)(\([a-z0-9\-]+\))?: ", subject, re.IGNORECASE)
+        type_match = re.match(r"^([a-z]+)(\([^()\s]+\))?!?: ", subject, re.IGNORECASE)
         if type_match:
             commit_type = type_match.group(1).lower()
             if commit_type not in CONVENTIONAL_TYPES:
@@ -237,6 +288,37 @@ def validate_conventional_commit(message: str) -> Tuple[bool, List[ValidationIss
                         line_number=1,
                     )
                 )
+
+    return len(issues) == 0, issues
+
+
+def validate_house_style(message: str) -> Tuple[bool, List[ValidationIssue]]:
+    """Validate the subject: one lowercase sentence, past tense, no type prefix, no trailing period."""
+    subject = parse_commit_message(message)["subject"]
+    if not subject:
+        return False, [ValidationIssue("format_error", "Subject line is empty", "critical", line_number=1)]
+
+    issues = []
+
+    def report(text: str, severity: str) -> None:
+        issues.append(ValidationIssue("house_style", text, severity, line_number=1))
+
+    # GitHub appends the PR number to a squash subject.
+    sentence = re.sub(r"\s*\(#\d+\)$", "", subject)
+
+    if re.match(CONVENTIONAL_REGEX, sentence, re.IGNORECASE):
+        report("Subject has a type prefix; write a plain sentence instead", "error")
+    # Acronyms and file names such as "ADR" or "AGENTS.md" may keep their case.
+    elif re.match(r"^[A-Z]([a-z]+)?(\s|$)", sentence):
+        report("Subject should start with lowercase unless it starts with a name", "warning")
+
+    if sentence.endswith(".") and not sentence.endswith("..."):
+        report("Subject should not end with a period", "error")
+    if re.search(r"[a-z)`]{3}[.!?] +[A-Za-z]", sentence):
+        report("Subject looks like more than one sentence", "warning")
+    words = sentence.split()
+    if words and words[0].lower() in IMPERATIVE_VERBS:
+        report(f"Subject should be in the past tense ('{words[0]}' reads as a command)", "warning")
 
     return len(issues) == 0, issues
 
@@ -303,20 +385,23 @@ def validate_message(
     check_banned: bool = True,
     check_formatting: bool = True,
     banned_patterns: List[str] = None,
+    style: str = "auto",
 ) -> Dict[str, Any]:
     """
     Validate complete commit message.
 
     Args:
         message: Commit message to validate
-        check_conventional: Check conventional commit format
+        check_conventional: Check the subject style (False is the same as style="none")
         check_banned: Check for banned patterns
         check_formatting: Check formatting (line length, etc.)
         banned_patterns: Custom banned patterns (uses defaults if None)
+        style: One of STYLES; "auto" calls detect_style()
 
     Returns:
         {
             "valid": bool,
+            "style": str,
             "conventional_commit": bool,
             "issues": [{"type": str, "message": str, "severity": str, "line_number": int}],
             "parsed": {...}
@@ -331,9 +416,17 @@ def validate_message(
     parsed = parse_commit_message(message)
 
     # Run validations
-    if check_conventional:
-        _conv_valid, conv_issues = validate_conventional_commit(message)
-        all_issues.extend(conv_issues)
+    if not check_conventional or re.match(GENERATED_SUBJECT_REGEX, parsed["subject"]):
+        style = "none"
+    elif style == "auto":
+        style = detect_style()
+
+    if style == "conventional":
+        _conv_valid, style_issues = validate_conventional_commit(message)
+        all_issues.extend(style_issues)
+    elif style == "house":
+        _house_valid, style_issues = validate_house_style(message)
+        all_issues.extend(style_issues)
 
     if check_banned:
         _banned_valid, banned_issues = validate_banned_patterns(message, banned_patterns)
@@ -350,6 +443,7 @@ def validate_message(
 
     return {
         "valid": valid,
+        "style": style,
         "conventional_commit": parsed["type"] is not None,
         "issues": [issue.to_dict() for issue in all_issues],
         "parsed": parsed,
@@ -375,6 +469,7 @@ def format_validation_report(result: Dict[str, Any], message: str) -> str:
     lines.append("Parsed Structure:")
     lines.append("-" * 60)
     parsed = result["parsed"]
+    lines.append(f"  Style checked: {result['style']}")
     if parsed["type"]:
         lines.append(f"  Type: {parsed['type']}")
         if parsed["scope"]:
@@ -490,7 +585,13 @@ def main():
     parser.add_argument("--message", type=str, help="Commit message to validate")
     parser.add_argument("--file", type=Path, help="File containing commit message")
     parser.add_argument("--stdin", action="store_true", help="Read commit message from stdin")
-    parser.add_argument("--no-conventional", action="store_true", help="Skip conventional commit format check")
+    parser.add_argument(
+        "--style",
+        choices=STYLES,
+        default="auto",
+        help="Subject style; auto uses conventional only when the repo does (default: auto)",
+    )
+    parser.add_argument("--no-conventional", action="store_true", help="Skip the subject style check")
     parser.add_argument("--no-banned", action="store_true", help="Skip banned pattern check")
     parser.add_argument("--no-formatting", action="store_true", help="Skip formatting check")
     parser.add_argument("--json", action="store_true", help="Output results as JSON")
@@ -524,6 +625,7 @@ def main():
             check_conventional=not args.no_conventional,
             check_banned=not args.no_banned,
             check_formatting=not args.no_formatting,
+            style=args.style,
         )
 
         # Output results

@@ -1,66 +1,16 @@
-# Quick Skill Output Templates
+# Quick output formats
 
-Banner and STATE.md templates used across phases.
+## Banners
 
----
+Head each block with `QUICK [task-id]: <description>`, or
+`QUICK --trivial: <description>` in trivial mode.
 
-## --trivial Summary Banner
-
-```
-===================================================================
- QUICK --trivial: <description>
-===================================================================
-
- Files edited: <N>
- Commit: <hash> on <branch>
-
-===================================================================
-```
-
----
-
-## DISCUSS Banner
-
-```
-===================================================================
- QUICK DISCUSS: <task summary>
-===================================================================
-
- Before planning, I need to resolve:
-
- 1. <question>
- 2. <question>
-
-===================================================================
-```
-
----
-
-## Inline Plan Banner
-
-```
-===================================================================
- QUICK [task-id]: <description>
-===================================================================
-
- Plan:
-   1. <what to change in file X>
-   2. <what to change in file Y>
-   3. <why: brief rationale>
-
- Files: <file1>, <file2>
- Estimated edits: <N>
-
-===================================================================
-```
-
-Upgrade prompt when estimated edits exceed 15:
-```
-This task estimates more than 15 edits. Consider /do if the work
-needs multiple components, architecture changes, or parallel execution.
-```
-
----
+| Block | Lines |
+|---|---|
+| DISCUSS | Numbered questions that must be settled before planning |
+| Inline plan | Numbered edits by file, one line of rationale, `Files:`, `Estimated edits: N` |
+| Trivial summary | `Files edited: N`, `Commit: <hash> on <branch>` |
+| Completion | Description, `Files edited`, `Commit`, `Flags` (or `base`), `Logged: STATE.md` |
 
 ## Commit Format
 
@@ -74,8 +24,6 @@ EOF
 ```
 
 Write `<subject>` in the target repo's commit style: follow its `AGENTS.md`, else match `git log --oneline -10`.
-
----
 
 ## STATE.md Schema
 
@@ -96,29 +44,5 @@ Row to append per task:
 | YYYY-MM-DD | <task-id> | <description> | <short-hash> | <branch> | quick | done |
 ```
 
-If escalated from `--trivial`, use tier `trivial->quick`.
-
----
-
-## Completion Banner
-
-```
-===================================================================
- QUICK [task-id]: COMPLETE
-===================================================================
-
- Description: <description>
- Files edited: <N>
- Commit: <hash> on <branch>
- Flags: <--discuss, --research, --full, or "base">
- Logged: STATE.md
-
- Next steps:
-   - Push: /pr-workflow
-   - More work: /quick <next task>
-   - Merge to parent: git merge quick/<task-id>-...
-
-===================================================================
-```
-
-For `--no-commit`, replace commit hashes with `skipped (--no-commit)` in summaries and STATE.md. Continue already-authorized delivery steps instead of presenting them as new permission requests.
+After escalation from `--trivial`, use tier `trivial->quick`. For `--no-commit`,
+write `skipped (--no-commit)` in place of the hash, here and in summaries.

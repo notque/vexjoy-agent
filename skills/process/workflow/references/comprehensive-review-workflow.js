@@ -75,21 +75,20 @@ export const meta = {
 };
 
 // Repo agents are retired (plan 009). Every reviewer is a fresh general-purpose
-// worker (WORKER) that reads one review reference from the review skill, so each
-// lens still runs in its own independent context. REVIEWERS maps each reference
-// slug to that reference and to the FULL skill stack the worker invokes by name
+// worker (WORKER) with its own lens and context. REVIEWERS maps each slug to its
+// review-skill reference, when one exists, and to the FULL skill stack the worker invokes by name
 // (one exact Skill-tool call per element). reviewer-{system,domain,code} run the
 // review methodology; reviewer-perspectives runs the assessment (multi-persona)
 // lens; every reviewer also runs testing (verification gate — the /do Phase-3
 // stack for review).
 const REVIEWERS = {
   "reviewer-system": { agent: "general-purpose", ref: { skill: "review", file: "reviewer-system.md" }, skills: ["review", "testing"] },
-  "reviewer-domain": { agent: "general-purpose", ref: { skill: "review", file: "reviewer-domain.md" }, skills: ["review", "testing"] },
+  "reviewer-domain": { agent: "general-purpose", skills: ["review", "testing"] },
   "reviewer-code": { agent: "general-purpose", ref: { skill: "review", file: "reviewer-code.md" }, skills: ["review", "testing"] },
-  "reviewer-perspectives": { agent: "general-purpose", ref: { skill: "review", file: "reviewer-perspectives.md" }, skills: ["assessment", "testing"] },
+  "reviewer-perspectives": { agent: "general-purpose", skills: ["assessment", "testing"] },
 };
 
-// One roster entry: a general-purpose worker, the reference it loads, its skill
+// One roster entry: a general-purpose worker, the reference it loads (if any), its skill
 // stack, and the wave-specific lens.
 function reviewer(slug, lens) {
   const r = REVIEWERS[slug];

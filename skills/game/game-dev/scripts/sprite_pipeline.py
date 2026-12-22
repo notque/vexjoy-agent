@@ -81,7 +81,7 @@ from sprite_verify import (
 
 # Exit code emitted by run_pipeline / run_portrait_loop when --verify is on
 # and at least one gate fails. Distinct from the generic pipeline-error rc=1
-# so road-to-aew CI can branch on "verifier said no" vs "the pipeline blew
+# so CI can branch on "verifier said no" vs "the pipeline blew
 # up". Locked by ADR-199 ("Exit code: 0 when passed: true, 2 when any gate
 # fails").
 VERIFIER_EXIT_CODE = 2
@@ -1394,7 +1394,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Background removal (ADR-204 unified vocabulary): "
             "chroma=two-pass magenta despill (default), "
-            "gray-tolerance=road-to-aew #3a3a3a algorithm, "
+            "gray-tolerance=#3a3a3a gray-to-alpha algorithm, "
             "rembg=opt-in ML, auto=chroma with rembg fallback."
         ),
     )

@@ -488,7 +488,7 @@ def format_report(
 
         lines.append(f"   OK {valid_external} links valid")
         if blocked:
-            lines.append(f"   ! {len(blocked)} links blocked (expected - see false-positives.md)")
+            lines.append(f"   ! {len(blocked)} links blocked (expected)")
         if truly_broken:
             for issue in truly_broken:
                 lines.append(f"   X {issue.target}")

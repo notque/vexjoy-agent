@@ -232,8 +232,8 @@ def env(tmp_path: Path) -> Env:
 
 
 @pytest.fixture
-def sapcc(env: Env) -> Path:
-    return make_repo(env.tmp / "sapcc-repo", {"origin": "https://github.com/sapcc/limes.git"})
+def acme(env: Env) -> Path:
+    return make_repo(env.tmp / "acme-repo", {"origin": "https://github.com/acme/limes.git"})
 
 
 @pytest.fixture
@@ -248,8 +248,8 @@ def mine(env: Env) -> Path:
 
 
 class TestClassification:
-    def test_sapcc_target_is_denied_without_calling_gh(self, env: Env, sapcc: Path):
-        reason = denied(env.run("git push", sapcc))
+    def test_acme_target_is_denied_without_calling_gh(self, env: Env, acme: Path):
+        reason = denied(env.run("git push", acme))
         assert reason and "not a github.com repo under your GitHub account" in reason
         assert env.gh_calls() == []  # no network for remotes outside the account
 
@@ -289,20 +289,20 @@ class TestClassification:
         assert denied(env.run("git push", mine))
 
     def test_insteadof_rewrite_is_followed(self, env: Env, mine: Path):
-        _git(mine, "remote", "set-url", "origin", "gh:sapcc/limes")
+        _git(mine, "remote", "set-url", "origin", "gh:acme/limes")
         _git(mine, "config", "url.https://github.com/.insteadOf", "gh:")
         assert "not a github.com repo under your GitHub account" in denied(env.run("git push", mine))
 
-    def test_local_path_push_is_allowed(self, env: Env, sapcc: Path):
+    def test_local_path_push_is_allowed(self, env: Env, acme: Path):
         bare = env.tmp / "bare.git"
-        assert denied(env.run(f"git push {bare} main", sapcc)) is None
+        assert denied(env.run(f"git push {bare} main", acme)) is None
 
     @pytest.mark.parametrize(
         ("url", "slug"),
         [
             ("https://github.com/example-user/x.git", ("github.com", "example-user", "x")),
             ("git@github.com:example-user/x", ("github.com", "example-user", "x")),
-            ("ssh://git@github.com:22/sapcc/limes.git", ("github.com", "sapcc", "limes")),
+            ("ssh://git@github.com:22/acme/limes.git", ("github.com", "acme", "limes")),
             ("git@github.wdf.sap.corp:cc/secrets.git", ("github.wdf.sap.corp", "cc", "secrets")),
             ("github-alias:example-user/x", ("github-alias", "example-user", "x")),
             ("DISABLED", None),
@@ -367,17 +367,17 @@ class TestPushForms:
             "git push >/tmp/push.log",
         ],
     )
-    def test_push_in_cwd_is_gated(self, env: Env, sapcc: Path, template: str):
-        assert denied(env.run(template, sapcc))
+    def test_push_in_cwd_is_gated(self, env: Env, acme: Path, template: str):
+        assert denied(env.run(template, acme))
 
-    def test_git_dash_c_targets_that_dir(self, env: Env, sapcc: Path):
-        assert denied(env.run(f"git -C {sapcc} push", env.tmp))
+    def test_git_dash_c_targets_that_dir(self, env: Env, acme: Path):
+        assert denied(env.run(f"git -C {acme} push", env.tmp))
 
-    def test_cd_then_push_targets_that_dir(self, env: Env, sapcc: Path):
-        assert denied(env.run(f"cd {sapcc} && git push origin main", env.tmp))
+    def test_cd_then_push_targets_that_dir(self, env: Env, acme: Path):
+        assert denied(env.run(f"cd {acme} && git push origin main", env.tmp))
 
-    def test_subshell_cd_does_not_leak(self, env: Env, sapcc: Path, mine: Path):
-        assert denied(env.run(f"(cd {sapcc}) && git push", mine)) is None
+    def test_subshell_cd_does_not_leak(self, env: Env, acme: Path, mine: Path):
+        assert denied(env.run(f"(cd {acme}) && git push", mine)) is None
 
     @pytest.mark.parametrize(
         "command",
@@ -393,18 +393,18 @@ class TestPushForms:
             "ls -la",
         ],
     )
-    def test_non_gated_commands_pass_silently(self, env: Env, sapcc: Path, command: str):
-        proc = env.run(command, sapcc)
+    def test_non_gated_commands_pass_silently(self, env: Env, acme: Path, command: str):
+        proc = env.run(command, acme)
         assert denied(proc) is None
         assert proc.stderr == ""
 
-    def test_dry_run_and_delete_pass(self, env: Env, sapcc: Path):
-        assert denied(env.run("git push --dry-run origin main", sapcc)) is None
-        assert denied(env.run("git push origin --delete old-branch", sapcc)) is None
+    def test_dry_run_and_delete_pass(self, env: Env, acme: Path):
+        assert denied(env.run("git push --dry-run origin main", acme)) is None
+        assert denied(env.run("git push origin --delete old-branch", acme)) is None
 
-    def test_push_all_is_denied_even_with_record(self, env: Env, sapcc: Path):
-        assert env.mark(sapcc).returncode == 0
-        assert "push one reviewed ref" in denied(env.run("git push --all origin", sapcc))
+    def test_push_all_is_denied_even_with_record(self, env: Env, acme: Path):
+        assert env.mark(acme).returncode == 0
+        assert "push one reviewed ref" in denied(env.run("git push --all origin", acme))
 
     def test_parse_invocations_tracks_cwd(self, tmp_path: Path):
         (tmp_path / "sub").mkdir()
@@ -429,28 +429,28 @@ class TestPushForms:
 
 class TestGhPr:
     def test_create_with_repo_flag_targets_that_repo(self, env: Env, mine: Path):
-        reason = denied(env.run("gh pr create --repo sapcc/limes --title t --body-file b.md", mine))
-        assert reason and "gh pr create" in reason and "sapcc/limes" in reason
+        reason = denied(env.run("gh pr create --repo acme/limes --title t --body-file b.md", mine))
+        assert reason and "gh pr create" in reason and "acme/limes" in reason
 
     def test_create_with_repo_flag_for_mine(self, env: Env, mine: Path):
         assert denied(env.run("gh pr create --repo example-user/vexjoy-agent --fill", mine)) is None
 
-    def test_create_head_checks_that_branch(self, env: Env, sapcc: Path):
-        assert env.mark(sapcc).returncode == 0
-        _git(sapcc, "checkout", "-q", "-b", "feat")
-        feat = commit(sapcc, "two")
-        _git(sapcc, "checkout", "-q", "main")
-        reason = denied(env.run("gh pr create --repo sapcc/limes --head example-user:feat --fill", sapcc))
+    def test_create_head_checks_that_branch(self, env: Env, acme: Path):
+        assert env.mark(acme).returncode == 0
+        _git(acme, "checkout", "-q", "-b", "feat")
+        feat = commit(acme, "two")
+        _git(acme, "checkout", "-q", "main")
+        reason = denied(env.run("gh pr create --repo acme/limes --head example-user:feat --fill", acme))
         assert reason and feat[:12] in reason
-        assert env.mark(sapcc, sha="feat").returncode == 0
-        assert denied(env.run("gh pr create --repo sapcc/limes --head example-user:feat --fill", sapcc)) is None
+        assert env.mark(acme, sha="feat").returncode == 0
+        assert denied(env.run("gh pr create --repo acme/limes --head example-user:feat --fill", acme)) is None
 
     @pytest.mark.parametrize(
         "command",
         ["gh pr edit 5 --add-label x", "gh pr edit --title t --body-file b.md", "gh pr edit 5 --add-reviewer bob"],
     )
-    def test_metadata_only_edit_passes_without_record(self, env: Env, sapcc: Path, command: str):
-        assert denied(env.run(command, sapcc)) is None
+    def test_metadata_only_edit_passes_without_record(self, env: Env, acme: Path, command: str):
+        assert denied(env.run(command, acme)) is None
 
     @pytest.mark.parametrize(
         "command",
@@ -461,10 +461,10 @@ class TestGhPr:
             "gh pr create --draft --fill",
         ],
     )
-    def test_edit_ready_create_need_record(self, env: Env, sapcc: Path, command: str):
-        assert denied(env.run(command, sapcc))
-        assert env.mark(sapcc).returncode == 0
-        assert denied(env.run(command, sapcc)) is None
+    def test_edit_ready_create_need_record(self, env: Env, acme: Path, command: str):
+        assert denied(env.run(command, acme))
+        assert env.mark(acme).returncode == 0
+        assert denied(env.run(command, acme)) is None
 
 
 # --------------------------------------------------------------------------
@@ -473,29 +473,29 @@ class TestGhPr:
 
 
 class TestRecords:
-    def test_record_for_head_allows_push(self, env: Env, sapcc: Path):
-        assert env.mark(sapcc).returncode == 0
-        assert denied(env.run("git push -u origin main", sapcc)) is None
-        assert denied(env.run(f"git -C {sapcc} push", env.tmp)) is None
+    def test_record_for_head_allows_push(self, env: Env, acme: Path):
+        assert env.mark(acme).returncode == 0
+        assert denied(env.run("git push -u origin main", acme)) is None
+        assert denied(env.run(f"git -C {acme} push", env.tmp)) is None
 
-    def test_stale_record_fails_after_fix_commit(self, env: Env, sapcc: Path):
-        assert env.mark(sapcc).returncode == 0
-        new = commit(sapcc, "fix delta")
-        reason = denied(env.run("git push", sapcc))
+    def test_stale_record_fails_after_fix_commit(self, env: Env, acme: Path):
+        assert env.mark(acme).returncode == 0
+        new = commit(acme, "fix delta")
+        reason = denied(env.run("git push", acme))
         assert reason and new[:12] in reason
 
-    def test_record_from_another_repo_fails(self, env: Env, sapcc: Path):
+    def test_record_from_another_repo_fails(self, env: Env, acme: Path):
         clone = env.tmp / "clone"
-        _git(env.tmp, "clone", "-q", str(sapcc), str(clone))
-        _git(clone, "remote", "set-url", "origin", "https://github.com/sapcc/limes.git")
-        assert env.mark(sapcc).returncode == 0  # same SHA, other repo
+        _git(env.tmp, "clone", "-q", str(acme), str(clone))
+        _git(clone, "remote", "set-url", "origin", "https://github.com/acme/limes.git")
+        assert env.mark(acme).returncode == 0  # same SHA, other repo
         assert denied(env.run("git push origin main", clone))
 
-    def test_copied_record_file_fails(self, env: Env, sapcc: Path):
+    def test_copied_record_file_fails(self, env: Env, acme: Path):
         clone = env.tmp / "clone"
-        _git(env.tmp, "clone", "-q", str(sapcc), str(clone))
-        _git(clone, "remote", "set-url", "origin", "https://github.com/sapcc/limes.git")
-        out = json.loads(env.mark(sapcc).stdout)
+        _git(env.tmp, "clone", "-q", str(acme), str(clone))
+        _git(clone, "remote", "set-url", "origin", "https://github.com/acme/limes.git")
+        out = json.loads(env.mark(acme).stdout)
         src = Path(out["path"])
         import hashlib
 
@@ -505,43 +505,43 @@ class TestRecords:
         shutil.copy(src, dst)
         assert denied(env.run("git push origin main", clone))
 
-    def test_worktree_shares_records_with_its_clone(self, env: Env, sapcc: Path):
+    def test_worktree_shares_records_with_its_clone(self, env: Env, acme: Path):
         wt = env.tmp / "wt"
-        _git(sapcc, "worktree", "add", "-q", "-b", "feat", str(wt))
+        _git(acme, "worktree", "add", "-q", "-b", "feat", str(wt))
         assert env.mark(wt).returncode == 0
         assert denied(env.run("git push -u origin feat", wt)) is None
 
-    def test_record_with_open_findings_is_refused(self, env: Env, sapcc: Path):
-        proc = env.mark(sapcc, important=1)
+    def test_record_with_open_findings_is_refused(self, env: Env, acme: Path):
+        proc = env.mark(acme, important=1)
         assert proc.returncode == 1 and "refused" in proc.stderr
-        assert denied(env.run("git push", sapcc))
+        assert denied(env.run("git push", acme))
 
-    def test_bypass_env_in_hook_process_allows_and_logs(self, env: Env, sapcc: Path):
-        proc = env.run("git push", sapcc, extra={"REVIEW_PUSH_GATE_BYPASS": "1"})
+    def test_bypass_env_in_hook_process_allows_and_logs(self, env: Env, acme: Path):
+        proc = env.run("git push", acme, extra={"REVIEW_PUSH_GATE_BYPASS": "1"})
         assert denied(proc) is None
         assert "BYPASSED" in proc.stderr
         log = (env.home / ".claude" / "state" / "review-gate" / "bypass.log").read_text()
         assert "git push" in log
 
-    def test_inline_bypass_prefix_allows_and_logs(self, env: Env, sapcc: Path):
-        proc = env.run("REVIEW_PUSH_GATE_BYPASS=1 git push", sapcc)
+    def test_inline_bypass_prefix_allows_and_logs(self, env: Env, acme: Path):
+        proc = env.run("REVIEW_PUSH_GATE_BYPASS=1 git push", acme)
         assert denied(proc) is None
         log = (env.home / ".claude" / "state" / "review-gate" / "bypass.log").read_text()
         assert '"via": "inline"' in log
 
-    def test_inline_bypass_on_one_of_two_pushes_still_denies(self, env: Env, sapcc: Path):
-        reason = denied(env.run("REVIEW_PUSH_GATE_BYPASS=1 git push && git push origin main", sapcc))
+    def test_inline_bypass_on_one_of_two_pushes_still_denies(self, env: Env, acme: Path):
+        reason = denied(env.run("REVIEW_PUSH_GATE_BYPASS=1 git push && git push origin main", acme))
         assert reason and "was ignored" in reason
 
-    def test_session_grant_allows_only_its_session(self, env: Env, sapcc: Path):
+    def test_session_grant_allows_only_its_session(self, env: Env, acme: Path):
         grants = env.tmp / "grants"
         (grants / "grant-session-a").mkdir(parents=True)
         (grants / "grant-session-a" / "REVIEW_PUSH_GATE_BYPASS.json").write_text(
             json.dumps({"expires": time.time() + 300})
         )
         extra = {"VEXJOY_BYPASS_GRANT_DIR": str(grants)}
-        assert denied(env.run("git push", sapcc, session_id="grant-session-a", extra=extra)) is None
-        assert denied(env.run("git push", sapcc, session_id="grant-session-b", extra=extra))
+        assert denied(env.run("git push", acme, session_id="grant-session-a", extra=extra)) is None
+        assert denied(env.run("git push", acme, session_id="grant-session-b", extra=extra))
 
 
 # --------------------------------------------------------------------------
@@ -550,9 +550,9 @@ class TestRecords:
 
 
 class TestContract:
-    def test_deny_message_says_what_to_do(self, env: Env, sapcc: Path):
-        head = _git(sapcc, "rev-parse", "HEAD")
-        proc = env.run("git push", sapcc)
+    def test_deny_message_says_what_to_do(self, env: Env, acme: Path):
+        head = _git(acme, "rev-parse", "HEAD")
+        proc = env.run("git push", acme)
         out = json.loads(proc.stdout)
         assert set(out) == {"hookSpecificOutput"}
         reason = out["hookSpecificOutput"]["permissionDecisionReason"]
@@ -565,8 +565,8 @@ class TestContract:
         ):
             assert needle in reason
 
-    def test_deny_message_in_antigravity_runtime(self, env: Env, sapcc: Path):
-        head = _git(sapcc, "rev-parse", "HEAD")
+    def test_deny_message_in_antigravity_runtime(self, env: Env, acme: Path):
+        head = _git(acme, "rev-parse", "HEAD")
         antigravity_env = {**env.env(), "VEXJOY_HOOK_RUNTIME": "antigravity"}
         proc = subprocess.run(
             [sys.executable, str(HOOK)],
@@ -574,7 +574,7 @@ class TestContract:
             capture_output=True,
             text=True,
             env=antigravity_env,
-            cwd=str(sapcc),
+            cwd=str(acme),
             timeout=15,
         )
         out = json.loads(proc.stdout)
@@ -591,22 +591,22 @@ class TestContract:
         )
         assert proc.returncode == 0 and proc.stdout == ""
 
-    def test_unparseable_push_fails_closed(self, env: Env, sapcc: Path):
-        assert "could not parse" in denied(env.run("git push origin 'main", sapcc))
+    def test_unparseable_push_fails_closed(self, env: Env, acme: Path):
+        assert "could not parse" in denied(env.run("git push origin 'main", acme))
 
     def test_not_a_repo_fails_closed(self, env: Env):
         plain = env.tmp / "plain"
         plain.mkdir()
-        assert denied(env.run("gh pr create --repo sapcc/limes --fill", plain))
+        assert denied(env.run("gh pr create --repo acme/limes --fill", plain))
 
-    def test_speed_non_gated_and_deny(self, env: Env, sapcc: Path):
+    def test_speed_non_gated_and_deny(self, env: Env, acme: Path):
         """Non-gated commands return in interpreter-startup time; a deny needs no network."""
 
         def median(command: str) -> float:
             times = []
             for _ in range(5):
                 t = time.perf_counter()
-                env.run(command, sapcc)
+                env.run(command, acme)
                 times.append(time.perf_counter() - t)
             return sorted(times)[2]
 
@@ -646,17 +646,17 @@ WRAPPED_PUSHES = [
 
 class TestWrappedPushes:
     @pytest.mark.parametrize("command", WRAPPED_PUSHES)
-    def test_wrapped_push_is_gated(self, env: Env, sapcc: Path, command: str):
-        assert denied(env.run(command, sapcc))
+    def test_wrapped_push_is_gated(self, env: Env, acme: Path, command: str):
+        assert denied(env.run(command, acme))
 
     @pytest.mark.parametrize("command", WRAPPED_PUSHES)
-    def test_wrapped_push_of_reviewed_head_passes(self, env: Env, sapcc: Path, command: str):
-        assert env.mark(sapcc).returncode == 0
-        assert denied(env.run(command, sapcc)) is None
+    def test_wrapped_push_of_reviewed_head_passes(self, env: Env, acme: Path, command: str):
+        assert env.mark(acme).returncode == 0
+        assert denied(env.run(command, acme)) is None
 
-    def test_wrapper_hiding_an_unjudgeable_push_denies(self, env: Env, sapcc: Path):
-        assert env.mark(sapcc).returncode == 0
-        reason = denied(env.run('git "$SUB" push', sapcc))
+    def test_wrapper_hiding_an_unjudgeable_push_denies(self, env: Env, acme: Path):
+        assert env.mark(acme).returncode == 0
+        reason = denied(env.run('git "$SUB" push', acme))
         assert reason and "cannot tell which git command" in reason
 
 
@@ -674,15 +674,15 @@ class TestMatchingPushes:
             "git -c remote.origin.push=refs/heads/other:refs/heads/other push",
         ],
     )
-    def test_denied_even_with_head_reviewed(self, env: Env, sapcc: Path, command: str):
-        assert env.mark(sapcc).returncode == 0
-        assert "push one reviewed ref by name" in denied(env.run(command, sapcc))
+    def test_denied_even_with_head_reviewed(self, env: Env, acme: Path, command: str):
+        assert env.mark(acme).returncode == 0
+        assert "push one reviewed ref by name" in denied(env.run(command, acme))
 
-    def test_configured_remote_push_is_denied(self, env: Env, sapcc: Path):
-        assert env.mark(sapcc).returncode == 0
-        _git(sapcc, "config", "remote.origin.push", "refs/heads/*:refs/heads/*")
-        assert denied(env.run("git push", sapcc))
-        assert denied(env.run("git push origin main", sapcc)) is None
+    def test_configured_remote_push_is_denied(self, env: Env, acme: Path):
+        assert env.mark(acme).returncode == 0
+        _git(acme, "config", "remote.origin.push", "refs/heads/*:refs/heads/*")
+        assert denied(env.run("git push", acme))
+        assert denied(env.run("git push origin main", acme)) is None
 
 
 class TestGitDirEnv:
@@ -698,13 +698,13 @@ class TestGitDirEnv:
             "GIT_DIR={git} GIT_WORK_TREE={wt} git push origin main",
         ],
     )
-    def test_git_dir_targets_that_repo(self, env: Env, sapcc: Path, mine: Path, template: str):
-        command = template.format(git=sapcc / ".git", wt=sapcc)
+    def test_git_dir_targets_that_repo(self, env: Env, acme: Path, mine: Path, template: str):
+        command = template.format(git=acme / ".git", wt=acme)
         reason = denied(env.run(command, mine))
-        assert reason and "sapcc/limes" in reason
+        assert reason and "acme/limes" in reason
 
-    def test_subshell_export_does_not_leak(self, env: Env, sapcc: Path, mine: Path):
-        assert denied(env.run(f"(export GIT_DIR={sapcc / '.git'}); git push", mine)) is None
+    def test_subshell_export_does_not_leak(self, env: Env, acme: Path, mine: Path):
+        assert denied(env.run(f"(export GIT_DIR={acme / '.git'}); git push", mine)) is None
 
 
 class TestDeadline:
@@ -715,12 +715,12 @@ class TestDeadline:
     # timeout so the same path fires in about half a second.
     GH_TIMEOUT = 0.5
 
-    def test_hanging_gh_is_called_once_and_denies_in_time(self, env: Env, sapcc: Path):
+    def test_hanging_gh_is_called_once_and_denies_in_time(self, env: Env, acme: Path):
         assert gate.GH_TIMEOUT + 0.5 < gate.DEADLINE_SECONDS < 8
         (env.bin / "gh").write_text('#!/bin/sh\necho "$@" >> "$FAKE_GH_DIR/calls"\nsleep 30\n')
         repo = make_repo(env.tmp / "x", {"origin": "https://github.com/example-user/x.git"})
         assert env.mark(repo).returncode == 0  # unknown fork status, so each push needs the record and passes
-        command = f"git push origin main; git push origin main; git push origin main; git -C {sapcc} push origin main"
+        command = f"git push origin main; git push origin main; git push origin main; git -C {acme} push origin main"
         driver = (
             "import importlib.util, sys\n"
             f"spec = importlib.util.spec_from_file_location('review_gate', {str(HOOK)!r})\n"
@@ -746,18 +746,18 @@ class TestDeadline:
 class TestRecordProof:
     """I4: records need a findings file; the deny text does not print the mark command."""
 
-    def test_deny_text_does_not_print_mark(self, env: Env, sapcc: Path):
-        reason = denied(env.run("git push", sapcc))
+    def test_deny_text_does_not_print_mark(self, env: Env, acme: Path):
+        reason = denied(env.run("git push", acme))
         assert "review-record.py" not in reason and " mark" not in reason
 
-    def test_version_1_record_without_findings_hash_fails(self, env: Env, sapcc: Path):
-        out = json.loads(env.mark(sapcc).stdout)
+    def test_version_1_record_without_findings_hash_fails(self, env: Env, acme: Path):
+        out = json.loads(env.mark(acme).stdout)
         path = Path(out["path"])
         data = json.loads(path.read_text())
         data.pop("findings_sha256")
         data["version"] = 1
         path.write_text(json.dumps(data))
-        assert denied(env.run("git push", sapcc))
+        assert denied(env.run("git push", acme))
 
 
 class TestUnresolvedDirs:
@@ -779,13 +779,13 @@ class TestUnresolvedDirs:
         reason = denied(env.run(command, mine))
         assert reason and "git -C <dir> push" in reason and "crashed" not in reason
 
-    def test_crash_after_push_match_denies(self, env: Env, sapcc: Path):
+    def test_crash_after_push_match_denies(self, env: Env, acme: Path):
         boom = (
             "import shlex, runpy\n"
             "def _boom(*a, **k):\n    raise RuntimeError('boom')\n"
             f"shlex.shlex = _boom\nrunpy.run_path({str(HOOK)!r}, run_name='__main__')\n"
         )
-        payload = json.dumps({"tool_input": {"command": "git push"}, "cwd": str(sapcc)})
+        payload = json.dumps({"tool_input": {"command": "git push"}, "cwd": str(acme)})
         proc = subprocess.run(
             [sys.executable, "-c", boom], input=payload, capture_output=True, text=True, env=env.env(), timeout=15
         )
@@ -793,16 +793,16 @@ class TestUnresolvedDirs:
 
 
 class TestSuggestions:
-    def test_attached_push_option_is_not_read_as_flags(self, env: Env, sapcc: Path):
+    def test_attached_push_option_is_not_read_as_flags(self, env: Env, acme: Path):
         """S2: -oskipdeploy holds d and n but is not --delete or --dry-run."""
-        assert denied(env.run("git push -oskipdeploy origin main", sapcc))
-        assert denied(env.run("git push -fo ci.skip origin main", sapcc))
+        assert denied(env.run("git push -oskipdeploy origin main", acme))
+        assert denied(env.run("git push -fo ci.skip origin main", acme))
 
-    def test_subtree_push_is_gated(self, env: Env, sapcc: Path):
+    def test_subtree_push_is_gated(self, env: Env, acme: Path):
         """S3."""
-        assert denied(env.run("git subtree push --prefix=x origin main", sapcc))
-        assert env.mark(sapcc).returncode == 0
-        assert denied(env.run("git subtree push --prefix=x origin main", sapcc)) is None
+        assert denied(env.run("git subtree push --prefix=x origin main", acme))
+        assert env.mark(acme).returncode == 0
+        assert denied(env.run("git subtree push --prefix=x origin main", acme)) is None
 
     def test_gh_pr_create_follows_insteadof(self, env: Env, mine: Path):
         """S5: gh sees the same rewritten URL as git push."""
@@ -811,20 +811,20 @@ class TestSuggestions:
         assert denied(env.run("git push", mine)) is None
         assert denied(env.run("gh pr create --fill", mine)) is None
 
-    def test_gh_pr_ready_is_not_gated(self, env: Env, sapcc: Path):
+    def test_gh_pr_ready_is_not_gated(self, env: Env, acme: Path):
         """S6."""
-        assert denied(env.run("gh pr ready 123", sapcc)) is None
+        assert denied(env.run("gh pr ready 123", acme)) is None
 
 
 class TestSubstitutions:
     @pytest.mark.parametrize("command", ['eval "git push"', 'echo "$(git push)"', 'echo "`git push`"', "eval git push"])
-    def test_eval_and_substitution_are_parsed(self, env: Env, sapcc: Path, command: str):
-        assert denied(env.run(command, sapcc))
-        assert env.mark(sapcc).returncode == 0
-        assert denied(env.run(command, sapcc)) is None
+    def test_eval_and_substitution_are_parsed(self, env: Env, acme: Path, command: str):
+        assert denied(env.run(command, acme))
+        assert env.mark(acme).returncode == 0
+        assert denied(env.run(command, acme)) is None
 
-    def test_substitution_in_commit_message_is_not_a_push(self, env: Env, sapcc: Path):
-        assert denied(env.run('git commit -m "explain $(date) push"', sapcc)) is None
+    def test_substitution_in_commit_message_is_not_a_push(self, env: Env, acme: Path):
+        assert denied(env.run('git commit -m "explain $(date) push"', acme)) is None
 
 
 class TestWindowsExeNormalization:
@@ -841,7 +841,7 @@ class TestWindowsExeNormalization:
             "custom-wrapper gh.exe pr create --fill",
         ],
     )
-    def test_windows_exe_invocations_are_gated(self, env: Env, sapcc: Path, command: str):
-        assert denied(env.run(command, sapcc))
-        assert env.mark(sapcc).returncode == 0
-        assert denied(env.run(command, sapcc)) is None
+    def test_windows_exe_invocations_are_gated(self, env: Env, acme: Path, command: str):
+        assert denied(env.run(command, acme))
+        assert env.mark(acme).returncode == 0
+        assert denied(env.run(command, acme)) is None

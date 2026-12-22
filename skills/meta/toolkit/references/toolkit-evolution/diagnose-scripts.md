@@ -1,6 +1,6 @@
 # DIAGNOSE Phase Scripts
 
-> **Scope**: Concrete bash/Python commands for each step of Phase 1 DIAGNOSE and Phase 0 DISCOVER (frequency check, briefing data, PR-history mining). Load this reference before running those phases. The SKILL.md contains the prose instructions and decision logic; this file contains the exact commands to execute.
+> **Scope**: Concrete bash/Python commands for each step of Phase 1 DIAGNOSE and Phase 0 DISCOVER (frequency check, briefing data, PR-history mining). Load this reference before running those phases. `references/toolkit-evolution.md` holds the decision logic; this file holds the exact commands to execute.
 
 ---
 
@@ -40,17 +40,6 @@ for s, meta in skills.items():
     categories[cat] = categories.get(cat, 0) + 1
 for cat, count in sorted(categories.items(), key=lambda x: -x[1]):
     print(f'  {cat}: {count}')
-"
-
-# Agent count
-python3 -c "
-import json
-with open('agents/INDEX.json') as f:
-    idx = json.load(f)
-agents = idx.get('agents', {})
-print(f'Total agents: {len(agents)}')
-for a in sorted(agents):
-    print(f'  {a}')
 "
 ```
 
@@ -178,6 +167,8 @@ fi
 
 ## DIAGNOSE Step 4c: Stub Hook Audit
 
+The check matches text, so a live hook that mentions `DISABLED` also appears. Read each hit before you list it.
+
 ```bash
 python3 -c "
 import json, os, re
@@ -196,7 +187,7 @@ else:
             entries = group.get('hooks', [group]) if isinstance(group, dict) else [group]
             for entry in entries:
                 cmd = entry.get('command', '') if isinstance(entry, dict) else str(entry)
-                m = re.search(r'python3 [\"\x27]?([\w/.\$~-]+\.py)[\"\x27]?', cmd)
+                m = re.search(r'([\w/.\$~-]+\.py)', cmd)
                 if not m:
                     continue
                 script = m.group(1).replace('\$HOME', str(Path.home()))

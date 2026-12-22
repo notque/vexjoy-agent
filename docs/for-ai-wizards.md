@@ -40,7 +40,7 @@ The repo ships no specialist agents: the 43 retired in plans/009, and each body 
 
 Private overlay agents (listed in the gitignored local agents index, installed from an overlay) still validate when a request names one. They are Markdown files with YAML frontmatter (`name`, `description`, `routing`, `allowed-tools`); `allowed-tools` is advisory, because Claude Code restricts a subagent's tools only through its `tools:` field.
 
-Review lenses (`reviewer-code`, `reviewer-system`, `reviewer-domain`, `reviewer-perspectives`) are now references of the `review` skill. Review workers inspect and report; that read-only rule is an instruction, not a tool restriction.
+Review lenses (`reviewer-code`, `reviewer-system`) are now references of the `review` skill. Review workers inspect and report; that read-only rule is an instruction, not a tool restriction.
 
 ## Skill System
 

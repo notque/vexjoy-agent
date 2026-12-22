@@ -241,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             p.add_argument(
                 "--type",
-                choices=("base", "systematic", "parallel", "sapcc-review", "sapcc-audit"),
+                choices=("base", "systematic", "parallel"),
                 help="review schema type to validate against",
             )
     args = parser.parse_args(argv)

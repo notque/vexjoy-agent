@@ -1,6 +1,6 @@
 # Review renders with Jev images
 
-Send screenshots to Jev for phase 4 review instead of describing the page in text. Jev reads the picture and your question together. Shared API, limits, token cost, and routing: [images.md](images.md). Image judgments steer review rounds. They never replace the `visual-review.md` checks or a measured number, and they are never the only gate.
+Send screenshots to Jev for phase 4 review instead of describing the page in text. Jev reads the picture and your question together. Shared API, limits, token cost, and routing: [images.md](images.md). Image judgments steer review rounds. They never replace a measured number, and they are never the only gate.
 
 ## Capture
 
@@ -28,30 +28,9 @@ TypeSafe's advice: the model does better with high-resolution images, so aim for
 
 ## Question set
 
-One Noul per trait, plus a separate "anything worse" Noul. The measured numbers (control heights, contrast ratios, horizontal scroll) go in state as text next to the images.
-
-```python
-from jev_images import JevImage
-import jev_transport
-
-state = {
-    "desktop": JevImage("desktop.png"),   # candidate, 1280 px wide
-    "mobile": JevImage("mobile.png"),     # candidate, 375 px at scale 2 (750 x 1400)
-    "reference": JevImage("ref.png"),     # user-rated screen
-    "reference_rating": "user rates the reference 9 of 10",
-    "measured": {"primary_buttons_in_footer": 1, "horizontal_scroll_375": False},
-}
-questions = {
-    "primary_clear": {"type": "noul", "instructions": "Is the single primary action in `desktop` obvious within five seconds?"},
-    "mobile_primary_visible": {"type": "noul", "instructions": "Is the primary action in `mobile` visible without scrolling?"},
-    "hierarchy": {"type": "noul", "instructions": "Does `desktop` show a clear heading, section and body hierarchy like `reference`?"},
-    "worse": {"type": "noul", "instructions": "Does `mobile` show clipped, overlapping, or unreadable elements?"},
-    "gap": {"type": "score", "instructions": "How far is `desktop` from `reference`?", "criteria": LADDER},
-}
-answers = jev_transport.evaluate(state, questions, timeout=90)["answers"]
-```
+One Noul per trait, plus a separate "anything worse" Noul. The measured numbers (control heights, contrast ratios, horizontal scroll) go in state as text next to the images. Load each picture with
+`JevImage(path)` from `jev_images`, put the reference's user rating beside it, and call `jev_transport.evaluate(state, questions, timeout=90)`.
 
 - `LADDER` is a Score ladder with `summary` and observable `signals` (sizes, alignment, what is visible).
 - Budget: two candidate images plus a reference come to about 8,100 tokens. Read `usage.input_tokens` for the real number.
-- Image judgments are one signal among several; ask one trait per question and keep the measured numbers beside the picture.
-- Report each answer as a finding with a location and width, as `visual-review.md` requires. A Noul in 0.4-0.6 is not an answer: crop to the area in doubt and ask again.
+- Report each answer as a finding with a location and width. A Noul in 0.4-0.6 is not an answer: crop to the area in doubt and ask again.

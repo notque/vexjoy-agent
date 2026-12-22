@@ -230,4 +230,3 @@ If `task_plan.md` exists, update its status line to reflect that the session has
 ### Related Intents
 - `pause` (planning umbrella) — Creates the handoff artifacts this reference consumes
 - `do` — Routes next_action to appropriate agent/skill for execution
-- `workflow-orchestrator` — For complex multi-phase tasks that benefit from handoff between phases

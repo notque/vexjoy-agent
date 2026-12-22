@@ -33,7 +33,7 @@ def repo(tmp_path: Path) -> Path:
     (path / "a.txt").write_text("one\n")
     _git(path, "add", "a.txt")
     _git(path, "commit", "-q", "-m", "one")
-    _git(path, "remote", "add", "origin", "https://github.com/sapcc/limes.git")
+    _git(path, "remote", "add", "origin", "https://github.com/acme/limes.git")
     return path
 
 
@@ -63,7 +63,7 @@ def test_mark_then_check_head(repo: Path):
     record = json.loads(Path(json.loads(proc.stdout)["path"]).read_text())
     assert record["sha"] == _git(repo, "rev-parse", "HEAD")
     assert record["summary"] == "clean"
-    assert record["remotes"] == {"origin": "https://github.com/sapcc/limes.git"}
+    assert record["remotes"] == {"origin": "https://github.com/acme/limes.git"}
     assert record["reviewed_at"]
     assert record["version"] == 2
     assert record["findings_sha256"] == hashlib.sha256(b"## Critical\nnone\n").hexdigest()

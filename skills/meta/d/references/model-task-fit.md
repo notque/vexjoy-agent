@@ -8,8 +8,6 @@ Sources: Anthropic, "Which Claude model should you build with?" (2026-11-09) and
 
 Opus runs at medium effort by default; use high only as an escalation step. Opus runs at medium on every row and tier, high-risk included.
 
-The current policy that follows from these sources is in `skills/meta/do/references/model-selection.md` (Model choice).
-
 ### What Anthropic suggests
 
 Lineup: Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2. Start most work on Opus 5.5 at medium effort. Adjust effort before changing model.
@@ -30,17 +28,7 @@ Lineup: Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2. Start most work on Opus 5.5 
 
 The Sonnet rows are Anthropic's suggestion. Local experience supersedes them for code, edits, and decisions: Sonnet code work needed redo. The guide itself says to keep edits and judgment on the main model and to measure on your own work. Re-measure with the loop under "Jev as a map" before changing a row.
 
-### Prices (per Mtok)
-
-| Model | Input | Output | Cache read |
-|---|---|---|---|
-| Haiku 5.5, prompt up to 100K tokens | $0.10 | $0.50 | $0.01 |
-| Haiku 5.5, prompt over 100K tokens | $0.50 | $2.50 | $0.05 |
-| Sonnet 5.5 | $2 | $10 | $0.10 |
-| Opus 5.5 | $4 | $20 | $0.20 |
-| Fable 5.2 | $8 | $40 | $0.20 |
-
-All four: 1M context, 128K max output, default effort medium in Claude Code. Fast mode: Opus and Fable only.
+Prices are in `model-selection.md`. Default effort is medium in Claude Code. Fast mode: Opus and Fable only.
 
 ### Effort trade-offs
 
@@ -64,23 +52,15 @@ All four: 1M context, 128K max output, default effort medium in Claude Code. Fas
 
 Sample real tasks with outcome checks. Run each candidate at 2-3 effort levels in separate sessions. Plot score against spend. Keep a multi-model setup only if it beats every single-model point. The Jev steps are under "Jev as a map".
 
-## Local override (2026-11-01)
+## Local override
 
-Opus is the strongest model for code and decisions; work sent to weaker models had to be redone, which saved no tokens. Haiku is fine for read-only gathering.
+Work sent to weaker models had to be redone, which saved no tokens. This stays binding, and supersedes the Sonnet results below:
 
-This observed experience supersedes the 2026-10 tables below: Sonnet code work needed redo. It stays binding under the 2026-11-09 policy:
-
-- Opus: all code writing, edits, debugging, features, reviews that decide, and decisions. Default for anything not read-only.
-- Haiku: read-only gathering only (locate, lookup, cite lines, collect excerpts, research fetch and executor work) that an Opus thread judges.
+- Opus: all code, edits, debugging, reviews that decide, and decisions.
+- Haiku: read-only gathering that an Opus thread judges.
 - Sonnet: no row's or tier's default.
 
-The 2026-11-09 policy adds Fable above Opus and changes effort: standard and high-risk moved from opus/high to opus/medium, and max-power from opus/xhigh to fable/high. High-risk moved to opus/medium the same day.
-
-The rest of this file is the historical 2026-10 record, kept for re-measurement.
-
-## Historical record (2026-10)
-
-Source: blind Jev eval, 2026-10.
+The rest of this file is the 2026-10 eval, kept for re-measurement.
 
 ## Setup
 
@@ -101,28 +81,8 @@ Cost is Opus / Sonnet / Haiku per run.
 | deep_debug (root cause + regression test) | $0.39 / $0.20 / $0.015 | root cause 3.0 for all; regression test O 2.88, S 2.86, H 2.00 | sonnet 0.88, opus 0.10, haiku 0.02 |
 | ts_feature (pattern feature + tests, 7 files) | $1.30 / $0.32 / $0.088 | Opus scope 1.82 (edited unrequested docs), Sonnet 2.95 | round 1 sonnet 0.59 / haiku 0.40; round 2 sonnet 0.64 / haiku 0.35 |
 | long_lane (9-10 files, UI text, 89-135k prompt) | $1.66 / $0.46 / $0.25 | all player-facing level 2 after evidence fix; test Sonnet 2.97 | sonnet 0.77, haiku 0.21 |
-| unmatched task | n/a | n/a | sonnet 0.54, haiku 0.45 (split after one sharpening; sonnet chosen as safer) |
 
 In this 2026-10 eval, Opus topped none of the five task types; the local override above supersedes that reading.
-
-## Tier choice (2026-10, superseded)
-
-| Tier | Choice | Probability | Rationale |
-|---|---|---|---|
-| low-risk | haiku | 0.80 (opus 0.20) | Cheapest, matched quality on locate, mech_edit, review. |
-| standard | sonnet | 0.90 | Won deep_debug, ts_feature, long_lane; safer default for unmatched work. |
-| high-risk | opus | 1.00 | Unmeasured, and a miss is costly. Opus is the paid-for insurance, not a measured winner. |
-
-Tier mapping history in `build-dispatch.py`, as low-risk, standard, high-risk, max-power:
-
-| Date | Mapping |
-|---|---|
-| 2026-10 | haiku/low, sonnet/medium, opus/high, opus/xhigh |
-| 2026-11-01 | haiku/low, opus/high, opus/high, opus/xhigh |
-| 2026-11-09 (PR #1150) | haiku/low, opus/medium, opus/high, fable/high |
-| 2026-11-09 (same day, high-risk to medium) | haiku/low, opus/medium, opus/medium, fable/high |
-
-Escalation history: haiku, sonnet, opus (2026-10); haiku, opus (2026-11-01); the current order is in `skills/meta/do/references/model-selection.md`.
 
 ## Evidence limits
 
@@ -155,16 +115,3 @@ Keep bar for a changed row: `better` at least 0.7, `worse` below 0.4, no measure
 ### Change a row
 
 Change a table row only on a decisive Choice from new evidence (one option at or above 0.7 and the top-2 margin clear). A single run, a split, or a price change alone does not change a row. Log the old row, new row, probabilities, and evidence in this file.
-
-### Destination ladder
-
-Goal: model routing that follows evidence. Baseline: level 0 (Jev 0.99 at level 0).
-
-| Level | Summary | Signals |
-|---|---|---|
-| 0 | No evidence-based routing | Skills are silent on model. All tiers map to opus. `haiku` is not accepted by the dispatcher. |
-| 1 | Guidance exists but is opinion or unenforced | A model note exists with no measured table. Dispatcher or tests do not pin it. |
-| 2 | Measured guidance, enforced by default | Table in `d` and `do`. Dispatcher accepts haiku and maps tiers. Tests pin the mapping. Policy updated. |
-| 3 | Measured, enforced, self-correcting | Level 2, plus escalate-on-miss naming the next model, evidence limits stated, re-measure loop documented, ruff and tests pass, PR merged green. |
-
-Target: level 3. Re-score the ladder after any row change.

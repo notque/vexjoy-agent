@@ -280,7 +280,7 @@ def verify_anchor_consistency(
     Why this gate exists: under bbox-bottom anchoring, frames whose bbox-bottom
     is a fist (lunge) or an extended leg (kick) get the wrong body part pinned
     to the ground line. The visible result is the trunk floating up by 30-50px
-    on those frames — the user's "hop" reproduction. bbox-bottom-Y stddev is
+    on those frames — a visible "hop". bbox-bottom-Y stddev is
     0 (the anchor IS pinning it!), so the existing verifier passes; the visible
     motion lives in the centroid.
 
@@ -338,7 +338,7 @@ def verify_anchor_consistency(
     # Hard fail: any outlier whose delta from median exceeds ABSOLUTE
     #   px threshold = max_stddev * 2 (so delta > 16px on default config).
     #   This catches a single-frame "hop" where one frame is dramatically
-    #   shifted — the user's 05 powerhouse case had outlier deltas of
+    #   shifted — one measured case had outlier deltas of
     #   ~40px under bbox-bottom anchor.
     # Soft signal: smaller outliers (delta in [stddev_threshold, 2x]) are
     #   surfaced but pass — they cover legitimate aerial frames.
@@ -885,8 +885,7 @@ def write_manifest_record(path: Path | str, record: dict) -> None:
       verifier_verdict missing    =>  no enforcement (legacy records)
 
     Consumers (orchestrators, manifest writers) SHOULD use this writer
-    instead of writing JSON directly. The street-fighter-demo orchestrator
-    is the reference consumer (see scripts/sf-orchestrator.py).
+    instead of writing JSON directly.
     """
     verdict = record.get("verifier_verdict")
     failures = record.get("verifier_failures") or []
@@ -1093,7 +1092,7 @@ def verify_asset_outputs(
                 # distinct-frames, pixel-preservation). These run on the
                 # canonical sheet only; lossy formats (gif/webp) are subject
                 # to format-induced drift so re-checking centroids there
-                # produces noise. The gates are tuned to catch the user's
+                # produces noise. The gates are tuned to catch the
                 # 8-asset failure set without flagging legitimate art.
                 # Tunings rationale:
                 #   anchor stddev <= 8 px: visible threshold; the 05
@@ -1298,7 +1297,7 @@ def cmd_verify_asset(args: argparse.Namespace) -> int:
     """CLI: scan an asset dir and print PASS/FAIL with details.
 
     Reads meta.json from the asset_dir to learn mode/grid/cell_size if not
-    overridden by flags. This is the user's no-loop deterministic check:
+    overridden by flags. This is the no-loop deterministic check:
 
         python3 -m sprite_process verify-asset /abs/path/to/asset_dir
 

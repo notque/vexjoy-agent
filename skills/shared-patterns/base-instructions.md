@@ -71,12 +71,3 @@ At completion, remove iteration files, helper scripts, test scaffolds, and devel
 ## Anti-Rationalization
 
 See `skills/shared-patterns/anti-rationalization-core.md` for universal patterns. /do Phase 3 injects domain-specific context by task type.
-
-## Reference Loading Table
-
-Load references only when task signals match.
-
-| Task signal | Reference file | What it adds |
-|------------|----------------|--------------|
-| Explicitly diagnosing or editing agent output style | [communication-patterns.md](base-instructions/references/communication-patterns.md) | Style failure catalog, detection commands, before/after fixes |
-| Creating temp files, scaffolds, debug scripts; task cleanup phase | [testing.md](base-instructions/references/testing.md) | Scaffold detection, keep-vs-delete table, cleanup commands |

@@ -2,14 +2,12 @@
 """Validate review output against JSON Schema.
 
 Parses markdown review output into a structured dict, then validates against
-the appropriate JSON Schema for the review type. Supports all 4 review pipeline
-formats: systematic, parallel, sapcc-review, sapcc-audit.
+the appropriate JSON Schema for the review type. Supports the systematic
+and parallel review formats.
 
 Usage:
   python3 scripts/validate-review-output.py --type systematic review-output.md
   python3 scripts/validate-review-output.py --type parallel review-output.md
-  python3 scripts/validate-review-output.py --type sapcc-review review-output.md
-  python3 scripts/validate-review-output.py --type sapcc-audit review-output.md
 
   # Validate raw JSON (skip markdown parsing):
   python3 scripts/validate-review-output.py --type systematic --json review-output.json
@@ -50,13 +48,11 @@ except ImportError:
 # Constants
 # ---------------------------------------------------------------------------
 
-REVIEW_TYPES = ("systematic", "parallel", "sapcc-review", "sapcc-audit", "base")
+REVIEW_TYPES = ("systematic", "parallel", "base")
 
 SCHEMA_MAP: dict[str, str] = {
     "systematic": "systematic-code-review.schema.json",
     "parallel": "parallel-code-review.schema.json",
-    "sapcc-review": "sapcc-review.schema.json",
-    "sapcc-audit": "sapcc-audit.schema.json",
     "base": "review-output-base.schema.json",
 }
 
@@ -75,20 +71,6 @@ SEVERITY_MAP: dict[str, dict[str, str]] = {
         "high": "high",
         "medium": "medium",
         "low": "low",
-    },
-    "sapcc-review": {
-        "critical": "critical",
-        "high": "high",
-        "medium": "medium",
-        "low": "low",
-    },
-    "sapcc-audit": {
-        "must-fix": "must_fix",
-        "must fix": "must_fix",
-        "should-fix": "should_fix",
-        "should fix": "should_fix",
-        "nit": "nit",
-        "nits": "nit",
     },
 }
 
@@ -178,7 +160,7 @@ def _extract_verdict(lines: list[str]) -> str | None:
       Verdict: BLOCK / VERDICT: BLOCK
       **Verdict**: PASS
       **BLOCK** - rationale (parallel review)
-      ## Verdict\\n<prose paragraph> (sapcc-review/sapcc-audit style)
+      ## Verdict\\n<prose paragraph> (prose style)
     """
     for i, line in enumerate(lines):
         stripped = line.strip()
@@ -229,7 +211,7 @@ def _clean_verdict(raw: str) -> str:
 def _clean_verdict_prose(raw: str) -> str:
     """Extract verdict from a prose paragraph under a ## Verdict heading.
 
-    For SAPCC reviews/audits, the verdict is a full sentence like:
+    The verdict can be a full sentence like:
       "Mostly clean codebase with a few type-safety issues..."
       "Needs work before review - 3 must-fix issues found."
 
@@ -371,7 +353,7 @@ def _parse_finding_block(block_lines: list[str], reviewer: str | None = None) ->
             desc_lines.append(issue_match.group(1).strip())
             continue
 
-        # Convention pattern (sapcc-audit)
+        # Convention pattern
         conv_match = re.match(r"^[-*]?\s*\*?\*?[Cc]onvention\*?\*?:\s*(.+)$", stripped)
         if conv_match:
             finding["convention"] = conv_match.group(1).strip().strip('"')
@@ -559,136 +541,6 @@ def _find_invalid_severity_headings(lines: list[str], severity_map: dict[str, st
     return invalid
 
 
-def _extract_scorecard(lines: list[str]) -> list[dict[str, Any]]:
-    """Extract SAPCC review scorecard from markdown table."""
-    scorecard: list[dict[str, Any]] = []
-    in_table = False
-    header_found = False
-
-    for line in lines:
-        heading = _heading_level(line)
-        if heading:
-            _, text = heading
-            if "score" in text.lower() and "card" in text.lower():
-                in_table = True
-                continue
-            if in_table and heading[0] <= 2:
-                break
-
-        if in_table and "|" in line:
-            cells = [c.strip() for c in line.split("|")[1:-1]]
-            if not cells:
-                continue
-            # Skip separator rows
-            if all(re.match(r"^[-:]+$", c) for c in cells):
-                header_found = True
-                continue
-            # Skip header row (usually "Domain | Agent | ...")
-            if not header_found and any(c.lower() in ("domain", "agent") for c in cells):
-                continue
-            # Skip total row
-            if cells and "total" in cells[0].lower():
-                continue
-            # Parse data row: Domain | Agent# | Findings | Critical | High | Medium | Low
-            if len(cells) >= 7:
-                try:
-                    entry = {
-                        "domain": cells[0].replace("**", ""),
-                        "agent": int(re.sub(r"[^\d]", "", cells[1]) or "0"),
-                        "findings": int(re.sub(r"[^\d]", "", cells[2]) or "0"),
-                        "critical": int(re.sub(r"[^\d]", "", cells[3]) or "0"),
-                        "high": int(re.sub(r"[^\d]", "", cells[4]) or "0"),
-                        "medium": int(re.sub(r"[^\d]", "", cells[5]) or "0"),
-                        "low": int(re.sub(r"[^\d]", "", cells[6]) or "0"),
-                    }
-                    scorecard.append(entry)
-                except (ValueError, IndexError):
-                    continue
-    return scorecard
-
-
-def _extract_quick_wins(lines: list[str]) -> list[dict[str, Any]]:
-    """Extract quick wins section from SAPCC review output."""
-    quick_wins: list[dict[str, Any]] = []
-    in_section = False
-    current_block: list[str] = []
-
-    def _flush() -> None:
-        if current_block:
-            finding = _parse_finding_block(current_block)
-            if finding.get("title"):
-                quick_wins.append(finding)
-
-    for line in lines:
-        heading = _heading_level(line)
-        if heading:
-            level, text = heading
-            if "quick win" in text.lower():
-                in_section = True
-                continue
-            if in_section and level <= 2:
-                _flush()
-                break
-
-        elif in_section:
-            stripped = line.strip()
-            if not stripped:
-                _flush()
-                current_block = []
-            else:
-                is_new_item = bool(re.match(r"^\d+\.\s+", stripped))
-                if is_new_item and current_block:
-                    _flush()
-                    current_block = [stripped]
-                else:
-                    current_block.append(stripped)
-
-    _flush()
-    return quick_wins
-
-
-def _extract_package_summary(lines: list[str]) -> list[dict[str, Any]]:
-    """Extract package-by-package summary table from SAPCC audit output."""
-    packages: list[dict[str, Any]] = []
-    in_table = False
-    header_found = False
-
-    for line in lines:
-        heading = _heading_level(line)
-        if heading:
-            _, text = heading
-            if "package" in text.lower() and "summary" in text.lower():
-                in_table = True
-                continue
-            if in_table and heading[0] <= 2:
-                break
-
-        if in_table and "|" in line:
-            cells = [c.strip() for c in line.split("|")[1:-1]]
-            if not cells:
-                continue
-            if all(re.match(r"^[-:]+$", c) for c in cells):
-                header_found = True
-                continue
-            if not header_found and any(c.lower() in ("package", "files") for c in cells):
-                continue
-            # Parse: Package | Files | Must-Fix | Should-Fix | Nit | Verdict
-            if len(cells) >= 6:
-                try:
-                    entry = {
-                        "package": cells[0].replace("**", ""),
-                        "files": int(re.sub(r"[^\d]", "", cells[1]) or "0"),
-                        "must_fix": int(re.sub(r"[^\d]", "", cells[2]) or "0"),
-                        "should_fix": int(re.sub(r"[^\d]", "", cells[3]) or "0"),
-                        "nit": int(re.sub(r"[^\d]", "", cells[4]) or "0"),
-                        "verdict": cells[5],
-                    }
-                    packages.append(entry)
-                except (ValueError, IndexError):
-                    continue
-    return packages
-
-
 def _extract_severity_matrix(lines: list[str]) -> dict[str, int] | None:
     """Extract severity matrix counts from parallel review output.
 
@@ -842,22 +694,6 @@ def parse_markdown(content: str, review_type: str) -> dict[str, Any]:
         reviewer_summary = _extract_reviewer_summary(lines)
         if reviewer_summary:
             result["reviewer_summary"] = reviewer_summary
-
-    elif review_type == "sapcc-review":
-        scorecard = _extract_scorecard(lines)
-        if scorecard:
-            result["scorecard"] = scorecard
-
-        quick_wins = _extract_quick_wins(lines)
-        if quick_wins:
-            result["quick_wins"] = quick_wins
-        else:
-            result["quick_wins"] = []
-
-    elif review_type == "sapcc-audit":
-        package_summary = _extract_package_summary(lines)
-        if package_summary:
-            result["package_summary"] = package_summary
 
     return result
 
@@ -1047,16 +883,6 @@ def _format_structure_summary(data: dict[str, Any], review_type: str) -> str:
             lines.append("  severity_matrix: (missing)")
         reviewers = data.get("reviewer_summary", [])
         lines.append(f"  reviewer_summary: {len(reviewers)} reviewers")
-
-    elif review_type == "sapcc-review":
-        scorecard = data.get("scorecard", [])
-        lines.append(f"  scorecard: {len(scorecard)} entries")
-        quick_wins = data.get("quick_wins", [])
-        lines.append(f"  quick_wins: {len(quick_wins)} items")
-
-    elif review_type == "sapcc-audit":
-        packages = data.get("package_summary", [])
-        lines.append(f"  package_summary: {len(packages)} packages")
 
     return "\n".join(lines)
 

@@ -7,7 +7,7 @@
 AI coding CLIs fail in three predictable ways when left on autopilot: they ignore passive skill catalogs, cut verification corners when they feel confident, and quietly rewrite what you asked for. VexJoy Agent fixes all three with a front-door router (`/do`), an optional intent-verification gate (`/d`), reusable domain skills, and hard safety hooks.
 
 <!-- Counts here must match the Four Layers table. Both count active components. Verify both: python3 scripts/validate-doc-counts.py -->
-43 skills, 26 pipelines, 49 hooks, 189 scripts. Works across Claude Code (`/do`), Antigravity CLI (`/do`), Codex (`$do`), Factory (`/do`), Reasonix (`/do`), and Hermes. Essays behind the toolkit live at [vexjoy.com](https://vexjoy.com).
+38 skills, 18 pipelines, 49 hooks, 185 scripts. Works across Claude Code (`/do`), Antigravity CLI (`/do`), Codex (`$do`), Factory (`/do`), Reasonix (`/do`), and Hermes. Essays behind the toolkit live at [vexjoy.com](https://vexjoy.com).
 
 ---
 
@@ -78,7 +78,7 @@ Strips Claude Code's default tool-use prompt so the toolkit's skills, hooks, and
 
 ### `/do`: Make models actually use skills and run the process
 
-A flat folder of 43 skills does not activate itself. Without an explicit router, models skip domain skills, skip multi-step procedures, and claim work is done without proof.
+A flat folder of 38 skills does not activate itself. Without an explicit router, models skip domain skills, skip multi-step procedures, and claim work is done without proof.
 
 `/do` runs before work begins:
 1. **Classifies scope** so simple work stays fast and big work gets structured.
@@ -98,9 +98,8 @@ $ claude
 ===================================================================
  Selected:
    -> Worker: general-purpose - Go debugging spans several files
-   -> Skill: workflow - "debug" runs the systematic-debugging pipeline
+   -> Skill: debugging - reproduce, isolate, fix, prove
    -> Extra Rigor: programming - Go code and test tooling
-   -> Pipeline: OBSERVE → HYPOTHESIZE → TEST → FIX → RECORD
  Invoking...
 ===================================================================
 
@@ -176,12 +175,12 @@ VexJoy Agent handles both software engineering and knowledge work from the same 
 |---|---|---|
 | **Debug & test** | `/do debug this Go test and add a regression check` | `workflow` (systematic debugging) + `programming` + `testing` exit gates |
 | **Ship & review PRs** | `/do review my diff, push, and merge once CI is green` | `review` + `pr-workflow` + `ci-merge-gate` (blocks merge until all checks pass, except on your own non-fork repos, where local tests decide) |
-| **Security & infra** | `/do audit this auth change for vulnerabilities` | `security` threat/diff review or `kubernetes` / `deploy` runbooks |
+| **Security & infra** | `/do audit this auth change for vulnerabilities` | `security` threat/diff review, `deploy` runbooks |
 | **Deep research & docs** | `/do compare Postgres vs SQLite WAL limits with primary sources` | `research` multi-worker protocol with inline citations, gap checks, and PDF/Office-to-Markdown conversion |
 | **Frontend & visual artifacts** | `/do build a clean dashboard / HTML deck for Q3 metrics` | `frontend` visual-craft & anti-slop guidelines, responsive checks, self-contained HTML artifacts |
 | **Writing & editing** | `/do condense this design doc without losing any rules` | `writing` (voice fidelity, condensing, 397 writing patterns, anti-AI pass) |
 
-Full catalog of all 43 skills: [docs/skills.md](docs/skills.md).
+Full catalog of all 38 skills: [docs/skills.md](docs/skills.md).
 
 ---
 
@@ -261,9 +260,9 @@ A game built by Claude Code using these skills and pipelines:
 | Layer | Count | Does |
 |---|---|---|
 | Agents | 0 | Retired (plans/009): their domain knowledge moved into skill references. Private overlay agents still install from overlays. |
-| Skills | 43 | Domain knowledge and methodology for recurring work: idiom tables, failure mode catalogs, error-to-fix mappings. |
+| Skills | 38 | Domain knowledge and methodology for recurring work: idiom tables, failure mode catalogs, error-to-fix mappings. |
 | Hooks | 49 | Lifecycle checks, context injection, and telemetry. |
-| Scripts | 189 | Repeatable validation, orchestration, and plumbing. |
+| Scripts | 185 | Repeatable validation, orchestration, and plumbing. |
 
 Counts reflect active components on disk: agents with a frontmatter `name`, skills not retired with `promoted_to`, hook files registered in `.claude/settings.json`, and Python scripts in `scripts/`.
 
@@ -303,8 +302,6 @@ Scheduled work follows the same boundary: repeatable plumbing runs in scripts, a
 | Run a deterministic command on a schedule | `scripts/agent-scheduler.py` with `runner: "command"` |
 | Run agent judgment on a schedule, webhook, or file change | `scripts/agent-scheduler.py` with the default `runner: "claude"` |
 | Install or remove a user crontab entry safely | `scripts/crontab-manager.py` |
-| Audit shell cron reliability | `skills/infrastructure/deploy/references/cron-automation.md` |
-| Keep an interactive objective moving until criteria verify | `skills/process/workflow/references/ol-SPEC.md` |
 
 ## Contributing & License
 

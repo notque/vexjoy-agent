@@ -16,7 +16,7 @@ Skills are invoked via `/do [request]` (routed automatically) or directly as `/s
 Regenerate: `python3 scripts/generate-skills-doc.py`.
 CI check: `python3 scripts/generate-skills-doc.py --check`.
 
-43 routed skills.
+38 routed skills.
 
 ---
 
@@ -24,16 +24,8 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `assessment` | Assessment: read-only inspection, codebase overview, value analysis, health checks, ADR consultation, decision analysis, multi-perspective critique. | `/assessment` |
-| `data` | Data analysis, forecasting and ratings, reference enrichment, and data engineering: pipelines, warehouses, server databases, SQLite with Peewee. | `/data` |
-
----
-
-## Business
-
-| Skill | Description | Invoke |
-|-------|-------------|--------|
-| `business-ops` | Business operations: strategy, technology, growth, competitive intelligence, support, finance, HR, legal, operations, sales, productivity, product management. |  |
+| `assessment` | Assessment: read-only inspection, codebase overview, value analysis, health checks, ADR consultation, decision analysis, multi-persona critique. | `/assessment` |
+| `data` | Data analysis tied to a decision, and forecasting: ratings, win probabilities, walk-forward backtests, and forecast scoring. | `/data` |
 
 ---
 
@@ -41,7 +33,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `code-quality` | Code quality: cleanup, comment quality, linting, formatting, quality gates. | `/code-quality` |
+| `code-quality` | Code quality: multi-language quality gate, linting, formatting, dead code and comment cleanup. | `/code-quality` |
 | `joy-check` | Validate content framing on joy-grievance spectrum. |  |
 
 ---
@@ -50,27 +42,11 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `content` | Content operations: editorial calendar, marketing, publishing, social media management. | `/content` |
+| `content` | Content operations: editorial calendar, WordPress publishing, link and PageSpeed audits, X posting, Reddit moderation. | `/content` |
 | `image-gen` | Generate still images with AI (Gemini and Nano Banana backends): single, series, or batch, with prompts saved to disk. |  |
 | `session-reels` | Turn past Claude Code sessions into one local HTML feed of short animated reels, one session per reel, showing what was built. |  |
 | `video-editing` | Edit existing footage with FFmpeg and Remotion: cut and assemble clips, make videos from images and audio, pull transcripts or subtitles, and direc... |  |
-| `writing` | Writing: voice creation and validation, prose editing and condensing, interface copy cleanup, anti-AI cleanup, professional communication, translation. | `/writing` |
-
----
-
-## Domain
-
-| Skill | Description | Invoke |
-|-------|-------------|--------|
-| `domain` | Domain-specific: SAP Commerce, OpenSearch detection, WordPress validation, enterprise search. | `/domain` |
-
----
-
-## Engineering
-
-| Skill | Description | Invoke |
-|-------|-------------|--------|
-| `cli-design` | Design a CLI interface: args, flags, help, output, errors, exit codes, config. |  |
+| `writing` | Writing: voice creation, voice writing and validation, prose condensing, interface copy cleanup. | `/writing` |
 
 ---
 
@@ -78,7 +54,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `frontend` | Frontend: UI design, distinctive visual styles, HTML artifacts, Three.js 3D, TypeScript/React/Next.js apps, e-commerce, portfolios, React Native, web performance. | `/frontend` |
+| `frontend` | Frontend: UI design, distinctive visual styles, HTML artifacts and slide decks, Three.js WebGPU, web and React UI work. | `/frontend` |
 
 ---
 
@@ -86,8 +62,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `game-dev` | Game development with Sculta (Forma), BoneDry rigging, animation, XPBD cloth, rigid props and GLB edits, asset pipelines, game design, Phaser, Unit... | `/game-dev` |
-| `game-trailer` | Make a trailer, promo, teaser, sizzle reel, launch, or social gameplay video of one of our browser games from the real game: frame-exact 4K virtual... | `/game-trailer` |
+| `game-dev` | Game development with Sculta (Forma), BoneDry rigging, animation, XPBD cloth, rigid props and GLB edits, asset pipelines, AI sprites, BVH motion, l... | `/game-dev` |
 
 ---
 
@@ -95,8 +70,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `deploy` | Deploy and infrastructure: web deploy, cron, package install, shell configuration. | `/deploy` |
-| `kubernetes` | Kubernetes and infrastructure operations: cluster debugging, security and RBAC, manifests and Helm charts, Ansible, Prometheus/Grafana, Perses, Ope... |  |
+| `deploy` | Deploy: public web deploy, staging to production, headless agent cron jobs, toolkit install and update. | `/deploy` |
 
 ---
 
@@ -104,7 +78,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `github` | GitHub: notification triage, profile rule extraction. |  |
+| `github` | GitHub: notification triage and issue/PR queue triage. |  |
 
 ---
 
@@ -130,13 +104,13 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | Skill | Description | Invoke |
 |-------|-------------|--------|
 | `craft` | Refine an existing result in its real context, compare alternatives, correct the most consequential flaw and demonstrate the improvement. | `/craft` |
-| `debugging` | Debugging: guided diagnosis of application bugs, and post-mortem of failed agent sessions. |  |
+| `debugging` | Debugging: find and fix application bugs, guided diagnosis, and post-mortem of failed agent sessions. |  |
 | `improve` | Advisor mode: audit a codebase, rank what is worth doing, and write self-contained handoff plans a fresh agent executes, then run or reconcile those plans; never edits source itself. | `/improve` |
 | `plant-seed` | Capture forward-looking idea as a seed for future feature design. |  |
 | `pr-workflow` | Git and pull request lifecycle: commit, push, create and land PRs, branch naming and cleanup, CI status, fix review comments, Codex second-opinion ... | `/pr-workflow` |
-| `process` | Session process: retrospectives, handoff and pickup, pair programming, subagent-per-task plan execution, and retry or wait-until patterns. | `/process` |
+| `process` | Session process: retrospectives, handoff and pickup, and subagent-per-task plan execution. | `/process` |
 | `quick` | Tracked lightweight execution for small contained changes, from inline typo, spelling, or one-line fixes to small multi-file edits, with rigor flags --trivial, --discuss, --research, and --full. | `/quick` |
-| `testing` | Testing: TDD, E2E, test automation strategy (Vitest, coverage, CI), preferred patterns, test-value audits, verification, agent testing. |  |
+| `testing` | Testing: test-first work, test-value audits, mutation checks, polluter isolation, bounded long runs, and verification before a completion claim. |  |
 | `workflow` | Structured multi-phase work: feature design to ship, specs and plans, objective loops and hill climbing, performance tuning, refactors, and pipeline creation. | `/workflow` |
 
 ---
@@ -145,7 +119,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 
 | Skill | Description | Invoke |
 |-------|-------------|--------|
-| `programming` | Language rules, workflows, and tooling: Go, Python, Rust, Kotlin, Swift, PHP, TypeScript type checks and debugging, OpenStack Python, MCP local-docs servers, Node.js backend APIs. |  |
+| `programming` | Go and Python rules: APIs newer than most training data, failures measured in generated code, and the checks to run before handoff. |  |
 
 ---
 

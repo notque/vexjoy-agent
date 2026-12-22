@@ -18,15 +18,15 @@ Match what the user means, not isolated words:
 | "commit to a decision" / "merge ideas in your head" | Not `pr-workflow` | Metaphorical phrasing |
 | "send my commits to the server" | `pr-workflow` | Plain phrasing for git push |
 | "review this PR for security" / "check my changes for vulnerabilities" | `security` | Diff review mode: scanner, reviewer, second check of CRITICAL/HIGH |
-| "security audit this codebase" / "pen test this repo" / "full security review" | `security` | Audit mode (`references/audit.md`): unit reviewers fanned out by the skill, not by `/do` `workers` |
-| "write a threat model file for this repo" | `security` | Repo threat model draft (`references/repo-threat-model.md`) |
-| "threat model our hooks and skills" / "generate a deny list" | `security` | Toolkit threat model (`references/threat-model.md`) |
+| "security audit this codebase" / "pen test this repo" / "full security review" | `security` | Audit mode (`skills/review/security/references/audit.md`): unit reviewers fanned out by the skill, not by `/do` `workers` |
+| "write a threat model file for this repo" | `security` | Repo threat model draft (`skills/review/security/references/repo-threat-model.md`) |
+| "threat model our hooks and skills" / "generate a deny list" | `security` | Toolkit threat model (`skills/review/security/references/threat-model.md`) |
 | "is this OAuth callback safe?" | `security` | Guidance mode: answer from the references, write no audit files |
 | "review my changes" (no security word) | Not `security` | General review; `security` needs a security intent |
 
 ### PIPELINE-SELECTION Examples
 
-Pick a pipeline when intent matches a pipeline's description/triggers, the shape is multi-phase (3+ steps, gather-then-synthesize, mixed script+LLM, durable intermediate artifacts), or Phase 1 classified the request Complex. To find a pipeline by name or file, load `pipeline-guide.md` (it points to `pipeline-index.json`):
+Pick a pipeline when intent matches a pipeline's description/triggers, the shape is multi-phase (3+ steps, gather-then-synthesize, mixed script+LLM, durable intermediate artifacts), or Phase 1 classified the request Complex. `skills/process/workflow/references/pipeline-index.json` lists every pipeline and its file.
 
 | Request | Pipeline | Why |
 |---|---|---|
@@ -34,7 +34,6 @@ Pick a pipeline when intent matches a pipeline's description/triggers, the shape
 | "write structured docs for X from the source" | `doc-pipeline` | Source-to-doc multi-phase survey |
 | "comprehensive review of these 8 files" | `comprehensive-review` | Outranked by `right-size-review.py` when a real diff exists (`tier_signal: true`) |
 | "add caching to the API and update the docs" | `quality-loop` | Implement → review → document (multi-phase without saying "pipeline") |
-| "help me understand how auth works across this repo" | `explore-pipeline` | Parallel exploration earns a plain pipeline on shape alone |
 | "fix the typo on line 42 of foo.py" / "debug this failing test" / "review this 10-line function" | `null` | Single step for one worker |
 
 ## Combination Doctrine Reference

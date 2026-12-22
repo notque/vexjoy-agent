@@ -14,7 +14,7 @@ Do not commit these artifacts.
 | `evals.json` | Skill creator (human) | `run_eval.py`, grader agent |
 | `grading.json` | grader agent | `aggregate_benchmark.py`, analyzer agent |
 | `benchmark.json` | `aggregate_benchmark.py` | analyzer agent, `package_results.py` |
-| `comparison.json` | comparator agent | analyzer agent |
+| `comparison.json` | comparator agent | analyzer agent. The viewer does not read it; see `blind_comparison.json` below |
 | `analysis.json` | analyzer agent | `package_results.py`, skill creator |
 | `timing.json` | `run_eval.py` | `aggregate_benchmark.py` |
 | `metrics.json` | `run_eval.py` | grader agent |
@@ -28,23 +28,23 @@ Do not commit these artifacts.
 Location: `skill-workspace/evals/evals.json`
 
 ```json
-[
-  {
-    "eval_id": "string — unique identifier for this eval, used as directory name",
-    "prompt": "string — the test prompt text passed to claude -p",
-    "assertions": [
-      "string — one assertion per entry, binary and evidence-checkable"
-    ],
-    "metadata": {
-      "description": "string — optional human-readable description of what this eval tests",
-      "tags": ["optional array of tags for filtering"]
+{
+  "skill_name": "string",
+  "evals": [
+    {
+      "name": "string — unique; also the eval directory name",
+      "prompt": "string — the test prompt text passed to claude -p",
+      "assertions": [
+        "string — one assertion per entry, binary and evidence-checkable"
+      ]
     }
-  }
-]
+  ]
+}
 ```
 
 **Rules**:
-- `eval_id` must be a valid directory name (kebab-case recommended)
+- The top level is an object. `eval_compare.py` calls `.get("evals")` and fails on a list.
+- `name` must be a valid directory name. Use it as `eval_id` in the other files.
 - Each assertion must be binary: it either passes or fails, with evidence
 - Assertions should test skill-specific behavior, not generic output properties
 
@@ -56,7 +56,7 @@ Location: `skill-workspace/iteration-N/{eval-id}/grading.json`
 
 ```json
 {
-  "eval_id": "string — matches the eval_id from evals.json",
+  "eval_id": "string — matches `name` in evals.json",
   "configuration": "string — 'with_skill' or 'without_skill'",
   "timestamp": "string — ISO 8601 timestamp",
   "assertions": [
@@ -303,3 +303,20 @@ Location: `skill-workspace/evals/trigger-eval.json`
 
 Produced by: Skill creator (human)
 Consumed by: `optimize_description.py`
+
+## `blind_comparison.json` (viewer)
+
+The viewer reads this file from each eval directory, and `blind_comparison_bc.json` for B against C. Its shape differs from `comparison.json`, so write it separately:
+
+```json
+{
+  "winner": "Output 1",
+  "reasoning": "Why it won",
+  "scores": {
+    "output_1": {"correctness": 9, "overall": 8.5},
+    "output_2": {"correctness": 6, "overall": 6}
+  }
+}
+```
+
+`winner` is `Output 1`, `Output 2`, or `Tie`. Output 1 is variant A. The viewer shows scores out of 10.

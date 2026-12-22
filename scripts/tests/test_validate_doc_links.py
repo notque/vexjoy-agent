@@ -226,17 +226,12 @@ def test_toolkit_link_escaping_repo_fails(tmp_path: Path) -> None:
     assert "outside the repo" in result.stdout
 
 
-def test_toolkit_skips_code_fences_inline_code_and_vendored_mirror(tmp_path: Path) -> None:
+def test_toolkit_skips_code_fences_and_inline_code(tmp_path: Path) -> None:
     repo = _setup_repo(tmp_path, "# Guide\n")
     _write(
         repo,
         "agents/README.md",
         "Example: `[x](missing.md)`\n\n```markdown\n[y](also-missing.md)\n```\n\n~~~\n[z](gone.md)\n~~~\n",
-    )
-    _write(
-        repo,
-        "skills/programming/programming/references/go/google-style-guide/guide/part-01.md",
-        "See [decisions](decisions).\n",
     )
     result = _run_toolkit(repo)
     assert result.returncode == 0, result.stdout + result.stderr

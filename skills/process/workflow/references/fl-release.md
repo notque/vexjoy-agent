@@ -1,103 +1,37 @@
-# Feature Release Phase
+# Feature release phase
 
-Merge the validated feature to main branch via PR, optionally tag a release, and clean up the feature worktree. Phase 5 of the feature lifecycle (design → plan → implement → validate → **release**).
+Merge the validated feature through a PR and clean up. Phase 5 of design > plan
+> implement > validate > **release**.
 
-## Instructions
+## Phase 0: PRIME
 
-### Phase 0: PRIME
-
-1. Read and follow the repository AGENTS.md before any other action. Repository-level conventions override defaults here.
-
-2. Verify feature state is `release` and `validate` is completed. All state operations go through the state script -- never manipulate state files directly:
+1. Read the repository AGENTS.md. Its conventions override this file.
+2. Confirm the phase is `release` and `validate` is complete, then check the
+   gate; exit code 2 means a person must choose:
    ```bash
+   python3 ~/.claude/scripts/feature-state.py status FEATURE
    python3 ~/.claude/scripts/feature-state.py gate FEATURE release.merge-strategy
    ```
+3. Stop if validation has not passed. There is no exception.
+4. Load the design, plan, implementation, and validation artifacts.
 
-3. Load all artifacts: design document, plan, implementation summary, and validation report. These provide the raw material for PR content in the next phase; skipping any artifact risks an incomplete PR description.
+## Phase 1: EXECUTE
 
-4. Confirm validation passed before proceeding. A feature with failing validation cannot be released -- there are no exceptions. If validation has not passed, stop and direct the user to run the validate phase first.
+1. Create the PR through the `pr-workflow` skill, targeting main. Never push to
+   main. Build the description from the design (problem, chosen approach), the
+   implementation artifact, and the validation report, in the repo's PR style.
+2. Run Phase 2 only after the merge is confirmed; it deletes the worktree.
+3. Bump a version, edit a changelog, or tag only when the user asks.
 
-**Gate**: All artifacts loaded. Validation passed. State confirmed as `release`. Proceed.
+## Phase 2: CHECKPOINT
 
-### Phase 1: EXECUTE (Release)
-
-**Step 1: Generate PR Content**
-
-From the accumulated artifacts, generate a PR description following this structure:
-
-```markdown
-## Summary
-[From design document problem statement]
-
-## Changes
-[From implementation artifact -- what was built]
-
-## Testing
-[From validation report -- what was verified]
-
-## Design Decision
-[From design document -- why this approach]
+```bash
+echo "RELEASE_NOTES" | python3 ~/.claude/scripts/feature-state.py checkpoint FEATURE release
+python3 ~/.claude/scripts/feature-state.py complete FEATURE
 ```
 
-**Step 2: Create PR**
+`complete` force-removes the worktree and archives the feature state, so run it
+last. When it fails it leaves the state in place; fix the cause and run it again.
+Never edit state files by hand.
 
-Use existing pr-pipeline patterns:
-
-1. Ensure feature branch is pushed to remote.
-2. Create PR via `gh pr create` targeting main. Always merge via pull request -- never push directly to main, even for small features. This is non-negotiable because direct pushes bypass review and CI.
-3. Use squash merge (default) so the feature branch collapses into a single clean commit on main.
-4. Use conventional commit format for the squash commit message. Do not add "Co-Authored-By" or "Generated with Claude Code" attribution lines.
-5. Link to design decisions in the PR body.
-
-**Step 3: Post-Merge Cleanup** (after PR is merged)
-
-Do not begin cleanup until the PR merge is confirmed. Deleting the branch or worktree before merge confirmation risks losing work.
-
-1. Clean up worktree:
-   ```bash
-   python3 ~/.claude/scripts/feature-state.py worktree FEATURE cleanup
-   ```
-
-2. Archive feature state:
-   ```bash
-   python3 ~/.claude/scripts/feature-state.py complete FEATURE
-   ```
-
-3. Update L0 (remove feature from active list).
-
-**Optional post-merge actions** (only when explicitly enabled by the user):
-- **Version Bump**: Bump version number based on change type (patch/minor/major).
-- **Changelog Update**: Add entry to CHANGELOG.md.
-- **Tag Release**: Create git tag after merge.
-
-**Gate**: PR created/merged. Cleanup complete.
-
-### Phase 2: VALIDATE
-
-- [ ] PR was created successfully
-- [ ] Feature branch exists on remote
-- [ ] PR description includes design context
-
-### Phase 3: CHECKPOINT
-
-1. Save release artifact:
-   ```bash
-   echo "RELEASE_NOTES" | python3 ~/.claude/scripts/feature-state.py checkpoint FEATURE release
-   ```
-
-2. Report completion:
-   ```
-   Feature [NAME] released successfully.
-   - Design → Plan → Implement → Validate → Release: complete
-   - PR: [URL]
-   - Review findings: [N] resolved, [M] carried into the PR body
-   ```
-
-## Error Handling
-
-| Scenario | Action |
-|----------|--------|
-| Validation not passed | Stop. Direct user to run the validate phase. Do not proceed. |
-| PR creation fails | Check branch is pushed, `gh` is authenticated, and target branch exists. Retry once. |
-| Worktree cleanup fails | Log the error but do not block completion. User can clean up manually. |
-| State script errors | Report the exact error. Do not fall back to manual file manipulation. |
+End with the PR URL and any review findings carried into the PR body.

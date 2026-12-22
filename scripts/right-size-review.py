@@ -3,7 +3,7 @@
 
 Maps a change's scope (changed-file count + package count) to a FILE_SCOPE_TIER
 (1-4) and a recommended review composition. The point: stop paying a fixed
-multi-agent tax. A 3-file change does not need a 27-agent four-wave review.
+multi-agent tax. A 3-file change does not need a 26-agent four-wave review.
 
 Tiers (prose path = comprehensive-review.md; native path =
 comprehensive-review-workflow.js, which folds the same lenses into fewer agents):
@@ -11,8 +11,7 @@ comprehensive-review-workflow.js, which folds the same lenses into fewer agents)
   Tier 2 (6-20 files, 1-2 pkg) -> Wave 1 only: prose 12; native 4
   Tier 3 (21-50 files, 3-5 pkg)-> Wave 1 + Wave 2 subset: prose 12+5 = 17; native 4+3 = 7;
                                   Wave 3 only on CRITICAL
-  Tier 4 (50+ files, 5+ pkg)   -> full Wave 1+2+3: prose 12+10+5 = 27 (Wave 3 is 4, or 5
-                                  with the SAPCC reviewer); native 4+5+4 = 13
+  Tier 4 (50+ files, 5+ pkg)   -> full Wave 1+2+3: prose 12+10+4 = 26; native 4+5+4 = 13
 
 The tier only shrinks a review when the script saw a real diff. With no changed
 file (empty diff or git error) the output carries `tier_signal: false`: pass no
@@ -105,7 +104,7 @@ def composition_for_tier(tier: int) -> dict:
         },
         4: {
             "waves": [1, 2, 3],
-            "agent_estimate": 27,  # Wave 1 (12) + Wave 2 (10) + Wave 3 (5 with SAPCC, else 4)
+            "agent_estimate": 26,  # Wave 1 (12) + Wave 2 (10) + Wave 3 (4)
             "native_agent_estimate": 13,  # Wave 1 (4) + Wave 2 (5) + Wave 3 (4)
             "recommended": "comprehensive-review full (Wave 1+2+3)",
             "wave3_on_critical": False,

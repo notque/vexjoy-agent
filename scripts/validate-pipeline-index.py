@@ -76,15 +76,7 @@ DEFAULT_INDEX = REPO_ROOT / "skills" / "process" / "workflow" / "references" / "
 # the frontmatter shrinks this map; stale_retired_names() fails on a name no
 # frontmatter uses any more, so the map cannot outlive the debt.
 RETIRED_PAIRS: dict[str, str | None] = {
-    "agent-evaluation": "toolkit",
-    "codebase-overview": "assessment",
-    "parallel-code-review": "review",
     "pipeline-retro": None,
-    "planning": "workflow",
-    "research-pipeline": "research",
-    "routing-table-updater": "toolkit",
-    "systematic-code-review": "review",
-    "voice-validator": "writing",
 }
 
 

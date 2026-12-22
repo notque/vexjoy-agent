@@ -107,7 +107,7 @@ class Notification:
 
     @property
     def display_ref(self) -> str:
-        """Short display reference like 'sapcc/go-bits#142'."""
+        """Short display reference like 'acme/go-bits#142'."""
         num = self.pr_or_issue_number
         if num:
             return f"{self.repo_full_name}{num}"

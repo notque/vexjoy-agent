@@ -70,7 +70,7 @@ def test_fixture_test_file_is_not_collected_by_the_repo_suite() -> None:
 TASK = {
     "id": "x",
     "skill": ["debugging", "workflow"],
-    "pipeline": ["systematic-debugging", None],
+    "pipeline": ["systematic-refactoring", None],
     "required": [["testing"]],
     "forbid": ["pr-workflow"],
     "d_exec": {"main": True, "reasons": ["verifier"], "expect_dispatch": False},
@@ -80,7 +80,7 @@ TASK = {
 def test_score_row_route_and_exec() -> None:
     decision = {
         "skill": "workflow",
-        "pipeline": "systematic-debugging",
+        "pipeline": "systematic-refactoring",
         "stack": ["testing", "anti-rationalization-core"],
         "complexity": "medium",
         "execution": [{"part": "primary", "mode": "main", "dispatch_reason": None}],

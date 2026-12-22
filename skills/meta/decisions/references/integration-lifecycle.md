@@ -1,15 +1,5 @@
 # Integration lifecycle
 
-## Three tiers
-
-| Tier | Runs it | Work |
-|---|---|---|
-| 1 | programs | regex, counting, parsing, tests, builds, fingerprints, budgets |
-| 2 | Jev | classification, scoring, triage, gates: pick one, score this, yes or no |
-| 3 | LLM | code, prose, diagnosis, synthesis |
-
-Apply the lowest tier that can do the job. Jev runs after programs, not instead of them: a program extracts or computes the available evidence, then Jev judges the residual. The LLM receives tier 1 and 2 findings as input and does not re-judge them, except in the bounded, benchmarked residual-review stage. Jev pricing and latency are workload and model dependent; measure them from actual runs rather than relying on a universal promise. An LLM call commonly costs more and can rationalize a wrong answer.
-
 ## Hook points
 
 Start every program as an on-demand command. A hook multiplies cost by its firing rate: every firing bills the state plus every question's text. Measure the event rate in the target environment before promotion. Promote a program to a hook when all four hold:
@@ -32,21 +22,11 @@ Registered events live in `.claude/settings.json`. Hooks exit 0 on their own err
 
 ## Reader, storage, action
 
-Every integration needs all three:
+Every integration needs a reader that runs Jev, storage that something reads (state file, injection, return value; findings only in
+stderr are invisible), and an action that changes behavior. When the action cannot happen at the same hook point, a later hook reads the
+state file and injects it. Pass earlier findings into later calls as bounded, labeled fields, not the full JSON.
 
-1. Reader: a hook or script that runs Jev on the evidence and extracts structured findings.
-2. Storage: findings persist where something reads them (state file, injection, return value). Findings only in stderr are invisible.
-3. Action: something changes behavior (retry, block, stop iterating, inject).
-
-A SubagentStop hook that writes to a state file nobody reads has no action. When the action cannot happen at the same hook point, bridge it: a later hook reads the state file and injects at a point that supports injection. A PreToolUse secret scan has all three in one step.
-
-## Thread prior assessments
-
-Each tool's result flows into the next call's state as bounded, labeled evidence: the completion validator sees that scope-creep flagged three files; the quality loop sees that the slop scan found hedges. Extract actionable fields (which dimensions fired, at what confidence, the aggregate), not the full prior JSON.
-
-## Jev assesses, policy decides
-
-A pure function `policy(state, assessment) -> action` reads probabilities and returns block, warn, allow, retry, or escalate. It never calls Jev. Threshold constants live in the policy, so a threshold change is a unit test without a mocked API. Keep the call and the policy in different functions, ideally different modules.
+Keep `policy(state, assessment) -> action` a pure function that never calls Jev, with named thresholds.
 
 ## Failure modes
 
@@ -77,20 +57,3 @@ Claims are not evidence; the engine's record is. A plugin log line says what the
 - Use two stages when measurement supports it: Jev prunes while there is slack; the built-in summarizer runs when Jev alone cannot get under the line. Measure retained tokens and downstream quality for both stages on the target workload.
 - A self-triggered compaction (`event.trigger == "plugin"`) that finds nothing to prune returns skip; on `auto` or `manual`, let core fall back.
 - The function-hook plugin owns compaction for the main session.
-
-## Deployment checklist
-
-- [ ] Reader, storage, action all present; the action is observable.
-- [ ] Policy is a pure function with named thresholds.
-- [ ] Failure mode matches the check type.
-- [ ] Response validated before the policy runs.
-- [ ] Assessments persisted with distributions and usage.
-- [ ] Live API call in the test run, not only mocked responses.
-- [ ] Enforcement tested on its failure path, not assumed from registration.
-- [ ] Unknown answers and failure receipts are excluded from quality/pass metrics and handled by an explicit policy branch.
-
-## Integration lifecycle summary
-
-Start every program as an on-demand command. Promote it to a hook after it meets the four conditions in step 11 of the build procedure. Promote one hook at a time and read the cost report after a day of use.
-
-Every integration has a reader (runs Jev), storage (findings persist somewhere read), and an action (something changes behavior). Missing any part wastes the call. Thread prior assessments into later calls as bounded, labeled evidence. Fail open for advisory checks; fail to warn for safety checks; never fail to block when Jev is unavailable. Validate every response with `validate_jev_response` before acting. Details are above in this file.

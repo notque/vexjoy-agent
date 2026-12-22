@@ -18,38 +18,36 @@ The `agents/` directory contains prompts for specialized subagents used by this 
 
 ## Workspace Layout
 
-Organize eval results by iteration. Keep `skill-workspace/` in the session scratchpad, outside the repo. Do not commit it:
+Keep `skill-workspace/` in the session scratchpad, outside the repo. Do not commit it:
 
 ```
 skill-workspace/
 ├── evals/evals.json
-├── iteration-1/
-│   ├── eval-descriptive-name/
-│   │   ├── with_skill/outputs/
-│   │   ├── without_skill/outputs/
-│   │   └── grading.json
-│   └── benchmark.json
-└── iteration-2/
-    └── ...
+├── evals/trigger-eval.json
+├── compare.html                       # viewer template, copied in
+└── iteration-1/
+    ├── eval-descriptive-name/
+    │   ├── with_skill/{outputs/,timing.json}
+    │   ├── without_skill/{outputs/,timing.json}
+    │   ├── grading.json               # with_skill
+    │   ├── grading_without.json       # baseline, paired by aggregate_benchmark.py
+    │   ├── variant-A/, variant-B/     # what the HTML viewer reads (optional variant-C/)
+    │   └── blind_comparison.json      # viewer format, see artifact-schemas.md
+    └── benchmark.json
 ```
 
-## Eval evals.json Format
+File formats: `references/skill-creator/artifact-schemas.md`.
 
-Save test cases to `evals/evals.json` in the workspace, not in the skill directory. Eval data is throwaway:
+## Comparison viewer
 
-```json
-{
-  "skill_name": "example-skill",
-  "evals": [
-    {
-      "id": 1,
-      "name": "descriptive-name",
-      "prompt": "The realistic user prompt",
-      "assertions": []
-    }
-  ]
-}
+`eval_compare.py` needs the template in the workspace and reads the `variant-*` directories of the latest iteration. It ignores `with_skill/` and `without_skill/`.
+
+```bash
+cp skills/meta/toolkit/assets/skill-creator/eval_viewer.html <workspace>/compare.html
+python3 skills/meta/toolkit/scripts/skill-creator/eval_compare.py <workspace>
 ```
+
+It writes `<workspace>/compare_report.html`.
 
 ## Description Optimization
 

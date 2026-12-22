@@ -14,7 +14,7 @@ python3 skills/process/workflow/references/mcp-pipeline-builder/scripts/assemble
 Or output a single file:
 
 ```bash
-python3 scripts/assemble-scaffold.py --service github --entity issue --file package.json
+python3 skills/process/workflow/references/mcp-pipeline-builder/scripts/assemble-scaffold.py --service github --entity issue --file package.json
 ```
 
 Use `--list` to see all template files and key patterns.

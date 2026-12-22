@@ -1,6 +1,6 @@
 # Deep research protocol
 
-Companion protocol to `references/research-coordinator/` for broad, multi-source, or open-ended web investigations. Use it to size subagent budgets, route full-page reads, stop stalled tracks, and format concise reports.
+Budgets, stall control, and report format for broad or multi-source investigations. The lead and each worker follow it.
 
 ## Orient and budget
 
@@ -14,29 +14,17 @@ Companion protocol to `references/research-coordinator/` for broad, multi-source
 | Broad topic, survey, or comparison | 3 to 5 non-overlapping sub-questions | Dispatch concurrent workers with distinct angles |
 | Broad topic on slow or high-thinking models | Cap at 2 to 3 sub-questions | Widen each track's scope to keep end-to-end latency bounded |
 
-## Parallel gather and tool routing
+## Worker prompt and limits
 
-Give each worker a distinct angle, time frame, source scope, and a hard cap of **8 to 12 web searches or tool steps**.
+Dispatch independent tracks in one turn. Use a browser tool only where `WebFetch` returns incomplete markup or a login wall. Without subagent tools, run the tracks in sequence with the same cap. Each prompt states:
 
-| Track need | Tool route | Notes |
-|------------|------------|-------|
-| Public web docs, papers, filings, releases | Concurrent `research` subagents | Dispatch independent tracks in one parallel turn |
-| Live dashboards, JS-rendered pages, authenticated portals | `browser` subagent or browser tools | Use when `WebFetch` returns incomplete markup or login walls |
-| Runtime without subagent tools | Direct sequential execution in main thread | Apply the same 8 to 12 step cap per track |
+- **Angle:** the exact sub-question, and what is out of scope.
+- **Time frame and source scope:** the date window and the preferred primary sources.
+- **Step budget:** at most **8 to 12** searches or tool steps.
 
-Worker prompt checklist:
-- **Angle:** The exact sub-question and what stays out of scope.
-- **Time frame:** Relevant date window or cutoff (for example, 2024 to 2026).
-- **Source scope:** Preferred primary sources (official docs, filings, repos, benchmarks).
-- **Step budget:** Explicit 8 to 12 search or tool-call ceiling and early-exit instruction.
+Check material claims against primary sources, not search snippets. Return exact quotes, figures, and dates with the source URL. At the step cap, stop and return the verified findings plus a list of the gaps.
 
-## Primary evidence and budget exit
-
-1. Verify material claims against primary sources (official specifications, filings, source repositories, raw benchmarks, transcripts) instead of relying on search snippets or secondary summaries.
-2. Capture exact quotes, figures, dates, or raw command outputs for key numbers so synthesis can cite them verbatim.
-3. When a worker reaches its 8 to 12 step cap before resolving every question, stop searching immediately and return all partial verified findings alongside an explicit list of remaining gaps. Do not loop past the budget.
-
-## Straggler stall control and verification
+## Stall control and verification
 
 1. Read worker results as they arrive instead of waiting passively for the slowest track.
 2. If most subagents finish and one track stalls, cancel the stalled worker, record the missing angle as an open gap, and proceed to synthesis.

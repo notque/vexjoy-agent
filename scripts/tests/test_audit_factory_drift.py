@@ -155,6 +155,6 @@ def test_live_repo_path_refs_runs_fast_and_emits_json() -> None:
     )
     assert proc.returncode == 0, proc.stderr
     report = json.loads(proc.stdout)
-    assert report["checks"]["path-refs"]["checked"] > 1000
+    assert report["checks"]["path-refs"]["checked"] > 500
     # The toolkit skill's own references carry no path drift.
     assert not [f for f in report["checks"]["path-refs"]["findings"] if f["file"].startswith("skills/meta/toolkit/")]

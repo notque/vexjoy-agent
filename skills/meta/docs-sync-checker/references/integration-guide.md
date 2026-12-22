@@ -1,14 +1,8 @@
 # Integration Guide
 
-How the docs-sync-checker pipeline runs, its output, and which CI checks already cover the same ground.
+Exit codes, filters, JSON output, and which CI checks already cover the same ground.
 
-## Pipeline
-
-```bash
-python3 skills/meta/docs-sync-checker/scripts/scan_tools.py --repo-root . --output /tmp/scan.json
-python3 skills/meta/docs-sync-checker/scripts/parse_docs.py --repo-root . --scan-results /tmp/scan.json --output /tmp/issues.json
-python3 skills/meta/docs-sync-checker/scripts/generate_report.py --issues /tmp/issues.json --scan-results /tmp/scan.json --output /tmp/sync-report.md
-```
+## Exit codes
 
 | Script | Exit 0 | Exit 1 | Exit 2 |
 |--------|--------|--------|--------|
@@ -56,11 +50,3 @@ CI (`.github/workflows/test.yml`) does not run this skill. It runs the authorita
 | `python3 scripts/docs-catalog.py --check` | `docs/*.md` missing `summary` or `read_when` |
 
 The commands-to-`docs/REFERENCE.md` comparison is the one check only this skill makes.
-
-## Pull request checklist
-
-```markdown
-- [ ] Ran docs-sync-checker; 0 missing, 0 stale
-- [ ] Regenerated docs/skills.md and docs/routing-map.md after component changes
-- [ ] Added or removed the docs/REFERENCE.md row for any new or deleted command
-```

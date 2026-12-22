@@ -84,7 +84,7 @@ HIGH paths win. Size escalates documentation-only changes from LOW to MEDIUM or 
 ## Review lanes
 
 This reference owns PR review selection. Use the shared procedure in
-`../../../review/systematic-code-review/SKILL.md` to execute the review and
+`../../../review/review/SKILL.md` to execute the review and
 verify findings. Other PR phases reuse its result instead of dispatching again.
 
 | Risk | Review lane | Action |

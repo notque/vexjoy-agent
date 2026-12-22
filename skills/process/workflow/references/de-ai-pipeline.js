@@ -75,9 +75,9 @@ export const meta = {
 // Use public indexed components so the workflow remains portable. writing
 // carries the anti-AI editing workflow through its loaded voice references.
 // Repo agents are retired (plan 009): the worker is general-purpose and loads
-// the technical-journalism reference that the retired agent body became.
+// the clean-copy reference.
 const FIX_AGENT = "general-purpose";
-const FIX_REF = { skill: "writing", file: "technical-journalist-writer.md" };
+const FIX_REF = { skill: "writing", file: "clean-copy.md" };
 const FIX_SKILLS = ["writing", "testing"];
 const MAX_ITERATIONS = 3;
 

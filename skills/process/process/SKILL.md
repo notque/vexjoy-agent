@@ -1,8 +1,8 @@
 ---
 name: process
-description: "Session process: retrospectives, handoff and pickup, pair programming, subagent-per-task plan execution, and retry or wait-until patterns."
+description: "Session process: retrospectives, handoff and pickup, and subagent-per-task plan execution."
 user-invocable: true
-argument-hint: "[retro|handoff|pair|subagent|wait]"
+argument-hint: "[retro|handoff|subagent]"
 allowed-tools:
   - Read
   - Write
@@ -26,21 +26,10 @@ routing:
     - "hit the usage limit"
     - "continue from the other account"
     - "pick up where the last session left off"
-    - "pair program"
-    - "collaborative coding"
-    - "micro-steps"
-    - "step by step coding"
-    - "walk me through"
-    - "interactive coding"
     - "subagent per task"
     - "fresh context execution"
     - "plan execution"
     - "execute plan with agents"
-    - "exponential backoff"
-    - "retry pattern"
-    - "wait for"
-    - "poll until ready"
-    - "retry until success"
     - "retro"
   category: process
   pairs_with:
@@ -51,15 +40,13 @@ routing:
 
 # Process Skill
 
-Five modes. Parse the request to pick one. Default to **retro** when ambiguous.
+Three modes. Parse the request to pick one. Default to **retro** when ambiguous.
 
 | Signal | Mode |
 |--------|------|
 | Routing stats, review ROI, retro | **Retro** |
 | Hand off, package state, session pickup, rehydrate | **Handoff** |
-| Pair program, step by step, walk me through, one change at a time | **Pair** |
 | Subagent per task, execute plan, fresh context | **Subagent** |
-| Wait for, retry, backoff, poll, health check, circuit breaker | **Wait** |
 
 ---
 
@@ -136,38 +123,6 @@ to the next action.
 
 ---
 
-## Mode: Pair
-
-**Announce-Show-Wait-Apply-Verify** micro-step protocol. Stay in the main
-session (forks cannot conduct user gates).
-
-### Setup
-
-Read the request and code. Show a numbered plan (one logical change per step).
-Wait for acknowledgment. Track current step, remaining steps, and speed.
-
-### Per-step cycle
-
-1. **Announce** the change and reason (1-2 sentences).
-2. **Show** the proposed diff (default 15 lines, cap 50). Split larger changes into sub-steps.
-3. **Wait** for a control command.
-4. **Apply** only after `ok` / `yes` / `y`.
-5. **Verify** with relevant checks. Report result in one sentence.
-
-| Command | Action |
-|---------|--------|
-| `ok`/`yes`/`y` | Apply current step, propose next |
-| `no`/`n` | Skip, propose alternative |
-| `faster` | Double step size (cap 50) |
-| `slower` | Halve step size (min 5) |
-| `skip` | Skip to next step |
-| `plan` | Show remaining steps |
-| `done` | End pairing, run final verification |
-
-"Just do it" = switch to autonomous mode for remaining authorized work.
-
----
-
 ## Mode: Subagent
 
 Execute a plan with fresh implementer subagents. Planning owns the plan format;
@@ -184,10 +139,13 @@ Gate: tasks, BASE_SHA, context, and scope checks ready.
 
 ### Phase 2: EXECUTE (per task)
 
-1. Mark in-progress. Dispatch implementer with full task text and context.
-2. Dispatch ADR compliance reviewer. Fix requirement failures before code quality.
-3. Dispatch code quality reviewer. Fix Critical and Important findings; Minor optional.
-4. Mark complete. After three failed reviews at either stage, stop and report.
+1. Dispatch one fresh implementer with the full task text, files, verify
+   commands, and context. It has not seen the plan or this session. For an
+   executor-ready plan, append the block in `implementer-prompt.md`.
+2. Dispatch a fresh reviewer that did not write the code. It checks the diff
+   against the task's requirements first, then code quality. Fix requirement
+   failures before quality findings.
+3. After three failed reviews of one task, stop and report.
 
 Gate: requirements and code quality pass per task.
 
@@ -198,79 +156,3 @@ Gate: requirements and code quality pass per task.
 
 Gate: combined changes work, required checks pass.
 
----
-
-## Mode: Wait
-
-Implement condition-based polling and retry patterns with bounded timeouts.
-
-### Pattern selection
-
-| Scenario | Pattern |
-|----------|---------|
-| Wait for condition to become true | Simple poll (timeout + min interval) |
-| Retry failing operation | Exponential backoff (max retries + jitter + delay cap) |
-| API returns 429 | Rate limit recovery (Retry-After + fallback) |
-| Wait for service(s) to start | Health check (all-pass + per-check status) |
-| Prevent cascade failures | Circuit breaker (failure threshold + recovery timeout) |
-
-### Shared rules
-
-- Read AGENTS.md and search for existing wait/retry patterns first.
-- Every loop needs a mandatory timeout. No infinite waits.
-- Use `time.monotonic()` for elapsed time, never `time.time()`.
-- Minimum poll interval: 10ms in-process, 100ms external services.
-- Jitter is mandatory on exponential backoff (prevents thundering herd).
-- Classify errors before retrying: 408/429/500/502/503/504 are retryable; 400/401/403/404 are not.
-- Log each attempt with failure reason and attempt number.
-- Test both success and timeout/exhaustion paths.
-
-### Simple poll core
-
-```python
-import time
-
-
-def wait_for(condition, description, timeout=30.0, interval=0.1):
-    deadline = time.monotonic() + timeout
-    while True:
-        result = condition()
-        if result:
-            return result
-        if time.monotonic() >= deadline:
-            raise TimeoutError(f"Timeout after {timeout}s waiting for: {description}")
-        time.sleep(interval)
-```
-
-### Exponential backoff core
-
-```python
-import logging
-import random
-import time
-
-
-def retry(operation, retryable, max_retries=3, delay=1.0, max_delay=30.0, backoff_factor=2.0):
-    for attempt in range(max_retries + 1):
-        try:
-            return operation()
-        except retryable as exc:
-            logging.warning("attempt %d/%d failed: %s", attempt + 1, max_retries + 1, exc)
-            if attempt == max_retries:
-                raise
-            time.sleep(min(delay * random.uniform(0.5, 1.5), max_delay))
-            delay = min(delay * backoff_factor, max_delay)
-```
-
-For full implementations (rate-limited client, health check waiter, circuit
-breaker), detection commands, and test patterns, load the deep references.
-
----
-
-## Deep References
-
-| Signal | Load | Content |
-|---|---|---|
-| Writing wait/retry implementations | `references/cbw-implementation-patterns.md` | Complete Python/Bash code for all 5 patterns |
-| Reviewing wait/retry code for mistakes | `references/cbw-preferred-patterns.md` | Detection commands and fixes for common mistakes |
-| Testing wait/retry code | `references/cbw-testing-patterns.md` | pytest patterns for polling, backoff, circuit breaker |

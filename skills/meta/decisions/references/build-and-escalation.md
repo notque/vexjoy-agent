@@ -21,7 +21,8 @@ Rules for both modes:
 
 ## Build procedure
 
-Build one decision system at a time. Ad-hoc decisions calls are a roughly 90% map when questions have clear answers over minimal state; production pipelines earn reliability by pairing deterministic rules with labeled calibration on focused, clear-answer questions. A system is finished when it has labeled cases, a measured score, a measured cost per run, and an action that uses the answer. Evidence of value is a labeled run; unit tests with mocked answers prove plumbing only.
+A system is finished when it has labeled cases, a measured score, a measured cost per run, and an action that uses the answer. Unit tests
+with mocked answers prove plumbing only.
 
 | Step | Tier | Do | Exit gate |
 |---|---|---|---|
@@ -29,7 +30,7 @@ Build one decision system at a time. Ad-hoc decisions calls are a roughly 90% ma
 | 2. Build the grader | 1 | Collect human-confirmed labeled units `(x, y)` with label provenance. Freeze fixture copies and hash both fixtures and rubric. Split train/dev from an untouched group-disjoint heldout. | `score(predictions)` runs on dev and prints the majority-class baseline; the heldout is sealed. |
 | 3. Discover signals | 1 | Run SQL or Python over train. Record accuracy against `y`, count, and slice accuracy for every computable signal. | A correlation table sorted by accuracy, with counts. |
 | 4. Write the policy | 1 | Turn the table into rules: `rule(x) -> (action, sure)`. Score the rules on dev and count the residual. | Rules and dev score recorded in the run log; residual counted. |
-| 5. Design the request | 1+2 | Build minimal, bounded, labeled state for residual units only, with arithmetic done in code. Write sharp, clear-answer atomic questions (one judgment per question); for fixed pipeline schemas, pack independent heads for one state into one request. | The decision card is filled in (`references/decision-card.md`). |
+| 5. Design the request | 1+2 | Build minimal, bounded, labeled state for residual units only, with arithmetic done in code. Write sharp, clear-answer atomic questions (one judgment per question); for fixed pipeline schemas, pack independent heads for one state into one request. | Reader, storage, action, thresholds and the behavior on a missing answer are written down. |
 | 6. Price the run | 1 | Run on a ten-word input to measure the fixed floor. Price with `python3 scripts/jev-budget-check.py --payload run.json --concurrency C --concurrent-runs N --attempts A` and `python3 scripts/jev-size-probe.py --payload run.json`. | Peak TPS and RPM stay under 25% of limits with retries and concurrent runs counted; runs over 50k tokens use a cascade. |
 | 7. Smoke run | 2 | Run the three-unit set, then the dev sample. | `calls_failed` is zero, every answer parses, and `python3 scripts/jev-cost-report.py --since 1h` matches the step 6 estimate. |
 | 8. Score | 1 | On dev, report rules alone, Jev on residual, and combined system per slice with Brier, calibration, false positives, recall, and judge variance. | Combined score and cost per run are in the run log. |
@@ -64,11 +65,11 @@ Measure repeatability over frozen requests before iterating. `call_jev` logs scr
 4. **Keep deterministic phases in code:** regex, file reads, grep, counts, formatting.
 5. **Isolate generation:** pass prior Jev decisions to generative LLM phases as `prior_results`.
 6. **Write the policy function:** a pure `policy(assessment) -> action` with named thresholds.
-7. **Prove agreement:** match or exceed the skill's accuracy on hand-labeled examples before retiring `SKILL.md`. Worked example: `references/dissolving-a-skill.md`.
+7. **Prove agreement:** match or exceed the skill's accuracy on hand-labeled examples before retiring `SKILL.md`.
 
 ## The three tiers
 
-Three things run this toolkit: deterministic programs, Jev, and LLMs. Apply the lowest tier that can do the job.
+Apply the lowest tier that can do the job. Programs go first on every unit; Jev judges what they leave undecided.
 
 | Tier | When | Examples |
 |---|---|---|
@@ -76,10 +77,9 @@ Three things run this toolkit: deterministic programs, Jev, and LLMs. Apply the 
 | 2. Jev | The answer is a judgment over evidence in hand | classify, gate, score, triage, verify, choose from a fixed set, decide to escalate |
 | 3. LLM | The output is a new artifact | write code, draft prose, produce a plan, diagnose a novel problem, synthesize across sources |
 
-In labeled-verified production pipelines, an LLM call in a hook, gate, router, or review is a defect unless the output is generative. A Score, a Choice, or a yes/no decision is never generative. The narrow exception is a bounded review of Jev-referred residuals: the reviewer receives a frozen, source-bound evidence bundle and returns a fixed answer, never new prose or a replacement pipeline. Use it only when a held-out benchmark shows its marginal quality lift justifies its referral rate, marginal cost, and added wall time. When you catch an LLM doing a job a labeled-verified decision program can do, replace it.
+A Score, a Choice, or a yes/no is never generative, so an LLM call for one in a labeled-verified hook, gate, router, or review is a
+defect. The one exception is a bounded review of Jev-referred residuals: the reviewer gets a frozen, source-bound evidence bundle and
+returns a fixed answer. Use it only when a held-out benchmark shows the lift is worth the referral rate, cost, and added wall time.
 
-Jev bills input tokens: the state plus the full text of every question. Output is free. Questions in one request run concurrently, so batching avoids serial call latency, but every question still consumes tokens and shared request budget. Measure actual p50/p95 wall time and accumulated model call time on the workload; do not rely on a universal latency promise. An LLM costs far more per call, takes seconds, and can rationalize a wrong answer. The toolkit metric is **LLM calls per request**; Jev programs exist to drive it toward zero, with benchmarked residual review as the stated exception.
-
-In labeled-verified pipelines, programs produce the evidence, tier 2 judges it, and the LLM acts on those judgments creatively, receiving tier 1 and 2 findings as `prior_results` rather than re-judging them (the bounded residual-review stage above is the narrow exception). When all phases of a skill are tier 1 and 2, the skill dissolves into a decision program and no LLM runs at all. Outside labeled-verified pipelines, ad-hoc decisions calls stay a roughly 90% map: weigh them alongside deterministic checks, code, and user judgment rather than treating them as infallible ground truth.
-
-Tier 1 goes first on every unit; tier 2 receives the residual tier 1 leaves undecided. That is what "program first" means in practice: a rule the data supports is written in code and scored before any question is written.
+The metric is **LLM calls per request**. The LLM receives tier 1 and 2 findings as `prior_results` and does not judge them again. When
+every phase of a skill is tier 1 or 2, the skill becomes a decision program and no LLM runs.

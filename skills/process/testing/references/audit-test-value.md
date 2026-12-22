@@ -161,7 +161,7 @@ as a follow-up.
    `ruff format --check . --config pyproject.toml`, then `git diff --check`.
 4. If you removed or renamed scripts or tests, run
    `python3 scripts/validate-doc-counts.py` and
-   `python3 scripts/validate-references.py`.
+   `python3 scripts/validate-references.py --check-skill-paths`.
 5. Run the full default suite: `python -m pytest --tb=short -q`.
 6. Inspect `git diff --numstat`. Report production and tooling LOC separately
    from tests and test support.
