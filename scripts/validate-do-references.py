@@ -2,8 +2,8 @@
 """
 Validate that every component name in skills/meta/do/SKILL.md resolves.
 
-The /do router's control law names skills, agents, and pipelines in its verb
-maps, fallback clauses, error handling, and Phase 3 enhancement rows. A name
+The /do router names skills, agents, and pipelines in its routing rules, its
+run section, and its load table. A name
 that resolves nowhere is a phantom route: the router selects it, the lookup
 fails, and the request silently falls through to a generic handler. This
 validator extracts candidate names from those regions and asserts each one
@@ -12,13 +12,9 @@ shared-patterns directory.
 
 Scoped regions (anchor -> end anchor; a missing anchor is an error so file
 restructuring cannot silently drop coverage):
-  1. Combination doctrine + Step 0b (composition rules, skill-greediness verb
-     map, fallback clause). The doctrine names components and sits outside the
-     fenced routing rules, so it needs the same coverage as the verb maps.
-  2. Step 2  (Common overrides verb map)
-  3. Step 4  (Auto-Pipeline Fallback clause)
-  4. Error Handling section
-  5. Phase 3 ENHANCE section (enhancement + injection tables, prose rules)
+  1. Routing rules and the section validator note
+  2. Run section (dispatch and model rules)
+  3. Load table, to the end of the file
 
 Cold reference files (REF_FILES) are scanned in full: the error-handling and
 routing-telemetry tables moved out of the hot file but route the same class of
@@ -77,11 +73,9 @@ SKILL_FILE = REPO_ROOT / "skills" / "meta" / "do" / "SKILL.md"
 
 # (region name, start anchor, end anchor). Matched as line prefixes after strip.
 REGIONS = [
-    ("doctrine-and-step-0b-verb-map-and-fallback", "**COMBINATION DOCTRINE.**", "**Step 1:"),
-    ("step-2-overrides", "**Step 2: Apply skill override**", "**Step 3:"),
-    ("step-4-fallback", "**Step 4: Auto-Pipeline Fallback**", "**Lazy-completion"),
-    ("error-handling", "## Error Handling", "## References"),
-    ("phase-3-rows", "### Phase 3", "### Phase 4"),
+    ("routing-rules", "**Routing rules (ALL apply):**", "## 2. Run"),
+    ("run", "## 2. Run", "## Load when needed"),
+    ("load-table", "## Load when needed", None),
 ]
 
 # Cold reference files under the skill's references/ dir, scanned in full.
@@ -99,19 +93,17 @@ VOICE_PROFILE_RE = re.compile(r"^voice-[a-z0-9]+(?:-[a-z0-9]+)*$")
 # component name; a new entry needs the same justification.
 PROSE_TERMS = frozenset(
     {
-        "built-in",  # "built-in verification gates"
-        "cross-repo",  # the [cross-repo] output tag
-        "done-criteria",  # "Objective with done-criteria"
-        "fan-out",  # "plus `agents` for fan-out" (combination doctrine)
         "force-route",  # "force-route triggers"
         "near-matches",  # "check INDEX files for near-matches"
+        "built-in",  # "A built-in or plugin skill" (section validator)
+        "fan-out",  # "a fan-out" (load table)
+        "high-risk",  # model table row
+        "read-only",  # model table row
+        "run-check",  # graph-loop.py subcommand
         "next-turn",  # "The next-turn finalizer scores acceptance" (routing-telemetry.md)
-        "non-negotiable",  # "HARD — non-negotiable"
-        "real-diff",  # "the real-diff row wins"
         "re-dispatch",  # "lazy re-dispatch" (route-failure triggers)
         "re-route",  # "Triggers: re-route, ..." (route-failure triggers)
         "right-sizing",  # "right-sizing feedback" (learning-capture table)
-        "whole-repo",  # "whole-repo audits"
     }
 )
 
@@ -135,16 +127,18 @@ def load_index(path: Path, key: str, hint: str) -> set[str]:
     return set(data.get(key, {}))
 
 
-def region_lines(lines: list[str], start: str, end: str, name: str) -> list[tuple[int, str]]:
+def region_lines(lines: list[str], start: str, end: str | None, name: str) -> list[tuple[int, str]]:
     """Return (1-based line number, text) pairs between the two anchors."""
     start_idx = end_idx = None
     for i, line in enumerate(lines):
         stripped = line.strip()
         if start_idx is None and stripped.startswith(start):
             start_idx = i
-        elif start_idx is not None and stripped.startswith(end):
+        elif start_idx is not None and end is not None and stripped.startswith(end):
             end_idx = i
             break
+    if start_idx is not None and end is None:
+        end_idx = len(lines)
     if start_idx is None or end_idx is None:
         missing = start if start_idx is None else end
         print(f"ERROR: region '{name}' anchor not found: {missing!r} — update REGIONS to match the file")

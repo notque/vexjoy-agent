@@ -59,8 +59,8 @@ unrequested scope expansion is the feature's primary value.
 ## Invariants
 1. `scripts/pre-route.py`'s deterministic force-route guard always runs
    first. Its pr-workflow, pr-pipeline, and security matches override the
-   picked skill and pipeline in `--finalize` (`/do` Phase 2 Step 1(a)). Other
-   force matches are not carried into `JEV_RESULT`, matching `/do` Step 1(b).
+   picked skill and pipeline in `--finalize` (the safety check in `/do`). Other
+   force matches are not carried into `JEV_RESULT`, matching `/do`.
 2. Every skill, worker skill, and pipeline name in the route is validated
    against the live `SKILLS:`/`PIPELINES:` manifest membership in
    `--finalize`. The agent is `general-purpose` unless the decision names a

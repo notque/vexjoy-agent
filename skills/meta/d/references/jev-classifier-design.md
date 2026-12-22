@@ -61,8 +61,7 @@ repo facts for the 91 rows recorded with a workload, and each arm ran twice.
 | Session pick plus Jev attachments (this design) | 178 / 178 | 70 / 66 |
 
 The structural cause: the pick needs the whole manifest and the cross-rule
-reading (SECTION-INTEGRITY, SPECIFICITY, COMBINATION DOCTRINE, the two
-greediness gates). A model reading `/do`'s text does that. Per-question Jev
+reading of the routing rules together. A model reading `/do`'s text does that. Per-question Jev
 calls over a shortlist cannot.
 
 Paired change against the previous `/d`, counting a row only when both runs of
@@ -83,7 +82,7 @@ A second set of 67 real requests from 11 repos, labelled before any router ran, 
 
 ## Single-sourced rule text
 
-`/do` Phase 2 holds the routing rules. `scripts/print-route-rules.py` prints the
+`/do` holds the routing rules. `scripts/print-route-rules.py` prints the
 span from `**Routing rules (ALL apply):**` up to `**Section validator (before
 dispatch):**` straight from `skills/meta/do/SKILL.md`. `/d` never copies it, so
 the two routers cannot drift. `scripts/tests/test_print_route_rules.py` fails when
@@ -130,8 +129,8 @@ Unchanged: one batched `jev-intent-align.py` evaluation of the agent's
 
 | Rule | Where |
 |---|---|
-| A safety force route (`pr-workflow`, `pr-pipeline`, high-confidence `security`) overrides the picked skill and pipeline | `finalize`, matching `/do` Step 1(a) |
-| Other force matches and suggestions are not passed to the pick | `_forced`, matching `/do` Step 1(b) |
+| A safety force route (`pr-workflow`, `pr-pipeline`, high-confidence `security`) overrides the picked skill and pipeline | `finalize`, matching the safety check in `/do` |
+| Other force matches and suggestions are not passed to the pick | `_forced`, matching `/do` |
 | A name outside `SKILLS:` or `PIPELINES:`, or an agent that is not a built-in or private overlay agent, is dropped and listed in `problems` | `finalize` |
 | The router entry points `d` and `do` are never valid skills | `finalize` |
 | A skill name in the agent slot moves to the skill slot | `finalize` |

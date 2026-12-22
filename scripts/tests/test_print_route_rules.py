@@ -1,4 +1,4 @@
-"""/d prints /do's Phase 2 rule text instead of copying it.
+"""/d prints /do's rule text instead of copying it.
 
 If /do's SKILL.md moves an anchor or drops a rule, these tests fail, so the two
 routers cannot drift apart without CI noticing.
@@ -21,16 +21,17 @@ spec.loader.exec_module(rules)
 
 DO_SKILL = REPO / "skills" / "meta" / "do" / "SKILL.md"
 
-# Every rule /d's pick depends on: Step 0 rules and the Step 0b gates.
+# What /d's pick depends on.
 REQUIRED_RULES = (
-    "SECTION-INTEGRITY RULE",
-    "FORCE-ROUTE RULE",
-    "PIPELINE-SELECTION RULE",
-    "FAN-OUT RULE",
-    "SPECIFICITY RULES",
-    "GAME GEOMETRY RULE",
-    "COMBINATION DOCTRINE",
-    "Skill-greediness gate",
+    "`stack` holds the skills that ride along",
+    "`workflow`",
+    "`pr-workflow`",
+    "`security`",
+    "`improve`",
+    "standards-resolution.md",
+    "`game-dev`",
+    "`pipeline` is for staged work",
+    "one worker each",
 )
 
 # Retired with the specialist agents (plans/009); /d must not receive them.
@@ -47,21 +48,23 @@ def test_extracted_span_holds_every_rule() -> None:
     assert rules.END not in text
 
 
-def test_d_receives_the_game_geometry_handoff() -> None:
-    text = rules.extract_rules(DO_SKILL.read_text(encoding="utf-8"))
-    geometry = text.split("GAME GEOMETRY RULE", 1)[1].split("```", 1)[0]
-    for name in ("Sculta", "Forma", "BoneDry", "`game-dev`", "`references/forma.md`", "`references/bonedry.md`"):
-        assert name in geometry
-    for name in ("Hullyeah", "Jolteon", "Clipen", "hypbr", "Caulker", "Rootcause", "Planner", "references/nebula.md"):
-        assert name in geometry
-
-
-def test_d_receives_live_game_rules() -> None:
-    text = rules.extract_rules(DO_SKILL.read_text(encoding="utf-8"))
-    runtime = text.split("GAME RUNTIME RULE", 1)[1].split("GAME GEOMETRY RULE", 1)[0]
-    for term in ("game-dev", "references/live-game.md", "multiplayer", "explicit approval", "asset-only"):
-        assert term in runtime
-    assert (DO_SKILL.parents[2] / "game/game-dev/references/live-game.md").is_file()
+def test_game_dev_names_every_tool_the_router_leaves_to_it() -> None:
+    game = (DO_SKILL.parents[2] / "game/game-dev/SKILL.md").read_text(encoding="utf-8")
+    for name in (
+        "Sculta",
+        "Forma",
+        "BoneDry",
+        "forma.md",
+        "bonedry.md",
+        "nebula.md",
+        "live-game.md",
+        "wait for approval",
+    ):
+        assert name in game, name
+    for name in ("Hullyeah", "Jolteon", "Clipen", "hypbr", "Caulker", "Rootcause", "Planner"):
+        assert name in game or name in (DO_SKILL.parents[2] / "game/game-dev/references/nebula.md").read_text(
+            encoding="utf-8"
+        ), name
 
 
 def test_extracted_span_is_verbatim_do_text() -> None:
@@ -92,7 +95,7 @@ def test_anchors_out_of_order_fail() -> None:
 def test_d_skill_loads_the_rules_by_script_not_by_copy() -> None:
     text = (REPO / "skills" / "meta" / "d" / "SKILL.md").read_text(encoding="utf-8")
     assert "print-route-rules.py" in text
-    for name in ("SECTION-INTEGRITY RULE", "PIPELINE-SELECTION RULE", "COMBINATION DOCTRINE"):
+    for name in (rules.START, "`pipeline` is for staged work"):
         assert name not in text, f"{name} is copied into /d; print it from /do instead"
 
 

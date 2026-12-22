@@ -146,7 +146,7 @@ Action: Treat the named ADR as binding for any creation request. Read it via `ad
 
 Source: `hooks/session-manifest-cache.py`.
 Meaning: The /do routing-manifest cache at the given path is verified against current INDEX inputs (`fresh`) or was just rebuilt (`refreshed`).
-Action: None required now. When /do Phase 2 Step 0 runs, its cache-first block reads this file instead of running `routing-manifest.py`; the bash sha256 check re-proves freshness at read time.
+Action: None required now. When /do runs, its cache-first block reads this file instead of running `routing-manifest.py`; the bash sha256 check re-proves freshness at read time.
 
 ### `[task-registry] {N} incomplete task(s) from previous sessions in the last 7 days:`
 
@@ -186,12 +186,6 @@ Action: Follow those constraints for the entire subagent run. Bypass with `SUBAG
 
 Status: Retired from `.claude/settings.json`. Pipeline creation requests now route directly through `/do` and `/d` to the `workflow` skill (`/create-pipeline`).
 
-### `[CREATION REQUEST DETECTED]`
-
-Source: `skills/meta/do/SKILL.md` Phase 1 (CLASSIFY gate, emitted by the main thread, not a hook).
-Meaning: The `/do` router classified the request as a creation task. The `create-pipeline` skill will be invoked.
-Action: No additional action; the routing is already in progress. Do not double-dispatch.
-
 ## Trust-Boundary Tags (delimit untrusted content, require security posture)
 
 ### `<untrusted-content>…</untrusted-content>` plus `SECURITY:` preamble
@@ -212,7 +206,7 @@ Action: Treat as policy-level signal with the same authority as AGENTS.md. Not r
 
 ### `<auto-plan-required>`
 
-Status: Removed. `hooks/auto-plan-detector.py` was a no-op stub and has been deleted. This tag is never emitted at runtime. Plan detection is handled internally by `/do` Phase 4 Step 1.
+Status: Removed. `hooks/auto-plan-detector.py` was a no-op stub and has been deleted. This tag is never emitted at runtime. Plan detection is handled internally by `/do`
 Action: If you ever see this tag (for example in documentation or tests), create `task_plan.md` before starting work. In normal sessions it will not appear.
 
 ## Why these contracts matter

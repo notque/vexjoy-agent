@@ -68,6 +68,10 @@ Reuse instructions already read in live context when their source and applicabil
 
 At completion, remove iteration files, helper scripts, test scaffolds, and development files unless explicitly requested or needed for future context.
 
-## Anti-Rationalization
+## Verify before you claim
 
-See `skills/shared-patterns/anti-rationalization-core.md` for universal patterns. /do Phase 3 injects domain-specific context by task type.
+- Match the evidence to the task: reproduce and check a bug fix, exercise a feature, check behavior after a refactor. Review alone
+  can verify a prose-only edit.
+- Never describe skipped, blocked, or failing checks as passing, or unfinished work as complete.
+- Preserve unrelated user changes. Do not remove an ignore rule or use `git add -f` just to get past a refusal. When a person
+  approves an exception, limit it to the named files and read them before staging.

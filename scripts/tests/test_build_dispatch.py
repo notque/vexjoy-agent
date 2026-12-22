@@ -434,9 +434,9 @@ def test_router_entry_points_are_not_skill_calls(skill, stack):
 
 
 def test_shared_pattern_stack_entry_is_not_a_skill_call():
-    decision = _decision(stack=["anti-rationalization-core", "testing"])
+    decision = _decision(stack=["local-only", "testing"])
     calls = bd.render_skill_calls(decision)
-    assert "anti-rationalization-core" not in calls
+    assert "local-only" not in calls
     assert calls.endswith("Call the Skill tool with `testing`.")
 
 

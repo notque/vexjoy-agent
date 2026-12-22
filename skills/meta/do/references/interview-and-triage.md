@@ -1,6 +1,6 @@
 # Interview and Ambiguity Triage
 
-Phase 3 protocol for unresolved requirements, decisions, and multi-round interviews.
+Protocol for unresolved requirements, decisions, and multi-round interviews.
 
 ## Unresolved-State Triage
 

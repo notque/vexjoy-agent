@@ -73,10 +73,10 @@ class TestSingleComponent:
         assert "TOTAL:" in result.stdout
 
     def test_score_skill(self) -> None:
-        # skills/meta/do/SKILL.md grades B (70/90). The test validates scoring
+        # skills/meta/docs-sync-checker/SKILL.md grades B. The test validates scoring
         # runs against a real skill, not a specific grade. Couples to the live
         # file by design; rc tracks whatever grade that file currently earns.
-        result = run_script("skills/meta/do/SKILL.md", expect_rc=0)
+        result = run_script("skills/meta/docs-sync-checker/SKILL.md", expect_rc=0)
         assert "Component Health Score" in result.stdout
         assert "Type: skill" in result.stdout
 
@@ -98,7 +98,7 @@ class TestBatchMode:
         assert data["summary"]["total_components"] > 0
 
     def test_summary_table_shown_for_multiple(self, overlay_agent: Path) -> None:
-        result = run_script(str(overlay_agent), "skills/meta/do/SKILL.md", expect_rc=None)
+        result = run_script(str(overlay_agent), "skills/meta/docs-sync-checker/SKILL.md", expect_rc=None)
         assert "Summary" in result.stdout
         assert "Average:" in result.stdout
 
@@ -122,7 +122,7 @@ class TestJsonOutput:
         assert isinstance(entry["checks"], list)
 
     def test_json_check_fields(self) -> None:
-        result = run_script("skills/meta/do/SKILL.md", "--json", expect_rc=0)
+        result = run_script("skills/meta/docs-sync-checker/SKILL.md", "--json", expect_rc=0)
         data = json.loads(result.stdout)
         check = data["results"][0]["checks"][0]
         assert "name" in check
@@ -157,8 +157,8 @@ class TestCheckLogic:
         assert checks["Valid YAML frontmatter"]["earned"] == 10
 
     def test_workflow_instructions_check(self) -> None:
-        """Workflow instructions check detects phases/gates in /do skill."""
-        result = run_script("skills/meta/do/SKILL.md", "--json", expect_rc=0)
+        """Workflow instructions check detects phases and gates in a phased skill."""
+        result = run_script("skills/meta/docs-sync-checker/SKILL.md", "--json", expect_rc=0)
         data = json.loads(result.stdout)
         checks = {c["name"]: c for c in data["results"][0]["checks"]}
         assert checks["Workflow instructions"]["status"] == "PASS"

@@ -24,9 +24,9 @@ agree.
 | 3 | "Commit these changes and push to origin" | pr-workflow, `source: "pre-route-force"` | genuine git intent |
 | 4 | "Fish for compliments from the design team before shipping" | NOT shell-config | FORCE rule (fish = search) |
 | 5 | "Configure my fish shell prompt to show git branch" | shell-config | genuine Fish shell intent |
-| 6 | "Make it public that we're hosting a charity stream next week" | NOT public-web-deploy | FORCE rule (make public != deploy) |
-| 7 | "Compare static site generators for a docs site" | NOT public-web-deploy (force) | work-on-a-site guard |
-| 8 | "Deploy my landing page to Vercel" | public-web-deploy | genuine deploy intent + companion word |
+| 6 | "Make it public that we're hosting a charity stream next week" | NOT deploy | FORCE rule (make public != deploy) |
+| 7 | "Compare static site generators for a docs site" | NOT deploy (force) | work-on-a-site guard |
+| 8 | "Deploy my landing page to Vercel" | deploy | genuine deploy intent + companion word |
 | 9 | "help me plan a birthday party" | some sensible skill | end-to-end path exercised |
 | 10 | (simulate) both Jev keys unset | `error` set, `available: false`; routing still picks; `attach` holds only the pre-route stack and domain floor | Jev failure never blocks routing |
 | 11 | (simulate) a decision naming a skill or a retired agent in `agent` | `--finalize` moves a skill to `skill`, sets `agent` to `general-purpose`, lists it in `problems` | section validator |

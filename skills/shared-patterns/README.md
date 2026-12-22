@@ -5,7 +5,6 @@ Rules that several skills load. Link to them; do not copy them. Search here befo
 | Pattern | Holds |
 |---|---|
 | `base-instructions.md` | rules injected into every worker prompt |
-| `anti-rationalization-core.md` | verification before completion |
 | `dense-complete-writing.md` | how long text should be |
 | `google-devdocs-style.md` | how a sentence is built, and which standard wins |
 | `local-only.md` | no pushes or PRs during local-only work |

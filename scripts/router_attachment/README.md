@@ -23,7 +23,7 @@ Labels come from `skills/INDEX.json` and each skill's `not_for` text. The specia
 
 ## Metrics
 
-Attached skills are the primary `skill` plus `stack`, excluding shared patterns such as `anti-rationalization-core`.
+Attached skills are the primary `skill` plus `stack`, excluding shared patterns such as `local-only`.
 
 | Metric | Definition |
 |---|---|

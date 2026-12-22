@@ -103,7 +103,7 @@ def test_scorer_counts_groups_precision_and_forbidden():
     decision = {
         "agent": "general-purpose",
         "skill": "programming",
-        "stack": ["anti-rationalization-core", "testing", "security"],
+        "stack": ["local-only", "testing", "security"],
     }
     score = run_eval.score_case(case, decision, PATTERNS)
     assert score["attached"] == ["programming", "testing", "security"]

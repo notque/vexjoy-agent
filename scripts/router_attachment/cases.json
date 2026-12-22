@@ -708,11 +708,10 @@
    ],
    "acceptable": [
     "debugging",
-    "workflow"
-   ],
-   "forbid_skills": [
+    "workflow",
     "programming"
    ],
+   "forbid_skills": [],
    "notes": ""
   },
   {

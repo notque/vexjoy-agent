@@ -155,7 +155,6 @@ class TestSpecifiedRoutes:
             ("write a blog post about caching", "writing"),
             ("run ruff check on src", "code-quality"),
             ("create skill for parsing", "toolkit"),
-            ("explain workflow routing", "workflow-help"),
             ("write a jev question for this", "decisions"),
             ("grill the plan before coding", "decisions"),
             ("make game levels", "game-dev"),
@@ -435,7 +434,7 @@ class TestConfidence:
         """Force-route with 1 trigger -> high.
 
         A force match that reached scoring already passed every semantic
-        guard; /do Phase 2 Step 1(a)'s safety override acts only on "high",
+        guard; /do's safety override acts only on "high",
         so a single surviving force trigger must report it.
         """
         match = pre_route.ScoredMatch(

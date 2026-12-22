@@ -278,6 +278,6 @@ def test_sh_serves_cache_when_no_private_source_exists(tmp_path: Path) -> None:
 
 def test_do_passes_the_request_to_the_manifest() -> None:
     text = (REPO / "skills" / "meta" / "do" / "SKILL.md").read_text(encoding="utf-8")
-    step0 = text.split("**Step 0:", 1)[1].split("**Step 1:", 1)[0]
+    step0 = text.split("## 1. Pick", 1)[1].split("**Routing rules", 1)[0]
     assert 'bash "$SDIR/get-routing-manifest.sh" --request-file "$REQUEST_FILE"' in step0
     assert step0.index("REQUEST_FILE=$(mktemp)") < step0.index("get-routing-manifest.sh")

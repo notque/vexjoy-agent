@@ -3,7 +3,7 @@
 """SessionStart Hook: hash-gated /do routing-manifest cache.
 
 ADR router-improvement-program C5. Verifies (or rebuilds) the disk cache of
-`routing-manifest.py` output so /do Phase 2 reads a file instead of starting
+`routing-manifest.py` output so /do reads a file instead of starting
 Python. Freshness = sha256 sidecar over the generator's inputs — see
 hooks/lib/manifest_cache.py for the input list and digest contract.
 
@@ -17,7 +17,7 @@ Behavior:
 - Inputs changed or cache absent: runs the generator once, rewrites cache +
   sidecar atomically (bounded by the 20s settings timeout, like the INDEX
   sync hooks).
-- Generator failure or no deployed scripts dir: silent, /do Phase 2 falls
+- Generator failure or no deployed scripts dir: silent, /do falls
   back to running routing-manifest.py itself.
 - Advisory: always exits 0.
 """

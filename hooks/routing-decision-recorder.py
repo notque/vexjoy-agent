@@ -6,7 +6,7 @@ PostToolUse Hook: Routing Decision Recorder (action A, formerly /do Phase 5)
 Records the routing-decision row for every Agent dispatch so the routing
 feedback loop (`learning-db.py route-health`) keeps receiving the rows it
 needs. Replaces the hand-run `learning-db.py record routing ...` step that
-lived in /do Phase 2 Step 4 + Phase 5 action A.
+lived in /do.
 
 WORKFLOW DISPATCHES (v1.1.0): /do Complex dispatches run through the Workflow
 tool. Its inner agent() calls fire NO PostToolUse:Agent event — the harness
@@ -113,7 +113,7 @@ from stdin_timeout import read_stdin
 
 EVENT_NAME = "PostToolUse"
 
-# The /do routing marker. /do (SKILL.md Phase 4 Step 2) prepends this to every
+# The /do routing marker. /do (SKILL.md) prepends this to every
 # agent prompt IT routes. Its presence is the SOLE signal that a dispatch is a
 # /do routing decision; agent + skill are read straight from it. Sub-agent
 # fan-out (pr-review reviewers, nested dispatches) carries no marker → skipped.
@@ -131,7 +131,7 @@ _DO_ROUTE_RE = DO_ROUTE_MARKER_RE
 # log for replay. Absent => "".
 _COMPLEXITY_RE = re.compile(r"\bcomplexity=([a-z0-9-]+)", re.IGNORECASE)
 
-# The router's complexity enum (do/SKILL.md Phase 1). Marker values are
+# The router's complexity enum (do/SKILL.md). Marker values are
 # lowercased and validated against it: production events carried both case
 # splits ("medium" vs "Medium") and invalid values ("Low"), which fragmented
 # per-complexity aggregation. Valid => store normalized; invalid => store ""
@@ -207,7 +207,7 @@ _VALID_MODELS = frozenset(
     }
 )
 
-# Step 1.5 health gate inputs on the same marker line (do/SKILL.md Phase 4 Step 2).
+# Step 1.5 health gate inputs on the same marker line (do/SKILL.md).
 # Each is an independent \b token. `health=-` => null (no weight row); else float.
 # n=/fail= are the other demote-floor inputs; action= is keep|demote|tiebreak;
 # alts= is a comma-separated key list. All optional; absent => null.

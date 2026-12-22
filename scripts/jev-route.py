@@ -2,7 +2,7 @@
 """Pre-route guard, Jev attachment evidence, and route finalization for /d.
 
 The session model picks the primary skill, pipeline, and any fan-out workers
-from the full routing manifest, applying the rule text in `skills/meta/do/SKILL.md` Phase 2
+from the full routing manifest, applying the rule text in `skills/meta/do/SKILL.md`
 (printed by `scripts/print-route-rules.py`). This script does the work around
 that pick. See `skills/meta/d/references/jev-classifier-design.md`.
 
@@ -11,7 +11,7 @@ Two modes, both exit 0 and print JSON to stdout:
   prepare (default)   Runs before the pick.
     1. Deterministic force-route guard (`pre-route.py`). A high-confidence
        match for pr-workflow, pr-pipeline, or security is recorded as
-       `forced`: its skill and pipeline are final (`/do` Phase 2 Step 1(a)).
+       `forced`: its skill and pipeline are final (`/do`).
        Every other force match is dropped, as `/do` Step 1(b) drops it.
     2. One Jev evaluation of independent Noul questions: the five stack
        signals and the six domain-attachment questions. They read the request
@@ -198,7 +198,7 @@ SIGNAL_SKILLS = {
 # research_needed is not mapped: it fires on ordinary diagnosis ("find why"),
 # and /d answers it with a fan-out of `research` workers, not an attachment.
 
-# Force routes that stay authoritative for their slot. Mirrors /do Phase 2
+# Force routes that stay authoritative for their slot. Mirrors /do
 # Step 1(a): only genuine git/PR work and security work override the semantic
 # pick. Every other force match is dropped.
 SAFETY_FORCE_NAMES = frozenset({"pr-workflow", "pr-pipeline", "security"})

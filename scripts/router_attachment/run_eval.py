@@ -81,7 +81,7 @@ def load_catalog() -> dict[str, set[str]]:
 def attached_skills(decision: dict, patterns: set[str] | frozenset[str] = frozenset()) -> list[str]:
     """Skill names a decision attaches: primary skill, then stack, de-duplicated.
 
-    Shared-pattern stems (anti-rationalization-core, local-only) are prompt
+    Shared-pattern stems (such as local-only) are prompt
     injections, not skills, so they are neither credited nor penalized.
     """
     names: list[str] = []
@@ -179,8 +179,8 @@ def run_pre_route(request: str) -> dict:
 
 DO_PROMPT = """You are executing the /do skill (its SKILL.md and the routing manifest are in your system prompt) for the
 user request below. You cannot run tools: the manifest text is already provided, and PRE_ROUTE_RESULT is the output of
-pre-route.py for this request. Do not execute the task. Apply Phases 1-3 exactly as SKILL.md instructs, then output
-ONLY the JSON decision object you would pass to build-dispatch.py in Phase 4, restricted to these keys:
+pre-route.py for this request. Do not execute the task. Pick exactly as SKILL.md instructs, then output
+ONLY the JSON decision object you would pass to build-dispatch.py, restricted to these keys:
 {"skill": ..., "pipeline": ..., "stack": [...], "workers": [...]}
 No prose, no code fences.
 
