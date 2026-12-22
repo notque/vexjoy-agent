@@ -3,20 +3,3 @@
 # Use it only for paths that live outside this repo by design (a user's project,
 # a private overlay). Fix drift instead of listing it. An entry that matches
 # nothing is reported as stale.
-
-# Skill-creation templates name files a new skill would contain.
-skills/meta/toolkit/references/skill-creator/skill-template.md :: agents/grader.md :: template example of a bundled agent in any skill
-skills/meta/toolkit/references/skill-creator/skill-template.md :: references/api-patterns.md :: template example reference
-skills/meta/toolkit/references/skill-creator/enrichment-workflow.md :: references/patterns.md :: file the enrichment step creates
-skills/meta/toolkit/references/skill-creator/enrichment-workflow.md :: references/checklist.md :: file the enrichment step creates
-skills/meta/toolkit/references/skill-creator/enrichment-workflow.md :: references/validation-criteria.md :: file the enrichment step creates
-skills/meta/toolkit/references/skill-creator/enrichment-workflow.md :: references/preferred-patterns.md :: file the enrichment step creates
-skills/meta/toolkit/references/skill-creator/progressive-disclosure.md :: references/wave1-agents.md :: layout example from another skill
-skills/meta/toolkit/references/skill-creator/progressive-disclosure.md :: references/pre-pr-checklist.md :: layout example from another skill
-skills/meta/toolkit/references/skill-creator.md :: skills/perses* :: naming example, correct and incorrect paths
-skills/meta/toolkit/references/routing-table-updater/skill-examples.md :: skills/api-integration-helper/SKILL.md :: worked example of a user-created skill
-
-# History: names a retired file or skill on purpose.
-skills/meta/toolkit/references/system-upgrade/component-audit-checklists.md :: skills/meta/do/references/routing-tables.md :: records that the file was folded into the indexes
-skills/meta/toolkit/references/agent-comparison/optimiz*.md :: skills/process/*/SKILL.md :: results log for skills since retired
-skills/meta/toolkit/references/agent-comparison/optimiz*.md :: references/*-short-tasks.json :: results log for task files since retired

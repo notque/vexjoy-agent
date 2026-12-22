@@ -1,6 +1,6 @@
 ---
 name: code-quality
-description: "Code quality: cleanup, comment quality, linting, formatting, quality gates."
+description: "Code quality: multi-language quality gate, linting, formatting, dead code and comment cleanup."
 user-invocable: true
 allowed-tools:
   - Read
@@ -50,108 +50,40 @@ routing:
     - testing
 ---
 
-# Code Quality
+# Code quality
 
-Prefer the simplest change that fixes the source of a repeated problem. Verify the real caller, failure behavior and compatibility before removing an older path.
+Read the project's instructions and tool config first, and run its own lint and test commands when it has them.
+Check first, then fix only within the requested scope. Do not change rules or install tools to get a pass.
 
-Five modes. Select by request signal:
-
-| Signal | Mode |
-|--------|------|
-| Dead code, stale TODOs, unused imports, technical debt | Cleanup |
-| Lint Python/JS/TS, run ruff, run biome, format code | Linting |
-| Python quality checks, ruff+pytest+mypy+bandit | Python Quality Gate |
-| Multi-language quality gate, general "quality check" | Universal Quality Gate |
-| Stale/temporal code comments, comment quality | Comment Quality: load `references/comment-quality.md` |
-
-Default: Python-specific requests run Python Quality Gate. General requests run Universal Quality Gate.
-
----
-
-A quality gate or linter that scanned zero files passed vacuously: confirm the file count (`skills/shared-patterns/system-correctness.md`).
-
-## Mode A: Cleanup
-
-Scan for 9 categories of technical debt: stale TODOs, unused imports, dead code, missing type hints, deprecated functions, naming inconsistencies, high complexity, duplicate code, missing docstrings. Follow `references/code-cleanup.md` for the full 3-phase workflow (SCOPE, SCAN, REPORT).
-
-Key principles:
-- Read AGENTS.md first for project conventions
-- Scan only what was requested; ask for a target rather than scanning everything
-- Exclude vendor/, node_modules/, .venv/, build/, dist/, generated/, .git/
-- Prioritize findings by impact/effort: Quick Wins (auto-fixable, <5 min) > Important (bugs, security) > Polish (style)
-- Apply auto-fixes only with explicit user permission; check first, fix, review diff, rerun checks
-
----
-
-## Mode B: Linting
-
-Check or fix Python with Ruff and JavaScript/TypeScript with Biome. Read project instructions, `pyproject.toml`, and `biome.json` first; preserve configured rules.
-
-| Task | Python | JavaScript/TypeScript |
-|------|--------|----------------------|
-| Check | `ruff check .` | `npx @biomejs/biome check src/` |
-| Format check | `ruff format --check .` | Included in Biome check |
-| Fix lint | `ruff check --fix .` | `npx @biomejs/biome check --write src/` |
-| Format | `ruff format .` | `npx @biomejs/biome format --write src/` |
-
-Use project environment (`./venv/bin/ruff`). If configured, use `make lint` or `make lint-fix`. Check first; apply fixes only within requested scope. Review `git diff`, undo incorrect fixes, rerun checks. Do not change rules or install new tooling to get a pass.
-
-Common fixes: F401 = remove/use import. I001 = sort imports. E501 = shorten lines. Biome `noVar` = use let/const. `useConst` = mark unchanged bindings.
-
----
-
-## Mode C: Python Quality Gate
-
-Run checks in order. Read repository configuration first; project commands and thresholds override defaults.
-
-**Detect**: Find `pyproject.toml`, `setup.py`, `.python-version`. Check tool availability: ruff and pytest required; mypy and bandit optional unless project requires them.
-
-**Execute**:
-
-| Order | Command | Condition |
-|-------|---------|-----------|
-| 1 | `ruff check . --output-format=grouped` | Required |
-| 2 | `ruff format --check .` | Required |
-| 3 | `mypy . --ignore-missing-imports --show-error-codes` | If available |
-| 4 | `pytest -v --tb=short --cov=src --cov-report=term-missing` | Coverage only when configured |
-| 5 | `bandit -r src/ -ll --format=screen` | If available |
-
-Run all checks even after one fails. Do not skip tests to get a pass.
-
-**Assess**: Prioritize syntax/undefined errors, failing tests, security findings before style. Report per-tool status with actionable file:line diagnostics.
-
-**Fix**: When authorized, run `ruff check . --fix` and `ruff format .`, review diff, rerun checks.
-
----
-
-## Mode D: Universal Quality Gate
-
-Auto-detect languages and run configured checks. Read repository instructions first.
+## Quality gate
 
 ```bash
 python3 ~/.claude/skills/code-quality/scripts/run_quality_gate.py
 ```
 
-Options: `--staged` (pre-commit), `--lang python` (single language), `--fix` (apply fixes), `-v` (verbose).
+Run it from the git root. It picks the tools for each language from `hooks/lib/language_registry.json`.
 
-Language markers and tool commands come from `hooks/lib/language_registry.json`: Python, Go, JavaScript, TypeScript, Rust, Ruby, Java, shell, YAML, and Markdown. Read it when you need the exact markers or commands for a language.
+| Option | Effect |
+|---|---|
+| `--staged` | Check only staged files |
+| `--fix` | Run the fix commands instead of the checks |
+| `--lang python` | Check one language |
+| `--tools lint,format` | Run only these tools |
+| `--no-patterns` | Skip the pattern checks |
+| `--json`, `-v` | JSON output, full tool output |
 
-A gate pass means required tools passed; it does not prove tests, builds, or business behavior passed.
+**The gate can pass without checking anything.** It exits 0 when:
 
----
+- the tree has no changes against `HEAD` (`No files to check`). It never scans the whole project;
+- the only changes are untracked files. Stage them first;
+- you run it from a subdirectory;
+- `--lang` or `--tools` matches nothing (`0/0 tools OK`);
+- every tool is skipped because it is not installed.
 
-## Deep References
+Read the file and tool counts before you report a pass. The gate does not run tests; run those separately.
 
-Load on demand when the signal matches.
+## Cleanup
 
-| Signal | Reference | Content |
-|--------|-----------|---------|
-| Full cleanup workflow (9 categories) | `references/code-cleanup.md` | 3-phase cleanup: SCOPE, SCAN, REPORT |
-| Language-specific scan commands | `references/cleanup-scan-commands.md` | Per-language commands and expected output |
-| Cleanup report formatting | `references/cleanup-report-template.md` | Structured report template |
-| Ruff rules, F401/E711/B006 | `references/ruff-rules-reference.md` | Ruff rule reference by category |
-| Biome rules, ESLint migration | `references/biome-rules-reference.md` | Biome rule reference by category |
-| Python quality tool commands | `references/python-tool-commands.md` | Detailed tool command options |
-| Python quality report | `references/python-report-template.md` | Structured report template |
-| pyproject.toml template | `references/pyproject-template.toml` | Tool configuration template |
-| Review code comments for temporal/stale language | `references/comment-quality.md` | 4-phase comment workflow (SCAN, ANALYZE, REWRITE, REPORT); sub-references in `references/comment-quality/` |
+- Get a target before scanning, and skip vendored and generated code.
+- Before you remove code, confirm that nothing calls it, including dynamic and config-driven callers.
+- Comments describe what the code does now, not its history. Rewrite "new", "now", "was changed to", and "no longer" comments, or delete them.

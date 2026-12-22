@@ -114,7 +114,7 @@ def find_alpha_mass_centroid(img: Image.Image) -> tuple[float, float] | None:
     extension only shifts it by a few pixels, not 30+. Empirically (live
     demo 05 powerhouse): bbox-bottom-Y stddev=0px (we already pin it),
     centroid-Y stddev=15.84px under bbox-bottom anchor — that 15.84px is
-    the visible "hop" the user reported. Pinning the centroid instead
+    the visible "hop". Pinning the centroid instead
     drops centroid-Y stddev to <2px because the centroid IS the quantity
     being held constant.
 

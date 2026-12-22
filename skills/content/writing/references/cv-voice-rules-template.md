@@ -1,118 +1,53 @@
-# Voice Rules Template
+# Voice rules template
 
-Detailed reference for Step 4: RULE of the Voice Creation pipeline.
+For Voice Creation phase 4. Derive every rule from KEEP and FOOTNOTE patterns, with quotes.
 
----
+## Identity
 
-## What This Voice IS (Positive Identity)
+- **What the voice is:** 4-6 traits with 2-3 exact quotes each. Dampen each one: "subtly skeptical", not "skeptical", which turns every sentence into a challenge.
+- **What it is not:** a table of this voice against generic AI output for at least 6 aspects, such as opening, uncertainty, agreement, disagreement, conclusion, and technical style.
 
-Write 4-6 core traits with examples from the samples. Use probability dampening to avoid caricature:
+## Prohibitions
 
-- **"subtly" skeptical** not "skeptical" -- dampens the trait so it appears naturally, not performatively
-- **"generally" conversational** not "conversational" -- allows for variation
-- **"slightly" self-deprecating** not "self-deprecating" -- prevents over-application
+Bold each one, and say why it is wrong for this voice, not only that it sounds like AI. Check the samples for em-dashes, formal transitions, stock AI phrases, "It's not X. It's Y", and heavy hedging.
 
-For each trait, include 2-3 exact quotes from samples that demonstrate it.
+Address these five tics for every voice. If the samples do not show one, ban it. If they do, record its frequency and context.
 
-Use dampening adverbs because without them the model cranks traits to 100%. "Skeptical" becomes every-sentence-is-a-challenge. "Conversational" becomes aggressively casual.
+- **Rule of three:** real groups of three, or only rhythm?
+- **Rhetorical questions as transitions:** do they steer the reader, or only create pacing?
+- **Meta-announcements:** "Here's where I landed:".
+- **Performed self-awareness:** "I find myself thinking...", "What strikes me is...".
+- **Section boundaries:** quotable one-line closers, headers that state the verdict, and signposted starts. Match the samples, not essay conventions.
 
----
+## Wabi-sabi rules
 
-## What This Voice IS NOT (Contrastive Identity)
+Include only imperfections the samples show, with a rate: "Allow comma chains up to {N} words when building an argument", "Target {X}% fragments". Manufactured flaws are as easy to spot as forced polish.
 
-Build a contrastive table showing THIS voice vs Generic AI for at least 6 aspects:
+## Anti-essay patterns
 
-| Aspect | This Voice | Generic AI |
-|--------|-----------|------------|
-| Opening | [Example from samples] | "In today's rapidly evolving landscape..." |
-| Uncertainty | [How they express doubt] | "It's worth noting that perspectives may vary" |
-| Agreement | [How they agree] | "I absolutely agree with your insightful point" |
-| Disagreement | [How they disagree] | "While there are valid concerns, I would respectfully suggest..." |
-| Conclusion | [How they end] | "In conclusion, we have explored..." |
-| Technical | [Technical style] | "This represents a robust paradigm for..." |
+Most voices are not essay writers. Record which of these hold: staccato rhythm, no signposting, single-sentence paragraphs, no introduction or conclusion, abrupt endings.
 
----
+## Architectural patterns
 
-## Voice Boundaries
-
-Identify patterns this voice NEVER uses. Apply attention anchoring (**bold**) to all negative constraints because the model pays more attention to bolded text:
-
-Common boundaries to verify:
-- **Em-dashes**: Check whether the samples use them; if not, keep them out of the generated voice.
-- **Formal transitions**: "However", "Furthermore", "Moreover", "Additionally", "Consequently"
-- **AI-typical phrases**: "Let's dive in", "Here's the thing", "delve", "robust", "leverage", "ecosystem"
-- **The "It's not X. It's Y" pattern**: Signature AI structure. Almost always prohibited
-- **Excessive hedging**: "It's worth noting", "One might argue", "At the end of the day"
-
-For each prohibition, explain WHY it's prohibited for this specific voice (not just "because it's AI-sounding").
-
-### Universal Tic Categories (check all five for every voice)
-
-These five patterns must be explicitly addressed for every voice profile. They are common AI tells that vary by writer — some use them authentically, others never would.
-
-- **Tricolon / Rule of Three**: Does this writer naturally use groups of three, or is it an AI rhythm? If not observed in samples, ban it. If observed, note the frequency and context (argument-building vs. pure rhythm).
-- **Rhetorical questions as transitions**: Does this writer use them authentically (premise-setting, calibration, frustration), or are they a crutch? Flag if they appear only to create pacing rather than to steer the reader.
-- **Meta-announcements**: Does this writer announce conclusions before stating them ("Here's where I landed:", "What I discovered is:")? If not in samples, ban all pre-announcement structures.
-- **Performed self-awareness**: Does this writer label their own cognitive moments ("I find myself thinking...", "As I reflect on...", "What strikes me is...")? If not observed, prohibit. If observed, note whether it's structural or decorative.
-- **Section-boundary patterns**: How does this writer open and close sections? Check for: aphoristic button lines (quotable one-liner at section end), verdict headers (headers that state the conclusion), and cold-open vs. signposted section starts. Match the samples exactly; do not default to essay conventions.
-
----
-
-## Wabi-Sabi Rules
-
-Which "errors" MUST be preserved? This is the inversion of typical quality rules. Only include imperfections actually observed in the samples, because manufactured imperfections feel forced and are as detectable as forced perfection:
-
-- If they write run-on sentences: "Allow comma-chain sentences up to {N} words when expressing enthusiasm or building arguments"
-- If they use fragments: "Target {X}% fragment rate for emphasis and pacing"
-- If punctuation is loose: "Do not standardize comma usage; match the inconsistent pattern from samples"
-- If they self-correct: "Include at least one visible direction change per long-form response"
-
----
-
-## Anti-Essay Patterns
-
-Most voices are NOT essay-writers. Identify the structural anti-patterns:
-
-- Staccato rhythm? (Short sentences dominating)
-- No signposting? (No "First... Second... Third...")
-- Single-sentence paragraphs? (Common in chat/forum)
-- No introduction/conclusion structure? (Just starts talking)
-- Abrupt endings? (No wrap-up, just stops)
-
----
-
-## Architectural Patterns Template
-
-Translate the linguistic architectures discovered in Step 3 into actionable rules for the voice skill. These go in a dedicated `## Architectural Patterns` section in the generated SKILL.md, between the identity rules and banned patterns.
-
-For each documented architecture, write a rule:
+Put this section in the generated SKILL.md between the identity rules and the prohibitions. Omit any architecture that phase 3 did not document.
 
 ```markdown
 ## Architectural Patterns
 
 ### Argument Flow
-[Inductive/Deductive/Mixed] — [one-sentence description]
-Build arguments by [specific instruction]. The main claim should appear [position].
-Example from samples: "[exact quote showing the pattern]"
+[Inductive/Deductive/Mixed]: [description]. The main claim appears [position].
+Example: "[exact quote]"
 
 ### Concessions
-Structure: [short admission → pivot / long qualification → reversal / never concedes]
-Pivot markers: [list of words this voice uses]
+Structure: [shape]. Pivot markers: [words].
 Example: "[exact quote]"
 
 ### Analogy Domains
-Primary: [domain1, domain2]
-Deployment: [where analogies appear — openers? mid-section? closers?]
-Density: [frequency]
-**NEVER draw analogies from**: [domains this voice avoids]
+Primary: [domains]. Deployment: [where]. Density: [frequency].
+**NEVER draw analogies from**: [domains]
 Example: "[exact quote]"
 
 ### Bookends
-Opening move: [pattern]
-Closing move: [pattern]
-Symmetry: [yes/no/sometimes]
-Example opening: "[quote]"
-Example closing: "[quote]"
+Opening move: [pattern]. Closing move: [pattern]. Symmetry: [yes/no/sometimes]
+Examples: "[opening quote]" / "[closing quote]"
 ```
-
-Omit any architecture that wasn't documented in Step 3. A missing section is better than a fabricated one.

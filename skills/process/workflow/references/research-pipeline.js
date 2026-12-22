@@ -12,10 +12,10 @@
 // The prose pipeline MANDATES a minimum of 3 parallel research agents (sequential
 // research is forbidden — A/B-validated). This workflow honors that as a FIXED
 // 3-agent GATHER barrier of general-purpose workers that load the
-// research-subagent-executor reference (the
+// deep-research-protocol reference (the
 // static-roster shape, like comprehensive-review-workflow.js Wave 1), then runs a
 // dynamic SYNTHESIZE/VALIDATE/DELIVER tail through a worker that loads the
-// research-coordinator reference (the prose pipeline's owning role). The prose SCOPE phase is a
+// same reference as the lead. The prose SCOPE phase is a
 // deterministic decision step (angle + depth selection from a fixed table), so it
 // runs in-body before the barrier — no LLM round-trip (PHILOSOPHY: everything
 // deterministic should be).
@@ -38,7 +38,7 @@ import {
 export const meta = {
   name: "research-pipeline",
   description:
-    "Formal research pipeline as a deterministic native Workflow: a deterministic scope step then GATHER -> SYNTHESIZE -> VALIDATE -> DELIVER. GATHER is a mandatory parallel barrier of >=3 general-purpose workers that load the research-subagent-executor reference (distinct angles, no shared file), each attaching its full skill stack (one exact Skill-tool call per skill) plus the /do mandatory injections; a worker loading the research-coordinator reference then synthesizes the typed findings in-memory, runs a source-quality VALIDATE gate, and DELIVERs the report. Mirrors the research skill; that prose flow stays the cross-harness floor.",
+    "Formal research pipeline as a deterministic native Workflow: a deterministic scope step then GATHER -> SYNTHESIZE -> VALIDATE -> DELIVER. GATHER is a mandatory parallel barrier of >=3 general-purpose workers that load the deep-research-protocol reference (distinct angles, no shared file), each attaching its full skill stack (one exact Skill-tool call per skill) plus the /do mandatory injections; a coordinator worker then synthesizes the typed findings in-memory, runs a source-quality VALIDATE gate, and DELIVERs the report. Mirrors the research skill; that prose flow stays the cross-harness floor.",
   // --- Conformance contract (pure literal — no calls/variables; see
   //     scripts/validate-workflow-conformance.py + adr/native-fast-path-portable-floor.md
   //     Stage 3). STATIC validation pins the phases + the FIXED 3-agent GATHER
@@ -86,8 +86,8 @@ const AGENT_SKILLS = {
 // fresh general-purpose agents; each takes its role from a research-skill
 // reference (referenceDirective).
 const ROLE_REFS = {
-  "research-subagent-executor": { skill: "research", file: "research-subagent-executor.md" },
-  "research-coordinator": { skill: "research", file: "research-coordinator.md" },
+  "research-subagent-executor": { skill: "research", file: "deep-research-protocol.md" },
+  "research-coordinator": { skill: "research", file: "deep-research-protocol.md" },
 };
 
 // The mandated minimum gather size; a deeper request scales angles ABOVE this

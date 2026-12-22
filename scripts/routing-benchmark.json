@@ -107,14 +107,6 @@
       "notes": "Go code review — force-route to go-patterns via 'Go PR'/'review Go' triggers [consolidation: trigger lost in merge]"
     },
     {
-      "request": "work on the SAPCC Go repository go-bits",
-      "expected_agent": null,
-      "expected_skill": "programming",
-      "category": "go-development",
-      "routing_tier": "force_route",
-      "notes": "SAPCC Go repo — force-route to go-patterns via 'sapcc'/'go-bits' triggers"
-    },
-    {
       "request": "add auth middleware to the Python Flask API",
       "expected_agent": null,
       "expected_skill": "programming",
@@ -266,22 +258,6 @@
       "category": "content-creation",
       "routing_tier": "llm_only",
       "notes": "Script fires writing pipeline force-route (via 'blog post' trigger), but correct answer is the private de-AI editing skill. Subtle distinction requires LLM intent understanding."
-    },
-    {
-      "request": "deploy the app to Kubernetes with Helm",
-      "expected_agent": null,
-      "expected_skill": "kubernetes",
-      "category": "infrastructure",
-      "routing_tier": "candidate",
-      "notes": "K8s domain — kubernetes-helm-engineer should appear in top-3 candidates"
-    },
-    {
-      "request": "set up Prometheus alerting rules",
-      "expected_agent": null,
-      "expected_skill": "kubernetes",
-      "category": "infrastructure",
-      "routing_tier": "candidate",
-      "notes": "Monitoring domain — prometheus-grafana-engineer should appear in top-3 candidates"
     },
     {
       "request": "moderate the subreddit modqueue",
@@ -1081,14 +1057,6 @@
         "workload": null,
         "sample": "Written from game-design skill semantics; no machine telemetry."
       }
-    },
-    {
-      "request": "make a new trailer for road to aew for youtube showing the ladder match and the busaiku knee finish",
-      "expected_agent": null,
-      "expected_skill": "game-trailer",
-      "category": "content-creation",
-      "routing_tier": "candidate",
-      "notes": "Game trailer from the real game (virtual-clock capture, beat-mapped edit) — game-trailer should appear in top-3 candidates; agent from its agent field. Distinct from video-editing (recorded footage)."
     },
     {
       "request": "get API p99 under 200ms using the same load-test dataset on every run",

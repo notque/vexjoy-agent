@@ -21,39 +21,15 @@ A comment made on an older commit may already be fixed. Check it against the cur
 
 ## Render check
 
-Judge what users see, not the config that produces it.
+Judge what users see, not the config that produces it. Record the output before and after for the same input.
 
-**Any change**
-
-Run the changed output the way a user meets it: CLI output, API responses, rendered docs, generated config, or UI. Record the before and after output for the same input.
-
-**Observability changes (dashboards, alerts, metrics)**
-
-Dashboards:
-
-1. Load the dashboard in the real UI against live data.
-2. Screenshot every panel.
-3. Compare each panel's value to an independent source, such as a direct query or the system's own counter.
-4. Record per panel: shown value, independent value, match or mismatch.
-
-Alerts:
-
-1. Run the rule unit-test tool (for Prometheus, `promtool test rules`) against real label sets, including extra labels the series carries in production.
-2. Evaluate each expression on the last 24h of live data.
-3. Per alert, record: would it fire now, and would that be noise.
+For a dashboard, load it in the real UI against live data, screenshot every panel, and compare each value with an independent source. For an alert, run the rule unit tests (`promtool test rules`) with the extra labels that production series carry, then evaluate the expression over the last 24 hours: would it fire now, and would that be noise?
 
 ## Edge cases
 
-**Generic (every PR)**
+Every PR: existing installs keep working, no default shifts silently, other consumers of the module see no change, and every code path that reaches the change behaves the same. A paused path counts as live.
 
-| # | Case | What to check |
-|---|------|---------------|
-| G1 | Upgrade path | Existing installs and configs keep working after the change; defaults did not shift silently |
-| G2 | Other consumers | Other users of the same module, chart, or API see no unintended change |
-| G3 | Error paths | Failure and empty-input paths behave as before or better |
-| G4 | Alternate paths | Every code or data path that reaches the change behaves the same; paused paths count as live |
-
-**Observability changes**
+Observability changes:
 
 | # | Case | What to check |
 |---|------|---------------|

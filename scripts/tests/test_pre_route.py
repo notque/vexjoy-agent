@@ -159,7 +159,6 @@ class TestSpecifiedRoutes:
             ("write a jev question for this", "decisions"),
             ("grill the plan before coding", "decisions"),
             ("make game levels", "game-dev"),
-            ("cut a trailer for my game", "game-trailer"),
         ],
     )
     def test_pruned_non_safety_skills_do_not_force_route(
@@ -778,42 +777,14 @@ class TestSeparatorEquivalence:
         assert result.get("skill") != skill, result
 
 
-class TestGameTrailerRoute:
-    """game-dev and game-trailer rely on semantic routing; the make-game guard stays intact."""
+class TestGameRoute:
+    """game-dev relies on semantic routing."""
 
-    @pytest.mark.parametrize(
-        "query",
-        [
-            "make a game trailer",
-            "cut a trailer for my game",
-            "edit the trailer for road to aew",
-            "I need a trailer cut of the new build",
-            "make me a trailer for my game",
-            "make a game",
-            "make game levels",
-        ],
-    )
+    @pytest.mark.parametrize("query", ["make a game", "make game levels"])
     def test_game_requests_fall_through_to_semantic_routing(self, pre_route, real_entries, query: str) -> None:
         result = pre_route.route(query, entries=real_entries)
         assert result["matched"] is False, result
         assert result["match_type"] == "fallthrough"
-
-    def test_make_game_guard_blocks_only_trailer_requests(self, pre_route) -> None:
-        synthetic = [
-            {
-                "name": "game-dev",
-                "type": "skill",
-                "triggers": ["make game"],
-                "agent": None,
-                "force_route": True,
-            }
-        ]
-        table = pre_route.build_match_table(synthetic)
-        make_game = next(e for e in table if e.name == "game-dev" and e.trigger == "make game")
-        launch = "make a game launch video"
-        trailer = "make a game trailer"
-        assert pre_route._is_semantically_guarded("game-dev", launch, "make game", make_game.pattern) is False
-        assert pre_route._is_semantically_guarded("game-dev", trailer, "make game", make_game.pattern) is True
 
 
 class TestForcePipelineOverSuggestSkill:

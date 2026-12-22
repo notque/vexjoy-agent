@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Resolve consequential ambiguity with the fewest interruption rounds. Build a dependency tree, ask the whole independent frontier together, and walk one-at-a-time only where one answer changes the next valid question. Each question includes a recommended answer. Contrast with `pre-plan.md` (breadth-first scope clarification) and `socratic-debugging/SKILL.md` (bug-finding via questions).
+Resolve consequential ambiguity with the fewest interruption rounds. Build a dependency tree, ask the whole independent frontier together, and walk one-at-a-time only where one answer changes the next valid question. Each question includes a recommended answer. `pl-pre-plan.md` is the breadth-first counterpart.
 
 ## When to use vs when not
 
@@ -12,7 +12,7 @@ Use when:
 - `/quick --interview` was passed.
 - Two or more consequential decisions remain. Independent decisions may share a round; dependent decisions traverse in later rounds.
 
-Use `pre-plan.md` instead when:
+Use `pl-pre-plan.md` instead when:
 - Scope is unclear and you need to surface all gray areas at once for batch decisions.
 - Brownfield codebase where assumptions need to be made explicit before planning.
 
@@ -27,7 +27,7 @@ Proceed without an interview when question value is low: the choice is reversibl
 2. Establish a one-sentence scope boundary (what is in vs out).
 3. **Classify the trigger source**:
    - **Explicit**: user typed "interview me", "grill me", "depth-first review", or invoked `/quick --interview`.
-   - **Implicit**: `ambiguity-triage.md` found linked high-impact decisions whose expected rework exceeds the interruption cost.
+   - **Implicit**: `pl-ambiguity-triage.md` found linked high-impact decisions whose expected rework exceeds the interruption cost.
 4. For an implicit trigger, state why the questions earn their cost and start with the highest-value independent frontier. Do not ask a meta-question about whether to ask questions; the user can stop the session at any time.
 5. **Capture the continuation contract before asking**:
    - **Nested execution**: the interview suspends an active `/do` build, fix, install, validate, or other delivery objective. Compile decisions, then automatically resume that objective.
@@ -84,7 +84,7 @@ The recommendation is non-negotiable — turning "design this" into "ratify-or-c
 
 ## Phase 3: COMPILE OUTPUT
 
-Emit the SAME schema as `pre-plan.md` (no fork — downstream consumers must work on either artifact):
+Emit the SAME schema as `pl-pre-plan.md` (no fork — downstream consumers must work on either artifact):
 
 ```markdown
 ## Resolved Decisions
@@ -118,7 +118,7 @@ A bare answer to the last numbered question is `ANSWER_ONLY`, even when it accep
 - Nested execution: only after `EXPLICIT_PROCEED` or `CONFIRMED`, pass the artifact downstream or save it beside `task_plan.md`, then resume the suspended `/do` objective in the same turn. The interview is a decision phase, not a terminal result.
 - Interview-only: deliver the artifact and stop.
 
-**GATE**: Output structurally identical to `pre-plan.md` output and the continuation contract has been honored.
+**GATE**: Output structurally identical to `pl-pre-plan.md` output and the continuation contract has been honored.
 
 ## Error Handling
 
@@ -142,5 +142,5 @@ A bare answer to the last numbered question is `ANSWER_ONLY`, even when it accep
 
 - ADR-209 (this design)
 - ADR-072 (pre-plan breadth-first contract — sibling, not superseded)
-- `pre-plan.md` (sibling reference, breadth-first counterpart)
+- `pl-pre-plan.md` (sibling reference, breadth-first counterpart)
 - `docs/PHILOSOPHY.md` (umbrella pattern, progressive disclosure, anti-rationalization caps)

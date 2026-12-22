@@ -30,7 +30,6 @@ routing:
   pairs_with:
     - image-gen
     - video-editing
-    - game-trailer
     - game-dev
     - research
   complexity: Medium

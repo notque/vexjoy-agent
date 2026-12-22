@@ -30,7 +30,7 @@ Execute the implementation plan by dispatching tasks to domain agents wave by wa
 
      A missing path/hash, absolute or escaping path, changed ADR, or different active registration blocks implementation.
    - Derive the consultation directory only from the validated ADR stem. Do not reuse a consultation for a different path or hash.
-- If `adr/{feature-slug}/synthesis.md` does not exist, consult against that validated ADR now. Call the Skill tool with `assessment` and run its ADR Consultation mode. This is the single pre-IMPLEMENT consultation point; architecture-deepening and feature DESIGN must not run an earlier duplicate consultation.
+   - If `adr/{feature-slug}/synthesis.md` does not exist, consult against that validated ADR now. Call the Skill tool with `assessment` and run its ADR Consultation mode. This is the single pre-IMPLEMENT consultation point; architecture-deepening and feature DESIGN must not run an earlier duplicate consultation.
    - Read the synthesis and confirm it names the same ADR path and hash, then check the verdict.
         - If verdict is "PROCEED", gate passes, continue.
         - If verdict is "BLOCKED", **BLOCK**: Print "Consultation blocked implementation. Resolve concerns in adr/{adr-name}/concerns.md before implementing." and STOP.
@@ -57,17 +57,17 @@ For each task in the wave:
 
 1. Check if task is marked parallel-safe in the plan AND parallel mode is enabled. Only dispatch parallel-safe tasks simultaneously -- dispatching all tasks in parallel causes file conflicts and data corruption when tasks touch overlapping files.
 
-2. Dispatch a fresh `general-purpose` worker that loads the reference assigned in the plan. Each task gets a fresh worker (no reusing agents across tasks) because shared context between tasks causes subtle pollution where fixes for one task leak assumptions into another:
+2. Dispatch a fresh `general-purpose` worker that loads the skill assigned in the plan. Each task gets a fresh worker (no reusing agents across tasks) because shared context between tasks causes subtle pollution where fixes for one task leak assumptions into another:
 
 ```
 Agent(
   subagent_type="general-purpose",
-  prompt="Read ~/.claude/skills/[skill-from-plan]/references/[file-from-plan] and follow it; load every file its Reference Loading Table matches.\n\nImplement the following task:\n\n[TASK DETAILS FROM PLAN]\n\nFiles: [FILES]\nOperations: [OPERATIONS]\nVerification: [VERIFICATION COMMAND]\n\nContext from design: [RELEVANT DESIGN CONTEXT]",
+  prompt="Call the Skill tool with [skill-from-plan] and load every reference it matches.\n\nImplement the following task:\n\n[TASK DETAILS FROM PLAN]\n\nFiles: [FILES]\nOperations: [OPERATIONS]\nVerification: [VERIFICATION COMMAND]\n\nContext from design: [RELEVANT DESIGN CONTEXT]",
   description="Implement [task title]"
 )
 ```
 
-Use the reference specified in the plan, never override it -- the plan assigns references based on domain expertise alignment determined during planning.
+Use the skill named in the plan; never override it.
 
 3. After each task completes, verify the output matches the plan specification (expected files, function signatures, behavior). Catching spec drift per-task is far cheaper than discovering it after the entire wave.
 

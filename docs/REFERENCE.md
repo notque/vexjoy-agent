@@ -36,7 +36,6 @@ These are the files in `commands/`:
 | `/create-pipeline` | Create a new pipeline from a task description |
 | `/system-upgrade` | Systematic upgrade of agents, skills, hooks |
 | `/github-profile-rules` | Extract coding conventions from GitHub profiles |
-| `/gm-brilliant-implementation` | The staged implementation workflow for a large 5 Star Booker GM program |
 
 Every skill marked user-invocable is also a slash command under its own name (for example `/frontend`, `/review`, `/workflow`).
 

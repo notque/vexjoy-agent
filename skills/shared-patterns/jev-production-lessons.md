@@ -1,6 +1,6 @@
 # Jev production rules
 
-Concrete rules for sending Jev requests in production. Numbers marked "example" come from jev-sap (a 311-item catalog search through Vercel AI Gateway, measured 2026-09-22). Following these rules took that search from ~250–300k tokens with frequent fallback to ~49k tokens, every search verified, 0.3 s to first results and ~1.2 s total. Put your own project's numbers in its AGENTS.md, not here.
+Concrete rules for sending Jev requests in production. Numbers marked "example" come from one app (a 311-item catalog search through Vercel AI Gateway, measured 2026-09-22). Following these rules took that search from ~250–300k tokens with frequent fallback to ~49k tokens, every search verified, 0.3 s to first results and ~1.2 s total. Put your own project's numbers in its AGENTS.md, not here.
 
 ## Four facts first
 
@@ -73,7 +73,7 @@ python3 ~/.claude/scripts/jev-budget-check.py --payload run.json \
 ```
 
 - Target: under ~50k tokens per run.
-- Add a unit test that builds the worst-case run from real data and asserts the token total and per-request sizes (example: jev-sap `tests/jev-budget.test.ts`).
+- Add a unit test that builds the worst-case run from real data and asserts the token total and per-request sizes (example: a `tests/jev-budget.test.ts`).
 - Price evals the same way (`--eval-cases N`). Example: 81 cases at ~300k tokens each was ~24M tokens, which tripped the limits the eval was measuring.
 
 ## 3. Over ~50 items: screen, then detail

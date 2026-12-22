@@ -194,7 +194,7 @@ def slice_grid_cells(
 # Content-aware extraction (v9): preserve content that crosses cell boundaries
 # ---------------------------------------------------------------------------
 
-# Fire-pixel detector — matches the user's verifier exactly. Anti-aliased
+# Fire-pixel detector — matches the verifier exactly. Anti-aliased
 # fire trails near silhouette boundaries get smeared by LANCZOS downscale
 # below the strict R/G/B thresholds, even when the slicer captures every
 # fire pixel in the source crop. We restore them after resampling.
@@ -805,7 +805,7 @@ def cmd_extract_frames(args: argparse.Namespace) -> int:
     if use_content_aware or downgraded_to_strict:
         cell_size = getattr(args, "cell_size", 256)
         if downgraded_to_strict:
-            # ADR-208 RC-5: pre-despill the raw at the user's chroma_threshold
+            # ADR-208 RC-5: pre-despill the raw at the chosen chroma_threshold
             # BEFORE per-cell LANCZOS upscale. The orchestrator passes
             # --chroma-threshold 80 to handle Codex's wide AA magenta band;
             # the slicer must use the same value so LANCZOS interpolates

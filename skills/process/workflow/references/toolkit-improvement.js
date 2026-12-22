@@ -11,13 +11,12 @@
 //
 // The prose pipeline MANDATES that all agents within an evaluation wave dispatch
 // in a single message for true parallelism, with Wave 1 = 10 foundation
-// evaluators (the prose agent-roster.md). This workflow honors that as a FIXED
-// 10-agent EVALUATE barrier of general-purpose evaluators that load the
-// research-subagent-executor reference (the
+// evaluators. This workflow honors that as a FIXED
+// 10-agent EVALUATE barrier of general-purpose evaluators (the
 // static-roster shape, like comprehensive-review-workflow.js Wave 1), then runs a
 // dynamic tail (research/synthesize/critique/report/adr/implement/validate/
-// remediate/record) through a worker that loads the research-coordinator reference (responsible for synthesis +
-// governance). The prose deep-dive Wave 2 + adversarial Wave 3 scale ABOVE
+// remediate/record) through a coordinator worker responsible for synthesis and
+// governance. The prose deep-dive Wave 2 + adversarial Wave 3 scale ABOVE
 // the fixed-10 floor and run as additional barriers; the ADR + IMPLEMENT fan-outs
 // are one-agent-per-cluster (data-driven). REMEDIATE runs only on a validation
 // regression (tier-/data-gated).
@@ -56,7 +55,7 @@ import {
 export const meta = {
   name: "toolkit-improvement",
   description:
-    "Toolkit continuous-improvement pipeline as a deterministic native Workflow: EVALUATE -> RESEARCH -> SYNTHESIZE -> CRITIQUE -> REPORT -> ADR -> IMPLEMENT -> VALIDATE -> REMEDIATE -> RECORD. Evaluate-only by default: the run stops after REPORT, and ADR through RECORD run only with implement: true plus a non-default work branch. EVALUATE is a mandatory parallel barrier of 10 general-purpose foundation evaluators that load the research-subagent-executor reference (distinct dimensions); deep-dive + adversarial waves follow and run by default; an explicit tier below 4 drops them. A worker loading the research-coordinator reference then researches ecosystem practice, synthesizes + de-dupes findings, applies skeptical critique, and reports the decision surface. With implement set, it writes one ADR per cluster the critique kept, domain workers (each loading its skill reference) implement each ADR on the work branch, a governance worker validates and remediates, and the coordinator records the reusable patterns. maxAgents caps total dispatch. Each agent attaches its full skill stack (one exact Skill-tool call per skill) plus the /do mandatory injections. Mirrors toolkit-improvement.md; that markdown flow stays the cross-harness floor.",
+    "Toolkit continuous-improvement pipeline as a deterministic native Workflow: EVALUATE -> RESEARCH -> SYNTHESIZE -> CRITIQUE -> REPORT -> ADR -> IMPLEMENT -> VALIDATE -> REMEDIATE -> RECORD. Evaluate-only by default: the run stops after REPORT, and ADR through RECORD run only with implement: true plus a non-default work branch. EVALUATE is a mandatory parallel barrier of 10 general-purpose foundation evaluators (distinct dimensions); deep-dive + adversarial waves follow and run by default; an explicit tier below 4 drops them. A worker then researches ecosystem practice, synthesizes + de-dupes findings, applies skeptical critique, and reports the decision surface. With implement set, it writes one ADR per cluster the critique kept, domain workers (each loading its skill reference) implement each ADR on the work branch, a governance worker validates and remediates, and the coordinator records the reusable patterns. maxAgents caps total dispatch. Each agent attaches its full skill stack (one exact Skill-tool call per skill) plus the /do mandatory injections. Mirrors toolkit-improvement.md; that markdown flow stays the cross-harness floor.",
   // --- Conformance contract (pure literal — no calls/variables; see
   //     scripts/validate-workflow-conformance.py + adr/native-fast-path-portable-floor.md
   //     Stage 3). STATIC validation pins the phases + the FIXED 10-agent EVALUATE
@@ -131,14 +130,11 @@ const AGENT_SKILLS = {
 };
 
 // Repo agents are retired (plan 009). Every role runs as a fresh general-purpose
-// worker and takes its domain from the skill reference below (referenceDirective),
-// the reference the retired agent body became. The prompt scopes each job.
+// worker. A role listed below also loads that skill reference (referenceDirective). The prompt scopes each job.
 const ROLE_REFS = {
-  "research-subagent-executor": { skill: "research", file: "research-subagent-executor.md" },
-  "research-coordinator": { skill: "research", file: "research-coordinator.md" },
   "toolkit-governance": { skill: "toolkit", file: "toolkit-governance.md" },
   "hook-development": { skill: "toolkit", file: "hook-development.md" },
-  "python-general": { skill: "programming", file: "python-general.md" },
+  "python-general": { skill: "programming", file: "python.md" },
 };
 const WORKER_AGENT = "general-purpose";
 
@@ -155,7 +151,7 @@ const DEFAULT_MAX_AGENTS = 40;
 // Widest parallel() barrier for the data-driven ADR and IMPLEMENT fan-outs.
 const MAX_PARALLEL = 10;
 
-// The prose Wave 1 foundation dimensions (agent-roster.md). One distinct
+// The prose Wave 1 foundation dimensions. One distinct
 // evaluation lens per EVALUATE agent; the fixed-10 barrier covers all of them.
 const FOUNDATION_DIMENSIONS = [
   "security: injection vectors, credential exposure, path traversal, unsafe subprocess",
@@ -384,7 +380,6 @@ function evaluatorPrompt(dimension, wave, scope, priorFindings) {
   return (
     `You are a ${wave} toolkit evaluator.` +
     skillDirectives(AGENT_SKILLS["research-subagent-executor"]) +
-    referenceDirective(ROLE_REFS["research-subagent-executor"]) +
     `\nYour evaluation dimension: ${dimension}.\nEvaluate this toolkit scope:\n` +
     `${JSON.stringify(scope)}\n` +
     `Report only findings you have confirmed by reading the actual source file. ` +

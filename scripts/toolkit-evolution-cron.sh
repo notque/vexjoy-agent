@@ -90,7 +90,7 @@ echo "Mode: $MODE | Budget: \$${MAX_BUDGET}"
 # Build the prompt
 PROMPT="You are running the nightly toolkit evolution cycle for the vexjoy-agent.
 
-Read and execute the skill at skills/meta/toolkit-evolution/SKILL.md — it defines the full 6-phase pipeline:
+Read and execute the skill at skills/meta/toolkit/references/toolkit-evolution.md — it defines the full 6-phase pipeline:
 DIAGNOSE → PROPOSE → CRITIQUE → BUILD → VALIDATE → EVOLVE
 
 Key constraints:
@@ -100,8 +100,7 @@ Key constraints:
 - Record all outcomes (wins AND losses) to the learning DB
 - Write evolution report to evolution-reports/evolution-report-$(date +%Y-%m-%d).md
 - Index generation: if the cycle regenerates skills/INDEX.json or agents/INDEX.json, run
-  the generators in default mode only. Do not pass --include-private. Do not modify
-  routing-tables.md to add entries for symlinked skill directories.
+  the generators in default mode only. Do not pass --include-private.
 - Do not create agents under agents/: the repo's specialist agents are retired
   (plans/009). Put new domain content in a skill and its references."
 

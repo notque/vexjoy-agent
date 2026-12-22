@@ -67,5 +67,5 @@ pending -> in-progress -> done
 ## Failure Handling
 
 - Failed rows are retryable: parent calls `list-pending` and re-dispatches.
-- After max retries, parent composites available rows and marks missing rows in metadata.
+- No script caps retries, so the parent sets a limit. When it is reached, the parent composites the available rows and marks missing rows in metadata.
 - Verifier gates run on the composited sheet regardless; missing rows surface as `verify_frames_have_content` failures.

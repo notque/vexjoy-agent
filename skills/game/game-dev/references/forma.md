@@ -1,6 +1,6 @@
 # Sculta (formerly Forma) for rigid game assets
 
-Start here for dimensioned solids, profiles, repeated details, proxies and supported edits to static meshes. Use the project's source recipe when available. A hinged case needs separate named parts with a pivot on the hinge. Sculta can author those parts and their pivots. For a baked hinge clip, send the named parts to [BoneDry](bonedry.md). For an interactive hinge driven by gameplay, use the engine. Use [Blender](blender-headless-pipeline.md) for sculpting, curated topology, hand-painted UVs, texture baking and editable production rigs. For ready-made assets see [asset sources](asset-sources.md).
+Start here for dimensioned solids, profiles, repeated details, proxies and supported edits to static meshes. Use the project's source recipe when available. A hinged case needs separate named parts with a pivot on the hinge. Sculta can author those parts and their pivots. For a baked hinge clip, send the named parts to [BoneDry](bonedry.md). For an interactive hinge driven by gameplay, use the engine. Use [Blender](blender-headless-pipeline.md) for sculpting, curated topology, hand-painted UVs, texture baking and editable production rigs.
 
 For vector profiles, collision hulls, LODs, material maps, lit renders and multi-engine jobs see [local tool selection](nebula.md). For layered 2.5D sprites, [slice the visual mesh](sprite-stacking.md) before adding collision helpers.
 

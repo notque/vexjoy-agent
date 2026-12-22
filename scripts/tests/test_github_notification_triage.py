@@ -162,10 +162,10 @@ class TestDisplayRef:
 
     def test_display_ref_with_number(self) -> None:
         n = _make_notification(
-            repo="sapcc/go-bits",
-            subject_url="https://api.github.com/repos/sapcc/go-bits/pulls/142",
+            repo="acme/go-bits",
+            subject_url="https://api.github.com/repos/acme/go-bits/pulls/142",
         )
-        assert n.display_ref == "sapcc/go-bits#142"
+        assert n.display_ref == "acme/go-bits#142"
 
     def test_display_ref_without_number(self) -> None:
         n = _make_notification(repo="org/repo", subject_url="")

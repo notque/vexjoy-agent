@@ -351,11 +351,9 @@ def _verb_guards(guard_name: str, trigger: str) -> set[str]:
 # pr-workflow's guards (and pr-pipeline's, through GUARD_POLICY_ALIASES) live in
 # TRIGGER_VERB_GUARDS above instead.
 SEMANTIC_GUARDS: dict[str, set[str] | dict[str, set[str]]] = {
-    # "make a game trailer" is trailer work (game-trailer), not game building.
     # Unity triggers skip Unity's namesakes (Databricks Unity Catalog, the C
     # unit-test framework, the .NET IoC container) and plain-English "unity".
     "game-dev": {
-        "make game": {"trailer"},
         "unity cli": _UNITY_NAMESAKE_GUARD,
         "unity editor": _UNITY_NAMESAKE_GUARD | _UNITY_PROSE_GUARD,
         "unity project": _UNITY_NAMESAKE_GUARD | _UNITY_PROSE_GUARD,

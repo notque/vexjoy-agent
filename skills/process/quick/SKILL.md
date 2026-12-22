@@ -49,7 +49,7 @@ routing:
 
 Make contained changes in one execution thread. Use `/do` for multiple components, architectural changes, or parallel work. Keep plans inline; do not create `task_plan.md`.
 
-Quick work still verifies: a test or check that ran on nothing is not a pass (`skills/shared-patterns/system-correctness.md`).
+Quick work still verifies: a test or check that ran on nothing is not a pass.
 
 ## Flags
 
@@ -119,16 +119,6 @@ With `--full`, run tests for affected packages/modules, configured lint on chang
 Unless `--no-commit`, stage specific intended files with `git add <specific-files>`, write the subject in the target repo's commit style (its `AGENTS.md`), and include `Quick task <task-id>` in the body. Verify with `git log -1 --oneline`.
 
 Create or append to root `STATE.md` using the reference schema. Use tier `trivial->quick` after escalation; otherwise `quick`. Record skipped commits explicitly. Emit the completion summary with changes, checks, commit or skipped status, branch, flags, and log location. Continue any already-authorized delivery steps.
-
-## Examples
-
-**Base mode**: `/quick add --verbose flag to the CLI` -- Generate ID `260322-001`, plan 3 edits (flag definition, handler, help text), create branch `quick/260322-001-add-verbose-flag`, execute, commit, log.
-
-**With research**: `/quick --research fix the timeout bug in auth middleware` -- Read auth middleware first, trace call path, then plan and execute.
-
-**Escalated from trivial**: `--trivial` hit 3-edit limit across 5 files. Quick picks up with context, plans remaining edits, commits all changes, logs as tier `trivial->quick`.
-
-**Full rigor**: `/quick --full update payment amount rounding logic` -- Plan edit, execute, run tests + lint + diff review, commit.
 
 ## Error Handling
 

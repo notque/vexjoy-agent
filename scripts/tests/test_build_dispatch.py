@@ -455,9 +455,9 @@ def test_non_skill_stack_names_fail_closed(name):
 
 
 def test_pipeline_is_validated_and_marked_but_never_called_as_a_skill():
-    preamble = _preamble(_decision(pipeline="agent-upgrade"))
-    assert " pipeline=agent-upgrade " in preamble.splitlines()[0] + " "
-    assert "Call the Skill tool with `agent-upgrade`." not in preamble
+    preamble = _preamble(_decision(pipeline="system-upgrade"))
+    assert " pipeline=system-upgrade " in preamble.splitlines()[0] + " "
+    assert "Call the Skill tool with `system-upgrade`." not in preamble
 
 
 def test_unknown_pipeline_fails_closed():
@@ -1599,12 +1599,12 @@ def test_installed_layout_with_per_skill_symlinks_validates_pipeline(tmp_path):
                 (skills / child.name).symlink_to(child)
     assert not (skills / "process" / "workflow").exists()
     decision_file = tmp_path / "d.json"
-    decision_file.write_text(json.dumps(_decision(pipeline="explore-pipeline")))
+    decision_file.write_text(json.dumps(_decision(pipeline="de-ai-pipeline")))
     result = _run_cli_from(
         tmp_path, tmp_path / "scripts" / "build-dispatch.py", "--no-gather", "--json-file", str(decision_file)
     )
     assert result.returncode == 0, result.stderr
-    assert "pipeline=explore-pipeline" in result.stdout
+    assert "pipeline=de-ai-pipeline" in result.stdout
 
 
 def test_cwd_inside_a_git_repo_picks_that_repo(tmp_path):

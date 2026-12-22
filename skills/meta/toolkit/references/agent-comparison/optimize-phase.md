@@ -1,10 +1,10 @@
-# Agent Comparison — Phase 5: OPTIMIZE (Autoresearch)
+# Optimize a skill description or body (autoresearch)
 
 ## Overview
 
-Phase 5 runs an automated optimization loop that improves a markdown target's frontmatter `description` using trigger-rate eval tasks, then selects the best measured variants through beam search or single-path search.
+This loop runs an automated optimization loop that improves a markdown target's frontmatter `description` using trigger-rate eval tasks, then selects the best measured variants through beam search or single-path search.
 
-This phase is for routing/trigger optimization, not full code-generation benchmarking. Invoke it when the user says "optimize this skill", "optimize the description", or "run autoresearch". The existing manual A/B comparison (Phases 1-4) remains the path for full agent benchmarking.
+This phase is for routing/trigger optimization, not full code-generation benchmarking. Invoke it when the user says "optimize this skill", "optimize the description", or "run autoresearch". For a full comparison of agents, use `references/blind-ab-tests.md`.
 
 ---
 
@@ -14,8 +14,8 @@ Confirm the target file exists, has YAML frontmatter with a `description`, and t
 
 ```bash
 # Target must be a markdown file with frontmatter description
-test -f skills/{target}/SKILL.md
-rg -n '^description:' skills/{target}/SKILL.md
+test -f skills/{category}/{target}/SKILL.md
+rg -n '^description:' skills/{category}/{target}/SKILL.md
 
 # Goal should be specific and measurable
 # Good: "improve error handling instructions"
@@ -28,7 +28,7 @@ rg -n '^description:' skills/{target}/SKILL.md
 
 ```bash
 python3 skills/meta/toolkit/scripts/agent-comparison/optimize_loop.py \
-    --target skills/{target}/SKILL.md \
+    --target skills/{category}/{target}/SKILL.md \
     --goal "{optimization goal}" \
     --benchmark-tasks skills/meta/toolkit/references/agent-comparison/optimization-tasks.example.json \
     --train-split 0.6 \
@@ -68,7 +68,7 @@ The `optimize_loop.py` script handles the full loop:
 
 ```bash
 python3 skills/meta/toolkit/scripts/agent-comparison/optimize_loop.py \
-    --target skills/{target}/SKILL.md \
+    --target skills/{category}/{target}/SKILL.md \
     --goal "{optimization goal}" \
     --benchmark-tasks skills/meta/toolkit/references/agent-comparison/optimization-tasks.example.json \
     --max-iterations 20 \
@@ -103,7 +103,7 @@ Live eval defaults are intentionally short:
 - one trigger-eval worker
 - no holdout cadence unless explicitly requested
 
-For real repo skills at `skills/<name>/SKILL.md`, the live evaluator prefers an isolated git worktree so the candidate content is scored at the real skill path. This is the default `--eval-mode auto` behavior and avoids scoring the installed skill instead of the candidate. The registered-skill path also evaluates the current working copy, not just `HEAD`, so local uncommitted edits are measured correctly.
+For real repo skills at `skills/<category>/<name>/SKILL.md`, the live evaluator prefers an isolated git worktree so the candidate content is scored at the real skill path. This is the default `--eval-mode auto` behavior and avoids scoring the installed skill instead of the candidate. The registered-skill path also evaluates the current working copy, not just `HEAD`, so local uncommitted edits are measured correctly.
 
 ---
 
@@ -143,7 +143,7 @@ Apply one reviewed improvement to the original target file.
 cat /tmp/optimize-run/iterations/best_variant.md | head -20
 
 # Replace the target with the best accepted variant
-cp /tmp/optimize-run/iterations/best_variant.md skills/{target}/SKILL.md
+cp /tmp/optimize-run/iterations/best_variant.md skills/{category}/{target}/SKILL.md
 ```
 
 ---
@@ -154,7 +154,7 @@ After applying improvements, run a final evaluation on ALL tasks (not just train
 
 ```bash
 python3 skills/meta/toolkit/scripts/agent-comparison/optimize_loop.py \
-  --target skills/{target}/SKILL.md \
+  --target skills/{category}/{target}/SKILL.md \
   --goal "{same goal}" \
   --benchmark-tasks {full-task-file}.json \
   --max-iterations 0 \
@@ -180,33 +180,3 @@ State the outcome in the final report: `{target}` improved `{baseline}` → `{be
 ## Gate
 
 Optimization complete. Results reviewed. Cherry-picked improvements applied and verified against full task set. Outcome reported and `results.json` written.
-
----
-
-## Current Reality Check
-
-The current optimizer is in a solid state for:
-- deterministic proof runs
-- isolated live evaluation of existing registered skills
-- short live optimization of `read-only-ops`, with the accepted description change now applied and validated against `references/read-only-ops-short-tasks.json`
-- short live body optimization of `socratic-debugging`, with the accepted instruction-body update now applied and validated against `references/socratic-debugging-body-short-tasks.json`, now producing clean skill-triggered first-turn outputs instead of fallback chatter
-
-One live-harness caveat remains:
-- temporary renamed skill copies do not yet show reliable live trigger improvements through the dynamic command alias path
-
-That caveat does not affect deterministic proof runs or live checks against existing registered skills, but it does mean the current system is stronger for optimizing real in-repo skills than arbitrary renamed temp clones.
-
-For body optimization runs, the blind evaluator now rejects responses that:
-- never triggered the target skill
-- mention blocked skill/tool access
-- fall back into generic "I'll guide you directly" behavior
-
----
-
-## Optional Extensions
-
-These are off by default. Enable explicitly when needed:
-- **Multiple Runs**: Run each benchmark 3x to account for variance
-- **Blind Evaluation**: Hide agent identity during quality grading
-- **Extended Benchmark Suite**: Run additional domain-specific tests
-- **Historical Tracking**: Compare against previous benchmark runs

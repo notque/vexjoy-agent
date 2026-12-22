@@ -7,14 +7,14 @@ Chains:
     B: bg removal (chroma key default; rembg opt-in)
     C: trim and re-canvas with bottom anchor
     D: dimension validation (width 350-850, height 900-1100, aspect 1:1.5-1:2.5)
-    E: project-aware deploy (road-to-aew if --target road-to-aew)
+    E: write the final PNG and metadata
 
 Usage:
     python3 portrait_pipeline.py \\
         --display-name "Bangkok Belle Nisa" \\
         --description "kabuki makeup, Thai national colors" \\
         --style slay-the-spire-painted --archetype showman --gimmick heel \\
-        --tier act2 --target road-to-aew --regen-manifest --seed 42
+        --tier act2 --seed 42
 
 --dry-run skips the backend call and uses a synthetic fixture for
 post-processing validation. Useful for CI smoke tests.
@@ -66,8 +66,7 @@ def _detect_backends_available() -> dict[str, bool]:
 
     Cheap shutil/env checks only; we never spawn ``codex --version`` here.
     Mirrors sprite_pipeline._detect_backends_available; duplicated by
-    design (per CLAUDE.md "three-line repetition is better than premature
-    abstraction") rather than introducing a new module solely for this.
+    design rather than introducing a new module solely for this.
     """
     nano_script = sprite_generate.find_nano_banana_script()
     return {
@@ -158,7 +157,7 @@ def _make_fixture_portrait_loop(output: Path, cell: int = 512) -> None:
 
 
 def _snake_case(name: str) -> str:
-    """Mirror road_to_aew_integration.snake_case for orchestration use."""
+    """Return a snake_case ID: leading articles dropped, spaces and hyphens to underscores."""
     parts = name.strip().split()
     while parts and parts[0].lower() in {"the", "a", "an"}:
         parts.pop(0)
@@ -284,36 +283,13 @@ def _run_pipeline_body(args: argparse.Namespace, work_dir: Path, name: str) -> i
     if rc != 0:
         return rc
 
-    # Phase E: deploy (or local copy)
+    # Phase E: write the final PNG
     final_path = work_dir / f"{name}.png"
     # Context-managed open ensures the source handle is closed
     # deterministically (ADR-200 file-handle hygiene).
     with Image.open(trimmed_path) as im:
         im.save(final_path, format="PNG")
-    if args.target == "road-to-aew":
-        deploy_argv = [
-            "deploy",
-            "--source",
-            str(final_path),
-            "--display-name",
-            args.display_name or name,
-        ]
-        if args.player:
-            deploy_argv.extend(["--player", args.player])
-        if args.target_dir:
-            deploy_argv.extend(["--target-dir", args.target_dir])
-        if args.regen_manifest:
-            deploy_argv.append("--regen-manifest")
-        if args.dry_run:
-            deploy_argv.append("--dry-run")
-        from road_to_aew_integration import main as deploy_main
-
-        rc = deploy_main(deploy_argv)
-        phases.append({"phase": "E", "name": "deploy", "rc": rc, "target": "road-to-aew"})
-        if rc != 0:
-            return rc
-    else:
-        phases.append({"phase": "E", "name": "deploy", "rc": 0, "target": "local", "path": str(final_path)})
+    phases.append({"phase": "E", "name": "write-final", "rc": 0, "path": str(final_path)})
 
     # Metadata sidecar
     sidecar = {
@@ -723,10 +699,6 @@ def build_parser() -> argparse.ArgumentParser:
             "directory is preserved (you own its lifecycle)."
         ),
     )
-    parser.add_argument("--target", choices=["road-to-aew", "local"], default="local")
-    parser.add_argument("--target-dir", help="Override road-to-aew root (default: ~/road-to-aew)")
-    parser.add_argument("--player", choices=["male", "female"], help="Deploy as player sprite")
-    parser.add_argument("--regen-manifest", action="store_true", help="Run npm run generate:sprites after deploy")
     parser.add_argument(
         "--bg-mode",
         choices=list(sprite_bg.BG_MODE_CHOICES),
@@ -734,7 +706,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Background removal (ADR-204 unified vocabulary): "
             "chroma=two-pass magenta despill (default), "
-            "gray-tolerance=road-to-aew #3a3a3a algorithm, "
+            "gray-tolerance=#3a3a3a gray-to-alpha algorithm, "
             "rembg=opt-in ML, auto=chroma with rembg fallback."
         ),
     )

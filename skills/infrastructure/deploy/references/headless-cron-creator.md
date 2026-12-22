@@ -1,150 +1,51 @@
-# Headless Cron Creator Skill
+# Headless Cron Creator
 
-Generate headless Claude Code cron jobs from a task description and schedule. Creates a wrapper script with safety mechanisms (lockfile, budget cap, dry-run default, logging) and installs crontab entries. All crontab mutations go through `scripts/crontab-manager.py`, which writes to temp files and creates timestamped backups in `~/.claude/crontab-backups/` before every change -- never pipe directly to `crontab -` because a mid-stream pipe failure wipes the entire crontab.
+Create a recurring headless Claude Code job: a wrapper script plus a crontab entry.
 
-## Instructions
+- Change the crontab only through `crontab-manager.py`. It writes a temp file and backs up to `~/.claude/crontab-backups/` first. Never pipe to `crontab -`: a pipe that fails midway wipes the whole crontab.
+- Do not use the `CronCreate` tool for a lasting job. It ends with the session and expires after 7 days.
+- Never use `--dangerously-skip-permissions` (`--permission-mode auto` is enough) or `--bare` (it breaks OAuth and keychain auth).
 
-### Phase 1: PARSE
+## 1. Parse
 
-Extract job parameters from the user's request.
+| Parameter | Default |
+|---|---|
+| name (kebab-case; also the crontab tag), prompt, schedule | required |
+| workdir | current directory |
+| budget, USD per run | `2.00` |
+| allowed-tools | `Bash Read` |
+| logdir | `{workdir}/cron-logs/{name}` |
 
-**Required parameters**:
-- **name** -- short kebab-case identifier (e.g., `reddit-automod`, `feed-health-check`)
-- **prompt** -- what Claude should do each run (natural language)
-- **schedule** -- cron expression or human-readable interval
+Use off-minutes (7, 23, 47) instead of `:00` and `:30`, when every other job fires: "every 12 hours" is `7 */12 * * *`.
 
-**Optional parameters** (with defaults):
-- **workdir** -- where to `cd` before running (default: current repo root)
-- **budget** -- max USD per run (default: `2.00`; user may override)
-- **allowed-tools** -- which tools the headless session can use (default: `Bash Read`; user may override)
-- **logdir** -- where to store logs (default: `{workdir}/cron-logs/{name}`)
-
-**Human-readable schedule conversion** -- use off-minutes (7, 23, 47) instead of `:00`/`:30` because every cron job on the system fires at round minutes, creating load spikes:
-
-| Human Input | Cron Expression |
-|-------------|----------------|
-| every 12 hours | `7 */12 * * *` |
-| twice daily | `7 8,20 * * *` |
-| hourly | `23 * * * *` |
-| daily at 6am | `7 6 * * *` |
-| weekly on sunday | `7 9 * * 0` |
-| every 30 minutes | `*/30 * * * *` |
-
-**Gate**: All required parameters extracted. Proceed to Phase 2.
-
-### Phase 2: GENERATE
-
-Create the wrapper script using `crontab-manager.py generate-wrapper`. Embed the prompt via bash heredoc to avoid escaping issues.
+## 2. Generate
 
 ```bash
 python3 ~/.claude/scripts/crontab-manager.py generate-wrapper \
-  --name "{name}" \
-  --prompt "{prompt}" \
-  --schedule "{schedule}" \
-  --workdir "{workdir}" \
-  --budget "{budget}" \
-  --allowed-tools "{allowed_tools}"
+  --name "{name}" --prompt "{prompt}" --schedule "{schedule}" \
+  --workdir "{workdir}" --budget "{budget}" --allowed-tools "{allowed_tools}"
 ```
 
-Review the generated script. Verify it contains:
-- [ ] `set -euo pipefail`
-- [ ] `flock` lockfile -- prevents concurrent runs of the same job
-- [ ] `--permission-mode auto` -- never use `--dangerously-skip-permissions` (auto is sufficient) or `--bare` (breaks OAuth/keychain auth)
-- [ ] `--max-budget-usd` -- caps spend per run (default $2.00)
-- [ ] `--no-session-persistence`
-- [ ] `--allowedTools`
-- [ ] `tee` to per-run timestamped log file
-- [ ] Dry-run/execute toggle -- scripts do nothing destructive without `--execute`
-- [ ] Exit code propagation via `PIPESTATUS[0]`
+It writes `{workdir}/scripts/{name}-cron.sh` with the absolute path to `claude`, because cron has a minimal PATH. To change a wrapper, regenerate it with `--force`; do not edit it by hand.
 
-Do not use the `CronCreate` tool -- it is session-scoped (dies when the session ends, auto-expires after 7 days). Use system `crontab` via `crontab-manager.py` instead.
+Read the generated script. It must keep `flock`, `--max-budget-usd`, `--no-session-persistence`, `--allowedTools`, the per-run log through `tee`, and the exit code from `PIPESTATUS[0]`. Then run `bash -n` on it.
 
-**Gate**: Script generated and reviewed. Proceed to Phase 3.
+Without `--execute` the wrapper still starts Claude and spends budget. It only adds an instruction to the prompt not to act, so it is not a sandbox.
 
-### Phase 3: VALIDATE
+## 3. Install
 
-Verify the generated script meets cron best practices.
+1. Show the entry with `--dry-run`:
 
-1. Run the script in dry-run mode:
    ```bash
-   bash -n scripts/{name}-cron.sh  # syntax check
+   python3 ~/.claude/scripts/crontab-manager.py add --tag "{name}" --schedule "{schedule}" \
+     --command "{absolute_script_path} --execute >> {logdir}/cron.log 2>&1" --dry-run
    ```
 
-2. Check the script by hand (no auditor skill exists):
-   - [ ] Error handling (`set -e`)
-   - [ ] Lock file (`flock`)
-   - [ ] Logging (`tee`, `LOG_DIR`)
-   - [ ] Working directory (absolute `cd`)
-   - [ ] PATH awareness (absolute path to `claude` -- cron has minimal PATH, so all commands must use absolute paths)
-   - [ ] Cleanup on exit (lock release)
+2. Ask the user to confirm. Never install without explicit approval.
+3. Run the same command without `--dry-run`, then `crontab-manager.py verify --tag "{name}"`.
 
-**Gate**: All checks pass. Proceed to Phase 4.
+Each entry carries a `# claude-cron: <tag>` marker, so the script touches only its own lines. For "tag already exists", remove that tag first or pick another name.
 
-### Phase 4: INSTALL
+## 4. Report
 
-Install the crontab entry. Every entry gets a `# claude-cron: <tag>` marker so `crontab-manager.py` can identify and manage only its own entries without touching non-Claude crontab lines. All paths in the crontab entry must be absolute because cron has minimal PATH.
-
-1. Show the proposed entry:
-   ```bash
-   python3 ~/.claude/scripts/crontab-manager.py add \
-     --tag "{name}" \
-     --schedule "{schedule}" \
-     --command "{absolute_script_path} --execute >> {logdir}/cron.log 2>&1" \
-     --dry-run
-   ```
-
-2. **Ask the user for confirmation** before installing. Never install without explicit approval.
-
-3. If confirmed:
-   ```bash
-   python3 ~/.claude/scripts/crontab-manager.py add \
-     --tag "{name}" \
-     --schedule "{schedule}" \
-     --command "{absolute_script_path} --execute >> {logdir}/cron.log 2>&1"
-   ```
-
-4. Verify:
-   ```bash
-   python3 ~/.claude/scripts/crontab-manager.py verify --tag "{name}"
-   ```
-
-**Gate**: Entry installed and verified. Proceed to Phase 5.
-
-### Phase 5: REPORT
-
-Summarize the created cron job and print the exact commands to test and manage it.
-
-Output:
-- Script path
-- Cron schedule (human-readable + expression)
-- Log directory
-- Budget per run
-- Tag for management
-- Commands for future management:
-  ```
-  python3 ~/.claude/scripts/crontab-manager.py list          # see all claude cron jobs
-  python3 ~/.claude/scripts/crontab-manager.py verify --tag {name}  # health check
-  python3 ~/.claude/scripts/crontab-manager.py remove --tag {name}   # uninstall
-  ```
-
-To modify an existing wrapper script, regenerate it with `--force` rather than editing in place.
-
-## Error Handling
-
-### Error: "tag already exists"
-Cause: A cron entry with this tag is already installed.
-Solution: Either `remove --tag {name}` first, or choose a different name.
-
-### Error: "claude: command not found" in cron
-Cause: Cron has minimal PATH; `claude` isn't in it.
-Solution: `generate-wrapper` resolves the absolute path to `claude` at generation time.
-If the path changes, regenerate the wrapper with `--force`.
-
-### Error: "crontab install failed"
-Cause: System crontab service issue.
-Solution: Check `crontab -l` manually. Restore from `~/.claude/crontab-backups/`.
-
-## References
-
-- `scripts/crontab-manager.py` -- all crontab mutations (add, remove, list, verify, generate-wrapper)
-- `skills/infrastructure/deploy/references/cron-automation.md` -- validation checks for generated scripts
+Give the script path, schedule, log directory, budget, tag, and the management commands: `crontab-manager.py list`, `verify --tag {name}`, `remove --tag {name}`.

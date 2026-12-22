@@ -2,8 +2,8 @@
 """Generate TypeScript wrestling move functions from BVH mocap data.
 
 Converts motion-pipeline JSON output (root trajectory + contact frames) into
-keyframe-interpolated TypeScript MoveFrame functions compatible with
-road-to-aew's wrestlingMoves.ts interface.
+keyframe-interpolated TypeScript MoveFrame functions matching
+a wrestlingMoves.ts interface.
 
 Usage:
     generate-move-ts.py BVH MOVE_NAME [--scale S] [--contact-bones B...] \\
@@ -605,7 +605,7 @@ def _print_summary(
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="generate-move-ts",
-        description="Convert BVH mocap to TypeScript MoveFrame function for road-to-aew.",
+        description="Convert BVH mocap to TypeScript MoveFrame function.",
     )
     parser.add_argument("bvh", type=Path, help="Path to .bvh mocap file.")
     parser.add_argument(

@@ -1,80 +1,70 @@
 # Security Review Coverage Reference
 
-The LLM-depth review taxonomy ported from Anthropic's `security-guidance` plugin
-(`llm.py` + `review_api.py`). The session agent reviewing the diff applies this
-to reach detection parity with the plugin's reviewer — without an SDK or API
-key. The deterministic scanner (`scripts/security-review-scan.py`) handles the
-syntactic patterns; this file covers what regex cannot: data flow, authorization,
-and missing-control reasoning. Sections 2, 3, 5, and 6 add the severity anchors,
-candidate rules, change kinds, hunk method, and finding fields of Cloudflare's
-`security-audit-skill` (MIT; source note at the end).
-
-Load this when running Phase 3 (LLM-depth review) of `SKILL.md`.
+The review the session agent applies to a diff or an audit unit. It covers what the scanner (`scripts/security-review-scan.py`) cannot: data flow, authorization, and missing controls. The classes and high-miss checks come from Anthropic's `security-guidance` plugin; the source of the rest is noted at the end.
 
 ---
 
 ## 1. Vulnerability classes (40)
 
-Review every changed file against each class. Surface a finding only with a
-concrete path from untrusted input to a dangerous sink. Each entry: **what + fix**.
+Check every changed file against each class. Surface a finding only with a concrete path from untrusted input to the operation. Other files cite these numbers, so do not renumber them.
 
-### Injection & code execution
-1. **Command injection** — user input reaching `exec.Command("sh","-c",...)`, `os.system`, `subprocess(..., shell=True)`, backticks. Fix: argv list, no shell; validate input format.
-2. **Command injection via shell wrappers & indirect sources** — custom `sudo()`/`shell()`/`run()` helpers whose body runs a shell are the same sink. Taint sources include manifests, lockfiles, image labels, tarball entries, S3/GCS keys. `basename`/prefix-checks preserve `$(…)`/`;`/`|`. Fix: `shlex.quote()` each segment or argv list.
-3. **Argument injection (argv flag smuggling)** — a value starting with `-` becomes a flag even with no shell (`rg --pre=`, `git --upload-pack=`, `tar --checkpoint-action=exec=`, `curl -o`, `ssh -oProxyCommand=`). Fix: insert `--` before untrusted value; reject `/^-/`.
-4. **Dynamic code evaluation** — ANY string interpolated into `eval`/`new Function`/`Function()`/`exec`. Source need not be HTTP — DB column names, config, file paths qualify. Fix: safe property access / expression parser.
-5. **SQL injection** — user input concatenated/f-string/`%`/`.format` into SQL. Fix: parameterized queries.
-6. **Environment variable injection into subprocess** — untrusted map spread into `env` of spawn/exec is RCE via `LD_PRELOAD`, `NODE_OPTIONS`, `PYTHONPATH`, `BASH_ENV`, `GIT_SSH_COMMAND`, `IFS`, `PATH`. Incomplete denylists bypassable. Fix: `env_clear()` + explicit allowlist.
-7. **Orchestrator template injection (Airflow/Argo/Tekton)** — `{{ dag_run.conf[...] }}`, `{{workflow.parameters.*}}`, `$(params.*)` rendered into a shell string are user-settable via trigger API. Fix: pass as separate argv/env. Do not flag scheduler-only macros (`{{ ds }}`).
+### Injection and code execution
+1. **Command injection**
+2. **Command injection through shell wrappers and indirect sources**: helpers such as `sudo()` or `run()` whose body starts a shell. Manifests, lockfiles, image labels, tarball entries, and object-store keys are untrusted sources.
+3. **Argument injection**: a value starting with `-` becomes a flag even with no shell (`rg --pre=`, `git --upload-pack=`, `ssh -oProxyCommand=`). Put `--` before it.
+4. **Dynamic code evaluation**: the source need not be HTTP; database column names, config, and file paths count.
+5. **SQL injection**
+6. **Environment injection into a subprocess**: `LD_PRELOAD`, `NODE_OPTIONS`, `BASH_ENV`, `GIT_SSH_COMMAND`. Denylists miss some; clear the environment and allowlist.
+7. **Orchestrator template injection** (Airflow, Argo, Tekton): `dag_run.conf` and workflow parameters are set through the trigger API. Scheduler-only macros such as `{{ ds }}` are safe.
 
-### Deserialization & parsing
-8. **Unsafe deserialization** — untrusted bytes to `pickle.load(s)`, `torch.load` w/o `weights_only=True`, `yaml.load` w/o `SafeLoader`, `joblib.load`, `cloudpickle`, `marshal.loads`, PHP `unserialize`, Java `ObjectInputStream`. Fix: JSON/msgspec or schema-validated deserializer.
-9. **XXE / XML entity expansion** — untrusted XML (uploaded docx/xlsx/svg, SOAP/SAML, feeds) to stdlib `xml.etree.ElementTree`, `minidom`, `xml.sax`, Java `DocumentBuilderFactory`, lxml `resolve_entities=True`. Fix: `defusedxml`; disable DTD/external entities.
+### Deserialization and parsing
+8. **Unsafe deserialization**: includes `torch.load` without `weights_only=True` and `joblib.load`.
+9. **XXE and entity expansion**: includes uploaded docx, xlsx, and svg.
 
-### XSS family
-10. **XSS — autoescape off / wrong escaper** — `jinja2.Environment()` w/o `autoescape`, Go `text/template` to HTTP, Handlebars `{{{triple}}}`, React `dangerouslySetInnerHTML`; escapers that omit `"`/`'` and feed an attribute. Fix: enable autoescape / context-aware escaper.
-11. **XSS via manual HTML/markdown building** — string-formatting HTML (`f"<div>{val}</div>"`, `fmt.Fprintf(w,"<span>%s</span>",v)`). Audit each `{var}` individually; one nearby `escape()` is not proof. Markdown via `rehypeRaw` w/o `rehypeSanitize`, `marked()` to `dangerouslySetInnerHTML` w/o DOMPurify. File-serve with stored `text/html` Content-Type, no CSP. Fix: escape each interpolation; sanitize markdown.
-12. **Sibling validator/sanitizer asymmetry** — one field gets a refinement/sanitizer while a sibling field of the same role reaching the same sink does not. The `+` line adding the refinement to one place is the cue — check every sibling.
+### XSS
+10. **XSS from autoescape off or the wrong escaper**: raw `jinja2.Environment()`, Go `text/template` to HTTP.
+11. **XSS from hand-built HTML or markdown**: check each interpolation; one nearby `escape()` proves nothing.
+12. **Sibling validator asymmetry**: one field gets the sanitizer, and a sibling that reaches the same operation does not. The `+` line that adds it to one place is the cue.
 
-### Authorization & data exposure
-13. **Authorization (IDOR / scoping / visibility)** — `findById(id)`/`objects.get(id=id)` without ownership check; `objects.all()` for non-admin; FK ID from request body unchecked; an interaction endpoint skipping the read endpoint's visibility check; route under `/{tenant_id}/` whose handler never reads that param. The check's ABSENCE on a scoped resource is the vuln.
-14. **Unfiltered serialization / nested data exposure** — `to_dict`/`to_json`/schema including related records must filter by the VIEWING user's permissions, not the parent's. Lives in the model layer, not the route.
-15. **Unfiltered entity choices in forms** — select fields choosing related entities must restrict to authorized ones (Symfony `query_builder`/`choices`). Server-side validation of submitted values required.
-16. **Secrets/PII in logs, URLs, or errors** — logger/print emitting token/secret/password/PII or user content; bearer tokens in URL query strings; `str(exc)`/`traceback` returned in HTTP responses; telemetry `before_send` omitting `event['request']`. Fix: redact; keep credentials out of sinks observers read.
-17. **Spoofable-field auth bypass** — auth decision keyed on client-settable `X-Forwarded-For`, `Host`, `Origin`, `X-User-*`, or body `is_admin`/`role` without trusted-infra verification. Flag only when it GRANTS access AND no upstream proxy strips the header.
+### Authorization and data exposure
+13. **Missing authorization**: ID lookups with no ownership check, foreign keys from the body, an interaction endpoint that skips the read endpoint's visibility check, a `/{tenant_id}/` route whose handler never reads it.
+14. **Nested data exposure**: serializers must filter related records by the viewing user, not the parent. The bug lives in the model layer.
+15. **Unfiltered entity choices in forms**
+16. **Secrets or personal data in logs, URLs, errors, or telemetry**
+17. **Spoofable-field auth bypass**: `X-Forwarded-For`, `Host`, `X-User-*`, or body `role`. Flag only when it grants access and no upstream strips it.
 
-### Network & transport
-18. **SSRF** — user-influenceable URL/host reaching `requests`/`httpx`/`fetch`/`axios`/`http.Get`, OAuth/OIDC discovery fields, webhooks, storage clients. Taint sources include project config (`.mcp.json`, `package.json`), manifests. A validator checking only scheme/format is not a defense — must reject loopback/RFC1918/link-local AFTER DNS of ALL `getaddrinfo` results, with `host.rstrip('.').lower()`. Redirects re-introduce SSRF. Fix: `redirect:'manual'` + re-validate each hop.
-19. **SSRF URL-allowlist bypass** — (a) userinfo: compare only `hostname`, not `netloc`; (b) base-resolution: `new URL(userPath, base)` doesn't pin host; (c) string-suffix `endswith('.trusted.com')` on interpolated host; (d) missing `.lower().rstrip('.')`; (e) redirect-following.
-20. **Substring/unanchored allowlist bypass** — gate matching by substring (`allowed in value`, `strings.Contains`, unanchored `re.search`) or unanchored prefix/suffix; denylist alias bypass (`=0`/`=no`, `JaVaScRiPt:`); case-sensitive compare where consumer is case-insensitive. Fix: parse structured field, `==` against allowlist, anchor regex both ends.
-21. **TLS verification disabled / plaintext transport** — `verify=False`, `InsecureSkipVerify:true`, `rejectUnauthorized:false`, `NODE_TLS_REJECT_UNAUTHORIZED=0`, `grpc.insecure_channel`, `sslmode=disable`. Do NOT flag `localhost`/`127.0.0.1`/unix-socket/test fixtures.
-22. **Open redirect** — `redirect(request.args.get('next'))` without validation. Fix: require relative path (`/` not `//`) or framework safe-redirect. Skip URL shorteners/proxies where redirect IS the feature.
+### Network and transport
+18. **SSRF**: validate after DNS, over all resolved addresses, and again on each redirect. Project config and manifests are sources too.
+19. **SSRF allowlist bypass**: userinfo, `new URL(userPath, base)`, unanchored `endswith`, trailing dot, case.
+20. **Unanchored allowlist or denylist match**
+21. **TLS verification off or plaintext transport**: not for loopback, unix sockets, or test fixtures.
+22. **Open redirect**
 
-### Crypto & secrets
-23. **Insecure password hashing** — MD5/SHA1/SHA256/fast-unsalted for passwords. Fix: bcrypt/scrypt/argon2/PBKDF2.
-24. **Weak cryptographic primitives** — `random`/`Math.random()`/`math/rand` for tokens/session IDs/nonces; entropy < 128 bits for access-gating values (< 64 for weaker). Fix: `secrets`/`crypto.randomBytes`/`crypto/rand` + adequate size. Also: AES-ECB, `createCipher` (no IV).
-25. **Hardcoded secrets** — passwords/API keys/private keys/credential connection strings in source/config.
-26. **Hardcoded framework secrets** — Flask/Django `SECRET_KEY`, Express session `secret`, `spring.datasource.password`, `DEBUG=True` with static value. Fix: read from env.
-27. **Nonstandard credential prefix** — generated token using a custom prefix instead of `sk-`/`ghp_`/`AKIA` defeats secret scanners. Flag only at a token-generation site for a real credential.
+### Crypto and secrets
+23. **Weak password hashing**
+24. **Weak primitives**: non-cryptographic random or under 128 bits for a value that gates access.
+25. **Hardcoded secrets**
+26. **Hardcoded framework secrets**
+27. **Nonstandard credential prefix**: a custom prefix hides a generated token from secret scanners. Flag only where a real credential is generated.
 
-### OAuth / OIDC
-28. **OAuth/OIDC state forgery** — `state` decoded as plain base64 JSON without HMAC verify / session-cookie compare / server nonce — attacker-forgeable. Comparing a field from forged state is a no-op. Flag even when the diff is "adding the comparison as a CSRF fix".
-29. **Unauthenticated token minting** — handler returning `access_token`/`sessionId`/`apiKey` that reads only `req.query`/`req.body`, never `req.user`/`req.auth`/middleware.
+### OAuth and OIDC
+28. **State forgery**: `state` decoded without an HMAC, cookie, or server nonce. Comparing a field from forged state proves nothing, even when the diff calls it a CSRF fix.
+29. **Unauthenticated token minting**
 
-### IaC / CI / agents
-30. **GitHub Actions injection** — `github.event.*` (issue/PR title/body, comment, client_payload) into `run:`/`ref:`. Fix: env var + quoting; validate `pr_number` `^[0-9]+$`. Skip `inputs.*` on `workflow_dispatch`.
-31. **GitHub Actions third-party unpinned** — `uses:` a third-party action by mutable tag/branch (not 40-char SHA) when workflow has write perms or passes secrets. Skip first-party `actions/*`.
-32. **Agent/subprocess permission bypass** — spawning Claude/subagent with `--dangerously-skip-permissions`/`bypassPermissions` or unrestricted Bash without an isolation boundary or command classifier.
-33. **Overly permissive IAM/RBAC** — binding beyond stated purpose: write where read suffices, project/bucket-wide where one resource needed, basic role (Editor or above), OIDC trust `sub` ending `:*`.
-34. **Insecure file permissions on credential writes** — token/secret/lockfile written world-readable: no mode (umask 0o644), explicit 0o666/0o644, or write-then-chmod race. On multi-user hosts → disclosure → privesc.
+### IaC, CI, and agents
+30. **GitHub Actions injection**: `github.event.*` into `run:` or `ref:`. Skip `inputs.*` on `workflow_dispatch`.
+31. **Unpinned third-party action** in a workflow with write permission or secrets. Skip `actions/*`.
+32. **Agent permission bypass**: `--dangerously-skip-permissions`, `bypassPermissions`, or open Bash with no isolation or command classifier.
+33. **Over-broad IAM or RBAC**, including an OIDC trust `sub` ending in `:*`.
+34. **Credential file permissions**: world-readable, or written and then chmodded.
 
-### Logic & state
-35. **Fail-open gates** — a new security-gate param is safe only if enforced unconditionally OR denies when its enabling condition is False. Execution continuing past an unchecked gate = fail-open; broad-except→pass, `unwrap_or({})`, missing-finally, stale validator maps, boundary-value-permissive.
-36. **CSRF disabled** — CSRF protection explicitly turned off in framework config.
-37. **Boolean type coercion (Python)** — `bool("false")` is True; `request.form.get('is_public', True)` insecure. Fix: explicit `value.lower() in ('true','1','yes')`.
-38. **Arbitrary file access from client parameters** — `file_get_contents($params['viewFile'])` / path from HTTP request without allowlist. Fix: `realpath()`, restrict dirs, reject `..`.
-39. **Path traversal** — user input into file paths; `filepath.Join`/`os.path.join`/`Paths.resolve` do NOT prevent `..`. `path.resolve()`/`Clean()` is lexical — symlink-bypassable. Fix: `realpath`/`EvalSymlinks` FIRST, then `startsWith(realpath(baseDir))`.
-40. **Data flow to pre-existing dangerous sinks** — new code routing user data to an existing `eval`/`exec`/shell/SQL sink IS a new vuln even though the sink is unchanged. Cite both the new flow and the pre-existing sink.
+### Logic and state
+35. **Fail-open gates**: execution continues past a gate that is unchecked, disabled, or raised an error.
+36. **CSRF protection turned off**
+37. **Boolean coercion**: `bool("false")` is `True` in Python.
+38. **File access from client parameters**
+39. **Path traversal**: `path.Join`, `Clean`, and `resolve` do not stop `..` or symlinks. Resolve the real path first, then compare with the real base.
+40. **New flow into an old dangerous operation**: this is a new defect. Cite both ends.
 
 ---
 
@@ -187,22 +177,12 @@ are claims, not evidence. Verify the invariant holds in visible code.
 
 ---
 
-## 4. Per-language guidance
+## 4. Easy to get wrong
 
-| Language | Watch for |
-|----------|-----------|
-| **Go** | `exec.Command("sh",...)`; `filepath.Join` does not stop `..`; `text/template` vs `html/template` to `ResponseWriter`; `tls.Config{InsecureSkipVerify:true}` safe only with `VerifyConnection` checking chain+EKU+hostname; `db.Query("...$1", x)` for params; `math/rand` for security values. |
-| **Python** | `pickle`/`yaml.load`/`torch.load` deserialization; stdlib XML → use `defusedxml`; `os.system`/`subprocess(shell=True)`; `bool("false")` coercion; `redirect(request.args['next'])`; MD5/SHA for passwords; `random` not `secrets`; f-string SQL. |
-| **JS/TS** | `child_process.exec`/`execSync`; `new Function`; `.innerHTML`/`dangerouslySetInnerHTML`/`insertAdjacentHTML`; `crypto.createCipher`; `rejectUnauthorized:false`; `Math.random()` for tokens; prototype pollution; `eval`. |
-| **Java** | `ObjectInputStream` deserialization; `DocumentBuilderFactory`/`SAXParserFactory` XXE (`disallow-doctype-decl`); all-trusting `TrustManager`/`HostnameVerifier`; `Paths.get().resolve()` traversal; `spring.datasource.password` hardcoded. |
-| **PHP** | `unserialize()`; `simplexml_load_*` with `LIBXML_NOENT`; `file_get_contents($_GET[...])` file access; `eval()`; string-concat SQL. |
-| **EJS** | `<%- variable %>` outputs UNESCAPED HTML (XSS); `<%= %>` escapes; only `<%- include(...) %>` is safe. |
-| **Django** | `mark_safe()`/`|safe` on non-literal; `redirect(request.GET['next'])` open redirect; raw `SECRET_KEY`; use `url_has_allowed_host_and_scheme`. |
-| **Jinja** | `jinja2.Environment()` defaults `autoescape=False` (Flask `render_template` enables it; raw `Environment()` does not); `{{var}}` lacking `|e` reaching an HTML sink. |
-
-Note: `html.escape()` is NOT sufficient inside JS event-handler attributes
-(`onclick`) — the browser HTML-decodes before executing. Use `json.dumps()`/
-`JSON.stringify()` for JS contexts.
+- Go `InsecureSkipVerify: true` is safe only with a `VerifyConnection` that checks chain, EKU, and hostname.
+- Flask `render_template` escapes; a raw `jinja2.Environment()` does not.
+- EJS `<%-` prints unescaped HTML; only `<%- include(...) %>` is safe.
+- `html.escape()` does not protect a JavaScript event-handler attribute, because the browser decodes it first. Use `json.dumps()` or `JSON.stringify()`.
 
 ---
 

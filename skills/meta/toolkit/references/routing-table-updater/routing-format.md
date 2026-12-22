@@ -2,14 +2,14 @@
 
 Routing metadata lives in two layers:
 
-1. **Source of truth**: the YAML frontmatter `routing:` block in each `skills/*/SKILL.md` and `agents/*.md` file. Hand-authored, tracked in git.
+1. **Source of truth**: the YAML frontmatter `routing:` block in each `skills/<category>/<skill>/SKILL.md` and overlay agent file. Hand-authored, tracked in git.
 2. **Generated artifact**: `skills/INDEX.json` and `agents/INDEX.json` (schema v2.0). Built from frontmatter by the repo generator scripts. Gitignored — regenerate to repair; the generators own ordering and formatting.
 
 ## Skill Frontmatter Routing Block
 
 ```yaml
 ---
-name: routing-table-updater
+name: my-skill
 description: "Maintain /do routing tables when skills or agents change."
 user-invocable: false
 routing:
@@ -18,7 +18,7 @@ routing:
     - "routing drift"
   category: meta-tooling
   pairs_with:
-    - toolkit-evolution
+    - toolkit
 ---
 ```
 
@@ -45,13 +45,13 @@ Same shape; agents add `complexity` (e.g., `Medium`, `Complex`, `Medium-Complex`
   "generated": "2026-07-01T23:44:02Z",
   "generated_by": "scripts/generate-skill-index.py",
   "skills": {
-    "routing-table-updater": {
-      "file": "skills/meta/toolkit/references/routing-table-updater.md",
+    "my-skill": {
+      "file": "skills/meta/my-skill/SKILL.md",
       "description": "Maintain /do routing tables when skills or agents change.",
       "triggers": ["update routing tables", "routing drift"],
       "category": "meta-tooling",
       "user_invocable": false,
-      "pairs_with": ["toolkit-evolution", "generate-claudemd"]
+      "pairs_with": ["toolkit"]
     }
   }
 }
@@ -61,7 +61,7 @@ Optional per-entry fields when present in frontmatter: `not_for`, `force_route`,
 
 ## agents/INDEX.json Entry Shape
 
-The repo ships no agents since plan 009, so `agents/INDEX.json` is normally empty; private overlay agents use the same entry shape in `agents/INDEX.local.json`.
+The repo ships no agents, so `agents/INDEX.json` is normally empty; private overlay agents use the same entry shape in `agents/INDEX.local.json`.
 
 ```json
 {
@@ -70,7 +70,7 @@ The repo ships no agents since plan 009, so `agents/INDEX.json` is normally empt
       "file": "private-agents/my-overlay-engineer.md",
       "short_description": "Ansible automation: playbooks, roles, collections, Molecule testing, Vault security",
       "triggers": ["ansible", "playbook"],
-      "pairs_with": ["verification-before-completion"],
+      "pairs_with": ["testing"],
       "complexity": "Medium-Complex",
       "category": "infrastructure"
     }
@@ -92,5 +92,5 @@ The PostToolUse hook `hooks/posttooluse-sync-skill-index.py` runs these automati
 
 - Every entry's `file` path exists on disk (zero phantom entries).
 - Every on-disk skill/agent with valid frontmatter appears in its index.
-- Triggers are specific phrases, unique across components where practical; resolve overlaps per `conflict-resolution.md`.
+- Triggers are specific phrases, unique across components where practical; resolve overlaps as `references/routing-table-updater.md` says.
 - Edit routing metadata in the source frontmatter, then regenerate — the index rebuild discards direct index edits.

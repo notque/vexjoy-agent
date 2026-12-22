@@ -19,31 +19,19 @@ Tiers (`model_policy`): low-risk = haiku/low (read-only gathering only), standar
 
 Escalate on a miss, when an objective check fails (tests, `tsc`, `ruff`, acceptance command) or a Jev blocker Noul is at least 0.6. In order: (1) give the agent a way to verify (test, build, script); (2) raise effort one level, up to high; (3) move to the next model up at a lower effort: haiku → opus/medium → opus/high → fable/medium → fable/high. Never raise opus past high before trying fable.
 
-Evidence: Anthropic's 2026-11-09 model guide plus local experience with code work, which wins where they differ. Prices, effort trade-offs, mixing rules, history, and the re-measure method: `skills/meta/d/references/model-task-fit.md`.
+Fable at high scores about the same as Opus at max for about half the cost per task. Effort cannot add knowledge a model lacks.
 
 ## Anthropic policy (2026-11-09)
 
-Opus for code and decisions, Haiku for read-only gathering, plus the effort ladder from Anthropic's model guide (2026-11-09). Opus runs at medium effort by default; use high only as an escalation step. Opus runs at medium on every tier, high-risk included. `scripts/build-dispatch.py` enforces this table for `provider="anthropic"`, the default.
+`scripts/build-dispatch.py` enforces this table for `provider="anthropic"`, the default.
 
 | `model_policy` | Selection | Use for |
 |---|---|---|
 | deterministic | no LLM | Run the script directly. |
-| low-risk | `haiku` / `low` | Read-only gathering only (locate, lookup, cite lines, excerpts, research fetch, log reading). An Opus thread judges the result. |
-| standard | `opus` / `medium` | Code writing and edits, debugging, features, deciding reviews, decisions, and any task no other row fits. Start at medium, then high. |
-| high-risk | `opus` / `medium` | Auth, data, security, concurrency, irreversible changes. Start at medium, then high. |
-| max-power | `fable` / `high` | The user asked for Fable, or Opus at high fell short. Requires `manual_model_override=true`; state the justification in task_spec intent. Start an explicit `fable` pick at medium, then high. |
-
-`opus`/`high` is no tier's default. It stays valid as an explicit pick and as the escalation step after a failed `opus`/`medium` attempt: pass `model: "opus"` with `model_effort: "high"` and no `model_policy`.
-
-Sonnet is no tier's default. Anthropic suggests Sonnet for well-scoped coding, documents, chat, and repeated agent tasks; local experience (Sonnet code work needed redo) supersedes that. Re-measure with the loop in `skills/meta/d/references/model-task-fit.md` before changing it.
-
-Escalate on a miss (an objective check fails, or a Jev blocker Noul is 0.6 or higher), in this order:
-
-1. Give the worker a way to verify its work: a test, build, or script.
-2. Raise effort one level, up to high.
-3. Move to the next model up at a lower effort: `haiku` -> `opus`/`medium` -> `opus`/`high` -> `fable`/`medium` -> `fable`/`high`.
-
-Never raise Opus past high before trying Fable. Fable at high scores about the same as Opus at max for about half the cost per task (FrontierCode 2.0: 45.3 vs 45.5). Effort cannot add knowledge or skill a model lacks.
+| low-risk | `haiku` / `low` | Read-only gathering only. An Opus thread judges the result. |
+| standard | `opus` / `medium` | Code, edits, debugging, deciding reviews, decisions, and any task no other row fits. |
+| high-risk | `opus` / `medium` | Auth, data, security, concurrency, irreversible changes. |
+| max-power | `fable` / `high` | The user asked for Fable, or Opus at high fell short. State the justification in task_spec intent. |
 
 ### Prices
 
@@ -73,7 +61,8 @@ Anthropic list price in USD per 1M tokens, 2026-11-09. Every model has a 1M-toke
 
 ## Historical measurements and policy tables
 
-These are the previously recorded DeepSWE measurements, retained for reference. They are not measurements of the current session or proof of current model quality. The Claude rows measure earlier models (Opus 4.8, Sonnet 5): do not read them as Opus 5.5, Sonnet 5.5, or Fable 5.2 scores. No DeepSWE run exists for the current Claude lineup; the Anthropic policy above rests on local experience and Anthropic's guide. The OpenAI policy table below is still the builder's `provider="openai"` table.
+DeepSWE measurements of earlier Claude models (Opus 4.8, Sonnet 5), kept because `test_build_dispatch.py` reads them. They say
+nothing about Opus 5.5, Sonnet 5.5, or Fable 5.2; no DeepSWE run exists for those.
 
 Measurement cells: Pass@1 / average USD per task / output tokens / steps. Higher Pass@1 is better; the other values are lower-is-better.
 
@@ -82,14 +71,7 @@ Measurement cells: Pass@1 / average USD per task / output tokens / steps. Higher
 | Opus-4.8 (prior measurement) | 59 / 13.22 / 135k / 120 | 54 / 8.01 / 86k / 95 | 52 / 4.28 / 50k / 73 | 49 / 3.44 / 41k / 66 | 41 / 2.29 / 29k / 54 |
 | Sonnet-5 (prior measurement) | 54 / 26.40 / 214k / 268 | 50 / 11.89 / 121k / 186 | 48 / 7.43 / 87k / 147 | 40 / 4.08 / 57k / 108 | 31 / 2.19 / 36k / 77 |
 
-Superseded Anthropic tiers: under the 2026-11-01 policy, standard and high-risk were `opus`/`high` and max-power was `opus`/`xhigh`. The current table is under "Anthropic policy" above; the tier history is in `skills/meta/d/references/model-task-fit.md`.
-
-| Variant | max | xhigh | high | medium | low |
-|---|---|---|---|---|---|
-| GPT-5.6 Sol | 73 / 8.39 / 60k / 61 | 71 / 4.70 / 41k / 44 | 69 / 3.47 / 28k / 37 | 61 / 1.86 / 18k / 31 | 45 / 1.07 / 11k / 23 |
-| GPT-5.6 Terra | 70 / 4.95 / 72k / 76 | 60 / 2.13 / 40k / 43 | 54 / 1.13 / 22k / 34 | 35 / 0.58 / 12k / 25 | 24 / 0.43 / 8.6k / 21 |
-| GPT-5.6 Luna | 67 / 3.03 / 73k / 102 | 57 / 1.54 / 45k / 71 | 44 / 0.78 / 26k / 49 | 11 / 0.22 / 8.2k / 24 | 2 / 0.07 / 3.1k / 12 |
-| GPT-5.5 legacy | n/a | 67 / 7.23 / 46k / 82 | 64 / 5.10 / 31k / 62 | 54 / 2.75 / 20k / 46 | 27 / 1.20 / 9.4k / 28 |
+The `provider="openai"` table, with the measurement behind each pick:
 
 | Task class | Selection | pts/$ | Why |
 |---|---|---|---|

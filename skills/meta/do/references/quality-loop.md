@@ -80,9 +80,8 @@ request, acceptance criteria, and relevant decisions/results. Use the repository
 root; reviewers do not need additional checkouts. Dispatch `general-purpose`
 reviewers with the `review` skill and the lens reference for the actual risk:
 `reviewer-system.md` (load `observability` and `silent-failures` for runtime behavior,
-I/O, background jobs, retries, fallbacks, or bug fixes), `reviewer-domain.md`, or
-`reviewer-perspectives.md`. Phase 10 remains available through `pr-workflow`'s
-codex-review intent when requested or useful; perform it before merge if its findings
+I/O, background jobs, retries, fallbacks, or bug fixes), or `reviewer-code.md`. Phase 10 remains
+available through `pr-workflow`'s codex-review intent when requested or useful; perform it before merge if its findings
 could block delivery.
 
 Fix blocking findings in the implementation worktree. Keep related corrections

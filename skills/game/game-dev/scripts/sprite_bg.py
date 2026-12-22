@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Background-removal primitives for the game-sprite-pipeline skill.
 
-Owns the chroma-key + despill chain, the gray-tolerance road-to-aew
+Owns the chroma-key + despill chain, the gray-tolerance
 algorithm, the rembg fallback, and the `remove-bg` CLI subcommand. All
 operations are local + deterministic (apart from rembg, which is opt-in).
 
@@ -63,10 +63,8 @@ DEFAULT_MIN_COMPONENT_PIXELS = 200
 DEFAULT_BOTTOM_MARGIN = 8
 DEFAULT_GIF_FPS = 10
 
-# Adapted from ~/road-to-aew/scripts/generate_enemy_sprite.py (lines 1048-1128).
-# road-to-aew uses Gemini Nano Banana which paints a #3a3a3a background;
-# this skill exposes the same algorithm under --bg-mode gray-tolerance for
-# any backend that does not honor the magenta-bg prompt.
+# Gemini Nano Banana paints a #3a3a3a background. --bg-mode gray-tolerance
+# handles any backend that does not honor the magenta-bg prompt.
 GRAY_BG_DEFAULT = (58, 58, 58)
 GRAY_BG_TOLERANCE_DEFAULT = 30
 WATERMARK_MARGIN_DEFAULT = 40
@@ -77,7 +75,7 @@ WATERMARK_BRIGHTNESS_THRESHOLD = 180
 # portrait_pipeline.py) should advertise the same set.
 #
 # `chroma`: two-pass chroma key (default magenta #FF00FF matte). Default.
-# `gray-tolerance`: tolerance-banded gray-to-alpha (road-to-aew #3a3a3a algorithm).
+# `gray-tolerance`: tolerance-banded gray-to-alpha (#3a3a3a background).
 # `rembg`: ONNX-model-based bg removal (opt-in dep).
 # `auto`: try chroma; fall back if mask coverage looks suspicious.
 #
@@ -502,9 +500,8 @@ def remove_bg_chroma(
     pass2.save(output_path, format="PNG")
 
 
-# Adapted from ~/road-to-aew/scripts/generate_enemy_sprite.py lines 1048-1128
-# (`remove_watermark` + `make_background_transparent`). road-to-aew has produced
-# 87 clean transparent PNGs in production with this algorithm. Used here as
+# Watermark removal plus gray-to-alpha. It has produced 87 clean transparent
+# PNGs in production. Used here as
 # the secondary backend for image generators that paint a gray background
 # (Gemini Nano Banana) instead of honoring our magenta-bg prompt.
 def remove_watermark_corners(
@@ -585,7 +582,7 @@ def remove_bg_gray_tolerance(
     watermark_margin: int = WATERMARK_MARGIN_DEFAULT,
     alpha_dilate_radius: int = DEFAULT_ALPHA_DILATE_RADIUS,
 ) -> None:
-    """road-to-aew's algorithm: watermark-corner clean + gray-tolerance alpha.
+    """Watermark-corner clean + gray-tolerance alpha.
 
     Step 1: bright pixels in the four corner boxes get repainted to bg_color
         (kills Gemini's watermark before the mask sees it).

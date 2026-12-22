@@ -27,11 +27,8 @@ Check all before dispatch. On a failure, stop and say which one.
 ### Dispatch
 
 Dispatch one fresh `general-purpose` agent with `isolation: "worktree"`. Its
-prompt starts by loading the reference for the plan's language
-(`~/.claude/skills/programming/references/python-general.md`,
-`~/.claude/skills/programming/references/golang-general.md`, or
-`~/.claude/skills/frontend/references/typescript-frontend.md`); skip the
-reference only when none fits.
+prompt starts with the Skill call for the plan's language or domain
+(`programming`, `frontend`, or another that fits); skip it only when none fits.
 Model: `opus` at `medium`, or the model the user named for this run. Mark the
 plan IN PROGRESS in the index.
 

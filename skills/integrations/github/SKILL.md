@@ -1,6 +1,6 @@
 ---
 name: github
-description: "GitHub: notification triage, profile rule extraction."
+description: "GitHub: notification triage and issue/PR queue triage."
 user-invocable: false
 context: fork
 allowed-tools:
@@ -18,8 +18,6 @@ routing:
     - triage issues
     - triage pull requests
     - pr queue
-    - github profile rules
-    - profile conventions
   pairs_with: []
   complexity: Simple
   category: github
@@ -98,7 +96,7 @@ fields in order:
 Example:
 
 ```
-https://github.com/owner/repo/pull/123
+https://github.com/example/repo/pull/123
 What: Adds retry with backoff to the webhook sender.
 Why: Webhooks drop on transient 5xx from receivers.
 Author trust: Known contributor, 4 merged PRs.

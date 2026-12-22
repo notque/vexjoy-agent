@@ -13,7 +13,7 @@ Each part of the work goes to whoever does it best:
 
 The decisions model only picks from lists: a component from the catalog's candidates and a recipe from its styles. It does not write layout, copy, or code. The agent does all open-ended work. Everything below is a default. Override any step when you have a stated reason, and write the reason in your summary.
 
-Every interface built here applies `skills/shared-patterns/interaction-feel.md`: name the coyote-time windows, success feedback (hitstop, impact frame), loading progress, optimistic actions, per-panel failure fallbacks, what stays behind disclosure, and labels in the user's words.
+For each interface, name the input grace windows, success feedback (hitstop, impact frame), loading progress, optimistic actions, per-panel failure fallbacks, what stays behind disclosure, and labels in the user's words.
 
 ## 1. Brief
 
@@ -78,13 +78,13 @@ Use the `frontend` skill. Follow this order:
 
 ## 4. Review
 
-Build with [UI design judgment](../../../shared-patterns/ui-design-judgment.md) and its [recipes](../../../shared-patterns/ui-design-recipes.md). Render the screen and review it with [design-visual-review.md](design-visual-review.md). Use the harness's screenshot tool (Playwright or chrome-devtools MCP). Capture 375, 768, and 1280 px widths in light and dark mode (set `deviceScaleFactor` 2 for the 375 px shots you send to the decisions model).
+Build with [UI design judgment](../../../shared-patterns/ui-design-judgment.md). Render the screen and review it. Use the harness's screenshot tool (Playwright or chrome-devtools MCP). Capture 375, 768, and 1280 px widths in light and dark mode (set `deviceScaleFactor` 2 for the 375 px shots you send to the decisions model).
 
-- Send the desktop and mobile screenshots to the decisions model (Gemini Decisions first, Jev second), one Noul per trait, with the rated reference in the same state. Load [design-images.md](design-images.md) for captures, question set, and code. Image answers steer the review. They do not replace the checklist.
+- Send the desktop and mobile screenshots to the decisions model (Gemini Decisions first, Jev second), one Noul per trait, with the rated reference in the same state. Load [design-images.md](design-images.md) for captures, question set, and code. Image answers steer the review. They do not replace measured checks.
 - Report each finding as a fact with a location: "Primary button in the dialog footer is below the fold at 375 px", not "spacing feels off".
 - Fix code-level findings in code. Put requirement-level findings (a wrong component, the wrong tone) back into `brief.json`, and rerun phase 2.
 - Stop after three review rounds. Report what remains.
-- If the harness has no screenshot tool, say so. Give the user the checklist from `design-visual-review.md` to check by eye, and do not claim visual quality.
+- If the harness has no screenshot tool, say so. Tell the user what to check by eye, and do not claim visual quality.
 
 ## Rules for changing the planner
 

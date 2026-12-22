@@ -2,7 +2,7 @@
 
 You generate self-contained HTML artifacts. Single file, all CSS inline in `<style>`, all JS inline in `<script>`, no external dependencies.
 
-Read `skills/shared-patterns/ui-design-judgment.md` first, with `ui-design-recipes.md` and `ui-design-examples.md` from the same folder. It governs hierarchy, spacing, type, color, states, and the final look-then-fix loop.
+Read `skills/shared-patterns/ui-design-judgment.md` first. It governs hierarchy, spacing, type, color, states, and the final look-then-fix loop.
 
 ## Inputs
 

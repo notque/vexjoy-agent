@@ -1,15 +1,8 @@
-# Manus-Style Planning
+# Plan files
 
-The `pretool-plan-gate` hook (PreToolUse) advises before a Write/Edit to `agents/` and `skills/` when `task_plan.md` is missing, enforcing plan-first development.
-
-## When Plans Are Required
-
-| Complexity | Indicators | Action |
-|------------|------------|--------|
-| Trivial | Pure lookup, single read | No plan needed |
-| Simple+ | Routes to a skill, code change | **Create task_plan.md** |
-
-## Plan File Template
+The `pretool-plan-gate` hook advises on Write and Edit under the project root's `agents/` and `skills/` unless `task_plan.md` exists in
+the project root and was modified in the last 24 hours. The gate never edits or deletes the file. Create it for Simple+ work;
+skip it for Trivial.
 
 ```markdown
 # Task Plan: [Brief Description]
@@ -18,28 +11,14 @@ The `pretool-plan-gate` hook (PreToolUse) advises before a Write/Edit to `agents
 [One sentence describing the end state]
 
 ## Phases
-- [ ] Phase 1: Understand/research
-- [ ] Phase 2: Plan approach
-- [ ] Phase 3: Implement
-- [ ] Phase 4: Verify and deliver
+- [ ] Phase 1: ...
 
 ## Key Questions
-1. [Question to answer]
-
 ## Decisions Made
-- [Decision]: [Rationale]
-
 ## Errors Encountered
-- [Error]: [Resolution]
 
 ## Status
 **Currently in Phase X** - [What I'm doing now]
 ```
 
-## Critical Rules
-
-1. **ALWAYS create plan first** - Never start complex work without `task_plan.md`
-2. **Read before decide** - Re-read plan before major decisions (combats context drift)
-3. **Update after act** - Mark [x] and update status after each phase
-4. **Store, don't stuff** - Large outputs go to files, not context
-5. **Log all errors** - Every error goes in "Errors Encountered" section
+Mark phases done and update Status as you go; hooks re-inject the plan after context compaction.

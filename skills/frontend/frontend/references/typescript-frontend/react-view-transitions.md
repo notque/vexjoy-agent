@@ -1,5 +1,4 @@
 # React View Transitions Reference
-<!-- Loaded via typescript-frontend.md when task involves ViewTransition, page animations, shared element transitions, or navigation animations -->
 
 ## Overview
 

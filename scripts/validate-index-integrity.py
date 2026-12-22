@@ -350,10 +350,10 @@ PINNED_TRIGGERS: list[tuple[str, str]] = [
     ("push my changes", "pr-workflow"),
     ("stage and commit", "pr-workflow"),
     ("I am stuck", "workflow-help"),
-    ("why is this broken", "systematic-debugging"),
+    ("why is this broken", "debugging"),
     ("simplify this", "systematic-refactoring"),
     ("full code review", "comprehensive-review"),
-    ("debug", "systematic-debugging"),
+    ("debug", "debugging"),
 ]
 
 

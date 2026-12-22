@@ -80,7 +80,7 @@ STYLE_PRESETS: dict[str, str] = {
 }
 
 # ---------------------------------------------------------------------------
-# Wrestler archetype catalog (mirrors references/wrestler-archetypes.md)
+# Wrestler archetype catalog
 # ---------------------------------------------------------------------------
 ARCHETYPES: dict[str, str] = {
     "powerhouse": ("powerhouse build, broad shoulders, heavy musculature, red and black gear, intimidating stance"),
@@ -387,9 +387,9 @@ PORTRAIT_LOOP_RULES_IDLE_BREATH = (
     "  the subtle chest-breath delta — viewers should barely notice the change"
 )
 
-# v8: gestural-movement intensity. Visible per-frame change. The user explicitly
-# requested this mode after observing that idle-breath loops are "boring — almost
-# no change between frames". Distinct gestures with visible body motion.
+# v8: gestural-movement intensity. Visible per-frame change. Idle-breath
+# loops barely change between frames; this mode asks for distinct gestures with
+# visible body motion.
 PORTRAIT_LOOP_RULES_GESTURAL = (
     "PORTRAIT_LOOP_RULES (intensity: gestural-movement):\n"
     "- 2x2 grid of FOUR cells; each cell contains the SAME character at the\n"
@@ -738,7 +738,7 @@ def _add_common_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--style-string", help="Free-form style fragment for --style custom")
     parser.add_argument("--archetype", help="Wrestler archetype (e.g., showman, powerhouse)")
     parser.add_argument("--gimmick", help="Gimmick type (e.g., heel, face, manager)")
-    parser.add_argument("--tier", choices=["act1", "act2", "act3"], help="road-to-aew tier modifier")
+    parser.add_argument("--tier", choices=["act1", "act2", "act3"], help="act tier modifier")
     parser.add_argument("--description", default="", help="Free-text character description")
     parser.add_argument("--seed", type=int, default=0, help="Reproducibility seed (default 0)")
     parser.add_argument("--output", required=True, help="Path to write the assembled prompt text")

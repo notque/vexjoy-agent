@@ -61,18 +61,20 @@ Run order: SCAN → ANALYZE → REPORT (planned changes) → CONSOLIDATE → SYN
 ## Testing
 
 ```bash
-# Dry run (read-only, no filesystem changes — dry-run is the default)
-./scripts/auto-dream-cron.sh
-
-# Full run (execute consolidation)
-./scripts/auto-dream-cron.sh --execute
-
-# Check output
-cat ~/.claude/state/last-dream.md
-
-# Verify cron registration
-python3 ~/.claude/scripts/crontab-manager.py list
+./scripts/auto-dream-cron.sh              # dry run, the default
+cat ~/.claude/state/last-dream.md         # what a live run would change
+./scripts/auto-dream-cron.sh --execute    # live run
 ```
+
+- Read the dry-run report before every `--execute`. New memories can trip all staleness signals at once and get archived.
+- The wrapper always sets `DREAM_MEMORY_DIR` to this repo's real memory directory. Setting it in the environment has no
+  effect, so `DREAM_MEMORY_DIR=/tmp/copy ... --execute` changes the real files. To test on a copy, fill in `dream-prompt.md`
+  with the copy's paths and run that prompt yourself.
+- Every run, dry or live, must leave `dream-scan-{date}.md`, `dream-analysis-{date}.md`, `last-dream.md` and
+  `dream-injection-{project-hash}.md` in `~/.claude/state/`. A missing file means that phase failed.
+- An empty memory directory still exits 0 and looks like a healthy run. Check the "memories scanned" count.
+- An unchanged `last-dream.md` can mean the lock was held: look for `SKIP` in `cron-logs/auto-dream/cron.log`.
+  The lock is an flock on `~/.claude/state/auto-dream.lock`; it frees itself when the run ends, so do not delete the file.
 
 ## Cost estimate
 
@@ -100,28 +102,12 @@ python3 ~/.claude/scripts/crontab-manager.py add \
 python3 ~/.claude/scripts/crontab-manager.py verify --tag auto-dream
 ```
 
-Note: schedule uses 2:07 AM (off-minute) per cron best practice — avoids load spikes from jobs firing at :00.
-
 ## Wrapper script details
 
-`scripts/auto-dream-cron.sh` follows the established headless cron pattern (see `skills/content/content/scripts/reddit-moderate/reddit-automod-cron.sh`):
-- `flock` lockfile prevents concurrent runs
-- `--permission-mode auto` (never `--dangerously-skip-permissions`)
-- `--max-budget-usd 3.00` caps spend per run
-- `--no-session-persistence` for clean headless operation
-- `envsubst` templates `dream-prompt.md` with project-specific paths at runtime
-- `tee` to timestamped per-run log file
-- Dry-run by default, `--execute` for live runs
-- Exit code propagation via `PIPESTATUS[0]`
-
-## Deep References
-
-Load when the task requires detailed guidance beyond the phases above.
-
-| Signal | Reference |
-|--------|-----------|
-| Failed cron run, wrapper script setup, budget cap | `references/headless-cron-patterns.md` |
-| Memory file writes, YAML frontmatter, staleness, merging | `references/memory-file-operations.md` |
-| Dry-run validation, output file verification | `references/dream-cycle-testing.md` |
-| Cron log interpretation, rotation, phase markers | `references/logging-patterns.md` |
-| Concurrent runs, lockfile, partial write recovery | `references/concurrency.md` |
+`scripts/auto-dream-cron.sh`:
+- exits 0 when another run holds the lock
+- runs `claude -p` with `--permission-mode auto` (never `--dangerously-skip-permissions`), `--no-session-persistence`, and
+  `--max-budget-usd` from `MAX_BUDGET_USD` (default 3.00)
+- fills `dream-prompt.md` with `envsubst`. A new `${VAR}` in the prompt must also be added to the wrapper's `envsubst` list
+- logs each run to `cron-logs/auto-dream/run-*.log` and deletes logs, scan files and analysis files after 30 days
+- returns the exit code of `claude`, not of `tee`

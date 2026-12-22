@@ -147,18 +147,10 @@ export function engineerForPath(path) {
 }
 
 // The skill reference a fix worker loads for a file path, as {skill, file}, or
-// undefined when no reference fits. Paths follow plan 009's agent-to-skill map.
+// undefined when no reference fits. Only file types with a kept reference are listed.
 const REFERENCE_BY_EXTENSION = {
-  py: { skill: "programming", file: "python-general.md" },
-  go: { skill: "programming", file: "golang-general.md" },
-  ts: { skill: "frontend", file: "typescript-frontend.md" },
-  tsx: { skill: "frontend", file: "typescript-frontend.md" },
-  jsx: { skill: "frontend", file: "typescript-frontend.md" },
-  rs: { skill: "programming", file: "rust-general.md" },
-  kt: { skill: "programming", file: "kotlin-general.md" },
-  swift: { skill: "programming", file: "swift-general.md" },
-  php: { skill: "programming", file: "php-general.md" },
-  md: { skill: "writing", file: "technical-documentation.md" },
+  py: { skill: "programming", file: "python.md" },
+  go: { skill: "programming", file: "go.md" },
 };
 
 export function referenceForPath(path) {

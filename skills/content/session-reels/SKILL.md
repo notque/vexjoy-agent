@@ -18,7 +18,7 @@ routing:
     - what did i build this week
     - visual history of my work
     - swipe through my sessions
-  not_for: "editing real video footage (use video-editing), game trailers (use game-trailer), a written summary of one session's changes (answer directly)"
+  not_for: "editing real video footage (use video-editing), a written summary of one session's changes (answer directly)"
   pairs_with:
     - video-editing
   complexity: Simple

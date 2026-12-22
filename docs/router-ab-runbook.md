@@ -273,8 +273,7 @@ the Opus orchestrator session driving it.
 
 - Semantic-first experiment (49-case corpus, Arm A deterministic-first vs Arm B
   semantic-first): artifacts in `scripts/routing-ab-results/` (answers,
-  `answers-v2/` git-rule fix retest, scoreboard). Results doc:
-  `skills/meta/do/references/semantic-first-ab-results.md`. Outcome:
+  `answers-v2/` git-rule fix retest, scoreboard). Outcome:
   A ≡ B at 89.8% strict; the win was the git-rule prompt fix (~91.8%, zero
   guard violations); Option B (semantic-first + safety net) shipped.
 - Fast-path eligibility map for corpus v1.1:

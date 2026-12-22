@@ -88,71 +88,46 @@ Default: Research Pipeline.
 
 ## Mode A: Research Pipeline
 
-Load `references/deep-research-protocol.md` and the coordinator guides in `references/research-coordinator/` (`query-classification.md`, `delegation-patterns.md`, `templates/`), then follow CLASSIFY -> PLAN -> EXECUTE -> SYNTHESIZE. Use `references/deep-research-protocol.md` for orient/budget sizing (0-2 narrow, 3-5 broad, capped at 2-3 on slow or high-thinking models), 8-12 step worker budgets, concurrent `research`/`browser` routing, straggler stall cancellation, one-pass follow-up limits, and concise artifact-first reporting. The coordinator runs in this thread and writes the report itself. Each research stream is a fresh `general-purpose` worker whose prompt starts: "Read ~/.claude/skills/research/references/research-subagent-executor/source-quality-assessment.md and follow it along with ~/.claude/skills/research/references/deep-research-protocol.md." Dispatch independent streams in one message; 5 workers maximum unless the user asks for more. Save the report to the session Artifact Directory Path when available, or `research/{topic}/report.md`, with every factual claim cited.
+Follow `references/deep-research-protocol.md`: classify, plan, dispatch, synthesize. The lead runs in this thread and writes the report itself. Each stream is a fresh `general-purpose` worker whose prompt starts: "Read ~/.claude/skills/research/references/deep-research-protocol.md and follow it." Dispatch independent streams in one message, with 5 workers maximum unless the user asks for more.
 
-**Gate**: Every worker returned or its gap is stated in an **Unresolved** section; the report cites source and passage for each claim.
+Save the report to the session Artifact Directory Path when there is one, otherwise to `research/{topic}/report.md`.
+
+**Gate**: Every worker returned, or its gap is in the **Unresolved** section. Every factual claim cites a source and passage.
 
 ---
 
 ## Mode B: Fact-Check
 
-Verify every factual claim in a draft before publish. Burden of proof sits on the claim, not the checker. Works standalone or as a pre-publish gate. Non-blocking: the report warns; the caller decides whether to publish.
+Check every factual claim in a draft. The burden of proof is on the claim. The report warns; the caller decides whether to publish.
 
-### Phase 1: EXTRACT
-
-List every checkable claim: statistics, prices, dates, quotes, attributions, titles, event facts, rankings, causal assertions. Opinions and speculation stay out.
-
-For each claim, record: ID, verbatim text, type (stat/quote/attribution/event/title/price/causal), location. Extract quotes verbatim for exact-words comparison.
-
-**Gate**: Every checkable assertion has a claim ID. Sweep the document twice.
-
-### Phase 2: VERIFY
-
-Work claim by claim.
-
-1. **Check provided sources first.** Search caller-supplied documents before external sources. Record exact passages.
-2. **Read laterally.** Judge a source by what other sources say about it, not by its own presentation.
-3. **Climb the source tier.** Follow citations upward: primary (study, filing, transcript) > direct secondary (interviews, primary reading) > derived (aggregators, rewrites). A broken citation chain caps the claim at Unverifiable.
-4. **Triangulate contested claims.** Two independent sources (separate origins, not wire rewrites). One source suffices for routine facts from a primary document.
-5. **Verify quotes on three axes.** All must hold: exact words match, attributed speaker confirmed, original context supports the meaning used.
-6. **Check staleness.** Time-sensitive claims expire. Prices/rates: 1 day-1 week. Counts: 1-3 months. Titles/roles: 3-6 months. Event status: until event date. Surveys: 6-12 months. Science: 1-3 years. Laws: 6-12 months. Records/superlatives: re-check every use. Stable history: none.
-
-**Gate**: Every claim has an evidence record.
-
-### Phase 3: ADJUDICATE
-
-Assign each claim one label:
+1. **Extract.** Give each checkable claim an ID, verbatim text, type (stat, quote, attribution, event, title, price, causal), and location. Skip opinions. Sweep the document twice.
+2. **Verify.** Search the documents the caller supplied before external ones, and record the exact passage. Follow citations up to the primary source; a broken chain caps the claim at Unverifiable. A contested claim needs two sources with separate origins, not wire rewrites. A quote must pass three axes: exact words, speaker, and context.
+3. **Check staleness.** Prices and rates: 1 day to 1 week. Counts: 1-3 months. Titles and roles: 3-6 months. Surveys and laws: 6-12 months. Science: 1-3 years. Event status: until the event date. Records and superlatives: every use.
+4. **Label.** Contradiction beats support. A partly verified claim gets the weakest label.
 
 | Label | Assign when |
 |-------|-------------|
-| **Verified** | Evidence supports; current within staleness window; sufficient source tier |
-| **Disputed** | Evidence contradicts; newer source supersedes; quote fails any axis |
-| **Unverifiable** | Sources engage the claim but settle nothing |
+| **Verified** | Evidence supports it, is current, and is from a sufficient source |
+| **Disputed** | Evidence contradicts it, a newer figure supersedes it, or a quote fails an axis |
+| **Unverifiable** | Sources discuss it but settle nothing, or it is old with no newer figure |
 | **Missing-source** | No available source addresses it |
 
-Rules: contradiction beats support. Partial verification gets the weakest label. Stale figure superseded by newer = Disputed; merely old with no newer figure = Unverifiable.
-
-**Gate**: Every claim carries one label and a one-line justification.
-
-### Phase 4: REPORT
+5. **Report.**
 
 ```
 # Fact-Check Report: [document]
 ## Summary
-Claims: N | Verified: n | Disputed: n | Unverifiable: n | Missing-source: n
-Unchecked: n (reason)
+Claims: N | Verified: n | Disputed: n | Unverifiable: n | Missing-source: n | Unchecked: n (reason)
 ## Per-Claim Findings
 ### C1 -- [label]
-Claim: [text] | Evidence: [source + passage] | Reasoning: [why this label]
+Claim: [text] | Evidence: [source + passage, as-of date] | Reasoning: [why this label]
 ## Warnings
-[Every Disputed/Missing-source claim with correction]
+[Every Disputed and Missing-source claim, with the correction]
 ## Publish Recommendation
 [Hold / fix-then-publish / clear]
 ```
 
-Every time-sensitive Verified claim carries its as-of date.
-
-**Gate**: Report covers every claim ID. Warnings lists every Disputed and Missing-source finding.
+**Gate**: The report covers every claim ID with one label and evidence.
 
 ---
 
@@ -216,12 +191,9 @@ Find what an outside repository offers that ours lacks, and what is worth taking
 
 ## Deep References
 
-| Signal | Reference | Content |
-|--------|-----------|---------|
-| Research pipeline: classify, plan, dispatch, synthesize | `references/research-coordinator/` | Query classification, worker delegation patterns, checklists, examples, and report templates |
-| Deep research budgets, parallel tool routing, stall control, artifact output | `references/deep-research-protocol.md` | Orient/budget caps, 8-12 step worker limits, browser routing, straggler cancellation, 2-sentence summary + Unresolved format |
-| Document-to-Markdown conversion (`markitdown`, PDF/Office/OCR) | `references/markdown-converter.md` | `uvx`/`pipx` CLI usage, supported formats, flags, scanned-PDF OCR fallback |
-| Running one delegated research stream (worker) | `references/research-subagent-executor/` | Source quality assessment (`source-quality-assessment.md`) for delegated research workers |
-| Event field schema, health states, join rules | `references/trace-schema.md` | DECISION/OUTCOME field semantics |
-| Diagnosing thin trace data, consumer mistakes | `references/preferred-patterns.md` | Failure mode catalog for log reading |
-| Parse/read errors, missing log, unmatched outcomes | `references/error-handling.md` | Error-fix mappings for trace reading |
+| Signal | Reference |
+|--------|-----------|
+| Research budgets, worker prompt, stall control, report format | `references/deep-research-protocol.md` |
+| Document-to-Markdown conversion | `references/markdown-converter.md` |
+| Route event fields, health states, join rules | `references/trace-schema.md` |
+| Missing log, thin data, unmatched outcomes, health-state counter | `references/error-handling.md` |

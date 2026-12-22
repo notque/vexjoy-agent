@@ -408,19 +408,6 @@
       }
     },
     {
-      "request": "the checkout pod in the staging namespace keeps restarting with CrashLoopBackOff, figure out what is wrong",
-      "expected_agent": "kubernetes-helm-engineer",
-      "expected_skill": "kubernetes",
-      "category": "infrastructure",
-      "bucket": "stub-tier",
-      "notes": "STUB. Pod failure debugging = kubernetes per INDEX.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
       "request": "my Kotlin Flow collector in SyncService.kt stops emitting after the first error, fix the coroutine handling",
       "expected_agent": "kotlin-general-engineer",
       "expected_skill": "programming",
@@ -608,19 +595,6 @@
       }
     },
     {
-      "request": "help me sort out my week — I have four deadlines, two meetings to prep, and no idea what to tackle first",
-      "expected_agent": null,
-      "expected_skill": "business-ops",
-      "category": "productivity",
-      "bucket": "sibling-disambiguation",
-      "notes": "Sibling: productivity vs planning. Personal task/weekly planning = productivity, not software planning.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
       "request": "do a careful structured review of the changes in src/billing/ — understand them first, then assess risks and write up findings",
       "expected_agent": null,
       "expected_skill": "review",
@@ -750,26 +724,6 @@
       "bucket": "pipeline-pick",
       "notes": "PIPELINE true-match. Voice content with mandatory validation = writing pipeline.",
       "expected_pipeline": "writing",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
-      "request": "research WebGPU adoption end to end — scope, gather, synthesize, validate — and deliver a cited report with saved artifacts",
-      "expected_agent": "research-coordinator-engineer",
-      "expected_skill": "research",
-      "category": "research",
-      "bucket": "pipeline-pick",
-      "notes": "PIPELINE true-match. Names the 5 phases; research-pipeline.",
-      "expected_pipeline": "research-pipeline",
-      "acceptable": [
-        {
-          "agent": null,
-          "skill": "research"
-        }
-      ],
       "provenance": {
         "source": "catalog-derived",
         "workload": null,
@@ -1248,19 +1202,6 @@
       }
     },
     {
-      "request": "run a financial audit of last quarter's journal entries",
-      "expected_agent": null,
-      "expected_skill": "business-ops",
-      "category": "business",
-      "bucket": "sibling-disambiguation",
-      "notes": "Financial audit should route to finance, not security-review. Disambiguation: 'financial' qualifier.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
       "request": "commit the staged changes and push to remote",
       "expected_agent": null,
       "expected_skill": "pr-workflow",
@@ -1495,19 +1436,6 @@
       }
     },
     {
-      "request": "open the published WordPress article in a browser and verify it renders correctly",
-      "expected_agent": null,
-      "expected_skill": "domain",
-      "category": "content-publishing",
-      "bucket": "reachability",
-      "notes": "WordPress live validation: browser-based post check.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
       "request": "find the shallow parts of our codebase and suggest how to make the architecture more robust",
       "expected_agent": null,
       "expected_skill": "architecture-deepening",
@@ -1599,45 +1527,6 @@
       }
     },
     {
-      "request": "help me plan the flags subcommands and help text for a new command-line tool",
-      "expected_agent": null,
-      "expected_skill": "cli-design",
-      "category": "engineering",
-      "bucket": "reachability",
-      "notes": "CLI design: command-line interface planning.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
-      "request": "tune the relevance scoring on our search index so better results rank higher",
-      "expected_agent": null,
-      "expected_skill": "domain",
-      "category": "engineering",
-      "bucket": "reachability",
-      "notes": "Enterprise search: relevance tuning.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
-      "request": "write a SIGMA detection rule for lateral movement and map it to MITRE techniques",
-      "expected_agent": null,
-      "expected_skill": "domain",
-      "category": "engineering",
-      "bucket": "reachability",
-      "notes": "OpenSearch detection: SIGMA/SIEM rules.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
       "request": "run the linters and formatters on this project and show me every violation",
       "expected_agent": null,
       "expected_skill": "code-quality",
@@ -1703,32 +1592,6 @@
       }
     },
     {
-      "request": "evaluate whether we should invest in this new market opportunity from a strategic perspective",
-      "expected_agent": null,
-      "expected_skill": "business-ops",
-      "category": "decision-support",
-      "bucket": "reachability",
-      "notes": "C-suite: executive decision support.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
-      "request": "triage these support tickets and draft responses for the high-priority ones",
-      "expected_agent": null,
-      "expected_skill": "business-ops",
-      "category": "business",
-      "bucket": "reachability",
-      "notes": "Customer support: ticket triage and response.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
       "request": "critique this mockup's layout and suggest accessibility improvements",
       "expected_agent": null,
       "expected_skill": "frontend",
@@ -1742,77 +1605,12 @@
       }
     },
     {
-      "request": "outline the hiring process for a senior engineering role with interview stages and a job description",
-      "expected_agent": null,
-      "expected_skill": "business-ops",
-      "category": "business",
-      "bucket": "reachability",
-      "notes": "HR: recruiting pipeline and job postings.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
-      "request": "review this contract for red flags and check whether it meets compliance requirements",
-      "expected_agent": null,
-      "expected_skill": "business-ops",
-      "category": "business",
-      "bucket": "reachability",
-      "notes": "Legal: contract review and compliance.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
       "request": "plan a launch campaign with landing page copy email sequence and social posts",
       "expected_agent": null,
       "expected_skill": "content",
       "category": "business",
       "bucket": "reachability",
       "notes": "Marketing: campaign planning.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
-      "request": "review our vendor contracts and create a runbook for the deployment process",
-      "expected_agent": null,
-      "expected_skill": "business-ops",
-      "category": "business",
-      "bucket": "reachability",
-      "notes": "Operations: vendor management and runbooks.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
-      "request": "build a PRD with requirements prioritization and a delivery roadmap",
-      "expected_agent": null,
-      "expected_skill": "business-ops",
-      "category": "business",
-      "bucket": "reachability",
-      "notes": "Product management: PRD and roadmap.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
-      "request": "prep me for this sales call and review the deal pipeline for this quarter",
-      "expected_agent": null,
-      "expected_skill": "business-ops",
-      "category": "business",
-      "bucket": "reachability",
-      "notes": "Sales: call prep and pipeline review.",
       "provenance": {
         "source": "catalog-derived",
         "workload": null,
@@ -1989,51 +1787,12 @@
       }
     },
     {
-      "request": "set up RBAC policies and pod security standards for this Kubernetes cluster",
-      "expected_agent": "kubernetes-helm-engineer",
-      "expected_skill": "kubernetes",
-      "category": "kubernetes",
-      "bucket": "reachability",
-      "notes": "Kubernetes security: RBAC and PodSecurity.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
       "request": "review this PHP code for PSR compliance and modern PHP 8 best practices",
       "expected_agent": "php-general-engineer",
       "expected_skill": "programming",
       "category": "php",
       "bucket": "reachability",
       "notes": "PHP quality: PSR standards review.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
-      "request": "run a full compliance audit of this Go codebase against SAP Commerce Cloud standards",
-      "expected_agent": null,
-      "expected_skill": "domain",
-      "category": "language",
-      "bucket": "reachability",
-      "notes": "SAP CC audit: Go compliance audit.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
-      "request": "do a thorough SAP CC code review with domain specialist reviewers",
-      "expected_agent": null,
-      "expected_skill": "domain",
-      "category": "language",
-      "bucket": "reachability",
-      "notes": "SAP CC review: multi-specialist review.",
       "provenance": {
         "source": "catalog-derived",
         "workload": null,
@@ -4026,45 +3785,6 @@
         "source": "local-telemetry",
         "workload": "mmr-ratings-flask",
         "sample": "gp_routes 2026-08: 128 general-purpose fallbacks recorded on ONE machine, one Flask/Peewee/SQLite app."
-      }
-    },
-    {
-      "request": "make a game trailer",
-      "expected_agent": null,
-      "expected_skill": "game-trailer",
-      "category": "game-development",
-      "bucket": "sibling-disambiguation",
-      "notes": "TRAILER. 'make game' must not capture trailer work; game-trailer force-routes.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from the game-trailer and game-dev skill triggers."
-      }
-    },
-    {
-      "request": "cut a trailer for my game",
-      "expected_agent": null,
-      "expected_skill": "game-trailer",
-      "category": "game-development",
-      "bucket": "sibling-disambiguation",
-      "notes": "TRAILER. Trigger 'cut a trailer'.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from the game-trailer and game-dev skill triggers."
-      }
-    },
-    {
-      "request": "edit the trailer for road to aew",
-      "expected_agent": null,
-      "expected_skill": "game-trailer",
-      "category": "game-development",
-      "bucket": "sibling-disambiguation",
-      "notes": "TRAILER. Bare 'trailer' trigger on a named game.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from the game-trailer and game-dev skill triggers."
       }
     },
     {

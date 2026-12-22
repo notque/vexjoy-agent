@@ -1,12 +1,8 @@
 # UI design judgment
 
-Read this before any UI work: new screens, restyles, critiques, HTML artifacts, slides, component plans. It is the judgment the other UI references assume. Everything here is a default with a reason. Break a default when you can name the reason it does not apply to this product.
+Read this before any UI work. Each rule is a default: break it when you can name why it does not fit the product. The rules are for the web. On native platforms, the platform guidelines win.
 
-This guide is web-first. On native platforms (iOS, Android, desktop apps), the platform's own guidelines win where they differ: for example 44 pt targets on iOS, 48 dp on Android, and native navigation patterns.
-
-How it feels to use is the other half: apply `interaction-feel.md` in this folder to every interactive surface.
-
-Good UI comes from three things, in order: the right content, a clear hierarchy, and consistent spacing and type. Color, motion, and effects come last and matter least. Most weak designs fail at step one or two and try to fix it at step three.
+Weak designs usually fail on content or hierarchy, not color or motion. Fix those first.
 
 ## 1. Start from the job and the real content
 
@@ -18,25 +14,25 @@ Good UI comes from three things, in order: the right content, a clear hierarchy,
 - Build what the brief asks for, all of it, and nothing it doesn't. Every field, column, section, and state the brief names must appear. Omit invented features, plans, roles, prices, legal details, or claims; if the design needs one, add a visibly marked placeholder (`[Needs real value]`).
 - Use the conventions users already know for the platform and the pattern. Put originality in the parts that carry the brand, not in navigation, forms, or tables.
 
-## 2. Hierarchy: make one thing win
+## 2. Hierarchy and layout
 
-- Each view has one primary element and one primary action. Everything else steps down.
-- Build hierarchy with size, weight, and position first, and color last. Test: in grayscale, is the order still obvious?
-- De-emphasize to emphasize. Mute secondary text, shrink metadata, and turn secondary buttons into ghost or link styles, instead of making the primary thing louder.
-- Keep at most one primary CTA button per region or section. Destructive actions are never the most prominent button unless deleting is the task. For mode, filter, or size selection, use segmented toggles, tabs, radios, switches, `<select>`, or canvas interaction instead of button walls.
-- Start sections directly with `<h1>` or `<h2>` (omit `.eyebrow`/`.kicker` labels, decorative `01`/`02`/Roman heading prefixes, and non-interactive chips, badges, or category tags).
-- Group by proximity: space inside a group is smaller than space between groups. This does more than borders, boxes, and dividers, which you should remove when spacing already separates the groups.
+- One primary action per region. For mode, filter, or size choices, use toggles, tabs, radios, or `<select>`, not a wall of buttons.
+- Start sections with the `<h1>` or `<h2>`: no eyebrow labels, `01`/`02` prefixes, or decorative chips.
+- Use one spacing scale (4, 8, 12, 16, 24, 32, 48, 64) and one container level. No cards inside cards.
+- At 375 px the page never scrolls sideways, and navigation stays reachable.
 
-## 3. Spacing and layout
+## 3. Color, states, and motion
 
-- Use one spacing scale (4 or 8 px based: 4, 8, 12, 16, 24, 32, 48, 64) and nothing between the steps.
-- Align everything to a few edges. Ragged left edges look broken even when each part looks fine.
-- Start with more whitespace than feels needed, then tighten. Crowding is the usual failure; emptiness rarely is.
-- Keep prose to 60-65 characters per line (`<= 65ch`). Full-width paragraphs on desktop are hard to read.
-- Use one level of container; omit nested card-in-card cages. Inside a container, separate groups with spacing and type.
-- Design the smallest screen first for anything public. Check at 375 (or 390), 768, and 1280 px wide.
-- At 375 px the page must never scroll sideways. Wrap every table and wide element in a container with `overflow-x: auto`, give flex and grid children `min-width: 0`, and let long words break (`overflow-wrap: anywhere` on names, emails, URLs).
-- Navigation must stay reachable on phones. When a sidebar hides below 768 px, add a menu button in the header that opens it as a sheet or drawer.
+- Without a brand, take the palette from the subject's real materials and audience. Avoid both default looks: dark slate with neon purple, and warm beige with rust.
+- Ship dark mode by default, with values of its own. In a standalone HTML file, use `@media (prefers-color-scheme: dark)`.
+- Design the loading, empty, error, and long-content states of every data view.
+- When one data source fails, drop only that panel and keep the rest working.
+- Placeholders show the format (`name@example.com`), not a realistic value.
+- In standalone HTML, draw icons as inline SVG. Emoji and icon fonts render as empty boxes when the font is missing.
+- Never start a section at `opacity: 0` and wait for a scroll observer: it stays blank in print, in screenshots, and when the script fails.
+- Never write `transition: all`. Name the properties, and respect `prefers-reduced-motion`.
+- Never invent metrics, testimonials, logos, or user counts.
+- For a game screen, [Console game UI](./console-game-ui.md) binds. For key reveals, apply [Make the movie](./make-the-movie.md).
 
 ## 4. Typography
 
@@ -46,44 +42,6 @@ Good UI comes from three things, in order: the right content, a clear hierarchy,
 - Line height about 1.5 for body text and 0.95-1.2 for headings. Tighten letter spacing (`-0.02em` to `-0.05em`) on large display headings; never on small text.
 - Differentiate `<h3>`, buttons, and labels via weight, family, or color (two or three weights, not five). Set UI labels and table headers in sentence case.
 - Use `font-variant-numeric: tabular-nums` in the primary sans for aligned or changing numbers (tables, prices, timers) instead of adding a 3rd monospace font unless building code, docs, or terminal tools. Right-align numeric columns.
-
-## 5. Color
-
-- A pure white background is fine in light mode; off-white is a brand choice, not a rule.
-- Start neutral and tint grays slightly toward the brand hue so they stay cohesive. When aesthetic is open, skip both dark slate plus neon purple glow and warm beige/cream plus rust/terracotta overcorrection; derive palette from the subject's real materials and audience.
-- Color carries meaning: the primary action, links, selection, and status. If a color means nothing, it is decoration; remove it or make it quieter.
-- Pick one brand accent and use it sparingly. Status colors (success, warning, danger) are separate and always pair with an icon or text.
-- Contrast: 4.5:1 for body text, 3:1 for large text and UI boundaries. Check the actual pairs, especially muted text, placeholders, and text on colored buttons.
-- Define color as tokens (background, foreground, muted, border, primary) and build dark mode from its own values: slightly lighter surfaces for elevation, less saturated accents, no pure black under pure white text. An inverted light theme is not a dark theme.
-- In a standalone HTML file, put the dark values in `@media (prefers-color-scheme: dark) { :root { ... } }` so dark mode works with no toggle. In a React or shadcn app, use the `.dark` class and the app's theme switcher. Ship dark mode by default unless the brief rules it out.
-- OKLCH makes even steps and matched hues easy when you build a scale.
-
-## 6. Components and states
-
-- Use the component library's existing parts and variants before inventing new ones. Consistency beats local cleverness.
-- Every data view needs its states designed: loading (skeletons shaped like the content), empty (says why and what to do next), error (what happened and how to fix it), and overflow (long names, many items, zero items).
-- Every interactive element needs hover, focus-visible, active, and disabled states. Focus rings must be visible; never remove them without a replacement. Default: `outline: 2px solid var(--ring); outline-offset: 2px` on `:focus-visible`.
-- Exact defaults for tools: table rows 40-48 px (32-36 when density matters most), controls 36 px, icons 16 px inline and 20 px standalone, font stack `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif` when no brand font is given.
-- Placeholders show the format, never a realistic value: `name@example.com`, `MM / YY`, not "Jane" or "Portland", which look like filled-in answers. Many fields need no placeholder at all.
-- Touch targets at least 44 x 44 px. Forms: labels above fields, errors next to the field, the submit button says what it does ("Create invoice", not "Submit").
-- Charts: follow the chart defaults in `ui-design-recipes.md`; for deeper chart work use the data-viz guidance available in your harness.
-- Icons support labels; they rarely replace them. Use one icon set at one stroke weight. In a standalone HTML file, draw icons as inline SVG (for example Lucide paths, `stroke="currentColor"`, 16-20 px). Never use emoji or an icon font as icons: they render as empty boxes when the font is missing.
-
-## 7. Depth, motion, and effects
-
-- Prefer borders or small surface-color shifts to shadows in dense UI. Save shadows for things that float: menus, popovers, dialogs.
-- Keep one radius family (for example 6 px controls, 8-12 px containers). Nested corners look right when the inner radius equals the outer radius minus the padding.
-- Motion explains a change: where something came from, what changed, what is loading. Use brisk transitions (`140-240 ms`, `cubic-bezier(0.22, 1, 0.36, 1)`) on explicit properties (`transform`, `opacity`, `clip-path`). Never write `transition: all`, Tailwind `transition-all`, or `ease-in` on UI transitions. Respect `prefers-reduced-motion`.
-- Content must be visible with no JavaScript and no animation. Never ship CSS that starts sections at `opacity: 0` and waits for a scroll observer to reveal them: if the script fails, the observer doesn't fire, or the page is printed or screenshotted, the section is blank. Animate only with a class that JavaScript adds, and only inside `@media (prefers-reduced-motion: no-preference)`.
-- Gradients, glass, glow, grain, and 3D are seasoning. Use one, on purpose, where it supports the brand, and never where it lowers text contrast.
-- For any game screen, [Console game UI](./console-game-ui.md) binds: no page scroll, no footers or web chrome, tactile buttons, UI sound, live backgrounds, controller-first input.
-- For interactive experiences, games, simulations, and key UI reveals, pair these structural defaults with [Make the Movie, Not the Documentary](./make-the-movie.md) so micro-details, transitions, and sensory craft turn working screens into living experiences.
-
-## 8. Copy is design
-
-- Write the real words. Benefit-led headlines say what the thing does for this user, in their terms (avoid spec-only labels or `<br><em>` italic splits). Buttons name the outcome.
-- Cut words until the meaning breaks, then add one back. Omit em-dashes and spaced en-dashes in generated UI copy (preserve user-supplied text verbatim).
-- Never invent metrics, testimonials, logos, or user counts. Use a clearly marked placeholder instead.
 
 ## 9. Tells of generated UI
 
@@ -124,28 +82,5 @@ Code that compiles is not a finished design. Render it and look.
 6. **Fix the biggest problem first**, in this order: content and job, hierarchy, spacing and alignment, type, color, polish. Re-render after each round. Stop after about three rounds or when the remaining issues are taste, not problems, and report what you'd try next.
 
 Describe findings concretely: element, problem, effect, fix. "The two buttons in the header compete: both are solid primary. Make Export a ghost button." Not "the header could be cleaner."
-
-## Before you hand it over
-
-Answer each with yes, or fix it first:
-
-1. Does every item the brief names appear (fields, columns, sections, states), with nothing invented?
-2. Is the screen at its quintessence, with every remaining element one the user would miss?
-3. Is there one clear primary action per view, named for its outcome, with non-button selection controls?
-4. Do the squint and grayscale tests show the right order of importance, using at most 3 body type sizes and zero `< 13px` text above the fold?
-5. At 375/390 px: no sideways scroll, navigation reachable, targets at least 44 px?
-6. Does dark mode work, with readable muted text?
-7. Is every section visible without scrolling animations or JavaScript, with explicit CSS transitions (zero `transition: all`)?
-8. Do empty, loading, error, and long-content states exist where data appears?
-9. Are all icons inline SVG, with no emoji, icon-font boxes, decorative chips, or eyebrow clutter?
-10. Did you check desktop (opening + scrolled below fold) and mobile renders yourself, not only the code?
-
-## When you're a weaker model or unsure
-
-- Examples in these guides show the shape of a good answer. Never reuse their words, names, or data; write copy from your own brief.
-- Copy the structure of a proven pattern (the component library's examples, a well-known product in the same category) and change the content and brand. A solid convention beats a shaky invention.
-- Make fewer choices: one font, one accent, one radius, one spacing scale, one container style. Consistency reads as quality.
-- When two options seem equal, pick the quieter one.
-- Always do section 10. Looking at the render catches more than any checklist.
 
 Visual craft, typography scale, hero composition, and anti-slop rules incorporate patterns adapted from Google DemoLab's `gemini-frontend-design` skill (`https://github.com/google-gemini/demolab`), licensed under Apache-2.0.

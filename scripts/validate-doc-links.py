@@ -115,8 +115,6 @@ def check_link(source: Path, raw_target: str, from_repo_root: bool = False) -> t
 # ---------------------------------------------------------------------------
 
 TOOLKIT_DIRS = ("skills", "agents", "commands", "hooks", "plugins")
-# Vendored upstream mirror: its links keep the upstream site's extensionless paths.
-TOOLKIT_SKIP_PREFIXES = ("skills/programming/programming/references/go/google-style-guide/",)
 # Inline links and images: [text](target) / ![alt](target "title").
 TOOLKIT_LINK = re.compile(r"\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
@@ -210,8 +208,6 @@ def check_toolkit(root: Path = REPO_ROOT) -> tuple[int, list[dict[str, str]]]:
         p for p in paths if p.endswith(".md") and p.split("/", 1)[0] in TOOLKIT_DIRS and (root / p).is_file()
     )
     for source in sources:
-        if source.startswith(TOOLKIT_SKIP_PREFIXES):
-            continue
         text = (root / source).read_text(encoding="utf-8", errors="replace")
         for lineno, target in markdown_link_targets(text):
             checked += 1

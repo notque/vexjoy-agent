@@ -152,23 +152,18 @@ SHIP_REQUESTED_INSTRUCTIONS = (
 
 # Domain-attachment Nouls, multi-select. The primary `skill` slot holds ONE
 # methodology; these ask, one property each, whether a domain umbrella skill
-# must ride along so its references load (Go patterns, UI design, Kubernetes,
+# must ride along so its references load (Go patterns, UI design,
 # testing, Jev program design). Policy (threshold, cap, ordering) stays in
 # `_attachments`. Keys are the manifest skill names.
 DOMAIN_NOUL_INSTRUCTIONS = {
     "programming": (
-        "True when the work reads, writes, reviews, tests, or fixes Go, Kotlin, PHP, Swift, or TypeScript source "
-        "code. False when the only code is Python, when no source code is involved, or when 'go' is an ordinary "
-        'verb ("go ahead", "go through").'
+        "True when the work reads, writes, reviews, tests, or fixes Go or Python source code. False when no source "
+        'code is involved, or when "go" is an ordinary verb ("go ahead", "go through").'
     ),
     "frontend": (
         "True when the work creates, changes, or judges a web page's visual design, layout, styling, UI "
         "components, or accessibility. False for type errors, build configuration, or backend work with no "
         "visible interface change."
-    ),
-    "kubernetes": (
-        "True when the work creates, changes, or diagnoses Kubernetes or Helm resources: pods, deployments, "
-        "charts, namespaces, RBAC, or resource limits."
     ),
     "testing": (
         "True when writing, fixing, or running automated tests is part of the deliverable (new tests, a flaky "

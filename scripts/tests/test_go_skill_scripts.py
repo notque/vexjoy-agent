@@ -35,9 +35,9 @@ def _run_bash(script: Path, *args: str, env: dict[str, str] | None = None) -> su
 
 
 class TestShellSyntaxAndLint:
-    def test_expected_ten_go_scripts_exist(self) -> None:
-        assert len(_ALL_GO_SCRIPTS) == 10
-        assert len(_ALL_CHECK_SCRIPTS) == 8
+    def test_expected_go_scripts_exist(self) -> None:
+        assert len(_ALL_GO_SCRIPTS) == 4
+        assert len(_ALL_CHECK_SCRIPTS) == 2
         assert _KB_CRON.exists()
 
     @pytest.mark.parametrize("script", _ALL_TARGET_SCRIPTS, ids=lambda p: p.name)
@@ -69,36 +69,6 @@ _FIXTURES: dict[str, tuple[str, str, str]] = {
         "package p\ntype Store interface {\n\tGet() error\n}\n",
         "package p\ntype Store interface {\n\tGet() error\n}\ntype mem struct{}\nvar _ Store = (*mem)(nil)\n",
     ),
-    "check-sapcc-auth-ordering.sh": (
-        "handler.go",
-        "package p\nfunc (a *API) GetItem(w http.ResponseWriter, r *http.Request) {\n\tdb.Get(r)\n\ta.authenticate(r)\n}\n",
-        "package p\nfunc (a *API) GetItem(w http.ResponseWriter, r *http.Request) {\n\ta.authenticate(r)\n\tdb.Get(r)\n}\n",
-    ),
-    "check-sapcc-httptest.sh": (
-        "handler_test.go",
-        "package p\nfunc TestH(t *testing.T) {\n\trec := httptest.NewRecorder()\n\t_ = rec\n}\n",
-        "package p\nfunc TestH(t *testing.T) {\n\th := httptest.NewHandler(nil)\n\t_ = h\n}\n",
-    ),
-    "check-sapcc-identify-endpoint.sh": (
-        "endpoint.go",
-        "package p\nfunc (a *API) HandleFoo(w http.ResponseWriter, r *http.Request) {\n\tw.WriteHeader(200)\n}\n",
-        'package p\nfunc (a *API) HandleFoo(w http.ResponseWriter, r *http.Request) {\n\thttpapi.IdentifyEndpoint(r, "/v1/foo")\n\tw.WriteHeader(200)\n}\n',
-    ),
-    "check-sapcc-json-strict.sh": (
-        "decode.go",
-        "package p\nfunc dec(r io.Reader, dst any) error {\n\tdec := json.NewDecoder(r)\n\treturn dec.Decode(dst)\n}\n",
-        "package p\nfunc dec(r io.Reader, dst any) error {\n\tdec := json.NewDecoder(r)\n\tdec.DisallowUnknownFields()\n\treturn dec.Decode(dst)\n}\n",
-    ),
-    "check-sapcc-time-now.sh": (
-        "clock.go",
-        "package p\nfunc now() time.Time {\n\treturn time.Now()\n}\n",
-        "package p\nfunc now() time.Time {\n\treturn time.Now() // time.Now OK\n}\n",
-    ),
-    "check-sapcc-todo-format.sh": (
-        "todo.go",
-        "package p\n// TODO: fix\nfunc f() {}\n",
-        "package p\n// TODO(alice): remove fallback after migration https://example.com/issue/42\nfunc f() {}\n",
-    ),
 }
 
 
@@ -122,10 +92,6 @@ class TestGoCheckScriptsExecution:
         else:
             assert bad_data["total"] == 1
             assert isinstance(bad_data["findings"][0]["line"], int)
-            if script_name == "check-sapcc-auth-ordering.sh":
-                assert bad_data["findings"][0]["handler"] == "GetItem"
-            elif script_name == "check-sapcc-identify-endpoint.sh":
-                assert bad_data["findings"][0]["handler"] == "HandleFoo"
 
         clean_dir = tmp_path / "clean"
         clean_dir.mkdir()

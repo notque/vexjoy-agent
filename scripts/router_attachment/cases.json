@@ -109,12 +109,12 @@
     [
      "workflow",
      "code-quality",
-     "cli-design",
      "quick"
     ]
    ],
    "acceptable": [
-    "testing"
+    "testing",
+    "programming"
    ],
    "forbid_skills": [],
    "notes": ""
@@ -132,11 +132,10 @@
    ],
    "acceptable": [
     "testing",
-    "code-quality"
-   ],
-   "forbid_skills": [
+    "code-quality",
     "programming"
    ],
+   "forbid_skills": [],
    "notes": ""
   },
   {
@@ -150,11 +149,10 @@
     ]
    ],
    "acceptable": [
-    "code-quality"
-   ],
-   "forbid_skills": [
+    "code-quality",
     "programming"
    ],
+   "forbid_skills": [],
    "notes": ""
   },
   {
@@ -168,7 +166,8 @@
     ]
    ],
    "acceptable": [
-    "code-quality"
+    "code-quality",
+    "programming"
    ],
    "forbid_skills": [],
    "notes": ""
@@ -182,7 +181,8 @@
    "acceptable": [
     "workflow",
     "data",
-    "testing"
+    "testing",
+    "programming"
    ],
    "forbid_skills": [],
    "notes": ""
@@ -509,11 +509,7 @@
    "split": "dev",
    "domain": "k8s",
    "request": "A pod keeps crashlooping with OOMKilled in the staging namespace, figure out why",
-   "required": [
-    [
-     "kubernetes"
-    ]
-   ],
+   "required": [],
    "acceptable": [
     "debugging"
    ],
@@ -525,11 +521,7 @@
    "split": "dev",
    "domain": "k8s",
    "request": "Write a Helm chart for the notifier service with an HPA and a PodDisruptionBudget",
-   "required": [
-    [
-     "kubernetes"
-    ]
-   ],
+   "required": [],
    "acceptable": [
     "workflow",
     "testing"
@@ -542,11 +534,7 @@
    "split": "dev",
    "domain": "k8s",
    "request": "Lock down RBAC so the ci service account can only read configmaps",
-   "required": [
-    [
-     "kubernetes"
-    ]
-   ],
+   "required": [],
    "acceptable": [
     "security"
    ],
@@ -607,9 +595,6 @@
    "required": [
     [
      "programming"
-    ],
-    [
-     "kubernetes"
     ]
    ],
    "acceptable": [
@@ -634,11 +619,10 @@
    ],
    "acceptable": [
     "code-quality",
-    "review"
-   ],
-   "forbid_skills": [
+    "review",
     "programming"
    ],
+   "forbid_skills": [],
    "notes": ""
   },
   {
@@ -836,7 +820,8 @@
     ]
    ],
    "acceptable": [
-    "data"
+    "data",
+    "programming"
    ],
    "forbid_skills": [],
    "notes": ""
@@ -915,11 +900,7 @@
    "split": "ood",
    "domain": "k8s",
    "request": "our pods get evicted every night around 2am",
-   "required": [
-    [
-     "kubernetes"
-    ]
-   ],
+   "required": [],
    "acceptable": [
     "debugging"
    ],

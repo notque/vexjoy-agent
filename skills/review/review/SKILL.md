@@ -60,10 +60,6 @@ routing:
     - "domain review"
     - "edge cases"
     - "state machine"
-    - "sapcc structural"
-    - "sapcc structural review"
-    - "go-bits design"
-    - "go-bits usage"
     - "type export"
     - "anti-over-engineering"
     - "pragmatic builder"
@@ -117,46 +113,36 @@ routing:
 
 # Review
 
-Trace a representative journey across the changed boundary. Flag any gap between passing checks and observed usability or recovery. State what could not be exercised.
+Trace one representative journey across the changed boundary. Flag any gap between passing checks and what a user would see. State what you could not exercise.
 
-Three modes. Pick one by request shape, default to systematic.
-
-| Request matches | Mode |
+| Request | Mode |
 |---|---|
 | Review a file, diff, or PR | Systematic (default) |
 | "parallel review", "multi-reviewer", "3-reviewer" | Parallel |
 | "full repo review", "codebase audit", "repo health", review ALL files | Full-repo |
 
-## Deep References
+## References
 
-| Signal | Load | Why |
-|---|---|---|
-| Reviewing Go code | `references/go-review-patterns.md` | Exports, concurrency, resources, metrics, tests |
-| Dispatching Architecture reviewer in parallel mode | `references/architecture-smell-baseline.md` | 12 Fowler smells with language counter-examples and severity cap |
-| Writing full-repo report | `references/report-template.md` | Report structure and field definitions |
-| Dispatching full-repo wave agents | `references/audit-playbook.md` | 8-category checklists with evidence requirements |
-| Disproving findings before report (Systematic Phase 3.5, Parallel Step 3) | `references/disprove-pass.md` | Refuter dispatch, drop rule, fail-open cases, model choice |
-| Receiving review feedback | `references/receiving-feedback.md` | Feedback-handling patterns |
-| Measuring the reviewer on past PRs, tuning `REVIEW.md`, "review eval" | `references/review-eval.md` | Agent-driven eval loop with `scripts/review_eval.py`: prepare, review, judge, score, compare |
-| Code-quality review: conventions, naming, dead code, comments, performance, types, tests, config | `references/reviewer-code.md` | Code-quality reviewer method; dimension files in `references/reviewer-code/` |
-| System review: security, concurrency, silent failures, errors, observability, API contracts, migrations, dependencies, docs | `references/reviewer-system.md` | System reviewer method; domain files in `references/reviewer-system/` |
-| Domain review: ADR compliance, business logic, SAP CC structural, pragmatic builder | `references/reviewer-domain.md` | Domain reviewer method; files in `references/reviewer-domain/` |
-| Perspective review: newcomer, skeptical senior, pedant, contrarian, user advocate, meta-process | `references/reviewer-perspectives.md` | Perspective reviewer method; files in `references/reviewer-perspectives/` |
-| Reviewing any UI, game screen, form, or user flow | `../../shared-patterns/interaction-feel.md` | Coyote time, hitstop, impact frame, perceived latency, optimistic UI, graceful degradation, progressive disclosure, information scent |
-| Reviewing concurrent, async, distributed, or stateful code, or any "all checks passed" claim | `../../shared-patterns/system-correctness.md` | Liveness, deadlock freedom, linearizability, vacuous truth |
-| Reviewing games, simulations, or interactive UX/visual craft | `../../shared-patterns/make-the-movie.md` | Authenticity floor, micro-detail checklist, and pre-completion review questions |
+| When | Load |
+|---|---|
+| Reviewing Go code | `references/go-review-patterns.md` |
+| Dispatching the Architecture reviewer | `references/architecture-smell-baseline.md` |
+| Dispatching full-repo workers | `references/audit-playbook.md` |
+| Before you report findings | `references/disprove-pass.md` |
+| Measuring the reviewer on past PRs, tuning `REVIEW.md`, "review eval" | `references/review-eval.md` |
+| One code, domain, or perspective lens: naming, dead code, tests, types, business logic, ADR compliance, newcomer, contrarian, user advocate | `references/reviewer-code.md` |
+| One system lens: security, concurrency, silent failures, observability, API contracts, migrations, dependencies, docs | `references/reviewer-system.md` |
+| Games, simulations, or interactive visual craft | `../../shared-patterns/make-the-movie.md` |
 
 ## Severity Classification
 
 Shared across all modes. Rate each finding by the impact you can show: the input or state that triggers it and what breaks. When you cannot confirm a finding, do not raise its severity to cover the doubt. Start its text with `Unverified:`, rate it by the impact the evidence supports, and say what would confirm it. For a possible security, data-loss, or outage risk, try to confirm it before you report.
 
-| Level | Scope | Examples |
-|---|---|---|
-| BLOCKING | Security, correctness, reliability | Auth bypass, race condition, resource leak, logic error, test failure, invisible critical outage |
-| SHOULD FIX | Material quality, patterns, tests, telemetry | Missing tests, unhelpful errors, missing diagnostic telemetry on error/fallback/retry/bug-fix paths, pattern violations, N+1 in hot paths |
-| SUGGESTION | Optional, stylistic | Naming preferences, comments, micro-optimizations |
-
-Decision: security/correctness/reliability risk or invisible critical production failure? -> BLOCKING. Violates patterns, creates maintenance burden, or leaves failure/fallback/retry/bug-fix paths unmeasured? -> SHOULD FIX. Purely stylistic? -> SUGGESTION.
+| Level | Scope |
+|---|---|
+| BLOCKING | Security, correctness, reliability, data loss, a failing test, or a critical failure nobody would see |
+| SHOULD FIX | Missing tests, pattern violations, N+1 on a hot path, or error, retry, fallback, and bug-fix paths with no telemetry |
+| SUGGESTION | Optional or stylistic |
 
 ## Verdict Rules
 
@@ -194,29 +180,10 @@ Exit 0 = valid; 1 = schema errors; 2 = unparseable; 3 = missing jsonschema.
 
 ## Mode 1: Systematic Review (default)
 
-Single-reviewer, 4-phase review of a named file, diff, or PR.
-
-### Phase 1: UNDERSTAND
-
-Read the repo's diff-triggered checklist from the default branch (`git show origin/main:REVIEW.md`) and apply matching rows to the diff. Read repository instructions and the complete diff. Read surrounding code to understand each changed path and its consumers. When signatures change, find all callers and interface implementations. Trace parameters to their source: query params may hold any user string; tokens may be server-issued IDs; enums have bounded values. Check validation at each caller.
-
-**Gate:** Every changed path accounted for, callers traced where needed.
-
-### Phase 2: VERIFY
-
-Run relevant tests and required repository checks. Reuse prior results only when they cover current code and environment. Check material claims in comments and PR description against code and tests. Missing tools, skipped checks, and inferred outcomes are not passes.
-
-**Gate:** Claims have supporting evidence; required checks passed or the gap is recorded.
-
-### Phase 3: ASSESS
-
-Assess risks: security (auth, validation, injection, secrets), telemetry and observability (verify new code paths, bug fixes, retries, fallbacks, and error boundaries emit structured logs, counters, timings, or reason codes with secrets/PII redacted; suggest concrete telemetry additions where issues would go unmeasured), performance (N+1, unbounded work, allocations on hot paths), architecture (conventions, compatibility, scope, unnecessary abstractions). For extracted helpers, recheck contract and callers.
-
-**Gate:** Relevant risks and remaining uncertainty are explicit.
-
-### Phase 3.5: VERIFY FINDINGS
-
-Before reporting, check each finding's input sequence, existing guards, and proposed fix. Drop unreachable or already-handled claims. Deduplicate when combining reviews; resolve severity from evidence. Then run the disprove pass in `references/disprove-pass.md`: it drops findings refuted by quoted code and keeps the rest.
+1. **Understand**: read the repo's checklist from the default branch (`git show origin/main:REVIEW.md`) and apply the rows that match the diff. Read the repository instructions, the whole diff, and the code around each change. When a signature changes, find every caller and interface implementation. Trace each parameter to its source before you call it untrusted. Gate: every changed path accounted for.
+2. **Verify**: run the relevant tests and required checks. Reuse earlier results only when they cover the current code and environment. Check claims in comments and the PR description against the code. A missing tool, skipped check, or inferred result is not a pass. Gate: required checks passed, or the gap is recorded.
+3. **Assess**: security, performance, compatibility, scope, and telemetry. New behavior, retries, fallbacks, error boundaries, and bug fixes need a log, counter, timing, or reason code, with secrets and personal data redacted.
+4. **Verify findings (Phase 3.5)**: for each finding, check the input sequence, existing guards, and proposed fix. Drop unreachable or already handled claims and merge duplicates. Then run `references/disprove-pass.md`, which drops findings refuted by quoted code.
 
 ### Phase 4: DOCUMENT
 
@@ -241,72 +208,38 @@ Rationale: Evidence, scope, and limitations.
 
 ## Mode 2: Parallel Review
 
-Three concurrent reviewers, then aggregate.
-
 ### Step 1: Scope
 
-Identify the diff or files. Record the reviewed revision.
-
-```bash
-git diff --name-only HEAD
-gh pr view --json files -q '.files[].path'
-```
-
-Select the Architecture reviewer's reference by language: Go -> `programming` skill, `golang-general.md`; Python -> `programming`, `python-general.md`; TypeScript -> `frontend`, `typescript-frontend.md`; mixed -> built-in `Explore` with no reference.
+Identify the diff or files and record the reviewed revision.
 
 ### Step 2: Dispatch
 
-Dispatch three reviewers together, each a fresh `general-purpose` worker (Agent tool `subagent_type: "general-purpose"`) so each review stays independent. Read-only; no code edits. Start each prompt with the reviewer's Skill call and reference read line: "Read ~/.claude/skills/<skill>/references/<file> and follow it; load every file its Reference Loading Table matches."
+Dispatch three reviewers together, each a fresh `general-purpose` worker so the reviews stay independent. They edit nothing. Name the skills and files to load in each prompt.
 
 | Reviewer | Focus | Loads |
 |---|---|---|
-| Security | Auth, authorization, input validation, secrets, OWASP, silent failures, diagnostic telemetry | `review`, `reviewer-system.md` (security, silent-failures, observability domains) |
-| Business Logic | Requirements, edge cases, state transitions, failure modes | `review`, `reviewer-domain.md` (business-logic domain) |
-| Architecture | Design, structure, performance, maintainability, scope | language reference from Step 1 |
+| Security | Auth, input validation, secrets, silent failures, diagnostic telemetry | `~/.claude/skills/security/references/coverage.md`; `reviewer-system.md` (security, silent-failures, observability) |
+| Business Logic | Requirements, edge cases, state transitions, failure modes | `reviewer-code.md` (business-logic) |
+| Architecture | Design, structure, performance, maintainability, scope | `architecture-smell-baseline.md`, verbatim in the prompt; the `programming` skill, or `frontend` for web UI |
 
-Pass `references/architecture-smell-baseline.md` verbatim to the Architecture reviewer. Require `[Reviewer] file:line` format with severity and consequence.
+Require `[Reviewer] file:line` with severity and consequence.
 
 ### Step 3: Aggregate and Verdict
 
-Deduplicate findings, resolve severity disagreements from evidence. Run the disprove pass in `references/disprove-pass.md` on the merged list. Apply shared verdict rules. Output a single combined report with severity matrix, combined findings, summary by reviewer, and a recommendation line `**BLOCK**`, `**NEEDS_CHANGES**` or `**PASS**` followed by ` - ` and the rationale.
+Merge duplicates and settle severity from evidence. Run `references/disprove-pass.md` on the merged list. Output one report: severity matrix, combined findings, summary by reviewer, and a recommendation line `**BLOCK**`, `**NEEDS_CHANGES**` or `**PASS**` followed by ` - ` and the rationale.
 
-**Gate:** Every reviewer returned, or missing coverage is explicitly stated without claiming approval.
+**Gate:** Every reviewer returned, or the report names the missing coverage and claims no approval for it.
 
 ---
 
 ## Mode 3: Full-Repo Review
 
-All source files through a 4-wave comprehensive review. Produces a prioritized backlog, not auto-fixes. Use for quarterly health checks, post-refactor audits, or new codebase onboarding.
+Reviews every source file and produces a ranked backlog, not fixes. Options: `--directory [dir]`, `--skip-precheck`, `--min-severity [level]`.
 
-Options: `--directory [dir]` (scope to one dir), `--skip-precheck`, `--min-severity [level]`.
-
-### Step 1: Discover and Pre-check
-
-List every tracked file. Never fall back to git diff.
-
-```bash
-git ls-files            # add -- <dir> for --directory
-```
-
-Drop vendored, generated, lock, and binary files, and record what you dropped. Review the rest.
-
-When the repo holds agent or skill components (`agents/*.md`, `skills/**/SKILL.md`) and its own `scripts/score-component.py`, score them. Otherwise skip this step and write "no component scores" in the report:
-
-```bash
-python3 scripts/score-component.py --all-agents --all-skills --json
-```
-
-Save scores as triage context. A score alone never determines severity.
-
-### Step 2: Run Comprehensive Review
-
-Call `comprehensive-review` with `--review-only` and the full file list. Run all 4 waves (0-3). Load `references/audit-playbook.md` as prompt context for wave agents.
-
-### Step 3: Report
-
-Merge component scores, when you have them, with LLM findings. Identify systemic patterns (3+ files). Write `full-repo-review-report.md` using `references/report-template.md`.
-
-**Gate:** Report exists with severity sections, and component scores or the reason there are none.
+1. **Discover**: list files with `git ls-files` (add `-- <dir>` for `--directory`). Never fall back to `git diff`. Drop vendored, generated, lock, and binary files, and record what you dropped.
+2. **Score**: when the repo holds `skills/**/SKILL.md` and its own `scripts/score-component.py`, run `python3 scripts/score-component.py --all-agents --all-skills --json` and keep the scores as triage. Otherwise write "no component scores" in the report.
+3. **Review**: run the comprehensive review in `~/.claude/skills/workflow/references/comprehensive-review.md` with `--review-only` and the full file list, waves 0-3. Paste the rules from `references/audit-playbook.md` into each worker's prompt.
+4. **Report**: write `full-repo-review-report.md`: scope and dropped files, component scores, findings by severity, patterns seen in 3 or more files, and the ranked backlog. Name any part you did not review.
 
 ---
 
@@ -314,8 +247,7 @@ Merge component scores, when you have them, with LLM findings. Identify systemic
 
 | Error | Solution |
 |---|---|
-| Reviewer times out or returns nothing | Report partial findings, note gap, retry on reduced scope |
-| Disprove pass fails or returns unparseable output | Keep all findings, note the gap in the verdict |
-| Validator script missing | Run review without validation, note gap in verdict |
-| score-component.py fails | Proceed with LLM review only, note gap in report |
-| Too many files for single session | Split by top-level directory from `git ls-files` |
+| Reviewer times out or returns nothing | Report the partial findings, name the gap, retry on a smaller scope |
+| Disprove pass fails or returns unparseable output | Keep all findings and note the gap in the verdict |
+| Validator script missing | Report without validation and say so |
+| Too many files for one session | Split by top-level directory from `git ls-files` |

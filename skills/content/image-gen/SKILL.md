@@ -34,122 +34,41 @@ routing:
 
 # image-gen
 
-Backend-agnostic image generation: single images, series with anchor-chain consistency, batch pipelines. Two backends: Gemini (API) and Nano Banana (local scripts with post-processing).
+Generate still images with Gemini image models: single images, consistent series, and batches. Scripts live in `skills/content/image-gen/scripts/`.
 
-## Deep References
-
-| Signal | Load | Content |
-|---|---|---|
-| Gemini backend selected | `references/backends/gemini.md` | Models, env vars, flag table, examples, error codes |
-| Nano Banana needed (post-processing, series, JSON batch, style-match) | `references/backends/nano-banana.md` | Subcommands, flags, aspect ratios, prompt patterns by asset type |
-
-## Phase 1: Detect Backend
+## 1. Check for a key
 
 ```bash
 python3 skills/content/image-gen/scripts/detect-backend.py
 ```
 
-- `gemini` -- load `references/backends/gemini.md`
-- `ask` -- no key found; ask the user to set `GEMINI_API_KEY`
+`gemini` means a key is set. `ask` means none is set: ask the user to set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`). Both scripts below use the same key.
 
-**Gate**: backend confirmed.
+## 2. Save the prompts
 
-## Phase 2: Write Prompt Files
+Write every prompt to disk before the first API call: `prompts/YYYY-MM-DD-{slug}.md`, or `prompts/{series}-NN.md` for a series. Record the model and aspect ratio with the prompt.
 
-Write all prompts to disk before any API call. Prompt files are the generation record and anchor-chain input for series.
+## 3. Pick the script
 
-File naming: single `prompts/YYYY-MM-DD-{slug}.md`, series `prompts/{series-name}-01.md` through `-NN.md`.
-
-```markdown
----
-model: gemini-3-pro-image-preview
-aspect-ratio: 1:1
-flags: []
----
-
-Full prompt text. Be explicit about subject, style, background, constraints.
-```
-
-```bash
-mkdir -p prompts
-```
-
-For series: write ALL prompt files before calling any generation script.
-
-**Gate**: all prompt files written and reviewed.
-
-## Phase 3: Select Script
-
-| Use case | Script | Subcommand |
+| Task | Script | Subcommand or flag |
 |---|---|---|
-| Single image, Gemini | `scripts/generate_image.py` | `--prompt` |
-| Batch from text file, Gemini | `scripts/generate_image.py` | `--batch` |
-| Single with post-processing | `scripts/nano-banana-generate.py` | `generate` |
-| Style match from reference | `scripts/nano-banana-generate.py` | `with-reference` |
-| Batch from JSON manifest | `scripts/nano-banana-generate.py` | `batch` |
-| Series (anchor chain) | `scripts/nano-banana-generate.py` | `generate` then `with-reference` |
-| Post-processing only | `scripts/nano-banana-process.py` | `crop` / `remove-bg` / `pipeline` |
+| Single image | `generate_image.py` | `--prompt` |
+| Batch from a text file | `generate_image.py` | `--batch` |
+| Single image with an aspect ratio | `nano-banana-generate.py` | `generate` |
+| Match a reference image | `nano-banana-generate.py` | `with-reference` |
+| Batch from a JSON manifest | `nano-banana-generate.py` | `batch` |
+| Crop, remove background, convert | `nano-banana-process.py` | `crop`, `remove-bg`, `remove-watermarks`, `convert`, `pipeline` |
 
-Model selection:
+Read `references/backends/gemini.md` for `generate_image.py`, and `references/backends/nano-banana.md` for the other two. Use the flash model for drafts and batches, and pro for final assets, characters and text in the image.
 
-| Scenario | Model |
-|---|---|
-| Draft, testing, batch, cost-sensitive | `gemini-2.5-flash-image` (2-5s) |
-| Final asset, character art, typography | `gemini-3-pro-image-preview` (~30s) |
+Generate at the target aspect ratio. A 1:1 image cropped to 16:9 loses 44% of its pixels.
 
-Aspect ratio by use case:
+## 4. Generate
 
-| Asset type | Ratio |
-|---|---|
-| Sprites, characters, icons | `1:1` |
-| Card art, landscape | `16:9` |
-| Vertical maps, portrait bg | `9:16` |
-| Portrait cards | `3:4` |
-| Wide banners | `21:9` |
+Use absolute output paths.
 
-Generate at the target ratio. Generating 1:1 and cropping to 16:9 loses 56% of pixels.
+**Series (anchor chain).** Separate generations drift. Generate image 1 with no reference, then pass each finished image as `--reference` for the next one. Pass `--save-original` on series and paid batches: reprocessing a saved original is free, but regenerating costs quota and can break the chain.
 
-**Gate**: script and subcommand identified.
+## 5. Check
 
-## Phase 4: Generate
-
-Use absolute paths for output files. Show full script output.
-
-### Anchor-Chain Algorithm (Series)
-
-Character drift occurs when images are generated independently. Prevent it by passing the previous output as `--reference`:
-
-```
-image-01.png (no ref) -> image-02.png (ref=01) -> image-03.png (ref=02) -> ...
-```
-
-1. Generate image 1 with no reference.
-2. Use output of image 1 as `--reference` for image 2.
-3. Continue: each image N references image N-1.
-
-Save originals with `--save-original` for any batch or expensive generation. Re-processing a saved original is free; re-generating costs quota and may break the chain.
-
-**Gate**: script exits 0.
-
-## Phase 5: Verify and Report
-
-Read the generated image to verify:
-- Subject matches prompt
-- No unwanted watermarks or artifacts
-- Aspect ratio and framing correct
-- No excessive padding or dark borders
-
-If inspection fails: regenerate with adjusted prompt. Report the issue before retrying.
-
-Report: output file path (absolute), dimensions, model, post-processing applied, verification result. Report only what was requested.
-
-## Error Handling
-
-| Error | Cause | Resolution |
-|---|---|---|
-| `GEMINI_API_KEY not set` | Missing env var | `export GEMINI_API_KEY=your_key` |
-| `No image in response` | Safety filter or text-only response | Adjust prompt; remove policy-adjacent content |
-| `Missing dependency: google-genai` | Package absent | `pip install google-genai pillow` |
-| `Rate limit exceeded (429)` | Too many requests | Increase `--delay`; script retries automatically |
-| `Content policy violation (400)` | Restricted content | Rephrase using neutral language |
-| Model not found | Wrong model string | Use exact strings: `gemini-2.5-flash-image` or `gemini-3-pro-image-preview` |
+Open each image. Check the subject, watermarks, framing, and dark borders or padding. Regenerate with a changed prompt when a check fails, and say so. Report the absolute path, dimensions and model.

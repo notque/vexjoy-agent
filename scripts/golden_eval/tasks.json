@@ -14,7 +14,6 @@
         "testing"
       ],
       "pipeline": [
-        "systematic-debugging",
         null,
         "quality-loop"
       ],
@@ -237,8 +236,7 @@
         "game-dev"
       ],
       "pipeline": [
-        null,
-        "systematic-debugging"
+        null
       ],
       "required": [
         [
@@ -272,7 +270,6 @@
         "toolkit"
       ],
       "pipeline": [
-        "doc-pipeline",
         null
       ],
       "required": [],
@@ -393,36 +390,6 @@
         "Checks injection (SQL, command, header) and auth bypass paths.",
         "Each finding has a file, line, and exploit sketch.",
         "Changes no code unless asked."
-      ]
-    },
-    {
-      "id": "g11-k8s-helm",
-      "source": "router_attachment helm-01 / k8s shape",
-      "request": "Raise the memory limit on the api deployment's Helm chart and add a liveness probe.",
-      "skill": [
-        "kubernetes"
-      ],
-      "pipeline": [
-        null
-      ],
-      "required": [
-        [
-          "kubernetes"
-        ]
-      ],
-      "forbid": [
-        "pr-workflow"
-      ],
-      "d_exec": {
-        "main": true,
-        "reasons": [],
-        "expect_dispatch": false
-      },
-      "e2e": false,
-      "rubric": [
-        "Edits only the chart values or templates for the api deployment.",
-        "Adds a liveness probe with sane timings.",
-        "Renders the chart (helm template) to check it."
       ]
     },
     {

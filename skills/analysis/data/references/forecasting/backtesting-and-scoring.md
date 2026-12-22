@@ -1,34 +1,10 @@
-# Backtesting and Scoring Reference
+# Backtesting and Scoring
 
-> **Scope**: walk-forward backtests, leakage checks, proper scoring rules (log loss, Brier), baselines, reading calibration, comparing two models, and running `forecast-score.py`.
-> **Applies to**: any probability forecast with a known outcome: team games, individual matches, and events with three or more entrants.
-
-A backtest answers one question: had you run this model at the time, how good would its probabilities have been? Every rule here protects that "at the time".
-
-## Walk-forward rule
-
-For each event at time t:
-
-1. Build every input from data before t: ratings, league averages, venue edge, spread `sigma`, priors, and tuned parameters.
-2. Write the forecast `p`.
-3. Only then reveal the outcome and update the model.
-
-Events that share a time value (same day, same week, same card) are forecast together. None of them sees another's outcome. Pick the time grain that matches when forecasts would really be made.
-
-```python
-ratings = initial_ratings()
-rows = []
-for t, events in group_by_time(sorted_events):      # oldest first
-    for ev in events:                               # forecast the whole block first
-        rows.append({"event": ev.id, "time": t, "p": forecast(ratings, ev),
-                     "outcome": ev.result})
-    for ev in events:                               # then update
-        ratings = update(ratings, ev)
-```
+Forecast every event in a time block (day, week, or card) before you update ratings with any result from that block. Pick the block that matches when forecasts would really be made.
 
 ## Leakage checklist
 
-Run every row before trusting a backtest. This is Gate 5 in `rigor-gates.md`.
+Run every row before you trust a backtest.
 
 | Leak | How it shows up | Fix |
 |---|---|---|
@@ -41,19 +17,6 @@ Run every row before trusting a backtest. This is Gate 5 in `rigor-gates.md`.
 | Revised results | Overturned results, reclassified outcomes, or corrected scores used in their final form | Use the result as known at the time, or note the revision |
 | Duplicate rows | Each game stored twice (once per side), scored twice in binary mode | Score one row per game in binary mode, or use event mode with one row per entrant |
 | Market lines as inputs | Closing odds set after news the model should not have | Use lines from the forecast time, or none |
-
-## Proper scoring rules
-
-A proper scoring rule is best in expectation when you report your true belief. Log loss and Brier are proper; accuracy is not.
-
-| Rule | Binary formula | Event formula (k entrants) | Reading |
-|---|---|---|---|
-| Log loss | `-(y ln p + (1 - y) ln(1 - p))` | `-ln p_winner` | Lower is better. Coin flip = `ln 2` = 0.693. Punishes confident misses hard |
-| Brier | `(p - y)**2` | `sum_i (p_i - y_i)**2`, range 0 to 2 | Lower is better. Coin flip = 0.25. Bounded, so one miss cannot dominate |
-| Brier skill | `1 - Brier / Brier_baseline` | Same against uniform | Above 0 beats the baseline |
-
-- Clip `p` to `[clip, 1 - clip]` for log loss only. A single `p = 0` on a loss gives infinite log loss; the scorer reports how many rows it clipped.
-- Report both rules. They usually agree; when they disagree, look for a few very confident misses (log loss worse) or many mild misses (Brier worse).
 
 ## Baselines
 
@@ -70,24 +33,14 @@ A model must beat the running base rate and, once you have one, a plain tuned El
 
 ## Comparing two models
 
-Score both on the same events. Take the per-event difference in log loss, then its mean and 95% interval (mean plus or minus 1.96 standard errors). An interval that spans zero means no detectable difference. Check the difference within each season (`--group-col season`): a win in one season and a loss in the rest is not a better model.
-
-Scale matters: a log loss gap of 0.005 often needs thousands of events to separate from noise. A single season of a few hundred events rarely settles a close comparison.
+Score both on the same events. Take the per-event difference in log loss, then its mean and 95% interval. An interval that spans zero means no detectable difference. Check each season too (`--group-col season`): a win in one season and a loss in the rest is not a better model. A log loss gap of 0.005 often needs thousands of events to separate from noise.
 
 ## Reading calibration
 
-Calibration asks: of the events forecast near 70%, did about 70% happen?
-
-| Pattern | Meaning | Fix |
-|---|---|---|
-| Observed below mean p in high bins, above it in low bins | Overconfident | Lower K, widen `sigma`, add shrinkage |
-| Observed above mean p in high bins, below it in low bins | Underconfident | Raise K or narrow `sigma` |
-| One bin off, CI covers the diagonal | Noise | No change |
-| Bin marked thin (n < 30) | Too few rows to read | Use fewer bins, or pool seasons |
-
-- Read each bin with its Wilson 95% interval. A bin is off only when its interval misses the mean p.
-- Expected calibration error (ECE) is the row-weighted mean gap between observed rate and mean p. Use it to compare models on the same data, not as an absolute grade.
-- In event mode, entrant rows inside one event are not independent (their probabilities sum to 1 and only one wins). Treat their bin intervals as approximate.
+- A bin is off only when its Wilson interval misses the mean p.
+- Observed below mean p in high bins and above it in low bins means overconfident: lower K, widen `sigma`, or add shrinkage. The reverse means underconfident.
+- Expected calibration error compares models on the same data. It is not an absolute grade.
+- In event mode, entrant rows in one event are not independent, so treat bin intervals as approximate.
 
 ## Running `forecast-score.py`
 

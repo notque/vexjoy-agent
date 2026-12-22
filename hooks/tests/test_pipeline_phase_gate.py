@@ -81,17 +81,32 @@ def test_phase_env_requires_perspectives_analysis(tmp_path: Path) -> None:
     assert res.returncode == 2
 
 
-def _skill_synthesis_template() -> str:
-    """The Phase 3 output template, read from the skill so the two cannot drift apart."""
-    ref = HOOK_PATH.parents[1] / "skills/process/workflow/references/do-perspectives.md"
-    text = ref.read_text(encoding="utf-8")
-    start = text.index("```markdown\n# Synthesized") + len("```markdown\n")
-    return text[start : text.index("```", start)]
+# The synthesis output that the gate recognizes without a phase sentinel.
+SYNTHESIS_TEMPLATE = """\
+# Synthesized Recommendations
+
+## Must-Have (Priority 1)
+Rules supported by 7+ perspectives or critical impact
+1. [Rule] -- supported by perspectives: [list]
+2. [Rule] -- supported by perspectives: [list]
+
+## Should-Have (Priority 2)
+Rules supported by 4-6 perspectives or high impact
+1. [Rule] -- supported by perspectives: [list]
+
+## Nice-to-Have (Priority 3)
+Rules supported by 1-3 perspectives or moderate impact
+1. [Rule] -- supported by perspectives: [list]
+
+## Implementation Guidance
+[Specific sections to add or modify in target]
+[Concrete templates or examples]
+"""
 
 
 def test_do_perspectives_output_is_gated_without_a_sentinel(tmp_path: Path) -> None:
     target = _work_synthesis(tmp_path)
-    template = _skill_synthesis_template()
+    template = SYNTHESIS_TEMPLATE
     assert _run_hook(str(target), tmp_path, content=template).returncode == 2
     (target.parent / "perspectives-analysis.md").write_text("x", encoding="utf-8")
     assert _run_hook(str(target), tmp_path, content=template).returncode == 0

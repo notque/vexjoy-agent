@@ -69,7 +69,7 @@ ask one question before starting agents or writing files.
 
 | Signal | Load | Why |
 |---|---|---|
-| Diff review Phase 3; classifying a finding; severity, confidence, candidate rules, change kinds, hunk method, finding schema | `references/coverage.md` | 40 vulnerability classes, severity anchors, keep/drop rules, FP exclusions, per-language guidance, 12 high-miss checks, hunk questions |
+| Diff review Phase 3; classifying a finding; severity, confidence, candidate rules, change kinds, hunk method, finding schema | `references/coverage.md` | 40 vulnerability classes, severity anchors, keep/drop rules, FP exclusions, 12 high-miss checks, hunk questions |
 | Code under review touches AI/LLM, auth protocols, browser client, supply chain, cloud/IaC, RPC/messaging, resource limits, multi-tenant data, desktop/mobile IPC, or native memory | `references/domain-classes.md` | Per-domain checks beyond the 40 classes, plus lifecycle checks for sessions, tokens, and grants |
 | CRITICAL or HIGH findings before a verdict; second check of audit findings | `references/second-check.md` | Independent confirmed / refuted / unclear verifier brief and merge rules |
 | Whole-repository audit, pen test, comprehensive security review | `references/audit.md` | Unit planning, reviewer brief, cross-unit, entry-point, lifecycle, variant, and chain passes, report format |
@@ -162,8 +162,7 @@ session agent's review of the diff; compose the `review` skill's Parallel mode
 
 **Step 1: Load `references/coverage.md`** — the full review taxonomy (40
 vulnerability classes, severity and confidence anchors, candidate keep/drop
-rules, change kinds, the false-positive exclusion list, per-language guidance,
-the hunk method, and the 12 high-miss reviewer classes). Review to this taxonomy
+rules, change kinds, the false-positive exclusion list, the hunk method, and the 12 high-miss reviewer classes). Review to this taxonomy
 so the session-agent pass reaches parity with the plugin's reviewer. Load the
 `references/domain-classes.md` sections whose signals appear in the change.
 If `claude-security-guidance.md` exists (precedence: `~/.claude/` →
@@ -310,7 +309,7 @@ the deterministic layer did not run.
 - Detection rules: `scripts/security-review-scan.py` (single source of truth)
 - Supply-chain and GitHub Actions workflow scanner: `python3 ~/.claude/scripts/scan-supply-chain.py` (checks hooks, skills, agents, and `.github/workflows/*.{yml,yaml}` for unpinned actions, broad or missing `permissions:`, `pull_request_target` head checkouts, and untrusted expression injection in `run:` blocks)
 - Ownership and bus-factor auditor: `python3 ~/.claude/scripts/security-ownership-audit.py` (computes recency-weighted bus factor and verifies `CODEOWNERS` coverage on sensitive paths)
-- Review taxonomy (40 classes + severity + candidate rules + FP filters + language guidance): `references/coverage.md`
+- Review taxonomy (40 classes + severity + candidate rules + FP filters): `references/coverage.md`
 - Domain checks (AI/LLM, auth protocols, client-side, supply chain, cloud, RPC, resource limits, data isolation, local IPC, memory safety, lifecycle): `references/domain-classes.md`
 - Second check brief and merge rules: `references/second-check.md`
 - Whole-repository audit workflow: `references/audit.md`
@@ -318,4 +317,3 @@ the deterministic layer did not run.
 - Upstream source for the Cloudflare-derived parts: `github.com/cloudflare/security-audit-skill` (MIT, commit `b76cf16`)
 - Security reviewer role: `skills/review/review/SKILL.md` (Parallel mode, Reviewer 1)
 - Auto-run hook: `hooks/security-review-hook.py`
-- Design contract: `adr/local-security-review.md`

@@ -3,56 +3,6 @@
   "generated": "2026-03-28T04:44:21Z",
   "generated_by": "Relocated from pipelines/INDEX.json to skills/workflow/references/",
   "pipelines": {
-    "agent-upgrade": {
-      "file": "skills/process/workflow/references/agent-upgrade.md",
-      "description": "5-phase pipeline for systematically improving an existing agent or skill: AUDIT \u2192 DIFF \u2192 PLAN \u2192 IMPLEMENT \u2192 RE-EVALUATE.",
-      "triggers": [
-        "upgrade agent",
-        "improve agent",
-        "agent upgrade",
-        "fix agent quality",
-        "align agent to template"
-      ],
-      "category": "meta",
-      "user_invocable": false,
-      "version": "1.0.0",
-      "phases": [
-        "AUDIT",
-        "DIFF",
-        "PLAN",
-        "IMPLEMENT",
-        "RE-EVALUATE"
-      ],
-      "pairs_with": [
-        "toolkit",
-        "system-upgrade"
-      ]
-    },
-    "article-evaluation-pipeline": {
-      "file": "skills/process/workflow/references/article-evaluation-pipeline.md",
-      "description": "Wabi-sabi-aware 4-phase article evaluation: Fetch, Validate, Analyze, Report.",
-      "triggers": [
-        "evaluate article",
-        "check article voice",
-        "is this authentic",
-        "review my article",
-        "voice evaluation",
-        "article evaluation",
-        "check my voice"
-      ],
-      "category": "content",
-      "user_invocable": false,
-      "version": "2.0.0",
-      "phases": [
-        "FETCH",
-        "VALIDATE",
-        "ANALYZE",
-        "REPORT"
-      ],
-      "pairs_with": [
-        "writing"
-      ]
-    },
     "auto-pipeline": {
       "file": "skills/process/workflow/references/auto-pipeline.md",
       "description": "Automatic pipeline generation for unrouted tasks.",
@@ -174,59 +124,6 @@
         "writing"
       ]
     },
-    "do-perspectives": {
-      "file": "skills/process/workflow/references/do-perspectives.md",
-      "description": "Inline multi-perspective analysis: 10 analytical lenses applied sequentially in a single session to extract patterns and improve agents or skills.",
-      "triggers": [
-        "multi-perspective analysis",
-        "do-perspectives",
-        "analyze from multiple angles"
-      ],
-      "category": "content",
-      "user_invocable": false,
-      "version": "2.0.0",
-      "phases": [
-        "VALIDATE INPUTS",
-        "MULTI-PERSPECTIVE ANALYSIS",
-        "SYNTHESIZE",
-        "APPLY",
-        "VERIFY AND REPORT"
-      ],
-      "pairs_with": [
-        "writing"
-      ]
-    },
-    "doc-pipeline": {
-      "file": "skills/process/workflow/references/doc-pipeline.md",
-      "description": "Structured 5-phase documentation pipeline: Research, Outline, Generate, Verify, Output.",
-      "triggers": [
-        "document this",
-        "create readme",
-        "write documentation",
-        "document codebase",
-        "generate docs",
-        "technical documentation",
-        "create documentation",
-        "write docs",
-        "generate README",
-        "document the API"
-      ],
-      "not_for": "a docstring, an inline comment, or a one-line README tweak \u2014 that is a direct edit or code-quality. Pick this when the deliverable is a standalone document produced from a codebase survey (RESEARCH-to-OUTPUT).",
-      "category": "documentation",
-      "user_invocable": false,
-      "version": "2.0.0",
-      "phases": [
-        "RESEARCH",
-        "OUTLINE",
-        "GENERATE",
-        "VERIFY",
-        "OUTPUT"
-      ],
-      "pairs_with": [
-        "assessment",
-        "writing"
-      ]
-    },
     "domain-research": {
       "file": "skills/process/workflow/references/domain-research.md",
       "description": "Discover and classify subdomains within a target domain for pipeline generation.",
@@ -254,73 +151,6 @@
       "worker_skill": "workflow",
       "worker_reference": "skills/process/workflow/references/pipeline-orchestrator.md",
       "model": "opus"
-    },
-    "explore-pipeline": {
-      "file": "skills/process/workflow/references/explore-pipeline.md",
-      "description": "Systematic codebase exploration pipeline with parallel subagents and tiered depth.",
-      "triggers": [
-        "understand codebase",
-        "explore repo",
-        "how does this work",
-        "codebase exploration",
-        "understand this code",
-        "map architecture",
-        "analyze quality",
-        "assess consistency",
-        "evaluate patterns",
-        "explore codebase",
-        "understand this repo",
-        "map the codebase",
-        "what is in this repo"
-      ],
-      "category": "meta",
-      "user_invocable": false,
-      "version": "2.0.0",
-      "phases": [
-        "SCAN",
-        "MAP",
-        "ANALYZE",
-        "COMPILE",
-        "ASSESS",
-        "SYNTHESIZE",
-        "REFINE",
-        "REPORT"
-      ],
-      "pairs_with": [
-        "assessment",
-        "writing"
-      ]
-    },
-    "game-dev": {
-      "file": "skills/game/game-dev/SKILL.md",
-      "description": "Full evidence-to-live implementation workflow for large, multi-system, multi-wave, or CPU-delegated 5 Star Booker GM programs.",
-      "triggers": [
-        "large GM implementation",
-        "large GM feature",
-        "multi-system GM feature",
-        "multi-wave GM program",
-        "GM systems overhaul",
-        "CPU systems harmony",
-        "Auto Book multi-system improvement"
-      ],
-      "category": "game-development",
-      "force_route": true,
-      "user_invocable": true,
-      "version": "1.0.0",
-      "worker": "general-purpose",
-      "worker_skill": "workflow",
-      "worker_reference": "skills/process/workflow/references/project-coordinator.md",
-      "phases": [
-        "Design Mode",
-        "Pipeline Mode",
-        "Sprite Mode",
-        "Phaser Mode",
-        "GM Mode"
-      ],
-      "pairs_with": [
-        "frontend",
-        "workflow"
-      ]
     },
     "github": {
       "file": "skills/process/workflow/references/github-profile-rules.md",
@@ -354,7 +184,7 @@
     },
     "hook-development-pipeline": {
       "file": "skills/process/workflow/references/hook-development-pipeline.md",
-      "description": "Formal 5-phase pipeline for creating production-quality hooks with mandatory performance gates: SPEC \u2192 IMPLEMENT \u2192 TEST \u2192 REGISTER \u2192 DOCUMENT.",
+      "description": "Formal 5-phase pipeline for creating production-quality hooks with mandatory performance gates: SPEC → IMPLEMENT → TEST → REGISTER → DOCUMENT.",
       "triggers": [
         "create hook pipeline",
         "new hook formal",
@@ -371,8 +201,7 @@
         "DOCUMENT"
       ],
       "pairs_with": [
-        "toolkit",
-        "systematic-debugging"
+        "toolkit"
       ],
       "worker": "general-purpose",
       "worker_skill": "toolkit",
@@ -380,7 +209,7 @@
     },
     "mcp-pipeline-builder": {
       "file": "skills/process/workflow/references/mcp-pipeline-builder.md",
-      "description": "Convert any repository into a registered MCP server: ANALYZE \u2192 DESIGN \u2192 GENERATE \u2192 VALIDATE \u2192 EVALUATE \u2192 REGISTER.",
+      "description": "Convert any repository into a registered MCP server: ANALYZE → DESIGN → GENERATE → VALIDATE → EVALUATE → REGISTER.",
       "triggers": [
         "mcp pipeline",
         "repo to mcp",
@@ -401,12 +230,11 @@
         "REGISTER"
       ],
       "pairs_with": [
-        "workflow-orchestrator",
-        "systematic-debugging"
+        "programming"
       ],
       "worker": "general-purpose",
-      "worker_skill": "programming",
-      "worker_reference": "skills/programming/programming/references/mcp-local-docs.md"
+      "worker_skill": "workflow",
+      "worker_reference": "skills/process/workflow/references/mcp-pipeline-builder.md"
     },
     "pipeline-scaffolder": {
       "file": "skills/process/workflow/references/pipeline-scaffolder.md",
@@ -479,12 +307,12 @@
       "version": "2.0.0",
       "phases": [
         "CLASSIFY REPO",
-        "PREFLIGHT CHECKLIST",
+        "PREFLIGHT",
         "STAGE",
         "REVIEW",
         "COMMIT",
         "PUSH",
-        "REVIEW-FIX LOOP",
+        "REVIEW-FIX",
         "RETRO",
         "ADR VALIDATION",
         "CREATE PR",
@@ -557,7 +385,7 @@
     },
     "skill-creation-pipeline": {
       "file": "skills/process/workflow/references/skill-creation-pipeline.md",
-      "description": "Formal 5-phase pipeline for creating new skills with quality gates: DISCOVER \u2192 DESIGN \u2192 SCAFFOLD \u2192 VALIDATE \u2192 INTEGRATE.",
+      "description": "Formal 5-phase pipeline for creating new skills with quality gates: DISCOVER → DESIGN → SCAFFOLD → VALIDATE → INTEGRATE.",
       "triggers": [
         "create skill pipeline",
         "new skill formal",
@@ -593,7 +421,7 @@
         "adapt workflow",
         "system health"
       ],
-      "not_for": "upgrading one named agent or skill \u2014 that is agent-upgrade. Pick this only when an external change (a Claude Code release, a stated goal shift, or routing telemetry showing many weak routes) requires adapting many components at once.",
+      "not_for": "upgrading one named skill (use toolkit). Pick this only when an external change (a Claude Code release, a stated goal shift, or routing telemetry showing many weak routes) requires adapting many components at once.",
       "category": "meta",
       "user_invocable": false,
       "version": "1.0.0",
@@ -606,38 +434,11 @@
         "DEPLOY"
       ],
       "pairs_with": [
-        "agent-upgrade",
         "toolkit"
       ],
       "worker": "general-purpose",
       "worker_skill": "toolkit",
       "worker_reference": "skills/meta/toolkit/references/system-upgrade.md"
-    },
-    "systematic-debugging": {
-      "file": "skills/process/workflow/references/systematic-debugging.md",
-      "description": "Evidence-based 5-phase debugging pipeline with mandatory reproduction, testing, and learning gates: OBSERVE, HYPOTHESIZE, TEST, FIX, RECORD.",
-      "triggers": [
-        "debug",
-        "find root cause",
-        "reproduce bug",
-        "fix this bug",
-        "this is broken",
-        "not working",
-        "why is this broken",
-        "getting an error",
-        "unexpected behavior",
-        "investigate error"
-      ],
-      "category": "process",
-      "user_invocable": false,
-      "version": "2.0.0",
-      "phases": [
-        "OBSERVE",
-        "HYPOTHESIZE",
-        "TEST",
-        "FIX",
-        "RECORD"
-      ]
     },
     "systematic-refactoring": {
       "file": "skills/process/workflow/references/systematic-refactoring.md",
@@ -744,7 +545,7 @@
     },
     "writing": {
       "file": "skills/content/writing/SKILL.md",
-      "description": "Unified voice content generation pipeline with mandatory validation and joy-check. 13-phase pipeline with per-phase agent dispatch.",
+      "description": "Writes, creates, and validates voice content, with deterministic checks and joy-check.",
       "triggers": [
         "write article",
         "write blog post",
@@ -778,7 +579,7 @@
         "use voice pipeline",
         "write for blog"
       ],
-      "not_for": "scheduling or calendaring a content series (use content); drafting interpersonal emails, memos, meeting summaries, or professional pushback messages (use professional-communication). This skill generates articles and blog posts from a voice profile.",
+      "not_for": "scheduling or calendaring a content series (use content); code comments (use code-quality)",
       "category": "content",
       "force_route": true,
       "user_invocable": true,
@@ -786,38 +587,12 @@
       "phases": [
         "Voice Writing",
         "Voice Creation",
-        "Voice Validation",
-        "Professional Communication",
-        "Translation"
+        "Voice Validation"
       ],
       "pairs_with": [
         "joy-check",
         "content",
         "testing"
-      ]
-    },
-    "workflow-orchestrator": {
-      "file": "skills/process/workflow/references/workflow-orchestrator.md",
-      "description": "Three-phase task orchestration: BRAINSTORM requirements and approaches, WRITE-PLAN with atomic verifiable tasks, EXECUTE-PLAN with progress tracking.",
-      "triggers": [
-        "orchestrate",
-        "complex task",
-        "plan and execute",
-        "break this down",
-        "multi-step implementation"
-      ],
-      "category": "meta",
-      "user_invocable": false,
-      "version": "3.0.0",
-      "phases": [
-        "BRAINSTORM",
-        "WRITE-PLAN",
-        "VALIDATE-PLAN",
-        "EXECUTE-PLAN"
-      ],
-      "pairs_with": [
-        "workflow",
-        "research"
       ]
     }
   }

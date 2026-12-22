@@ -1,39 +1,25 @@
-# Skill Generation Guide
+# Voice skill generation
 
-Detailed reference for Step 5: GENERATE of the Voice Creation pipeline.
+For Voice Creation phase 5. Create `SKILL.md` and `config.json` in `skills/voice-{name}/`, next to the `profile.json` from phase 2.
 
----
+## SKILL.md sections
 
-## Files to Create
+At least 2000 lines, mostly samples. An earlier voice with 500+ lines of rules and 100 of samples failed authorship matching; reversing the ratio passed 5 of 5.
 
-1. **`skills/voice-{name}/SKILL.md`** -- The voice skill itself (2000+ lines)
-2. **`skills/voice-{name}/config.json`** -- Validation configuration
-3. **`skills/voice-{name}/profile.json`** -- Already created in Step 2
+| Section | Target lines |
+|---|---|
+| Authentic samples | 400+ |
+| Rules and prohibitions | ~200 |
+| Voice metrics (from `profile.json`, with targets and tolerances) | ~100 |
+| Generation protocol (checklists for before, during, and after) | ~100 |
+| Thinking patterns | ~80 |
+| Phrase fingerprints | ~50 |
+| Contrastive examples | ~50 |
+| Natural typos | ~20 |
 
----
+A list of quirks to always apply produces caricature. Prefer corrections drawn from judge notes on real misses (`cv-triad-eval.md`). A rule earns its place with a held-out win.
 
-## SKILL.md Structure
-
-The sections, in order of importance by line count. Target 400+ lines of samples and ~200 lines of rules, because V7-V9 had 500+ lines of rules with 100 lines of samples and failed authorship matching -- V10 inverted that ratio and passed 5/5:
-
-| Section | Target Lines | Why This Size |
-|---------|-------------|---------------|
-| Extensive Authentic Samples | 400+ | THIS IS WHAT MAKES AUTHORSHIP MATCHING WORK. V7-V9 failed with rules-only. V10 passed with 100+ samples. |
-| Voice Metrics (from profile.json) | ~100 | Quantitative targets give the model measurable goals, not vague aspirations |
-| Rules and Prohibitions | ~200 | Hard constraints prevent the worst AI tells |
-| Phrase Fingerprints | ~50 | Exact phrases that roasters use to confirm identity |
-| Generation Protocol | ~100 | Pre/During/Post checklists keep output consistent |
-| Natural Typos | ~20 | Authenticity markers that signal human-ness |
-| Contrastive Examples | ~50 | Shows the model what NOT to do with concrete alternatives |
-| Thinking Patterns | ~80 | Cognitive architecture, not just surface style |
-
-**Total: 2000+ lines minimum. Most should be SAMPLES, not rules.** Keep the line count focused on useful samples rather than verbose padding; the goal is 2000+ lines of USEFUL content, primarily samples.
-
-**Caution:** quirks listed as things to always do produce caricature.  Prefer corrections drawn from judge notes on real misses (see `references/cv-triad-eval.md`).  A rule earns its place by a held-out win.
-
----
-
-## SKILL.md Frontmatter
+## Frontmatter
 
 ```yaml
 ---
@@ -49,74 +35,32 @@ allowed-tools:
   - Task
   - Skill
 description: |
-  Apply {Name}'s voice profile for content generation: [2-3 key traits],
-  and modal writing. Use when generating content that must match {Name}'s
-  distinctive voice. Use a different pipeline for voice analysis, voice
-  profile creation, and generating content in other voices.
+  Apply {Name}'s voice profile for content generation: [2-3 key traits].
 command: /voice-{name}
 ---
 ```
 
----
+## Samples
 
-## Sample Organization (THE MOST IMPORTANT SECTION)
+- By length: 10+ very short (1 sentence), 15+ short (2-3), 10+ medium (4-6), 5+ long. Label each group with its share of the corpus.
+- By pattern, 5+ each: admitting mistakes, acknowledging limits, respectful disagreement, casual technical expertise, unhedged opinions, casual closers. Add wit if the writer uses it.
 
-Organize samples from Step 1 into the SKILL.md following this structure:
+## Two layers
 
-**By Response Length:**
-- Very short (1 sentence, ~{X}% of responses): Include 10+ samples
-- Short (2-3 sentences, ~{X}% of responses): Include 15+ samples
-- Medium (4-6 sentences, ~{X}% of responses): Include 10+ samples
-- Long (paragraph+, ~{X}% of responses): Include 5+ samples
+- **Layer A, always on:** core traits, rhythm, punctuation, contraction rate, function words.
+- **Layer B, per mode:** tone, formality, and structure for technical, casual, opinion, or review pieces. Layer A does not change.
 
-**By Pattern Type:**
-- Admitting Mistakes: 5+ samples
-- Acknowledging Limits: 5+ samples
-- Respectful Disagreement: 5+ samples
-- Technical Expertise (delivered casually): 5+ samples
-- Strong Opinions (unhedged): 5+ samples
-- Casual Closers: 5+ samples
-- Sarcasm/Wit (if applicable): examples
+## Techniques that held up over 10 iterations of one voice
 
----
+- Dampen traits with "subtly", "slightly", or "generally". Without that, the model applies them at full strength.
+- Bold the negative constraints.
+- Wrap directives in `<context type="static-instructions">` and prohibitions in `<context type="safety-guardrails">`.
+- Give 3+ examples for each prohibition, above all for "It's not X. It's Y".
+- Pair every DO with a concrete DON'T.
 
-## Voice Metrics Section
+## config.json
 
-Transfer the profile.json data into human-readable tables with targets and tolerances:
-
-```markdown
-| Metric | Target | Tolerance | Notes |
-|--------|--------|-----------|-------|
-| Average sentence length | {X} words | +/- 2 words | Primary rhythm indicator |
-| Short sentences (3-10 words) | {X}% | +/- 5% | For emphasis and pacing |
-```
-
----
-
-## Two-Layer Architecture
-
-Design the skill with two layers:
-
-- **Layer A (Always-On Base Voice)**: Core traits, sentence rhythm, punctuation signature, contraction rate, function word signature. These apply to ALL content regardless of mode.
-- **Layer B (Mode-Specific Overlays)**: Different modes (e.g., technical, casual, opinion, review) that adjust tone, formality, and structure while keeping Layer A constant.
-
----
-
-## Prompt Engineering Techniques (Apply Throughout)
-
-These techniques were validated over 10 iterations of a reference voice:
-
-1. **Probability Dampening**: Use "**subtly**", "**slightly**", "**generally**" before traits. Without dampening, the model cranks traits to 100%
-2. **Attention Anchoring**: **Bold** all negative constraints. The model pays more attention to formatted text
-3. **XML Context Tags**: Use `<context type="static-instructions">` for directives and `<context type="safety-guardrails">` for prohibitions. Structured tags signal instruction priority to the model
-4. **Few-Shot Examples**: Include 3+ examples for every prohibition (especially "It's not X. It's Y"). Rules without examples are abstract; examples are concrete
-5. **Contrastive Pairs**: For every "DO" include a "DON'T" with concrete text. The model needs to see both sides of the boundary
-
----
-
-## config.json Template
-
-Create the validation configuration:
+No script in this repo reads this file. It records the settings for the voice's validation.
 
 ```json
 {
@@ -132,12 +76,10 @@ Create the validation configuration:
     "optional_checks": ["metrics", "sentence_starters", "opening_pattern"]
   },
   "thresholds": {
-    "pass_score": 70,
+    "pass_score": 60,
     "error_max": 0,
     "warning_max": 3
   },
   "voice_specific_patterns": []
 }
 ```
-
-Adjust `em_dash_forbidden`, `modes`, and `pass_score` based on the specific voice's characteristics.

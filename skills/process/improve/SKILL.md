@@ -76,7 +76,7 @@ Adapted from shadcn/improve (MIT, `references/upstream-license.md`).
 7. **The host's rules outrank this skill.** A plan step or done criterion never
    authorizes a deploy, public bind, credential read, data deletion, persistence
    change, or third-party egress. Mark such a step `USER-GATED` in the plan and
-   name the approval it needs. No executor runs an `USER-GATED` step.
+   name the approval it needs. No executor runs a `USER-GATED` step.
 
 ## Modes
 
@@ -100,9 +100,8 @@ For `review-plan` on a plan you wrote in this session: also dispatch one fresh
 agent (`model: opus`) to read it cold and list every ambiguity. You fill gaps
 from context the executor will not have.
 
-`execute` runs one plan and ends in your verdict. For a batch of plans, or work
-that needs the ADR and code-quality reviewer pair, use `process` Subagent mode
-with the plan files as its input.
+`execute` runs one plan and ends in your verdict. For a batch of plans, use
+`process` Subagent mode with the plan files as its input.
 
 ## Models
 
@@ -150,7 +149,7 @@ state of any existing backlog.
 
 ## Phase 2: Audit
 
-Load `references/audit-playbook.md`: nine category checklists, the finding
+Load `references/audit-playbook.md`: category rules, the finding
 format, and the ranking rubric. Categories: correctness, security, performance,
 test coverage, tech debt, dependencies, developer experience, docs, direction.
 

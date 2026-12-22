@@ -34,7 +34,6 @@ CONTRACTED_WORKFLOWS = tuple(
     for name in (
         "comprehensive-review-workflow.js",
         "de-ai-pipeline.js",
-        "explore-pipeline.js",
         "fan-out-workflow.js",
         "research-pipeline.js",
         "toolkit-improvement.js",

@@ -1,12 +1,12 @@
-# Executor-Ready Plan Template
+# Executor-ready plan template
 
-Plans consumed by subagent executors (via `subagent-driven-development`) must be self-contained. An executor runs in a fresh context with no memory of the planning session. Everything the executor needs — code excerpts, file paths, verification commands, stop conditions — must be inline in the plan. "See file X" is not a plan step; it is a token-burning detour.
+For plans run by the `process` skill's Subagent mode. The executor starts with
+no memory of the planning session, so excerpts, paths, verify commands, and stop
+conditions go inline. For audit-driven plans use the `improve` skill's
+`plan-template.md` instead.
 
-"Executor" here is SDD's implementer subagent; the two terms name the same role.
-
-When loaded alongside `plan-files.md`: for SDD-executed plans this skeleton replaces the plan-files skeleton. Keep plan-files' Status line for resumability; the other plan-files sections (Phases, Key Questions) are covered by Steps and STOP Conditions here.
-
----
+This skeleton replaces the one in `pl-plan-files.md`; keep that file's Status
+line so the plan can be resumed.
 
 ## Plan Structure
 
@@ -95,8 +95,6 @@ any of these triggers fire:
 
 ## Drift Check Protocol
 
-The Base SHA is the plan's anchor to a specific codebase state. Every code excerpt, file path, and verification command assumes that state.
-
 **Plan author** stamps the SHA at plan creation:
 ```bash
 git rev-parse --short HEAD
@@ -111,72 +109,23 @@ if ! git merge-base --is-ancestor <base-sha> HEAD; then
 fi
 ```
 
-The check is an ancestry test, not an equality test, because SDD runs plans as a per-task loop: each task commits and moves HEAD forward, so only the first dispatch can expect HEAD to equal the Base SHA. Commits produced by the plan's own earlier steps keep the Base SHA an ancestor and are not drift. Before editing a file, the executor also confirms the step's inlined Context excerpt still matches the file; a mismatch is drift even when ancestry holds.
-
-If either check fails: STOP. Report the mismatch. The planner must update the plan against the current state or confirm the plan still applies.
-
----
-
-## Per-Step Verification Rules
-
-Every step ends with a verify block. The verify block is a contract: if the command produces the expected output, the step succeeded. If not, the step failed.
-
-**Good verification** (deterministic, specific):
-````markdown
-**Verify**:
-```bash
-go test ./auth/... -run TestTokenRefresh -count=1
-```
-**Expected output**: `ok  auth  0.XXXs` (exit code 0)
-````
-
-**Bad verification** (vague, untestable):
-```markdown
-**Verify**: "Check that the code looks correct"
-```
-
-Rules:
-1. Every verify command must be runnable without human judgment.
-2. Expected output must be specific enough to distinguish pass from fail.
-3. Prefer exit codes and grep-able strings over visual inspection.
-4. When no command can verify the step (pure refactor with no behavioral change), use: `git diff --stat` + expected file list.
+This is an ancestry test, not an equality test: each task commits and moves HEAD
+forward. Before editing a file, the executor also confirms that the step's
+Context excerpt still matches it. A mismatch is drift even when ancestry holds.
+On drift, stop and report; the planner updates the plan or confirms it applies.
 
 ---
 
-## Inlining Context
+## Rules
 
-Executor subagents run in fresh context. File references ("see `auth/token.go` lines 45-60") cost the executor a Read tool call, token budget, and risk reading stale content if another step modified the file.
-
-**Inline instead**:
-- Paste 10-30 lines of the relevant code excerpt directly in the step's Context block.
-- Include enough surrounding context (function signature, imports) for the executor to orient.
-- Mark the excerpt's source: `// from auth/token.go:45-60 at base SHA abc1234`.
-
-**When NOT to inline**:
-- File is > 100 lines and the entire file is relevant: reference the file path but note "read this file in full before starting this step."
-- File will be created from scratch: provide the full intended content in the "Do" section instead.
-
----
-
-## Scope Boundaries
-
-Explicit scope prevents executor drift — the most common failure mode in multi-step plans.
-
-**In-scope files**: Every file the plan touches. The executor treats this as a whitelist. Creating or modifying a file absent from this list is a scope violation.
-
-**Out-of-scope files**: Files related to the work but intentionally excluded. Naming them prevents the executor from "helpfully" fixing adjacent issues.
-
-**Why both lists**: In-scope alone leaves a gray area — is an unlisted file fair game or forbidden? The out-of-scope list removes ambiguity. Together they form a complete boundary.
-
----
-
-## Integration with Subagent-Driven Development
-
-SDD's executor loop (Phase 2) consumes plans in this format. The plan's Base SHA (stamped at plan creation, anchors drift detection) is distinct from SDD's `{BASE_SHA}` (captured at execution start, anchors the final integration-review diff); do not conflate them. The contract:
-
-1. **Drift check**: Executor runs the ancestry drift check from Metadata before touching any file, and confirms each step's Context excerpt before editing. Failure triggers STOP condition 1.
-2. **Step-by-step execution**: Executor follows steps in order, running each verify block before proceeding. Failure triggers STOP condition 2.
-3. **Scope enforcement**: Executor checks every file it modifies against the in-scope list. Out-of-scope touch triggers STOP condition 3.
-4. **Escalation path**: On any STOP, the executor reports what it completed, what triggered the stop, and what decision it needs. It waits for human direction rather than improvising.
-
-The planner's job is to make the executor's job mechanical. If the executor needs judgment, the plan is underspecified.
+- A verify command needs no human judgment, and its expected output separates
+  pass from fail. For a refactor with no behavior change, use `git diff --stat`
+  and the expected file list.
+- Mark each excerpt's source: `// from auth/token.go:45-60 at base SHA abc1234`.
+  When a whole file over 100 lines matters, write "read this file in full first".
+- A file missing from the in-scope list is out of bounds, even when it is also
+  missing from the out-of-scope list.
+- The plan's Base SHA is not the `BASE_SHA` that Subagent mode captures when
+  execution starts. The first detects drift; the second anchors the final diff.
+- On any STOP, the executor reports what it finished, what stopped it, and the
+  decision it needs, then waits.

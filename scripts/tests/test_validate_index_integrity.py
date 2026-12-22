@@ -46,8 +46,8 @@ def _make_repo(tmp_path: Path) -> Path:
                 "guide me",
             ],
         },
-        "systematic-debugging": {
-            "file": "skills/process/systematic-debugging/SKILL.md",
+        "debugging": {
+            "file": "skills/process/debugging/SKILL.md",
             "triggers": [
                 "why is this broken",
                 "debug",
@@ -185,7 +185,7 @@ def test_missing_pinned_trigger_exits_one(tmp_path: Path) -> None:
     repo = _make_repo(tmp_path)
     idx_path = repo / "skills" / "INDEX.json"
     data = json.loads(idx_path.read_text(encoding="utf-8"))
-    data["skills"]["systematic-debugging"]["triggers"] = [
+    data["skills"]["debugging"]["triggers"] = [
         "root cause analysis",
         "investigate failure",
         "trace bug",

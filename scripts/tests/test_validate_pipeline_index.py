@@ -162,7 +162,7 @@ def test_p4_retired_frontmatter_names_map_to_their_successor(tmp_path: Path) -> 
     index, repo = _fm_index(
         tmp_path,
         {"pairs_with": ["toolkit", "system-upgrade"]},
-        ["agent-evaluation", "system-upgrade", "routing-table-updater"],
+        ["toolkit", "pipeline-retro", "system-upgrade"],
     )
     assert check(index, repo) == []
 

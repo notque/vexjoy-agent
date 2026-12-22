@@ -1,47 +1,15 @@
-# Jev Ship Checklist and Error Handling
+# Pre-ship checks and error handling
 
-Pre-ship checklist and failure recovery reference for `decisions`.
+Before shipping, tick the checklist in `skills/shared-patterns/jev-production-lessons.md`. Then check these, which it does not cover:
 
-## Checklist
-
-- [ ] Build one Jev system at a time; confirm the previous one has labeled cases, a score, a cost per run, and an action.
-- [ ] Measure fixed floor, sends per state, and calls per run; send each state once per run.
-- [ ] Compute expected call count before launch and verify it matches the cost report after.
-- [ ] Confirm `scripts/jev-budget-check.py` reports `ok` for planned concurrency, attempts, and concurrent users; price evals with `--eval-cases` first.
-- [ ] Use a cascade whenever a run exceeds ~50 units or ~50,000 tokens (cheap wide stage first, full detail for survivors).
-- [ ] Send independent requests in a stage together under an instance-wide in-flight cap; use exponential backoff with jitter (base >= 0.5 s) and honor `Retry-After` for 429/529/repeated 503s; retry lone fast Gateway 503 after ~100 ms; cap retries per run.
-- [ ] Write and score deterministic rules first; pass only the undecided residual to Jev.
-- [ ] Keep each question to one narrow property a person can judge in a second.
-- [ ] Match the primitive (Noul, Choice, Score) to how code acts on the answer.
-- [ ] State exact conditions and name state paths in backticks.
-- [ ] Align criteria direction with instructions and encode hard boundary cases.
-- [ ] Write Score levels as standalone situations without numerals; include `other`/`none` on open Choices.
-- [ ] Use a `criteria` list (2-10 levels) for Score and a `criteria` map (`what`/`not_for`/`examples`) for Choice.
-- [ ] Keep all counting, arithmetic, and date comparison in code.
-- [ ] Keep state minimal, bounded by named constants, and labeled by section.
-- [ ] Fit state and batch questions at every Jev-calling stage; confirm `calls_failed == 0` on labeled runs.
-- [ ] Pack all independent questions for one state into one request; sequence only data-dependent second requests.
-- [ ] Validate responses and centralize thresholds in a pure policy function.
-- [ ] Verify reader, storage, and action all exist; persist distributions, prompt/model versions, attempts, and final actions.
-- [ ] Preserve original rows and provenance in entity/linkage systems; keep relationship labels separate from merges.
-- [ ] Report wall time separately from accumulated model call time and label throughput's clock.
-- [ ] Keep any non-Jev residual reviewer fixed-answer, source-bound, capped, and backed by a heldout lift benchmark.
-- [ ] Read `score` as a weighted mean and document any rounding in code.
-- [ ] Include adversarial and self-describing inputs in tests.
-- [ ] Back revisions with labeled examples and pin the model version.
-- [ ] Hash fixtures and rubrics; record label provenance and promote actions only on human-confirmed labels.
-- [ ] Score an untouched group-disjoint heldout once after selection; allocate a fresh heldout before later tuning.
-- [ ] Store missing, invalid, and unavailable answers as `unknown` with failure receipts.
-- [ ] Keep action-changing selectors in shadow mode until heldout evidence proves usefulness.
-- [ ] Supply an explicit source-evidence ledger for evidence questions.
-- [ ] Verify every script imports cleanly, exits 0 on `--help`, and returns valid JSON (`source != "error"`) on representative live input.
-- [ ] Ensure grading hooks read the richest available text (task-notification result) and grounding hooks read verifiable evidence.
-- [ ] Validate on a small representative sample before running full datasets, and inspect the cost report after every multi-call run.
-- [ ] Ask every new judgment question on a known positive and a known negative first; drop or replace a question that reads the same on both (`references/images.md`, "Validate every question").
-- [ ] Keep change descriptions, diffs, and expected outcomes out of any comparison state; describe what the user sees.
-- [ ] Judge a visual before/after with the four-way asks and the identical-image floor (`scripts/visual_compare.py`); never on one image order.
+- [ ] Ask every new question on a known positive and a known negative first. Drop one that reads the same on both (`references/images.md`).
+- [ ] Keep change descriptions, diffs, and expected outcomes out of any comparison state.
+- [ ] Judge a visual before/after with `scripts/visual_compare.py` (four-way asks, identical-image floor), never on one image order.
 - [ ] Ask Score ladders one version per request, with no other version's image in it.
-- [ ] Price image runs before sending (about 1.5k Gemini or 2.4k Jev input tokens per 720x1280 image) and rerun `scripts/judge_calibration.py` after a model or provider change.
+- [ ] Price image runs (about 1.5k Gemini or 2.4k Jev input tokens per 720x1280 image). Rerun `scripts/judge_calibration.py` after a
+  model or provider change.
+- [ ] Store missing, invalid, and unavailable answers as `unknown` with failure receipts, never as `no` or 0.
+- [ ] Every script exits 0 on `--help` and returns valid JSON (`source != "error"`) on a real input.
 
 ## Error handling
 

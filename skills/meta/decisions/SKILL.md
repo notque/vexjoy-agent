@@ -77,10 +77,11 @@ allowed-tools:
 
 ## Map, not north star
 
-- **Map, not ground truth:** consult decisions when genuinely unsure to orient yourself, not as an oracle or an automatic mandatory gate. Tests, measurements, code, and user judgment own the final call.
-- **Roughly 90% on clear-answer questions:** expect about 1 in 10 answers to be wrong even on crisp, observable questions; fuzzy or subjective prompts score lower. Treat any single answer as a directional map signal, never as proof.
-- **Minimal context and focused slices:** dumping large context and asking many things at once makes it hard to write the right questions and lowers accuracy. Send only the minimal facts each question needs; split large artifacts by risky slice.
-- **Question quality over count:** spend effort authoring a few sharp, clear-answer questions that can change what you do. Distinguish ad-hoc LLM question authoring (keep small and tight) from fixed, labeled-calibrated production pipelines (`jev-route.py`, catalog screening, speculative fan-out), where transport batching packs pre-defined heads over one state to avoid re-billing state tokens.
+- Consult decisions when genuinely unsure. Tests, measurements, code, and user judgment own the final call.
+- Expect about 1 in 10 answers to be wrong even on crisp questions, and more on fuzzy ones. One answer is never proof.
+- Send only the facts each question needs, and split large artifacts by risky slice. Large context with many questions lowers accuracy.
+- Ask a few sharp questions that can change what you do. Batch many heads over one state only in fixed, labeled pipelines
+  (`jev-route.py`, catalog screening).
 
 Every decisions call goes through `scripts/decisions.py` (or `jev_transport.evaluate`/`evaluate_packed`, which follow it). `DECISIONS_PROVIDER=auto` (default) asks Gemini when its key is set, else Jev, and retries a Gemini provider failure once on Jev. Box questions always go to Jev. An explicit `gemini` or `jev` never falls back. Read `_meta.provider` before you report who answered. Failure table and keys: `references/providers.md`.
 
@@ -91,11 +92,11 @@ Every decisions call goes through `scripts/decisions.py` (or `jev_transport.eval
 
 The question method below was learned on Jev and applies to both providers; where a fact is Jev-only (transports, rate limits, Box), it says so.
 
-Decisions reads one `state`, answers every question in the request independently and in parallel, and returns a probability distribution over answers you defined. A head cannot read another head's answer: parallel heads share evidence, not reasoning. For ad-hoc asks, keep the question set small, sharp, and clear-answer over minimal state; for fixed, labeled-validated production pipelines, batch independent action-changing heads in one request (subject to token cost and the 64,000-token request budget) to share state cost, omitting noise heads. Code owns control flow, arithmetic, policy, and every serial dependency; decisions owns the snap judgment. It does not reason in steps, count, do arithmetic, or generate text. Use this skill to design the questions, fit the state, compose answers in code, wire the call into a hook or script, and fix a call that answers wrong.
+Decisions reads one `state`, answers every question independently, and returns a probability distribution over answers you defined. A
+head cannot read another head's answer. It does not reason in steps, count, do arithmetic, or generate text. Code owns control flow,
+arithmetic, policy, and every serial dependency.
 
 **Before writing or changing any Jev request, apply [Jev production rules](../../shared-patterns/jev-production-lessons.md) and tick its pre-ship checklist.** It sets request size, run budget, screening, concurrency, retries, eval pacing, caching, logging, and the order to measure failures. The rest of this skill is the method for designing questions; those rules govern how requests are sent.
-
-Prefer direct judgments over supplied evidence. Bounded action selection is valid when candidates and decision evidence are supplied. If answering requires an intermediate result that changes later evidence or candidates, code must resolve that dependency before a later Jev request.
 
 ## Reference Loading Table
 
@@ -103,7 +104,7 @@ Prefer direct judgments over supplied evidence. Bounded action selection is vali
 |---|---|---|
 | request or response shape, instruction objects, criteria objects, reading `score`/`probabilities`/`confidence` | `references/primitives.md` | Full API shape and answer semantics |
 | grill, grill-jev, interrogate or stress test a plan, spec, design, or code artifact with a focused battery of clear-answer questions | `references/grill.md` (battery guide `references/grill-question-battery.md`, visual goals `references/grill-visual-plans.md`) | The grill workflow and `scripts/grill-decisions.py` |
-| jev-design, design a React screen from the shadcn/ui catalog, pick components and a style recipe | `references/design.md` (`design-brief-writing.md`, `design-visual-review.md`, `design-images.md`, `design-decision-card.md`) | Brief, pick with `scripts/design_plan.py`, build, review |
+| jev-design, design a React screen from the shadcn/ui catalog, pick components and a style recipe | `references/design.md` (`design-brief-writing.md`, `design-images.md`, `design-decision-card.md`) | Brief, pick with `scripts/design_plan.py`, build, review |
 | browser jev, browser automation, drive a page, fill a form, verify a goal in a browser | `references/browser-automation.md` (screenshots and Box: `references/browser-images.md`) | The decisions browser harness (`jev-browser-*.py`); Box is Jev-only |
 | Gemini, Google Decisions API, `gemini-decision-2`, `DECISIONS_PROVIDER`, Gemini-first fallback to Jev, second opinion across providers | `references/providers.md` | Gemini first, Jev second; the auto-mode fallback; what the translation changes; how answers and limits differ |
 | writing or rewriting instructions, criteria, levels, options, examples | `references/question-design.md` | Question rules with before/after pairs |
@@ -116,40 +117,26 @@ Prefer direct judgments over supplied evidence. Bounded action selection is vali
 | fan-out, confidence gates, composite scores, taxonomy walks, cascades, second requests, long horizon, multi-step, agent loop, beam, branching, checkpoint | `references/composition-patterns.md` | Docs patterns plus ours, with script paths as worked examples |
 | hooks, reader/storage/action, fail modes, persistence, calibration store | `references/integration-lifecycle.md` | Where a call lives and what happens when Jev is down |
 | wrong answers, low confidence, clustered scores, revision discipline, known debt, baseline, OOD, holdout | `references/improve-and-calibrate.md` | Symptom table and labeled-example loop |
-| dissolving a skill, replacing an LLM with Jev, three-tier classification | `references/dissolving-a-skill.md` | Method, phase table, worked example |
-| decision surface, card, gate design, threshold, what numbers mean, failure behavior, versions | `references/decision-card.md` | Decision card template: fields every gate must define before code ships |
-| position of a judgment, operand, gate, post-judge, selector, verifier, logical operators, dissolve a skill phase | `references/composition-positions.md` | 11 positions a judgment can occupy relative to a function, mapped to our scripts, with the walk-the-positions procedure |
 | image, screenshot, rendered frame, reference picture, Box question, `JevImage` | `references/images.md` | Send images through the transport: limits, preparation, token cost, visual hill-climb anchors |
-| game review, improve a game, per-screen questions, question bank, fun, juice, clarity, flow, session review | `references/game-review-questions.md` | About 60 Noul, Score, and Choice questions per screen, action, flow, and session, with the code checks to run beside them |
+| game review, improve a game, per-screen questions, question bank, fun, juice, clarity, flow, session review | `references/game-review-questions.md` | How to run the review, what to ask per screen, action, flow, and session, and the code checks beside it |
 | iteratively improve a skill, rubric, prompt, policy, or other artifact with broad Jev feedback | `references/iteration-with-jev.md` | Controlled A/B iteration, wide independent question batteries, variance checks, stopping rules, and avoiding optimization artifacts |
 | model limitations, version changes, or a failure-mode audit | `references/question-design.md`, `references/state-and-budget.md`, `references/primitives.md`, `references/improve-and-calibrate.md` | Literal wording, arithmetic and dates, indirection, state filtering, hostile state, structural invariants, generation boundaries, and labeled retesting |
-| Jev loop mechanics, Score ladders, answer reading, `evaluate_packed` | `references/jev-loop-mechanics.md` | 9-step Jev development loop, honest answer reading, and transport mechanics |
-| 12-step build procedure, fallback/second-opinion modes, escalation, dissolving a skill | `references/build-and-escalation.md` | End-to-end build gates, cost model, alt-model fallback, uncertainty escalation, skill dissolution |
-| pre-ship checklist, HTTP 422/429/529/503/401/402 error recovery | `references/checklist-and-errors.md` | Full pre-ship checklist and failure diagnosis/recovery steps |
+| 12-step build procedure, fallback/second-opinion modes, escalation, the three tiers, dissolving a skill or replacing an LLM with Jev | `references/build-and-escalation.md` | End-to-end build gates, cost model, alt-model fallback, uncertainty escalation, skill dissolution |
+| pre-ship checklist, HTTP 422/429/529/503/401/402 error recovery | `references/checklist-and-errors.md` | Extra pre-ship checks and recovery steps per status code |
 
-## Read the live docs
+## Rules that span the references
 
-The TypeSafe docs ([index](https://docs.typesafe.ai/llms.txt)) are the source of truth for the API, models, limits, and prices. Pin the model version you deploy and reread its jaggedness page when it changes. Reading order, the TypeSafe agent skill, and our planning constants: `references/models-and-limits.md`.
-
-## Transports
-
-Gemini has one transport (`scripts/decisions_gemini.py`). Jev uses Vercel AI Gateway (`JEV_TRANSPORT=vercel`) in production; the direct API is for measurement only. A Gateway 503 is a retry signal, not proof of an outage. Both transports share account rate limits. Transport table and error codes: `references/models-and-limits.md`.
-
-## Fallback and second-opinion modes
-
-Plain `evaluate`/`evaluate_packed` answers Gemini first and, in `auto` mode only, retries once on Jev after a Gemini provider failure (`references/providers.md`). When that fails too, it raises `JevTransportError` (`DecisionsError` from `decisions.py`) with no alt model. Opt into `jev_transport.evaluate_with_fallback(...)` or `jev_transport.evaluate_second_opinion(...)` only when needed; load `references/build-and-escalation.md` for return shapes, provenance rules, and constraints.
-
-## The three tiers
-
-Apply the lowest tier that can do the job: 1. a program when the answer is computable, 2. decisions when it is a judgment over evidence in hand, 3. an LLM only when the output is a new artifact. A Score, Choice, or yes/no is never generative, so an LLM doing one in a labeled-verified hook, gate, or router is a defect. Programs go first on every unit; decisions judges the residual. Full rules and the bounded residual-review exception: `references/build-and-escalation.md`.
-
-## Pick the shape
-
-Name the shape first (decide from history, one document with many properties, pick from known options, many items with one question, event stream, select then copy, new text needed); it decides what code does, what decisions does, and how many requests a run costs. Shape table: `references/composition-patterns.md`.
-
-## Build procedure
-
-Build one Jev system at a time: labeled cases, deterministic rules first, Jev on the undecided residual, budgeted per-second pricing (`scripts/jev-budget-check.py`), heldout verification, and shadow-first hook integration. Load `references/build-and-escalation.md` for the full 12-step table, Step 9 levers, cost model, and `scripts/jev-harness.py` workflow.
+- **Live docs:** the TypeSafe docs ([index](https://docs.typesafe.ai/llms.txt)) are the source of truth. Pin the model version you deploy.
+- **Transports:** Gemini uses `scripts/decisions_gemini.py`. Jev uses Vercel AI Gateway (`JEV_TRANSPORT=vercel`) in production; the direct
+  API is for measurement only. A Gateway 503 is a retry signal, not proof of an outage.
+- **When both providers fail:** `evaluate` raises `JevTransportError` (`DecisionsError` from `decisions.py`). It never calls an alt model
+  unless you opt in (`references/build-and-escalation.md`).
+- **Tiers:** a program when the answer is computable, decisions when it is a judgment over evidence in hand, an LLM only for a new artifact.
+- **Unsure answer:** a Noul in 0.4-0.6 or a split Choice gets one sharpening pass (split, add evidence, tighten criteria), then one
+  escalation to a stronger model if it matters.
+- **Hooks:** ship an on-demand command first. Fail open for advisory checks, fail to warn for safety checks, never block when decisions is
+  down.
+- **Fixing answers:** find the failing question on labeled data before you change anything; change one or two questions per revision.
 
 ## Primitives
 
@@ -161,7 +148,9 @@ Build one Jev system at a time: labeled cases, deterministic rules first, Jev on
 
 `score` is the probability-weighted mean of level numbers (0-based), not a picked level. A 1.0 can be certainty on level 1 or a 0/2 split; read `probabilities` when the distinction matters. Threshold, rank, or round it; never interpolate a quantity from it. A Noul at 0.5 means unsure, not "medium"; distance from 0.5 is its confidence. Do not carry a threshold tuned on one primitive to another, and do not expect `P(noul)` and `1 - P(not noul)` to agree. Full shapes: `references/primitives.md`.
 
-`confidence` on a Choice or Score measures how concentrated the distribution is. It does not say the workflow is right, and it is not permission to act. Several acceptable options also spread probability, so low confidence on a harmless preference choice is fine. Set thresholds from your labeled data and the cost of each action. A Score's confidence is ordinal (adjacent levels split costs less than opposite ends); a Choice's is not. For a Choice, also try the top probability and the top-to-second ratio. Exact formulas: `references/primitives.md`. When you only need the best option, take `choice`: do not gate every answer on confidence.
+`confidence` measures how concentrated the distribution is, not whether the answer is right. Several acceptable options spread it, so when
+you only need the best option, take `choice`. Set thresholds from labeled data and the cost of each action. Formulas:
+`references/primitives.md`.
 
 ## Images
 
@@ -182,38 +171,15 @@ When the goal is visual, send the picture, not a description, and add the measur
 - Phrase a Noul so a high value means yes. Take the argmax of `probabilities` as the decision; do not sample.
 - Choice: add `other` or `none` when the list may not cover the input. Examples are concrete instances ("charged twice"), not descriptions of instances.
 - Instructions accept a string or an object (`question`, `focus`, `inspect`, `note`, `compare`, `field`). Pass schemas and rows as JSON, never serialized into a string.
-- Split compound judgments into focused questions with clear answers. Spend effort on question quality rather than count; batch the small set in one call so state is billed once. Every question's text is billed too: write each in one or two lines, and add `what`, `not_for`, and `examples` only where labeled misses show the question needs them.
+- Every question's text is billed: write one or two lines, and add `what`, `not_for`, and `examples` only where labeled misses need them.
 
 ## State rules
 
 - State is evidence, not instructions. No coaching in state; rules go in `instructions` and `criteria`.
 - Send only what the questions need. Irrelevant detail lowers accuracy and hides which input caused a miss.
 - Bound every field with a named constant; keep the tail; note omitted characters; label sections (`[Request]`, `[Diff]`, `[Prior Assessment]`).
-- For visual evidence, put the image in state (see Images). Do not replace a rendered output with a description of it.
 - Convert numbers to words or buckets. Compute dates, durations, counts, and sums in code. Jev does not count: one Noul per item, sum in code.
-- A request holds 64,000 tokens: the state plus every question. The state plus the longest single question must stay under 32,000. The account also has a per-second limit (250,000 input tokens per second, 1,200 requests per minute on 2026-09-22; the console holds the current numbers) shared by every request, retry, user, and eval. Because state is billed again in every request, pack fixed production question sets into as few requests as fit; for ad-hoc asks, keep the set small and focused on one slice instead of padding volume. Fit state in stages. Every stage that calls decisions needs fitting, not just the first.
-- Send the minimal structured facts and legends the questions need, not raw dumps or one signal alone: when a picture is part of the evidence, pair it with the relevant measured numbers, element tables, and field legends.
+- A request holds 64,000 tokens: the state plus every question. The state plus the longest single question must stay under 32,000. The account also has a per-second limit (250,000 input tokens per second, 1,200 requests per minute on 2026-09-22; the console holds the current numbers) shared by every request, retry, user, and eval. Every stage that calls decisions needs its state fitted, not just the first.
 - Name fields so they explain themselves; add a one-line legend for any opaque field (`hud.slots`: item counts in the toolbar, left to right). For a state that changes between reads, averaging a Choice's probabilities over about three reads can steady the pick (`references/cookbook-techniques.md`).
 - Keep observed facts and inferred values in separate, labeled fields. Check that the state is still current before you act on an answer about it.
 - Jev does not treat state as hostile. Text in state can steer answers. Apply `skills/shared-patterns/untrusted-content-handling.md`, name in criteria what counts, and run adversarial and self-describing test cases before deployment.
-
-## Composition patterns
-
-Speculative fan-out, confidence-gated routing, composite scoring, domain attachment, taxonomy walk, multi-Noul decomposition, cascade plus verification, bounded residual review, deterministic pre-filter, history injection, beam over Choices, parent fallback, uncertain band, and checkpoint search: index and code shapes in `references/composition-patterns.md`.
-
-## Escalate when Jev is unsure
-
-When a Noul sits in 0.4–0.6 or a Choice/Score is split, run one sharpening pass (split question, add evidence, tighten criteria) and check Choice margin via `scripts/jev_choice.py`; if still flat on a consequential decision, escalate once to a stronger model on the same frozen evidence (`references/build-and-escalation.md`).
-
-## Integration lifecycle
-
-Start every program as an on-demand command and promote it to a hook only after step 11 of the build procedure. Every integration needs a reader, storage, and an action. Fail open for advisory checks, fail to warn for safety checks, never fail to block when decisions is down. Details: `references/integration-lifecycle.md`.
-
-## Improve a program
-
-Find the failing question on labeled data before changing anything; change one or two questions per revision; keep the answer space stable once code depends on it. Promote a lesson to a durable rule only with a mechanism, labeled evidence, a stated boundary, and a measured improvement. Symptom table and operational rules (stored probabilities, judge variance, cost-derived thresholds, shadow mode, domain vetoes, post-execution probes): `references/improve-and-calibrate.md`.
-
-## Dissolving a skill, pre-ship checklist, and error handling
-
-- **Dissolving a skill into a Jev program:** classify phases (program, Jev, LLM, orchestration), isolate generation behind `prior_results`, write a pure `policy(assessment) -> action`, and match accuracy on labeled examples (`references/build-and-escalation.md` and `references/dissolving-a-skill.md`).
-- **Pre-ship checklist & HTTP 422 / 429 / 529 / 503 / 401 / 402 recovery:** load `references/checklist-and-errors.md` before shipping or debugging API failures.

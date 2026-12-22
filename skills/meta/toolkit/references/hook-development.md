@@ -1,163 +1,52 @@
 # Hook development
 
-Load this reference when you write or debug a Python hook for the Claude Code event system or its telemetry store. Build event-driven telemetry and governance hooks for Claude Code. Capture dispatches at PostToolUse:Agent. Telemetry uses three-way outcome scoring and SQLite schema/migrations in `hooks/lib/learning_db_v2.py`, with WAL mode and `busy_timeout` on every connection.
+Load this to write or debug a Python hook. Registration, event keys, and timeouts: `references/toolkit-governance/hook-standardization.md`. Telemetry tables and API: `references/hook-development/telemetry-database.md`. For a full build, run `skills/process/workflow/references/hook-development-pipeline.md`.
 
 ## Rules
 
-### Hardcoded Behaviors (Always Apply)
-- **Non-Blocking Execution**: Hooks MUST exit with code 0 regardless of internal errors or failures (hard requirement)
-- **Sub-50ms Performance**: All hook operations must complete within 50 milliseconds for real-time responsiveness (hard requirement)
-- **Atomic File Operations**: File-state updates use write-to-temp-then-rename to prevent corruption; SQLite connections opened in a hook set `PRAGMA busy_timeout` (hard requirement)
-- **JSON Safety**: All JSON parsing wrapped in comprehensive error handling with graceful fallbacks
-- **Context Injection Pattern**: Solution delivery uses `context_output(EVENT_NAME, text).print_and_exit()` from `hooks/lib/hook_utils.py` — prints JSON to stdout, which Claude Code reads directly
-- **Deploy Before Register**: Register a hook in settings.json only after the hook file exists at `~/.claude/hooks/`. Correct order: (1) create file in repo `hooks/`, (2) copy/sync to `~/.claude/hooks/`, (3) verify it runs, (4) THEN register. Reversing this bricks all PreToolUse hooks (Python file-not-found = exit 2 = blocks every tool).
-- **Settings via Repo Only**: Edit hook registration through repo-tracked `.claude/settings.json` which syncs via `sync-to-user-claude.py`. Direct edits to `~/.claude/settings.json` can brick the session.
-- **Preserve .gitignore**: Keep `.gitignore` unchanged. This file controls repository safety boundaries.
-- **Respect Gitignore Boundaries**: Stage only tracked files with `git add` by name. If a file is gitignored, it stays gitignored.
+- **Fail open.** Exit 2 blocks the tool call, and Python can exit 2 on its own. An advisory hook exits 0 on every path, including import errors: import non-stdlib modules inside `main()` or in their own `try`.
 
-### Default Behaviors (ON unless disabled)
-- **Debug Logging**: Write detailed logs to /tmp/claude_hook_debug.log for troubleshooting
-- **Outcome Basis Recording**: Record how each outcome was scored alongside the outcome, so a rate can be read against its basis
-- **One Marker Per Event**: Emit a lone dispatch marker per event; route-fit scoring reads one marker at a time
-- **Telemetry Appends Only**: Record events; leave every skill and reference file to a reviewed human edit
+  ```python
+  if __name__ == "__main__":
+      try:
+          main()
+      except Exception as e:
+          debug_log(f"Fatal error: {e}")
+      finally:
+          sys.exit(0)
+  ```
 
-### Verification STOP Blocks
-- **After writing a hook**: Run `python3 hooks/{hook-name}.py < /dev/null` and verify exit code 0. A hook that exits non-zero will brick the session.
-- **After claiming a fix**: Verify the fix addresses the root cause, not just the symptom. Re-read the original error and confirm it cannot recur.
-- **After completing the hook**: Measure execution time (`time python3 hooks/{hook-name}.py < test_event.json`) and verify it is under 50ms. Show the actual timing.
-- **Before editing a file**: Read the file first.
-- **Before registering in settings.json**: Verify the hook file exists at `~/.claude/hooks/` and runs without error. Registering before deploying deadlocks the session.
+- **Gates deny with JSON**, not an exit code. See `_block` in `hooks/pretool-unified-gate.py`. A gate must decide what a crash does, and say so in its docstring.
+- **Stay under 50 ms.** Hooks run on every matching tool call. Check the event and tool first, return early, and load nothing you do not need.
+- **Write state atomically:** write to a temp file, then rename. For SQLite, set `PRAGMA busy_timeout` on every connection a hook opens and keep WAL mode.
+- **Speak only when there is a signal.** Use `context_output(event, text).print_and_exit()` or `empty_output(event).print_and_exit()` from `hooks/lib/hook_utils.py`.
+- **Record, never edit.** A hook may write telemetry. It must not change a skill or reference file, or git state.
+- **Redact.** Write debug logs through `append_hook_debug_log` in `hook_utils.py`, and only when `CLAUDE_HOOKS_DEBUG` is set. Never open a fixed `/tmp` path yourself.
+- **Keep agent-specific text out of `UserPromptSubmit`.** That event fires before `/do` picks a worker or skill.
 
-### Related Skills
+## Build order
 
-Call the Skill tool with `testing` for hook tests, and with `code-quality` for lint and format gates.
+1. Write `hooks/<name>.py` and stamp the version guard: `python3 scripts/hook-pyguard.py --apply --file hooks/<name>.py`.
+2. Run it on empty and malformed input. It must exit 0: `python3 hooks/<name>.py < /dev/null`.
+3. Time it on a real event. Show the number.
+4. Add tests in `hooks/tests/`.
+5. Deploy to `~/.claude/hooks/`, then register in the repo's `.claude/settings.json`. `scripts/register-hook.py add` keeps that order; `register-hook.py validate` finds missing files and bad timeouts.
+6. Run `python3 scripts/smoke-test-hooks.py`.
 
-### Optional Behaviors (OFF unless enabled)
-- **Extended Timeout Windows**: Allow >50ms execution for complex analysis (violates hard requirement - use cautiously)
-- **Memory Profiling**: Enable detailed memory usage tracking and optimization analysis
-- **Advanced Analytics**: Generate comprehensive route-health and cohort-delta reports
+`pyrun.sh` skips a registered hook whose file is missing. A bare `python3 missing.py` command exits 2 and blocks every tool call, so never register one.
 
-## Capabilities & Limitations
+## Classifying free text as an outcome
 
-Design outcome scoring with stacked precision guards on the expensive direction and golden fixtures in both directions. Optimize with lazy loading, efficient JSON processing, minimal allocation, and profiling.
+Decide which false result is cheap. A missed acceptance stays neutral and costs little; a false acceptance corrupts the route-health rate. Guard the costly side with all of these, and test both directions with golden fixtures:
 
-### Out of Scope
-- **Modify Claude Code core**: Cannot change Claude Code's hook invocation system or event structure
-- **Edit skills or references**: A hook records and gates; knowledge reaches a component file through a reviewed human edit
-- **Access Claude Code internals**: Can only work with publicly exposed event data and documented APIs
-- **Bypass performance requirements**: Cannot create hooks that violate sub-50ms or non-blocking constraints
+1. The marker must lead the prompt.
+2. A negation near the marker makes it neutral.
+3. A prompt that opens with a task verb is a new request: neutral.
+4. "if", "when", or "should" makes it neutral.
+5. A long clause after the marker makes it neutral.
 
-When asked to perform unavailable actions, explain the limitation and suggest alternatives within hook system constraints.
+Working example: `hooks/routing-outcome-finalizer.py`.
 
-## Output Format
+## Ask first
 
-Use the **Implementation Schema**.
-
-**Phase 1: ANALYZE**
-- Identify the event type and what the hook must record or gate
-- Classify hook complexity (Simple single-event vs Complex multi-event coordination)
-- Determine telemetry schema requirements
-
-**Phase 2: DESIGN**
-- Design hook architecture (event parsing, classification, telemetry writes, context injection)
-- Plan performance optimizations for sub-50ms execution
-- Design error handling and graceful degradation
-
-**Phase 3: IMPLEMENT**
-- Write hook Python code with all safety patterns
-- Implement the telemetry writes
-- Create test scenarios
-
-**Phase 4: VALIDATE**
-- Performance test: Execute time measurement (<50ms)
-- Non-blocking test: Verify exit code 0 on all paths
-- Error handling test: Malformed JSON, missing files, concurrent access
-- Integration test: Context injection and telemetry writes
-
-**Final Output**:
-```
-═══════════════════════════════════════════════════════════════
- HOOK CREATED: {hook-name}
-═══════════════════════════════════════════════════════════════
-
- Event Type: PostToolUse | PreToolUse | SessionStart
- Performance: {measured-time}ms (target: <50ms)
- Exit Code: 0 (non-blocking ✓)
-
- Files Created:
-   - hooks/{hook-name}.py
-   - tests/test_{hook-name}.py
-   - settings.json registration entry
-
- Suggested Next Steps:
-   - Test: python hooks/{hook-name}.py < test_event.json
-   - Performance: time python hooks/{hook-name}.py < test_event.json
-   - Register: Add to settings.json hooks section
-═══════════════════════════════════════════════════════════════
-```
-
-## Hook Architecture
-
-The event-driven pipeline flows: Session → Event Generation (PostToolUse/PreToolUse/SessionStart) → Hook Registry → Event JSON Input → Gate or Classify → Telemetry Write → optional context injection via `context_output()`. See [architecture.md](hook-development/architecture.md) for the full pipeline diagram and the telemetry directory structure.
-
-See [code-examples.md](hook-development/code-examples.md) for detailed specifications and examples. See [telemetry-database.md](hook-development/telemetry-database.md) for schema and operations.
-
-## Error Handling and Preferred Patterns
-
-See [preferred-patterns.md](hook-development/preferred-patterns.md) for the full pattern catalog: blocking on errors, synchronous heavy operations, direct database writes, registering before deploying, unguarded `main()`, UserPromptSubmit agent-context injection, and the atomic write pattern with code examples.
-
-### Reaction-Detector Design Pattern
-
-When a hook classifies free text into an outcome (e.g., accept/reject), decide the asymmetric cost first: which false direction is cheap? A missed acceptance stays neutral — safe. A false acceptance corrupts telemetry. Gate the expensive direction with stacked precision guards:
-
-1. Marker leads the prompt (acceptance marker must appear at the start).
-2. Negation veto (negation near the marker stays neutral).
-3. Leading-task-verb veto (a prompt that opens with a task verb is a new instruction; stays neutral).
-4. Conditional/instructional-cue veto ("if", "when", "should" cues stay neutral).
-5. Short-clause cap (long clauses after the marker stay neutral).
-
-Require golden fixtures in both directions: every marker fires, every veto case stays neutral. Example: `hooks/routing-outcome-finalizer.py`.
-
-Wrap the entire script with `finally: sys.exit(0)`; catching errors only inside `main()` can still leave non-zero exit paths.
-
-## Blocker Criteria
-
-Resolve routine issues from repository evidence and existing authorization. When you are sure, decide, record the assumption in your report, and continue; ask Jev when genuinely unsure. Ask only when these situations leave a material decision uncovered:
-
-Rows marked **(confirm)** guard production, destructive, credential, public-exposure, or persistence actions; stop and get explicit user confirmation before acting on those.
-
-| Situation | Why Stop | Ask This |
-|-----------|----------|----------|
-| Hook requires >50ms execution | Violates hard requirement | "This operation needs >50ms - simplify or make async?" |
-| Unclear outcome classification | A wrong score corrupts the route-health signal | "Should this outcome score as failure or neutral?" |
-| A hook would write to an agent or skill file **(confirm)** | Automated component edits need a human in the path | "This writes to a component file — should it record a signal instead?" |
-| Breaking schema change **(confirm)** | Backward compatibility risk | "This changes schema - migrate existing data how?" |
-
-### Verify Before Assuming
-- Outcome classification boundaries (failure vs neutral vs success)
-- Telemetry schema changes (user confirms; they change stored data)
-- Hook event type selection (PostToolUse vs PreToolUse vs SessionStart)
-
-## Death Loop Prevention
-
-### Retry Limits
-- Maximum 3 attempts for telemetry write operations
-- Clear failure escalation path to debug logging
-
-### Recovery Protocol
-1. Detection: How to identify stuck state (hook timeout, repeated failures)
-2. Intervention: Steps to break loop (disable hook, clear corrupted DB)
-3. Prevention: Update patterns (add circuit breaker, add a `busy_timeout`, narrow the matcher)
-
-## Reference Loading Table
-
-| Signal | Reference File | When to Load |
-|--------|---------------|--------------|
-| Pipeline diagram, event flow, telemetry directory structure | `hook-development/architecture.md` | When explaining hook integration or reviewing system design |
-| Blocking errors, synchronous ops, direct writes, registration order, unguarded main(), UserPromptSubmit misuse | `hook-development/preferred-patterns.md` | When reviewing hook code or debugging session deadlocks — preferred patterns and detection |
-| Production hook template, non-blocking pattern, complete implementations | `hook-development/code-examples.md` | When scaffolding a new hook from scratch |
-| Telemetry schema, routing and evidence writes, atomic write ops, read-only CLI | `hook-development/telemetry-database.md` | When implementing telemetry store operations |
-
-## Shared Patterns
-
-[anti-rationalization-core.md](../../../shared-patterns/anti-rationalization-core.md) | [gate-enforcement.md](../../../shared-patterns/gate-enforcement.md) | [verification-checklist.md](../../../shared-patterns/verification-checklist.md)
+Get the user's confirmation before a telemetry schema change or a hook that would write to a component file.

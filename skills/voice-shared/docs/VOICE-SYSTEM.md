@@ -1,129 +1,20 @@
-# Voice System
+# Voice system
 
-Create AI writing profiles that match a specific person's style. Analyzes writing samples, extracts measurable patterns, validates generated content against them. No pre-built voices included — bring your own samples.
+Match AI writing to a specific person's style. No voice ships with this repo: bring writing samples.
 
----
+| Step | How |
+|---|---|
+| Create a voice | `writing` skill, Voice Creation mode. Needs 50+ samples |
+| Write in a voice | `writing` skill, Voice Writing mode |
+| Check a draft | `writing` skill, Voice Validation mode |
 
-## Quick Start
+Pick samples that are recent, natural, and varied. Exclude corporate copy, co-authored pieces, ghostwriting, and transcripts. More samples beat better rules. Test with blind reads.
 
-### 1. Collect Writing Samples
+| Script | Purpose |
+|---|---|
+| `scripts/voice-stylometry.py` | `band` builds profile bands from samples; `check` tests a draft against them |
+| `scripts/scan-ai-patterns.py` | Finds AI writing patterns listed in `scripts/data/banned-patterns.json` |
+| `scripts/scan-negative-framing.py` | Finds grievance framing |
+| `scripts/voice-triad-eval.py` | Tests a voice skill on held-out pieces |
 
-Gather 3-5 pieces of writing (blog posts, articles, emails). More samples = better calibration. Save as markdown.
-
-### 2. Analyze the Samples
-
-```bash
-python3 scripts/voice-analyzer.py analyze --samples your-samples.md
-```
-
-Produces a voice profile: sentence length distribution, opening patterns, distinctive elements (comma density, contraction rate, fragment usage).
-
-### 3. Create a Voice Profile
-
-```
-/writing
-```
-
-Voice Creation mode, 7-phase pipeline: Collect → Extract → Pattern → Rule → Generate → Validate → Iterate.
-
-### 4. Generate Content
-
-```
-/do write a blog post about [topic]
-```
-
-### 5. Validate the Output
-
-```bash
-python3 scripts/voice-validator.py validate --content draft.md --profile your-voice-profile.json --voice your-voice-name
-```
-
-Checks: banned patterns, rhetorical pivots, sentence rhythm monotony, metric deviations from profile, architectural patterns, overall score (pass threshold: 60/100).
-
----
-
-## How It Works
-
-### Voice Analyzer (`scripts/voice-analyzer.py`)
-
-| Metric | What It Measures |
-|--------|-----------------|
-| Sentence length distribution | Short/medium/long/very-long ratios |
-| Opening patterns | How paragraphs begin (fact, question, story, conjunction) |
-| Comma density | Punctuation style fingerprint |
-| Contraction rate | Formality level |
-| Fragment rate | Use of intentional sentence fragments |
-| Em-dash usage | Punctuation preferences |
-| Function word signature | Word frequency fingerprint |
-
-### Voice Validator (`scripts/voice-validator.py`)
-
-```bash
-python3 scripts/voice-validator.py validate --content draft.md --profile your-voice-profile.json --voice your-voice-name
-python3 scripts/voice-validator.py check-banned --content draft.md
-python3 scripts/voice-validator.py check-rhythm --content draft.md --profile your-voice-profile.json
-python3 scripts/voice-analyzer.py compare --profile1 voice1.json --profile2 voice2.json
-```
-
-### Voice Calibrator (`skills/voice-shared/workflow-refs/voice-calibrator.md`)
-
-Advanced calibration reference. Key insight: getting the **rules** right isn't enough — you need **100+ real samples categorized by pattern** for authorship matching.
-
-### Wabi-Sabi Principle
-
-Natural imperfections (run-ons, fragments, casual punctuation) are **features**, not bugs. Sterile grammatical perfection is an AI tell.
-
----
-
-## Creating a Voice from Scratch
-
-### Step 1: Sample Selection
-
-Pick writing that is: recent, natural (not ghostwritten), varied topics, 500+ words per sample. Exclude corporate copy, co-authored pieces, and transcripts.
-
-### Step 2: Initial Calibration
-
-```
-/writing
-```
-
-Voice Creation mode. Reads samples, extracts metrics, identifies distinctive patterns, generates test content, validates against profile.
-
-### Step 3: Iterative Refinement
-
-```bash
-python3 scripts/voice-validator.py validate --content draft.md --profile your-voice-profile.json --format text --verbose
-/do refine voice your-voice with additional samples
-```
-
-### Step 4: Integration
-
-Once calibrated, available to: `writing`, the private de-AI editor skill, `workflow` (via `references/article-evaluation-pipeline.md`).
-
----
-
-## File Structure
-
-```
-scripts/
-  voice-analyzer.py      # Extract metrics from writing samples
-  voice-validator.py     # Validate content against voice profiles
-  data/
-    banned-patterns.json # AI writing patterns to avoid
-
-skills/
-  content/writing/       # Voice creation, voice content generation, validation
-  voice-validator/       # Validation methodology
-  workflow/
-    references/
-      voice-calibrator.md   # Advanced calibration and refinement (workflow reference)
-```
-
----
-
-## Tips
-
-- **More samples beat better rules.** 10 mediocre samples outperform 3 perfect ones.
-- **Test with blind reads.** If readers can tell it's AI, more calibration needed.
-- **Voice profiles are portable.** Export JSON across projects.
-- **Validator is strict by design.** 60/100 = right patterns. 90+ usually means over-fitting.
+A voice lives in `skills/voice-{name}/`: `SKILL.md`, `profile.json`, `config.json`, and `references/samples/`.

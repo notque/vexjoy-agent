@@ -148,7 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=(
             "Background removal strategy. "
             "chroma=two-pass despill chroma key (default; magenta #FF00FF matte); "
-            "gray-tolerance=road-to-aew #3a3a3a algorithm; "
+            "gray-tolerance=#3a3a3a gray-to-alpha algorithm; "
             "rembg=ONNX-model fallback (opt-in dep); "
             "auto=chroma with rembg fallback on low coverage."
         ),
@@ -212,7 +212,7 @@ def build_parser() -> argparse.ArgumentParser:
             "where Codex paints content extending past the conceptual cell boundary. "
             "On DENSE CHARACTER grids (>= 4x4) this flag is unsafe and is downgraded "
             "to strict-pitch slicing with a warning unless --effects-asset is also "
-            "passed. See ADR-207 RC-1 and references/error-catalog.md."
+            "passed. See ADR-207 RC-1 and references/frame-detection.md."
         ),
     )
     ef.add_argument(
@@ -296,7 +296,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--allow-frame-duplication",
         action="store_true",
         help=(
-            "Relax the verify_frames_distinct gate from 70% to 100% duplicate-pct "
+            "Relax the verify_frames_distinct gate from 70%% to 100%% duplicate-pct "
             "(ADR-208 RC-3). Use for idle-loop / taunt-pose / 8-frame-tiled-into-64 "
             "sheets where high duplicate-pct is intentional. Also honored via "
             "meta.json's allow_frame_duplication field if present."

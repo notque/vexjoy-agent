@@ -31,90 +31,46 @@ routing:
 
 # Joy Check
 
-Two modes:
+Checks *framing*, not topic or voice. Scores each paragraph or instruction from 0 to 100 and suggests reframes. It does not change content unless you pass `--fix`.
 
-- **writing** — Joy-grievance spectrum for human-facing content (blog posts, emails, articles). Evaluates curiosity/generosity vs. grievance/accusation framing.
-- **instruction** — Positive framing for LLM-facing content (agents, skills, pipelines). Evaluates "what to do" vs. "what to avoid" (ADR-127).
-
-Evaluates each paragraph/instruction independently, produces a score (0-100), suggests reframes without modifying content. Flags: `--fix` rewrites flagged items in place and re-verifies; `--strict` fails on any item below 60; `--mode writing|instruction` overrides auto-detection.
-
-Checks *framing*, not *topic* or *voice*. The writing workflow owns voice fidelity and AI-pattern detection.
-
-## Reference Loading Table
-
-| Signal | Load These Files | Why |
+| Mode | For | Rubric |
 |---|---|---|
-| Scoring agents, skills, pipelines, or toolkit documentation | `references/instruction-rubric.md` | Positive-framing patterns, scoring, and examples. |
-| Scoring articles, emails, posts, or other human-facing prose | `references/writing-rubric.md` | Joy-grievance patterns, scoring, and examples. |
+| writing | Human-facing prose: posts, emails, articles | `references/writing-rubric.md` |
+| instruction | LLM-facing files: agents, skills, pipelines, toolkit docs | `references/instruction-rubric.md` |
 
-## Instructions
+Flags: `--fix` rewrites flagged items in place and checks them again. `--strict` fails on any item below 60. `--mode` overrides detection.
 
-### Phase 0: DETECT MODE
+## 1. Detect the mode
 
-Auto-detection (priority order):
-1. Explicit `--mode` flag → use that
-2. `agents/*.md` → **instruction**
-3. `skills/**/SKILL.md` → **instruction**
-4. `skills/process/workflow/references/*.md` → **instruction**
-5. `AGENTS.md`, `CLAUDE.md`, or `README.md` → **instruction**
-6. Everything else → **writing**
+Use `--mode` if given. Otherwise `agents/*.md`, `skills/**/SKILL.md`, `skills/process/workflow/references/*.md`, `AGENTS.md`, `CLAUDE.md`, and `README.md` are instruction. Everything else is writing. Load the matching rubric.
 
-Load `references/{mode}-rubric.md` for scoring criteria and examples.
+## 2. Pre-filter
 
-**GATE**: Mode determined, rubric loaded.
+Writing mode:
 
-### Phase 1: PRE-FILTER
-
-Regex scanning as a fast gate before LLM semantic analysis.
-
-**Writing mode**:
 ```bash
 python3 ~/.claude/scripts/scan-negative-framing.py [file]
 ```
 
-**Instruction mode**:
+Instruction mode:
+
 ```bash
 grep -nE 'NEVER|do NOT|must NOT|FORBIDDEN' [file]
 grep -nE "^-?\s*Don't|^-?\s*Avoid|^#+.*Anti-[Pp]attern|^#+.*Avoid" [file]
 ```
 
-Report findings with reframe suggestions from the rubric. If `--fix`, apply reframes and re-run.
+Report each hit with a reframe from the rubric. With `--fix`, apply the reframes and run it again. Go on when no hits remain, apart from the rubric's contextual exceptions.
 
-**GATE**: Zero regex/grep hits. Resolve obvious patterns before Phase 2.
+## 3. Analyze
 
-### Phase 2: ANALYZE
+- Read the whole file. Skip frontmatter, code blocks, blockquotes, quoted dialogue, and file paths.
+- Writing: score each paragraph. Look hardest for the rubric's subtle patterns; they are the reason for this step. If one seems too subtle to flag, flag it.
+- Instruction: score each bullet, table cell, imperative, and heading. A negative attached to a positive instruction passes.
+- Draft a reframe for each item scored CAUTION, GRIEVANCE, NEGATIVE-LEANING, or PROHIBITION-HEAVY. Keep the substance.
 
-**Step 1: Read content**
+## 4. Report
 
-Read full file. Skip frontmatter and code blocks.
-- **Writing**: Identify paragraphs (blank-line separated). Skip blockquotes.
-- **Instruction**: Identify instructional statements — bullets, table cells, imperatives, headings. Skip examples, code blocks, quoted dialogue, file paths.
-
-**Step 2: Evaluate against rubric**
-
-Apply scoring dimensions from `references/{mode}-rubric.md`.
-
-For **writing**: Joy-grievance lens. Watch for subtle patterns in `references/writing-rubric.md` (defensive disclaimers, accumulative grievance, passive-aggressive factuality, reluctant generosity).
-
-For **instruction**: Positive-negative lens. Check against patterns table in `references/instruction-rubric.md`. Contextual exceptions: subordinate negatives attached to positive instructions are PASS, as are negatives in code examples, writing samples, and technical terms.
-
-**Step 3: Score each item**
-
-Apply the rubric's scoring scale. For items scoring CAUTION/GRIEVANCE (writing) or NEGATIVE-LEANING/PROHIBITION-HEAVY (instruction), draft specific reframe suggestions preserving substance.
-
-If an item seems "too subtle to flag" — that is precisely when flagging matters. Subtle patterns are the primary purpose of this LLM phase.
-
-**GATE**: All items scored. Reframe suggestions drafted for flagged items.
-
-### Phase 3: REPORT
-
-**Step 1: Calculate overall score**
-
-Average all item scores. Pass criteria:
-- **Writing**: Score >= 60 AND no GRIEVANCE paragraphs
-- **Instruction**: Score >= 60 AND no primary negative patterns in instructional context
-
-**Step 2: Output**
+The overall score is the average of the item scores. To pass, it must be 60 or more, with no GRIEVANCE paragraph (writing) and no primary negative pattern used as an instruction (instruction).
 
 ```
 JOY CHECK: [file]
@@ -123,79 +79,19 @@ Score: [0-100]
 Status: PASS / FAIL
 
 Items:
-  [writing mode]
   P1 (L10-12): JOY [85] -- explorer framing, curiosity
   P3 (L18-22): CAUTION [40] -- "confused" leans defensive
     -> Reframe: Focus on what you learned from the confusion
-
-  [instruction mode]
   L33: NEGATIVE [20] -- "NEVER edit code directly"
     -> Rewrite: "Route all code modifications to domain agents"
-  L45: PASS [90] -- "Create feature branches for all changes"
-  L78: PASS [85] -- "Credentials stay in .env files, never in code" (subordinate negative OK)
 
 Overall: [summary of framing arc]
 ```
 
-**Step 3: Fix mode**
+With `--fix`, change only the framing, then repeat step 3 on the rewrites. Max 3 iterations.
 
-If `--fix`:
-1. Rewrite flagged items using drafted suggestions
-2. Preserve substance — change only framing
-3. Re-run Phase 2 on rewrites to verify
-4. Maximum 3 iterations if fixes introduce new flags
+## When a check resists
 
-**GATE**: Report produced. If `--fix`, all rewrites applied and re-verified.
-
----
-
-### Integration
-
-**Writing pipeline**:
-```
-CONTENT --> writing workflow --> scan-ai-patterns --> joy-check --mode writing
-```
-
-**Instruction pipeline**:
-```
-SKILL.md --> joy-check --mode instruction --> fix flagged patterns --> re-verify
-```
-
-**Auto-invocation points**:
-- `toolkit`: after generating a new skill
-- `agent-upgrade`: after modifying an agent
-- `writing`: during validation
-- `doc-pipeline`: for toolkit documentation
-
-Invoke standalone via `/joy-check [file]` (auto-detects mode) or with explicit `--mode`.
-
----
-
-## Error Handling
-
-### Error: "File Not Found"
-Verify path with `ls -la`. Use glob to search: `Glob **/*.md`. Confirm working directory.
-
-### Error: "Regex Scanner Fails or Not Found"
-Verify `scripts/scan-negative-framing.py` exists. Requires Python 3.10+. If unavailable, skip to Phase 2 — the pre-filter is an optimization, not a requirement.
-
-### Error: "All Paragraphs Score GRIEVANCE"
-Content is fundamentally grievance-framed. Report scores honestly. Suggest full rewrite with different framing premise, not paragraph-level fixes.
-
-### Error: "Fix Mode Fails After 3 Iterations"
-Output best version with remaining concerns. Explain which rubric dimensions resist correction. The framing premise itself may need rethinking.
-
----
-
-## References
-
-### Rubric Files
-- `references/writing-rubric.md` — Joy-grievance spectrum, subtle patterns, scoring, examples
-- `references/instruction-rubric.md` — Positive framing rules, patterns, rewrite strategies, examples
-
-### Scripts
-- `scan-negative-framing.py` — Regex pre-filter for grievance patterns (writing mode, Phase 1)
-
-### Complementary Skills
-- `writing` — Voice, prose quality, and content validation
-- `toolkit` — Skill creation and instruction validation
+- If `scan-negative-framing.py` is missing or fails, go to Phase 2. The pre-filter is an optimization.
+- If every paragraph scores GRIEVANCE, the premise is the problem. Report the scores, and suggest a rewrite from a different premise instead of paragraph fixes.
+- If fix mode still fails after 3 iterations, output the best version and name the rubric dimensions that resist.
