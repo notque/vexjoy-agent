@@ -27,8 +27,8 @@ A pure question or a one-file trivial edit needs none of this: do it, with a one
 
 ## 1. Pick
 
-Your runtime lists every installed skill with its description. Pick from that list by what the user wants done,
-not by matching words. Then run the safety check, on every request except a pure question:
+Print the safety check and the skill list, on every request except a pure question. Pick from that list by what the user
+wants done, not by matching words. The list your runtime shows can hold bare names, so do not pick from it alone.
 
 ```bash
 SDIR="${HOME}/.claude/scripts"; for d in .gemini .hermes .factory .codex .reasonix; do [ -d "$SDIR" ] || SDIR="${HOME}/$d/scripts"; done
@@ -36,8 +36,7 @@ REQUEST_FILE=$(mktemp); cat > "$REQUEST_FILE" << 'REQUEST_END'
 {user_request}
 REQUEST_END
 python3 "$SDIR/pre-route.py" --request-file "$REQUEST_FILE" --json-compact
-# No skill list, or names without descriptions? Run this too:
-# bash "$SDIR/get-routing-manifest.sh" --request-file "$REQUEST_FILE"
+bash "$SDIR/get-routing-manifest.sh" --request-file "$REQUEST_FILE"
 ```
 
 A `"confidence":"high"` `force_route` to `pr-workflow` or `security` wins over your pick. Add the `stack` it returns to yours.
