@@ -103,24 +103,24 @@ def emit(reason: str, *, force_deny: bool = False, event: dict | None = None, su
     """Print the warn or deny payload. Lazy import keeps the silent path fast."""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
     from bypass import bypass_hint
-    from hook_utils import context_output, deny_tool_use, record_governance
+    from hook_utils import deny_tool_use, record_governance
+    from process_gate import advise, blocks
 
-    reason += "\n" + bypass_hint(_BYPASS_ENV, bash=False)
-    mode = os.environ.get("DISPATCH_SPEC_GATE_MODE", "deny").strip().lower()
-    if force_deny or mode != "warn":
-        record_governance(
-            "policy_violation",
-            hook_name="pretool-dispatch-spec-gate",
-            tool_name="Agent",
-            hook_phase="pre",
-            severity="medium",
-            blocked=True,
-            event=event,
-            sub_rule=sub_rule or "dispatch-spec",
-        )
-        deny_tool_use(EVENT_NAME, reason)
-        return
-    context_output(EVENT_NAME, reason).print_and_exit()
+    mode = os.environ.get("DISPATCH_SPEC_GATE_MODE", "deny" if blocks() else "warn").strip().lower()
+    deny = force_deny or mode != "warn"
+    record_governance(
+        "policy_violation",
+        hook_name="pretool-dispatch-spec-gate",
+        tool_name="Agent",
+        hook_phase="pre",
+        severity="medium",
+        blocked=deny,
+        event=event,
+        sub_rule=sub_rule or "dispatch-spec",
+    )
+    if not deny:
+        advise("dispatch-spec-gate", reason, event)
+    deny_tool_use(EVENT_NAME, f"{reason}\n{bypass_hint(_BYPASS_ENV, bash=False)}")
 
 
 def _marker_disallowed_effort(prompt: str) -> str | None:

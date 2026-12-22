@@ -6,7 +6,8 @@ PreToolUse:Write,Edit Hook: Plan Gate
 Blocks implementation when the project root has no current task_plan.md.
 Forces agents to create a plan before writing implementation code.
 
-This is a HARD GATE — exits 0 with JSON permissionDecision:deny to block the Write/Edit tool.
+A missing or stale plan is advice by default (lib/process_gate.py); VEXJOY_PROCESS_GATES=deny
+blocks the Write/Edit tool. A target path that cannot be resolved safely always blocks.
 
 Detection logic:
 - Tool is Write or Edit
@@ -51,6 +52,7 @@ from pathlib import Path
 from typing import NoReturn
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+import process_gate
 from bypass import bypass_hint, bypass_source
 from hook_utils import deny_tool_use, hook_error, record_governance
 from stdin_timeout import read_stdin
@@ -342,7 +344,8 @@ def _target_status(file_path: str, event_cwd: object, root: Path) -> str:
 
 
 def _deny(reason: str, *, stderr_message: str, fix_with_planning: bool = False, event: dict | None = None) -> NoReturn:
-    print(f"[plan-gate] BLOCKED: {stderr_message}", file=sys.stderr)
+    advisory = fix_with_planning and not process_gate.blocks()
+    print(f"[plan-gate] {'ADVICE' if advisory else 'BLOCKED'}: {stderr_message}", file=sys.stderr)
     if fix_with_planning:
         print("[fix-with-skill] process", file=sys.stderr)
     record_governance(
@@ -351,9 +354,11 @@ def _deny(reason: str, *, stderr_message: str, fix_with_planning: bool = False, 
         tool_name=str(event.get("tool_name") or "Write") if isinstance(event, dict) else "Write",
         hook_phase="pre",
         severity="medium",
-        blocked=True,
+        blocked=not advisory,
         event=event,
     )
+    if advisory:
+        process_gate.advise("plan-gate", reason, event)
     deny_tool_use("PreToolUse", reason + "\n" + bypass_hint(_BYPASS_ENV, bash=False))
     sys.exit(0)
 
@@ -462,6 +467,7 @@ def main() -> None:
         stderr_message="Create task_plan.md before modifying implementation code."
         + (" The root task_plan.md is older than the freshness limit." if stale_note else ""),
         fix_with_planning=True,
+        event=event,
     )
 
 

@@ -218,13 +218,13 @@
           {
             "type": "command",
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/pretool-synthesis-gate.py\"",
-            "description": "Consultation synthesis gate: blocks implementation when ADR consultation is incomplete",
+            "description": "Consultation synthesis gate: advises when ADR consultation is incomplete (VEXJOY_PROCESS_GATES=deny blocks)",
             "timeout": 10
           },
           {
             "type": "command",
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/pretool-plan-gate.py\"",
-            "description": "Plan gate: blocks implementation code without task_plan.md",
+            "description": "Plan gate: advises on implementation code without task_plan.md (VEXJOY_PROCESS_GATES=deny blocks)",
             "timeout": 10
           },
           {
@@ -275,7 +275,7 @@
           {
             "type": "command",
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/pretool-dispatch-spec-gate.py\"",
-            "description": "Block medium/complex [do-route] dispatches missing Request (verbatim), Acceptance criteria, or Repo state (DISPATCH_SPEC_GATE_MODE=warn to downgrade to advisory)",
+            "description": "Advise on medium/complex [do-route] dispatches missing Request (verbatim), Acceptance criteria, or Repo state (VEXJOY_PROCESS_GATES=deny blocks); block xhigh or max effort",
             "timeout": 10
           }
         ]

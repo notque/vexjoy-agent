@@ -31,7 +31,7 @@ Action: Spawn that worker via the Agent tool with the problem context.
 
 Source: `hooks/pretool-dispatch-spec-gate.py` (PreToolUse, matcher `Agent`).
 Meaning: A `[do-route]` dispatch at medium or complex complexity lacks one or more of `**Request (verbatim):**`, `**Acceptance criteria:**`, or `## Repo state`. The router hand-assembled the prompt instead of pasting `scripts/build-dispatch.py` output.
-Action: Re-run `python3 scripts/build-dispatch.py --json '<routing decision>'` and re-dispatch with its output verbatim. Enforces `permissionDecision: deny` by default; `DISPATCH_SPEC_GATE_MODE=warn` downgrades missing-block checks to advisory `additionalContext`; `DISPATCH_SPEC_GATE_BYPASS=1` disables the gate.
+Action: Re-run `python3 scripts/build-dispatch.py --json '<routing decision>'` and re-dispatch with its output verbatim. Advice by default, once per session; `VEXJOY_PROCESS_GATES=deny` blocks the dispatch; `DISPATCH_SPEC_GATE_BYPASS=1` disables the gate.
 
 ### `[strategic-compact] {N} tool calls reached`
 
@@ -113,11 +113,12 @@ These fire once at SessionStart. They condition the entire session.
 ### `[operator-context] Profile: {profile}` plus `[operator-context] Detection: {trigger}`
 
 Source: `hooks/operator-context-detector.py`.
-Meaning: The detected operator environment, emitted on two consecutive lines. The first line names the profile and its summary; the second names the detection trigger that picked it.
+Meaning: The detected operator environment, emitted on two consecutive lines. The first line names the profile and its summary; the second names the detection trigger that picked it. The text of the private facts file for that profile follows, when `profile_dir` is configured.
 
 Profiles:
 - `personal`: local dev, autonomous for routine work, within branch safety and the AGENTS.md approval rules
 - `work`: org repo, prefer explicit approval before destructive operations
+- `other`: someone else's repo, a fork, or a remote git cannot read; follow its rules and push, open a PR, or merge only on request
 - `ci`: CI runner, non-interactive, no prompts
 - `production`: prod infrastructure, mandatory approval gates for all writes
 

@@ -135,7 +135,7 @@ def main() -> None:
             f"  Domain: {domain or '(unknown)'}\n"
             f"  Registered at: {registered_at or '(unknown)'}\n"
             f"\n"
-            f"  The pretool-synthesis-gate will block all agents/ and skills/ writes "
+            f"  The pretool-synthesis-gate will flag agents/ and skills/ writes "
             f"until this is resolved.\n"
             f"\n"
             f"  To clear the orphaned session:\n"

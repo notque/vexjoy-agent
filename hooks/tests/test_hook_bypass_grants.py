@@ -33,6 +33,7 @@ def _clean_env(tmp: Path, grant_dir: Path) -> dict[str, str]:
             "VEXJOY_BYPASS_GRANT_DIR": str(grant_dir),
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_NOSYSTEM": "1",
+            "VEXJOY_PROCESS_GATES": "deny",
         }
     )
     (tmp / "home").mkdir(exist_ok=True)

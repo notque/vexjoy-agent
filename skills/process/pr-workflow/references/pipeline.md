@@ -19,6 +19,7 @@ REPO_TYPE=$(python3 ~/.claude/scripts/classify-repo.py --type-only)
 |-----------|--------------|--------------|----------------|
 | `protected-org` | Risk-selected review plus organization requirements | **Create PR, report URL, stop** — merge is handled by org reviewers. | Use existing authorization; honor explicit repository approval requirements |
 | `personal` | Risk-selected review; follow up only on changed or unresolved scope | Create PR after review passes, then merge without asking once local tests pass (owned repos) or CI passes (forks), and clean up (Phase 7) | Auto-execute steps normally |
+| `other` or `unknown` | Risk-selected review plus the repository's own contribution rules | Push, open a PR, or merge only when the user asked for that step | Stop before each step the request does not cover |
 
 Use existing authorization for commit, push, and PR creation. Ask only for an uncovered action or an explicit applicable repository requirement.
 

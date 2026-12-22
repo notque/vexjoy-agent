@@ -1,6 +1,6 @@
 # Manus-Style Planning
 
-The `pretool-plan-gate` hook (PreToolUse) blocks Write/Edit to `agents/` and `skills/` when `task_plan.md` is missing, enforcing plan-first development.
+The `pretool-plan-gate` hook (PreToolUse) advises before a Write/Edit to `agents/` and `skills/` when `task_plan.md` is missing, enforcing plan-first development.
 
 ## When Plans Are Required
 

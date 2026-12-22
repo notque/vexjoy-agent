@@ -3,7 +3,7 @@
 """
 SessionStart Hook: Operator Context Detection
 
-Detects the operator context (personal, work, ci, production) based on
+Detects the operator context (personal, work, other, ci, production) based on
 environment variables, git state, and project files. Injects the
 appropriate behavioral profile into the session.
 
@@ -12,22 +12,24 @@ Detection Logic (first match wins):
 2. PRODUCTION=true env var or branch matches release/* or production -> production
 3. /.dockerenv exists -> ci (ephemeral container)
 4. OPERATOR_PROFILE env var set -> use that value directly
-5. PROTECTED_ORGS env var or classify-repo.py detects protected org -> work
-6. Default -> personal
+5. Whose remote it is (lib/gh_account.py): a work organization or host -> work;
+   the user's own non-fork repo, or no remote -> personal; anything else -> other
 
 Configuration:
 - Set OPERATOR_PROFILE env var to override detection
-- Set PROTECTED_ORGS env var (comma-separated) to define protected organizations
-  Example: PROTECTED_ORGS="my-company,my-org-name"
-- Or configure protected orgs in scripts/classify-repo.py
+- `python3 scripts/classify-repo.py --set-work-orgs my-company,git.my-company.example`
+  stores the work organizations and hosts; PROTECTED_ORGS adds more for one session
+- `profile_dir` in ~/.claude/vexjoy/config.json names a directory of facts per
+  profile (`work.md`, `personal.md`); only the active one is injected
 
 Output Format:
 - [operator-context] Profile: {profile}
 - [operator-context] Detection: {what matched}
+- [operator-context] Facts for this profile: the text of its file, if any
 
 Design Principles:
-- Lightweight detection (env vars, file existence, git config read only)
-- No subprocess calls (reads .git/config directly for remote detection)
+- Lightweight detection (env vars, file existence, git remotes)
+- One subprocess, `git remote -v`, so git resolves worktrees, includes, and URL rewrites
 - Non-blocking (always exits 0)
 - Fast execution (<50ms target)
 """
@@ -60,6 +62,7 @@ from pathlib import Path
 # Add lib directory to path for imports
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
 
+from gh_account import classify_repo, read_config
 from hook_utils import context_output, empty_output, hook_error
 
 EVENT_NAME = "SessionStart"
@@ -83,6 +86,11 @@ PROFILE_GUIDANCE = {
         "- APPROVE required before merging to main or deploying\n"
         "- Respect .editorconfig, .golangci.yaml, CI requirements\n"
         "- Check for CODEOWNERS before modifying shared files"
+    ),
+    "other": (
+        "Someone else's repository, a fork, or an unknown host.\n"
+        "- Follow the repository's own conventions and contribution rules\n"
+        "- Push, open a PR, or merge only when the user asks for it"
     ),
     "ci": (
         "Fully autonomous, disposable environment. Database ungated.\n"
@@ -142,45 +150,6 @@ def detect_production_context() -> str | None:
 def detect_docker_container() -> bool:
     """Check if running inside a Docker container."""
     return Path("/.dockerenv").exists()
-
-
-def _get_protected_orgs() -> list[str]:
-    """
-    Get list of protected organization name patterns.
-
-    Reads from PROTECTED_ORGS env var (comma-separated).
-    Returns lowercase patterns for case-insensitive matching.
-    """
-    orgs_env = os.environ.get("PROTECTED_ORGS", "").strip()
-    if not orgs_env:
-        return []
-    return [org.strip().lower() for org in orgs_env.split(",") if org.strip()]
-
-
-def detect_protected_org() -> str | None:
-    """
-    Detect if the current repo belongs to a protected organization.
-
-    Checks git remote URL against PROTECTED_ORGS env var patterns.
-
-    Returns:
-        Detection reason string, or None if not a protected org.
-    """
-    protected_orgs = _get_protected_orgs()
-    if not protected_orgs:
-        return None
-
-    # Check git remote
-    remote_url = _read_git_remote()
-    if not remote_url:
-        return None
-
-    remote_lower = remote_url.lower()
-    for org in protected_orgs:
-        if org in remote_lower:
-            return f"git remote matches protected org '{org}' ({remote_url})"
-
-    return None
 
 
 def _resolve_git_dirs() -> tuple[Path, Path] | None:
@@ -251,41 +220,6 @@ def _read_git_branch() -> str | None:
         return None
 
 
-def _read_origin_url(config_path: Path) -> str | None:
-    """Parse `[remote "origin"]` url from a git config file."""
-    if not config_path.is_file():
-        return None
-    try:
-        content = config_path.read_text(encoding="utf-8", errors="replace")
-        match = re.search(
-            r'\[remote\s+"origin"\]\s*\n(?:\s+\w+\s*=.*\n)*?\s+url\s*=\s*(\S+)',
-            content,
-        )
-        if match:
-            return match.group(1)
-    except OSError:
-        pass
-    return None
-
-
-def _read_git_remote() -> str | None:
-    """
-    Read the origin remote URL from .git/config (or worktree commondir/config).
-
-    No subprocess call. Returns URL string or None.
-    """
-    dirs = _resolve_git_dirs()
-    if not dirs:
-        return None
-    gitdir, commondir = dirs
-    url = _read_origin_url(gitdir / "config")
-    if url:
-        return url
-    if commondir != gitdir:
-        return _read_origin_url(commondir / "config")
-    return None
-
-
 def detect_profile() -> tuple[str, str]:
     """
     Detect the operator profile. First match wins.
@@ -312,13 +246,9 @@ def detect_profile() -> tuple[str, str]:
     if explicit:
         return explicit, f"OPERATOR_PROFILE={explicit}"
 
-    # 5. Protected organization -> work
-    org_reason = detect_protected_org()
-    if org_reason:
-        return "work", org_reason
-
-    # 6. Default
-    return "personal", "default"
+    # 5. Whose remote it is. An account this install does not know is never personal.
+    kind, _, reason = classify_repo(Path.cwd())
+    return ("personal" if kind == "local" else kind), reason
 
 
 def get_profile_injection(profile: str, detection: str) -> str:
@@ -331,11 +261,37 @@ def get_profile_injection(profile: str, detection: str) -> str:
         "personal": "Autonomous for routine work, within branch safety and the AGENTS.md approval rules.",
         "work": "Convention-enforced. APPROVE for production changes.",
         "ci": "Fully autonomous, disposable environment. Database ungated.",
+        "other": "Not the user's repository. Follow its own rules. Push, PR, and merge only when the user asks for it.",
         "production": "Maximum gates. APPROVE mandatory. SNAPSHOT before changes.",
     }
     summary = summaries.get(profile, summaries["personal"])
 
     return f"[operator-context] Profile: {profile} — {summary}\n[operator-context] Detection: {detection}"
+
+
+_FACTS_LIMIT = 6000
+
+
+def read_profile_facts(profile: str) -> str:
+    """The user's own notes for this profile: ``<profile_dir>/<profile>.md``, or an empty string.
+
+    ``profile_dir`` in ``~/.claude/vexjoy/config.json`` names the directory. Only the file for
+    the active profile loads, so work facts never reach a personal repository.
+    """
+    folder = read_config().get("profile_dir")
+    if not isinstance(folder, str) or not folder or not re.fullmatch(r"[a-z]+", profile):
+        return ""
+    path = Path(folder).expanduser() / f"{profile}.md"
+    try:
+        text = path.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return ""
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"[operator-context] cannot read {path}: {exc}", file=sys.stderr)
+        return ""
+    if len(text) > _FACTS_LIMIT:
+        text = f"{text[:_FACTS_LIMIT]}\n[cut at {_FACTS_LIMIT} characters; the rest is in {path}]"
+    return f"\n\n[operator-context] Facts for this profile, from {path}:\n{text}" if text else ""
 
 
 _BYPASS_ENV = "OPERATOR_CONTEXT_DETECTOR_BYPASS"
@@ -359,7 +315,7 @@ def main():
                 file=sys.stderr,
             )
 
-        injection = get_profile_injection(profile, detection)
+        injection = get_profile_injection(profile, detection) + read_profile_facts(profile)
         context_output(EVENT_NAME, injection).print_and_exit()
 
     except Exception as e:

@@ -24,6 +24,8 @@ REPO_TYPE=$(python3 ~/.claude/scripts/classify-repo.py --type-only)
 
 **Protected-org repos**: Follow applicable organization requirements. Existing user authorization covers the requested commit, push, and PR creation; ask only when an action is not covered or an explicit repository rule requires separate approval.
 
+**Other or unknown repos**: Follow the repository's contribution rules. Push or open a PR only when the user asked for it.
+
 **Personal repos**: Use the risk-selected review lanes in `../SKILL.md` before creating the PR. Reuse review already completed for current changes.
 
 ### Step 1: Detect Current State

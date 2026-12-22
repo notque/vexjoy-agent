@@ -3,11 +3,11 @@
 """
 PreToolUse:Write,Edit Hook: Consultation Synthesis Gate
 
-Blocks feature implementation when an ADR exists but consultation
+Flags feature implementation when an ADR exists but consultation
 synthesis is missing or BLOCKED. Forces agents to complete consultation
 before writing implementation code.
 
-This is a HARD GATE — exits 0 with JSON permissionDecision:deny to block the Write/Edit tool.
+Advice by default (lib/process_gate.py); VEXJOY_PROCESS_GATES=deny blocks the Write/Edit tool.
 
 Detection logic:
 - Tool is Write or Edit
@@ -68,6 +68,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "lib"))
+import process_gate
 from bypass import bypass_hint, bypass_source
 from hook_utils import deny_tool_use, hook_error, record_governance
 from stdin_timeout import read_stdin
@@ -288,7 +289,9 @@ def _synthesis_verdict(synthesis_path: Path) -> str | None:
     return "UNKNOWN"
 
 
-def _deny(reason: str) -> None:
+def _deny(reason: str, event: dict) -> None:
+    if not process_gate.blocks():
+        process_gate.advise("synthesis-gate", reason, event)
     deny_tool_use("PreToolUse", reason + "\n" + bypass_hint(_BYPASS_ENV, bash=False))
 
 
@@ -358,6 +361,7 @@ def main() -> None:
     # Locate synthesis.md: adr/{domain}/synthesis.md
     synthesis_path = base_dir / "adr" / adr_name / "synthesis.md"
     verdict = _synthesis_verdict(synthesis_path)
+    label = "BLOCKED" if process_gate.blocks() else "ADVICE"
 
     if verdict is None:
         # synthesis.md is missing — block until consultation is run.
@@ -367,12 +371,12 @@ def main() -> None:
             tool_name=str(event.get("tool_name") or "Write"),
             hook_phase="pre",
             severity="medium",
-            blocked=True,
+            blocked=process_gate.blocks(),
             event=event,
             sub_rule="missing-synthesis",
         )
         print(
-            f"[synthesis-gate] BLOCKED: Consultation required. "
+            f"[synthesis-gate] {label}: Consultation required. "
             f"Consult on {adr_name} first.\n"
             f"[fix-with-skill] adr-consultation\n"
             f"[synthesis-gate] Expected: {synthesis_path}{stale_note}",
@@ -383,6 +387,7 @@ def main() -> None:
             f"[fix-with-skill] adr-consultation\n"
             f"Call the Skill tool with `assessment`. The consultation must generate "
             f"{synthesis_path}.{stale_note}",
+            event,
         )
         sys.exit(0)
 
@@ -393,18 +398,19 @@ def main() -> None:
             tool_name=str(event.get("tool_name") or "Write"),
             hook_phase="pre",
             severity="high",
-            blocked=True,
+            blocked=process_gate.blocks(),
             event=event,
             sub_rule="verdict-blocked",
         )
         print(
-            f"[synthesis-gate] BLOCKED: Consultation verdict is BLOCKED for {adr_name}.\n"
+            f"[synthesis-gate] {label}: Consultation verdict is BLOCKED for {adr_name}.\n"
             f"[synthesis-gate] Review {synthesis_path} and resolve concerns before implementing.{stale_note}",
             file=sys.stderr,
         )
         _deny(
             f"ADR consultation verdict is BLOCKED for {adr_name}. "
             f"Review {synthesis_path} and resolve all concerns before implementing.{stale_note}",
+            event,
         )
         sys.exit(0)
 
@@ -415,12 +421,12 @@ def main() -> None:
             tool_name=str(event.get("tool_name") or "Write"),
             hook_phase="pre",
             severity="medium",
-            blocked=True,
+            blocked=process_gate.blocks(),
             event=event,
             sub_rule="verdict-unknown",
         )
         print(
-            f"[synthesis-gate] BLOCKED: synthesis.md exists but states no PROCEED or BLOCKED verdict for {adr_name}.\n"
+            f"[synthesis-gate] {label}: synthesis.md exists but states no PROCEED or BLOCKED verdict for {adr_name}.\n"
             f"[synthesis-gate] The consultation may be incomplete, truncated, or contain merge conflict markers.\n"
             f"[synthesis-gate] Review {synthesis_path} and ensure it contains an explicit PROCEED or BLOCKED verdict."
             f"{stale_note}",
@@ -431,6 +437,7 @@ def main() -> None:
             f"The consultation may be incomplete or truncated. "
             f"Review {synthesis_path} and state the verdict on its own line: "
             f"`## Verdict: PROCEED` or `## Verdict: BLOCKED`.{stale_note}",
+            event,
         )
         sys.exit(0)
 

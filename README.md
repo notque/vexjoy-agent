@@ -194,7 +194,7 @@ VexJoy separates **hard hooks** (code that blocks an action with a non-zero exit
 - Pushing or creating a PR before `/pr-review` records the commit (in every repo except non-fork ones under your configured GitHub account)
 - Merging a PR (`gh pr merge`) while GitHub Actions checks are failing or still running
 - Destructive commands, credential/secret writes, and skipping required pipeline phase artifacts
-- Incomplete Medium/Complex agent dispatches (`pretool-dispatch-spec-gate` blocks dispatches missing the verbatim request, acceptance criteria, or repo-state handoff block by default; set `DISPATCH_SPEC_GATE_MODE=warn` to downgrade)
+- Incomplete Medium/Complex agent dispatches (`pretool-dispatch-spec-gate` flags dispatches missing the verbatim request, acceptance criteria, or repo-state handoff block; set `VEXJOY_PROCESS_GATES=deny` to block them)
 
 **Skill verification gates** (anti-rationalization instructions; Stop hooks are advisory, except `stop-drift-guard` in this checkout which wakes the session on hook, doc-count, or routing drift):
 
