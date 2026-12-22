@@ -40,6 +40,21 @@ set `NAME=value`. Put pipes, redirects, globs, and `$` expansion in a script, or
 pass a `list[str]` argv in `graph.json`. If the command cannot start, `run-check`
 exits 2 and the node keeps its iterations.
 
+For a route with a command gate, for parallel workers, and for Medium or Complex
+work, `build-dispatch.py` opens the run itself and prints its state file and the exact
+commands. Finish that run. Other work has nothing to enforce, so no run opens.
+`VEXJOY_GRAPH_RUN=0` turns this off.
+
+```bash
+python3 scripts/graph-loop.py reject <state.json> --approach "<idea>" --why "<who refused it and why>"
+python3 scripts/graph-loop.py allow-edit <state.json> --path "<file>" --reason "<why the task needs it>"
+python3 scripts/graph-loop.py close <state.json> --reason "<why the run will not finish>"
+```
+
+Record a refused approach with `reject` at once: every later failure and `status`
+repeat it. `graph-run-guard.py` wakes a session once when it stops with its run
+open or blocked, and restores the open run after a compaction. It never blocks.
+
 Read `next_nodes` and `run_status` in each result to choose the next step. Do not
 work out readiness yourself. Give parallel workers one node each: updates are locked.
 
@@ -87,10 +102,22 @@ work out readiness yourself. Give parallel workers one node each: updates are lo
 - **Bounded loops only.** Every node enforces a positive `max_iterations`
   (defaults: `task=3`, `loop=5`, `fanout=2`, `verify=3`, `builder=1`) and
   every graph enforces `max_total_iterations` (default `20`).
+- **No progress, no more rounds.** The same failure three times in a row blocks the
+  node (`stalled`), or sends it to the builder when `on_fail` says so. Timings and
+  line order do not count as a change. Change the plan or ask the user.
 - **No self-loops on `pass` or `always`.** Cycles must go through a failure or
   verification edge so runs terminate.
 - **No criteria gaming.** Never satisfy a `verify` node by weakening a hook,
   gate, test, or check. Stop and report the conflict if that is the only path.
+  Every gate but the builder's compares the work tree with the start of the run. It
+  fails when a test that existed then lost or changed a line, was deleted, or gained
+  a skip. New tests and added lines are fine. With `write_scope`, any change outside
+  it fails too. Name expected edits in `test_edits`, or record one with `allow-edit`;
+  `status` shows each one, so report it to the user. A new
+  dispatch of the same work keeps the first run's starting point. Pulled upstream changes do
+  not count. The guard warns on stderr when it cannot check: no git repository, or a nested
+  one. Parallel runs in one tree
+  see each other's files: give them worktrees or one shared scope. It does not see an early `return` in a test, and the state file is not tamper-proof.
 - **Builder nodes are gated.** A `builder` node must declare `verify_cmd` or
   route to a `verify` node. A source node can escalate to a builder node at
   most once per run (`gap_already_escalated` prevents infinite self-building). The

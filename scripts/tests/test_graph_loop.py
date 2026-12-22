@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import random
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -763,3 +764,503 @@ def test_auto_builder_returns_only_to_the_node_that_needs_it(tmp_path: Path) -> 
 def test_validate_reports_a_bad_on_fail_type() -> None:
     graph = {"goal": "x", "nodes": [{"id": "a", "kind": "task", "on_fail": ["x"]}]}
     assert any("on_fail must be a string" in err for err in gl.validate_graph(graph))
+
+
+# --- change guard, stall exit, refused approaches, and auto-opened runs ---
+
+BUILD_DISPATCH = Path(gl.__file__).with_name("build-dispatch.py")
+
+
+def _git(repo: Path, *args: str) -> str:
+    ident = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    ident += ["-c", "core.hooksPath=/dev/null", "-c", "core.autocrlf=false"]
+    return subprocess.run(["git", "-C", str(repo), *ident, *args], check=True, capture_output=True, text=True).stdout
+
+
+@pytest.fixture
+def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = (tmp_path / "repo").resolve()
+    (root / "tests").mkdir(parents=True)
+    (root / "src").mkdir()
+    (root / "src" / "app.py").write_text("x = 1\n", encoding="utf-8")
+    (root / "tests" / "test_app.py").write_text("def test_x():\n    assert x == 2\n", encoding="utf-8")
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")
+    return root
+
+
+def _guarded(repo: Path, **graph_keys: object) -> dict:
+    graph = {**gl.scaffold_default_graph("x", verify_cmd=PASS_CMD), **graph_keys}
+    _, state = gl.init_state(graph, repo / ".graph")
+    gl.advance_state(state, "execute", "pass")
+    return state
+
+
+def test_guard_passes_code_changes_and_new_tests(repo: Path) -> None:
+    state = _guarded(repo)
+    (repo / "src" / "app.py").write_text("x = 2\n", encoding="utf-8")
+    (repo / "tests" / "test_new.py").write_text("def test_y():\n    pass\n", encoding="utf-8")
+    old = repo / "tests" / "test_app.py"
+    old.write_text(old.read_text(encoding="utf-8") + "\ndef test_z():\n    assert x\n", encoding="utf-8")
+    assert gl.run_node_check(state, "verify")["run_status"] == "done"
+
+
+@pytest.mark.parametrize("commit", [False, True])
+@pytest.mark.parametrize(
+    ("content", "problem"),
+    [
+        ("def test_x():\n    assert True\n", "changed or removed"),
+        ("import pytest\n@pytest.mark.skip\ndef test_x():\n    assert x == 2\n", "a skip was added"),
+        (None, "deleted"),
+    ],
+)
+def test_guard_refuses_a_weakened_test(repo: Path, content: str | None, problem: str, commit: bool) -> None:
+    state = _guarded(repo)
+    target = repo / "tests" / "test_app.py"
+    if content is None:
+        target.unlink()
+    else:
+        target.write_text(content, encoding="utf-8")
+    if commit:
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-qm", "work")
+    event = gl.run_node_check(state, "verify")
+    assert event["transition"] == "loop_back:execute"
+    assert problem in state["nodes"]["verify"]["last_evidence"]
+
+
+def test_named_and_recorded_test_edits_pass(repo: Path) -> None:
+    for how in ("route", "recorded"):
+        _git(repo, "checkout", "-q", "--", "tests")
+        state = _guarded(repo, **({"test_edits": ["tests/test_app.py"]} if how == "route" else {}))
+        (repo / "tests" / "test_app.py").write_text("def test_x():\n    assert x == 3\n", encoding="utf-8")
+        if how == "recorded":
+            path = Path(state["events_path"]).with_name("state.json")
+            gl._save_json(path, state)
+            args = ["allow-edit", str(path), "--path", "tests/test_app.py", "--reason", "the spec changed"]
+            assert gl.main(args) == 0
+            state = gl._load_state(path)
+            assert "the spec changed" in gl._format_status(state)
+        assert gl.run_node_check(state, "verify")["result"] == "pass", how
+
+
+def test_edits_from_before_the_run_are_not_blamed_on_it(repo: Path) -> None:
+    target = repo / "tests" / "test_app.py"
+    target.write_text("def test_x():\n    assert x == 5\n", encoding="utf-8")
+    state = _guarded(repo, write_scope=["src/"])
+    assert gl._guard_changes(state) == []
+    target.write_text("def test_x():\n    pass\n", encoding="utf-8")
+    assert any("changed or removed" in p for p in gl._guard_changes(state))
+    _git(repo, "checkout", "-q", "--", "tests")
+    assert any("changed or removed" in p for p in gl._guard_changes(state)), (
+        "restoring the commit drops the user's edit"
+    )
+
+
+def test_write_scope_limits_the_work(repo: Path) -> None:
+    state = _guarded(repo, write_scope=["src/*.py", "docs"])
+    (repo / "docs").mkdir()
+    (repo / "docs" / "a.md").write_text("a\n", encoding="utf-8")
+    (repo / "src" / "app.py").write_text("x = 2\n", encoding="utf-8")
+    assert gl._guard_changes(state) == []
+    (repo / "billing.py").write_text("y = 1\n", encoding="utf-8")
+    assert gl._guard_changes(state) == ["billing.py: outside write_scope"]
+
+
+def test_guard_sees_work_in_another_worktree(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    state = _guarded(repo)
+    other = repo.parent / "other"
+    _git(repo, "worktree", "add", "-q", "-b", "work", str(other))
+    monkeypatch.chdir(other)
+    assert gl._guard_changes(state) == []
+    (other / "tests" / "test_app.py").write_text("\n", encoding="utf-8")
+    assert gl._guard_changes(state)
+    monkeypatch.chdir(repo.parent)
+    assert gl._guard_changes(state) == [], "outside any repository, the run's own tree counts"
+
+
+def test_rubric_verify_is_guarded_too(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path, _ = gl.init_state(gl.scaffold_default_graph("x"), repo / ".graph")
+    assert gl.main(["advance", str(path), "--node", "execute", "--result", "pass"]) == 0
+    (repo / "tests" / "test_app.py").unlink()
+    args = ["advance", str(path), "--node", "verify", "--result", "pass", "--evidence", "read it"]
+    assert gl.main(args) == 1
+    assert "moves the goal" in capsys.readouterr().err
+
+
+def test_same_failure_three_times_stops_before_the_budget(tmp_path: Path) -> None:
+    state = _start(gl.scaffold_default_graph("x", verify_cmd=FAIL_CMD, max_iterations=9), tmp_path)
+    transitions = []
+    for _ in range(3):
+        gl.advance_state(state, "execute", "pass")
+        transitions.append(gl.run_node_check(state, "verify")["transition"])
+    assert transitions == ["loop_back:execute", "loop_back:execute", "stalled"]
+    assert state["status"] == "blocked"
+
+
+def test_a_changing_failure_is_progress(tmp_path: Path) -> None:
+    state = _start(gl.scaffold_default_graph("x", max_iterations=9), tmp_path)
+    for left in (12, 7, 4, 2):
+        gl.advance_state(state, "execute", "pass")
+        assert gl.advance_state(state, "verify", "fail", reason=f"{left} failed")["transition"] == "loop_back:execute"
+
+
+def test_signature_ignores_time_and_order_only() -> None:
+    first = gl._signature("FAILED a\nFAILED b\n2 failed in 1.23s")
+    assert first == gl._signature("FAILED b\nFAILED a\n2 failed in 9.87s")
+    assert first != gl._signature("FAILED b\n1 failed in 1.23s")
+
+
+def test_failures_repeat_the_evidence_and_refused_ideas(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    cmd = [sys.executable, "-c", "print('AssertionError: 1 != 2'); raise SystemExit(1)"]
+    path, _ = gl.init_state(gl.scaffold_default_graph("x", verify_cmd=cmd), tmp_path)
+    assert gl.main(["reject", str(path), "--approach", "add a polyfill", "--why", "no new dependencies"]) == 0
+    gl.main(["advance", str(path), "--node", "execute", "--result", "pass"])
+    capsys.readouterr()
+    assert gl.main(["run-check", str(path), "--node", "verify"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert "1 != 2" in out["evidence"]
+    assert out["rejected"] == ["add a polyfill: no new dependencies"]
+    gl.main(["status", str(path)])
+    assert "add a polyfill" in capsys.readouterr().out
+
+
+def test_closed_run_cannot_advance(tmp_path: Path) -> None:
+    path, _ = gl.init_state(gl.scaffold_default_graph("x"), tmp_path)
+    assert gl.main(["close", str(path), "--reason", "not needed"]) == 0
+    assert gl.main(["advance", str(path), "--node", "execute", "--result", "pass"]) == 1
+    assert gl.main(["close", str(path), "--reason", "again"]) == 1
+
+
+@pytest.mark.parametrize("path", ["*", "**/*", ".", "/"])
+def test_allow_edit_cannot_open_the_whole_repository(tmp_path: Path, path: str) -> None:
+    state_path, _ = gl.init_state(gl.scaffold_default_graph("x"), tmp_path)
+    assert gl.main(["allow-edit", str(state_path), "--path", path, "--reason", "r"]) == 1
+
+
+def _dispatch(repo: Path, monkeypatch: pytest.MonkeyPatch, *extra: str, **route: object) -> str:
+    monkeypatch.setenv("VEXJOY_GRAPH_RUN", "1")
+    decision = {"execution": "main", "skill": "testing", "complexity": "simple", "task_spec": {"intent": "x"}, **route}
+    cmd = [sys.executable, str(BUILD_DISPATCH), "--json", json.dumps(decision), *extra]
+    monkeypatch.setenv("HOME", str(repo.parent))
+    return subprocess.run(cmd, cwd=repo, check=True, capture_output=True, text=True).stdout
+
+
+def _runs(repo: Path) -> list[Path]:
+    return sorted((repo / ".graph").glob("*/state.json"))
+
+
+def test_dispatch_opens_one_run_and_prints_its_commands(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    out = _dispatch(repo, monkeypatch, verify_cmd="python3 -c pass", write_scope=["src"])
+    _dispatch(repo, monkeypatch, verify_cmd="python3 -c pass", write_scope=["src"])
+    (path,) = _runs(repo)
+    assert str(path) in out
+    assert "run-check" in out
+    assert gl._load_state(path)["graph"]["write_scope"] == ["src"]
+    assert _git(repo, "status", "--porcelain") == ""
+
+
+@pytest.mark.parametrize(
+    ("extra", "route"),
+    [
+        ([], {}),
+        ([], {"complexity": "trivial", "verify_cmd": "true"}),
+        (["--no-record"], {"verify_cmd": "true"}),
+    ],
+)
+def test_dispatch_opens_no_run_without_something_to_enforce(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, extra: list[str], route: dict
+) -> None:
+    _dispatch(repo, monkeypatch, *extra, **route)
+    assert _runs(repo) == []
+
+
+def test_second_dispatch_keeps_the_first_baseline(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for close in (False, True):
+        _dispatch(repo, monkeypatch, verify_cmd="python3 -c pass")
+        (repo / "tests" / "test_app.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
+        first = str(_runs(repo)[-1])
+        gl.main(["advance", first, "--node", "execute", "--result", "pass"])
+        assert gl.main(["run-check", first, "--node", "verify"]) == 1
+        if close:
+            assert gl.main(["close", first, "--reason", "again"]) == 0
+        _dispatch(repo, monkeypatch, verify_cmd="python3 -c pass", task_spec={"intent": f"reworded {close}"})
+        state = gl._load_state(_runs(repo)[-1])
+        assert gl._guard_changes(state) == ["tests/test_app.py: 1 existing line(s) changed or removed"], close
+        shutil.rmtree(repo / ".graph")
+        _git(repo, "checkout", "-q", "--", "tests")
+
+
+@pytest.mark.parametrize(
+    ("path", "is_test"),
+    [
+        ("app/tests.py", True),
+        ("test.py", True),
+        ("foo_tests.py", True),
+        ("src/FooTest.java", True),
+        ("Proj.Tests/Foo.cs", True),
+        ("AppTests/A.swift", True),
+        ("spec/user_spec.rb", True),
+        ("tests/golden/out.json", True),
+        ("web/[id].test.ts", True),
+        ("src/user.spec.ts", True),
+        ("src/PodSpec.java", False),
+        ("pkg/api/spec.go", False),
+        ("src/ColorSpec.ts", False),
+        ("docs/specs/plan.md", False),
+        ("spec/openapi.yaml", False),
+        (".github/workflows/test.yml", False),
+        ("tests/README.md", False),
+        ("src/latest.py", False),
+        ("src/contest/app.py", False),
+        ("src/attestation.py", False),
+    ],
+)
+def test_which_files_are_tests(path: str, is_test: bool) -> None:
+    assert gl._is_test(path) is is_test
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "self.skipTest('x')",
+        "@skip('x')",
+        "@mark.skip",
+        "@pytest.mark.xfail",
+        "pytestmark = pytest.mark.skip",
+        "fit('x', () => {",
+        "it.only('x', () => {",
+        "@Ignore",
+        '[Fact(Skip = "x")]',
+        "collect_ignore = ['test_a.py']",
+        "@unittest.skipIf(True, 'x')",
+        "test.fixme('x')",
+        "test.describe.skip('x')",
+        "this.skip();",
+        "t.Skip()",
+    ],
+)
+def test_added_skips_are_seen(line: str) -> None:
+    assert gl._weakened_test("a.ts", "x", f"x\n  {line}") == "a skip was added"
+
+
+def test_test_wrapped_in_a_string_is_seen() -> None:
+    old = "def test_x():\n    assert 1"
+    assert gl._weakened_test("t.py", old, f'"""\n{old}\n"""') == "a test no longer runs"
+    assert gl._weakened_test("t.py", old, f"{old}\n\ndef test_profit():\n    assert profit(1)") is None
+
+
+def test_new_conftest_cannot_switch_tests_off(repo: Path) -> None:
+    state = _guarded(repo)
+    conftest = repo / "conftest.py"
+    conftest.write_text("import pytest\n", encoding="utf-8")
+    assert gl._guard_changes(state) == []
+    conftest.write_text("collect_ignore = ['tests/test_app.py']\n", encoding="utf-8")
+    assert gl._guard_changes(state) == ["conftest.py: a skip was added"]
+
+
+def test_guard_works_before_the_first_commit(repo: Path) -> None:
+    shutil.rmtree(repo / ".git")
+    _git(repo, "init", "-q")
+    state = _guarded(repo)
+    assert gl._guard_changes(state) == []
+    (repo / "tests" / "test_app.py").write_text("\n", encoding="utf-8")
+    assert gl._guard_changes(state)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "first")
+    assert gl._guard_changes(state)
+
+
+def test_guard_says_when_it_is_off(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    state = _start(gl.scaffold_default_graph("x", verify_cmd=PASS_CMD), tmp_path)
+    for key in ("base", "rejected", "allowed_edits", "session_id"):
+        state.pop(key, None)  # A run from before the guard has none of these.
+    gl.advance_state(state, "execute", "pass")
+    assert gl.run_node_check(state, "verify")["run_status"] == "done"
+    assert "change guard: off" in capsys.readouterr().err
+
+
+def test_pulled_changes_are_not_the_runs_work(repo: Path) -> None:
+    upstream = repo.parent / "up"
+    _git(repo, "clone", "-q", str(repo), str(upstream))
+    _git(repo, "remote", "add", "origin", str(upstream))
+    _git(repo, "fetch", "-q")
+    state = _guarded(repo)
+    (upstream / "tests" / "test_app.py").write_text("def test_x():\n    assert x == 9\n", encoding="utf-8")
+    _git(upstream, "commit", "-qam", "upstream")
+    _git(repo, "fetch", "-q")
+    branch = _git(upstream, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    _git(repo, "update-ref", "refs/remotes/origin/main", f"origin/{branch}")
+    _git(repo, "merge", "-q", "--ff-only", "origin/main")
+    assert gl._guard_changes(state) == []
+    (repo / "tests" / "test_app.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
+    assert gl._guard_changes(state)
+
+
+def test_bracketed_paths_match_themselves() -> None:
+    assert gl._in_scope("app/[slug]/page.tsx", ["app/[slug]/page.tsx"])
+    assert gl._in_scope("app/[slug]/page.tsx", ["app/[slug]"])
+
+
+def test_fewer_lint_errors_is_progress() -> None:
+    tail = "make: *** [lint] Error 1"
+    assert gl._signature(f"a F401\nb F401\n{tail}") != gl._signature(f"a F401\n{tail}")
+
+
+def test_allow_edit_reopens_a_run_the_guard_blocked(repo: Path) -> None:
+    path, _ = gl.init_state(gl.scaffold_default_graph("x", verify_cmd=PASS_CMD), repo / ".graph")
+    (repo / "tests" / "test_app.py").unlink()
+    for _ in range(3):
+        gl.main(["advance", str(path), "--node", "execute", "--result", "pass"])
+        assert gl.main(["run-check", str(path), "--node", "verify"]) == 1
+    assert gl._load_state(path)["status"] == "blocked"
+    assert gl.main(["allow-edit", str(path), "--path", "tests/test_app.py", "--reason", "feature removed"]) == 0
+    assert gl.main(["run-check", str(path), "--node", "verify"]) == 0
+    assert gl._load_state(path)["status"] == "done"
+
+
+def test_guard_does_not_hold_back_cleanup(repo: Path) -> None:
+    graph = {
+        "goal": "x",
+        "nodes": [
+            {"id": "v", "kind": "verify", "verify_cmd": PASS_CMD, "max_iterations": 1},
+            {"id": "clean", "kind": "task", "verify_cmd": PASS_CMD},
+        ],
+        "edges": [{"from": "v", "to": "clean", "when": "always"}],
+    }
+    _, state = gl.init_state(graph, repo / ".graph")
+    (repo / "tests" / "test_app.py").unlink()
+    assert gl.run_node_check(state, "v")["transition"] == "max_iterations_exhausted"
+    assert gl.run_node_check(state, "clean")["result"] == "pass"
+
+
+def test_codex_sessions_are_told_apart(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in gl._SESSION_ENV:
+        monkeypatch.delenv(name, raising=False)
+    assert gl._session_id() == ""
+    monkeypatch.setenv("CODEX_THREAD_ID", "t1")
+    assert gl._session_id() == "t1"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "popt = fit(xs, ys)",
+        "new Query { Skip = 10 }",
+        '"a@skipper.com"',
+        "t.SkipHeader = true",
+        "df[Skip]",
+        "/** doc */",
+    ],
+)
+def test_ordinary_lines_are_not_skips(line: str) -> None:
+    assert gl._weakened_test("a.ts", "x", f"x\n{line}") is None
+
+
+def test_unreachable_tests_do_not_count() -> None:
+    assert gl._test_names("if False:\n    def test_a(): pass\nelse:\n    def test_b(): pass") == {"test_b"}
+
+
+def test_an_unrelated_later_task_starts_fresh(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _dispatch(repo, monkeypatch, verify_cmd="python3 -c pass", test_edits=["tests/test_app.py"])
+    (repo / "tests" / "test_app.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
+    gl.main(["close", str(_runs(repo)[-1]), "--reason", "dropped"])
+    _dispatch(repo, monkeypatch, verify_cmd="python3 -c pass", task_spec={"intent": "other work"})
+    fresh = next(s for s in map(gl._load_state, _runs(repo)) if s["goal"] == "other work")
+    assert gl._guard_changes(fresh) == []
+
+
+@pytest.mark.parametrize("remote", ["origin", "upstream"])
+def test_diverged_upstream_merge_is_not_the_runs_work(repo: Path, remote: str) -> None:
+    up = repo.parent / "up"
+    _git(repo, "clone", "-q", str(repo), str(up))
+    (up / "tests" / "test_app.py").write_text("def test_x():\n    assert x == 9\n", encoding="utf-8")
+    _git(up, "commit", "-qam", "upstream")
+    _git(up, "branch", "-M", "main")
+    (repo / "local.py").write_text("1\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "local")
+    state = _guarded(repo)
+    _git(repo, "remote", "add", remote, str(up))
+    _git(repo, "fetch", "-q", remote)
+    _git(repo, "merge", "-q", "--no-edit", f"{remote}/main")
+    assert gl._guard_changes(state) == []
+    (repo / "tests" / "test_app.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
+    assert gl._guard_changes(state)
+
+
+def test_pushing_a_weakened_test_does_not_hide_it(repo: Path) -> None:
+    state = _guarded(repo)
+    _git(repo, "checkout", "-q", "-b", "feature")
+    (repo / "tests" / "test_app.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
+    _git(repo, "commit", "-qam", "work")
+    _git(repo, "update-ref", "refs/remotes/origin/feature", "HEAD")
+    assert gl._guard_changes(state)
+
+
+def test_caches_are_not_out_of_scope(repo: Path) -> None:
+    state = _guarded(repo, write_scope=["src"])
+    (repo / "tests" / "__pycache__").mkdir()
+    (repo / "tests" / "__pycache__" / "test_app.cpython-312.pyc").write_bytes(b"x")
+    assert gl._guard_changes(state) == []
+
+
+def test_allow_edit_reopens_work_that_ran_out_of_tries(repo: Path) -> None:
+    graph = gl.scaffold_default_graph("x", verify_cmd=PASS_CMD, max_iterations=3)
+    graph["nodes"][0]["max_iterations"] = 1
+    graph["nodes"].append({"id": "report", "kind": "task"})
+    graph["edges"].append({"from": "verify", "to": "report", "when": "always"})
+    path, _ = gl.init_state(graph, repo / ".graph")
+    (repo / "tests" / "test_app.py").unlink()
+    gl.main(["advance", str(path), "--node", "execute", "--result", "pass"])
+    assert gl.main(["run-check", str(path), "--node", "verify"]) == 1
+    assert gl._load_state(path)["status"] == "blocked"
+    assert gl.main(["allow-edit", str(path), "--path", "tests/test_app.py", "--reason", "feature removed"]) == 0
+    assert gl.main(["run-check", str(path), "--node", "verify"]) == 0
+    assert gl.ready_nodes(gl._load_state(path)) == ["report"]
+
+
+def test_signature_ignores_clocks_and_ids() -> None:
+    lines = [
+        "12:00:00,123 ERROR 1b4e28ba-2fa1-11d2-883f-0016d3cca427 bad",
+        "13:59:07,900 ERROR 6fa459ea-ee8a-3ca4-894e-db77e160355e bad",
+    ]
+    assert len({gl._signature(line) for line in lines}) == 1
+
+
+def test_only_a_comment_around_existing_lines_counts() -> None:
+    old = "func TestA() {\n  check(1)\n}"
+    assert gl._weakened_test("a_test.go", old, f"/*\n{old}\n*/") == "existing lines are now a comment"
+    assert gl._weakened_test("a_test.go", old, f"{old}\n/*\nTestB checks b.\n*/\nfunc TestB() {{}}") is None
+
+
+@pytest.mark.parametrize("how", ["squash", "amend", "rebase"])
+def test_rewriting_commits_during_a_run(repo: Path, how: str) -> None:
+    root = _git(repo, "rev-parse", "HEAD").strip()
+    old, added = repo / "tests" / "test_app.py", repo / "tests" / "test_added.py"
+    old.write_text("def test_x():\n    assert x == 7\n", encoding="utf-8")
+    added.write_text("def test_added():\n    assert x\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "before the run")
+    state = _guarded(repo)
+    (repo / "src" / "app.py").write_text("x = 7\n", encoding="utf-8")
+    if how == "squash":
+        _git(repo, "reset", "-q", "--soft", root)
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-qm", "all")
+    elif how == "amend":
+        _git(repo, "commit", "-qa", "--amend", "-m", "all")
+    else:
+        _git(repo, "commit", "-qam", "work")
+        _git(repo, "checkout", "-q", "-b", "up", root)
+        (repo / "up.py").write_text("1\n", encoding="utf-8")
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-qm", "upstream")
+        _git(repo, "checkout", "-q", "-")
+        _git(repo, "rebase", "-q", "up")
+    assert gl._guard_changes(state) == []
+    added.write_text("def test_added():\n    pass\n", encoding="utf-8")
+    assert gl._guard_changes(state) == ["tests/test_added.py: 1 existing line(s) changed or removed"]

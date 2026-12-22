@@ -72,7 +72,8 @@ PostToolUse:security-review-hook.py matcher=edit_file|write_file failure=open
 PostToolUse:routing-decision-recorder.py matcher=invoke_subagent|run_workflow|swarm failure=open
 PostToolUse:session-task-registry.py matcher=invoke_subagent failure=open
 
-# Stop (3) — flat handler list
+# Stop (4) — flat handler list
 Stop:stop-drift-guard.py failure=open
 Stop:routing-outcome-stop-fallback.py failure=open
 Stop:receipts.py failure=open
+Stop:graph-run-guard.py failure=open

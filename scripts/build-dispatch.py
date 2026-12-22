@@ -1579,27 +1579,50 @@ def build_gather_block(decision: dict, repo_root: Path | None = None) -> str:
     return _cap_block(block)
 
 
+def _load_graph_loop() -> Any:
+    try:
+        from scripts.lib.script_loader import load_script_module
+    except ImportError:
+        _script_dir = str(Path(__file__).resolve().parent)
+        if _script_dir not in sys.path:
+            sys.path.insert(0, _script_dir)
+        from lib.script_loader import load_script_module
+    return load_script_module(Path(__file__).resolve().parent / "graph-loop.py", "graph_loop")
+
+
 def build_graph_block(decision: dict) -> str:
     """Compile Simple+ routing decisions into an auto-graph block via graph-loop.py."""
     complexity = str(decision.get("complexity") or "").strip().lower()
     if complexity == "trivial" or not complexity:
         return ""
-    gl_path = Path(__file__).resolve().parent / "graph-loop.py"
     try:
-        try:
-            from scripts.lib.script_loader import load_script_module
-        except ImportError:
-            _script_dir = str(Path(__file__).resolve().parent)
-            if _script_dir not in sys.path:
-                sys.path.insert(0, _script_dir)
-            from lib.script_loader import load_script_module
-        mod = load_script_module(gl_path, "graph_loop")
+        mod = _load_graph_loop()
         return mod.format_graph_summary(mod.compile_route(decision))
     except Exception as exc:
         # A dispatch still goes out without its graph, but never silently.
         detail = " ".join(f"{type(exc).__name__}: {exc}".split())[:300]
         print(f"[build-dispatch] warning: auto graph unavailable: {detail}", file=sys.stderr)
         return f"**Auto Graph Plan unavailable** ({detail}). Run `execute -> verify` by hand, at most 3 rounds."
+
+
+def open_graph_run(decision: dict, plan: str, repo_root: Path | None) -> str:
+    """Open the run that the plan describes, and return the plan with its real commands.
+
+    Runs last, after the route validated, so a refused dispatch leaves no run behind.
+    VEXJOY_GRAPH_RUN=0 turns it off. A failure keeps the plan and says so.
+    """
+    if not plan.startswith("**Auto Graph Plan** ") or os.environ.get("VEXJOY_GRAPH_RUN") == "0":
+        return plan
+    if any(preset["name"] == "review-only" for preset in resolve_prompt_presets(decision)):
+        return plan
+    try:
+        mod = _load_graph_loop()
+        opened = mod.open_run(decision, repo_root or Path.cwd())
+        return mod.format_graph_summary(opened[1], opened[0]) if opened else plan
+    except Exception as exc:
+        detail = " ".join(f"{type(exc).__name__}: {exc}".split())[:300]
+        print(f"[build-dispatch] warning: graph run not opened: {detail}", file=sys.stderr)
+        return f"{plan}\n- Run not opened ({detail}). Open it with the command above."
 
 
 def build_preamble(
@@ -1839,7 +1862,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-record",
         action="store_true",
-        help="Main-thread routes only: skip feeding the marker to routing-decision-recorder",
+        help="Preview only: open no graph run, and skip feeding a main-thread marker to routing-decision-recorder",
     )
     args = parser.parse_args(argv)
 
@@ -1864,15 +1887,20 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.subagent_spec or decision.get("subagent_spec"):
-            sys.stdout.write(
-                json.dumps(
-                    build_subagent_dispatch(decision, gather=not args.no_gather, repo_root=args.repo_root),
-                    indent=2,
-                )
-                + "\n"
-            )
+            spec = build_subagent_dispatch(decision, gather=not args.no_gather, repo_root=args.repo_root)
+            text = json.dumps(spec, indent=2)
+            if not args.no_record:
+                plan = build_graph_block(decision)
+                opened = open_graph_run(decision, plan, args.repo_root)
+                if plan:
+                    text = text.replace(json.dumps(plan)[1:-1], json.dumps(opened)[1:-1])
+            sys.stdout.write(text + "\n")
         else:
             preamble = build_preamble(decision, gather=not args.no_gather, repo_root=args.repo_root)
+            if not args.no_record:
+                plan = build_graph_block(decision)
+                opened = open_graph_run(decision, plan, args.repo_root)
+                preamble = preamble.replace(plan, opened, 1) if plan else preamble
             sys.stdout.write(preamble)
             marker = preamble.split("\n", 1)[0]
             if marker.endswith(" exec=main") and not args.no_record:

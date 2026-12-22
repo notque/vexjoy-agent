@@ -195,7 +195,7 @@ Review overlap: real-diff row wins; fallback only without diff. Unresolved decis
 Default execution model for Simple+ work: run a bounded **loop** (`execute -> verify`, looping back on `fail`) or a **graph** for multi-step/Complex work, with `builder` escalation (`toolkit`) when a capability `gap` appears. In graph/fan-out runs, the orchestrator holds the graph and hard gates while skills attach only to worker nodes (command `verify` gates carry no skills). Engine, invariants, and CLI: `references/graph-loop-default.md` (`scripts/graph-loop.py`). Pure Q&A and single-file Trivial edits stay direct.
 
 - **Step 0: Creation** — ADR `adr/{name}.md`, `adr-query.py register`, plan.
-- **Step 1: Plan & Graph** (Simple+) — `task_plan.md` (skip Trivial). For multi-step, multi-domain, or repeatable loops, scaffold and initialize `.graph/<run-id>/state.json` via `python3 "$SDIR/graph-loop.py" scaffold-default` + `init`.
+- **Step 1: Plan & Graph** (Simple+) — `task_plan.md` (skip Trivial). `build-dispatch.py` opens the graph run and prints its commands: finish that run, or `close` it with a reason.
 - **Step 1b: Quality-loop** (Medium+ code mod) — `references/quality-loop.md` 14 phases (`general-purpose` + implementation skill; skip non-code/Trivial/Simple).
 - **Step 1c: Workflow** — Pipeline pick, Complex without pick, or explicit → `references/workflow-dispatch.md` (with 1b: quality-loop OUTER, workflow in IMPLEMENT).
 - **Step 1d: Builder-node escalation** — When `execute` or `verify` hits a missing skill, recurring failure mode, or novel workflow pattern, advance the graph node with `--result gap` so it escalates to a gated `builder` node (`toolkit` Create Skill / reference / `pipeline-scaffolder`) and returns to `verify`.
@@ -210,6 +210,7 @@ DISPATCH_JSON=$(mktemp); cat > "$DISPATCH_JSON" << 'EOF'
 {"skill":"<skill>","pipeline":"<omit if null>","complexity":"<trivial|simple|medium|complex>",
  "model":"<haiku|opus|fable|gemini-*>","context_mode":"summary","provider":"<anthropic|openai|google|antigravity|other>",
  "manual_model_override":false,"health":"-","stack":["s1"],"verify_cmd":"<command whose exit 0 proves the work; omit if none>",
+ "write_scope":["<paths or globs the work may change; omit if open>"],"test_edits":["<existing tests the task must change; omit if none>"],
  "task_spec":{"request_verbatim":"<unchanged>","intent":"...","constraints":"...","decisions":"...","prior_results":"...","gaps":"...","acceptance":"<cmd> -> <expected>","files":"<paths>","ownership":"<scope>"},
  "flags":{"worktree":false,"local_only":false,"thinking_override":null},"token_remaining":480000}
 EOF

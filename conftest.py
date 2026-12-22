@@ -325,3 +325,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     if drop:
         config.hook.pytest_deselected(items=drop)
     items[:] = keep
+
+
+@pytest.fixture(autouse=True)
+def _no_graph_runs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Dispatch tests run inside this checkout. They must not open `.graph/` runs in it."""
+    monkeypatch.setenv("VEXJOY_GRAPH_RUN", "0")

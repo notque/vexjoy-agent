@@ -88,7 +88,7 @@ When the user replies `go`, `proceed`, `yes`, or sends a one-line adjustment:
    - `task_spec.request_verbatim`: original user request, unchanged.
    - `task_spec.intent`: Line 1 (`Outcome`).
    - `task_spec.constraints`: Line 2 (`Out of scope`). Leave canonical preset rules to `prompt_presets` so `build-dispatch.py` injects each preset once without duplication.
-   - `task_spec.acceptance`: Line 3 (`Verify with`). If it is a command, also set the top-level `verify_cmd`.
+   - `task_spec.acceptance`: Line 3 (`Verify with`). If it is a command, also set the top-level `verify_cmd`. When the request names existing tests to change, list them in `test_edits`.
    - `task_spec.files` and `task_spec.ownership`: Line 4 (`Owned paths / assumptions`).
    - `task_spec.decisions` or `task_spec.clarification`: Line 5 answer or ratified default (if present).
    - `prompt_presets`: list of extracted preset names (if any); `build-dispatch.py` appends their canonical constraint text automatically.

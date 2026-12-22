@@ -217,6 +217,7 @@ python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_FILE"
  "complexity": "<ROUTE.complexity>", "stack": ["<ROUTE.attach, in order>", "anti-rationalization-core", "decisions"],
  "prompt_presets": ["<ROUTE.prompt_presets; omit when empty>"],
  "verify_cmd": "<command whose exit 0 proves the work; omit if none>",
+ "write_scope": ["<paths or globs the work may change; omit if open>"], "test_edits": ["<existing tests the task must change; omit if none>"],
  "task_spec": {"request_verbatim": "<user message, unchanged>", "intent": "<PROPOSED_INTENT>",
                "constraints": "<rules, limits, authorization>", "gaps": "<open alignment issues>",
                "acceptance": "<command> -> <expected>", "files": "<planned paths>",
