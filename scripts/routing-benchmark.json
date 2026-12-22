@@ -324,7 +324,7 @@
       "expected_skill": "game-dev",
       "category": "game-development",
       "routing_tier": "force_route",
-      "notes": "Large multi-system GM program — force-route to game-dev (consolidated from gm-brilliant-implementation)."
+      "notes": "Large multi-system GM program — force-route to game-dev."
     },
     {
       "request": "generate sprite sheet for AI character art",

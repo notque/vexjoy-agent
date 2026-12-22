@@ -57,7 +57,6 @@ def test_house_style_accepts(message: str) -> None:
     [
         "feat: added a flag",
         "fix(api)!: dropped the old route",
-        "Added a flag",
         "added a flag.",
         "added a flag. (#12)",
         "",
@@ -65,6 +64,19 @@ def test_house_style_accepts(message: str) -> None:
 )
 def test_house_style_rejects(message: str) -> None:
     assert not vm.validate_message(message, style="house")["valid"]
+
+
+@pytest.mark.parametrize("message", ["Added a flag", "Python parser rejected commas"])
+def test_house_style_only_warns_on_a_capital(message: str) -> None:
+    result = vm.validate_message(message, style="house")
+    assert result["valid"]
+    assert "lowercase" in result["issues"][0]["message"]
+
+
+def test_auto_leaves_another_established_style_alone(fake_repo) -> None:
+    fake_repo([f"Add parser {n}" for n in range(6)])
+    assert vm.detect_style() == "none"
+    assert vm.validate_message("Handle empty input in parser")["valid"]
 
 
 def test_house_style_warns_on_imperative_mood() -> None:

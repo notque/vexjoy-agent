@@ -67,6 +67,8 @@ Give every wait and health check a timeout. A check over zero targets proves not
 - Public exposure, web server, TLS, and firewall changes need approval for that target when the project's or account's `AGENTS.md` says so.
 - Before you call it live, check from outside: HTTP redirects to HTTPS, `/.env` and `/.git/config` return 403 or 404, `ss -tlnp` shows no app port on a public address, and certificate renewal passes a dry run.
 
+- To stop a background server, find the process that holds the port with `ss -tlnp`, stop that one, then check the port is free. `$!` after `nohup` can be the wrapper: once, `kill $!` returned success while the public listener stayed up.
+
 ## B. Staging to Production
 
 Promote only what staging already proved. The project's own deploy skill or runbook wins where it is more specific.

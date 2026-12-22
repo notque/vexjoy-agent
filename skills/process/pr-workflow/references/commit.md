@@ -56,7 +56,8 @@ python3 ${CLAUDE_SKILL_DIR}/scripts/validate_message.py --message "bumped the re
 
 `--style auto` is the default. It checks conventional format only when the
 instruction file's `## Git Commit Style` section asks for it, or when most of the
-last 20 subjects already use it. Force a style with `--style house` or
+last 20 subjects already use it. It skips the style check when that history mostly
+starts with capitals. Force a style with `--style house` or
 `--style conventional`. `--file` and `--stdin` also work. Exit 0 is valid
 (warnings allowed), 1 is an error to fix, 2 is bad input.
 

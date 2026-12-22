@@ -98,9 +98,8 @@ $ claude
 ===================================================================
  Selected:
    -> Worker: general-purpose - Go debugging spans several files
-   -> Skill: workflow - "debug" runs the systematic-debugging pipeline
+   -> Skill: debugging - reproduce, isolate, fix, prove
    -> Extra Rigor: programming - Go code and test tooling
-   -> Pipeline: OBSERVE → HYPOTHESIZE → TEST → FIX → RECORD
  Invoking...
 ===================================================================
 
@@ -176,7 +175,7 @@ VexJoy Agent handles both software engineering and knowledge work from the same 
 |---|---|---|
 | **Debug & test** | `/do debug this Go test and add a regression check` | `workflow` (systematic debugging) + `programming` + `testing` exit gates |
 | **Ship & review PRs** | `/do review my diff, push, and merge once CI is green` | `review` + `pr-workflow` + `ci-merge-gate` (blocks merge until all checks pass, except on your own non-fork repos, where local tests decide) |
-| **Security & infra** | `/do audit this auth change for vulnerabilities` | `security` threat/diff review or `kubernetes` / `deploy` runbooks |
+| **Security & infra** | `/do audit this auth change for vulnerabilities` | `security` threat/diff review, `deploy` runbooks |
 | **Deep research & docs** | `/do compare Postgres vs SQLite WAL limits with primary sources` | `research` multi-worker protocol with inline citations, gap checks, and PDF/Office-to-Markdown conversion |
 | **Frontend & visual artifacts** | `/do build a clean dashboard / HTML deck for Q3 metrics` | `frontend` visual-craft & anti-slop guidelines, responsive checks, self-contained HTML artifacts |
 | **Writing & editing** | `/do condense this design doc without losing any rules` | `writing` (voice fidelity, condensing, 397 writing patterns, anti-AI pass) |

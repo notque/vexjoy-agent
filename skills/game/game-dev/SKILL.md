@@ -131,6 +131,8 @@ A folder with `ProjectSettings/ProjectVersion.txt` is a Unity project: use the U
 | Sculpt, rig, animate, or export an existing character, creature, or weapon in Blender | `references/blender-character-rigging.md` and `references/blender-headless-pipeline.md` |
 | BVH mocap: contacts, blends, IK, TypeScript moves, clips baked into a GLB | `references/motion-pipeline.md` |
 
+To generate an image through fal.ai, run `python3 skills/game/game-dev/scripts/fal_queue_image_run.py --model fal-ai/nano-banana-2 --prompt "..." --output out.png`. It reads `FAL_KEY`, polls the queue, and logs the cost. fal.ai wants `Authorization: Key`, not `Bearer`. World Labs wants a `WLT-Api-Key` header, and a splat takes 3-8 minutes.
+
 To shrink a finished GLB, run `node skills/game/game-dev/scripts/optimize-glb.mjs in.glb out.glb`. It dedupes, prunes, resizes textures to 1024, and writes WebP and meshopt. It needs a global `@gltf-transform/cli`. With no output path, it overwrites the input.
 
 ## AI sprites

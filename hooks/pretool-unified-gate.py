@@ -3264,7 +3264,7 @@ _PUBLIC_SERVER_DENY_MSG = (
     "  php -S 127.0.0.1:8000\n"
     "  vite --host 127.0.0.1\n\n"
     "For PUBLIC hosting, do NOT expose a raw dev server. Put it behind a real web "
-    "server / tunnel (nginx, Caddy, Cloudflare Tunnel) — see the public-web-deploy skill."
+    "server / tunnel (nginx, Caddy, Cloudflare Tunnel) — see the deploy skill."
 )
 # LOW-1 (PR #719): the deny message deliberately does NOT advertise the bypass
 # env var. Surfacing the disarm switch in user-facing block output hands a novice

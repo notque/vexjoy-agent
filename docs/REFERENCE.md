@@ -45,7 +45,7 @@ These workflows are activated through `/do` with natural language:
 | Want This? | Try This | Routes to |
 |------------|----------|-----------|
 | Test-driven development | `/do write tests using TDD` | `testing` |
-| Systematic debugging | `/do debug authentication failure` | `workflow` (systematic-debugging) |
+| Systematic debugging | `/do debug authentication failure` | `debugging` |
 | Verification | `/do verify before marking done` | `testing` |
 | Code linting | `/do lint src/` | `code-quality` |
 | Multi-step task planning | `/do plan the payment system` | `workflow` |
@@ -96,7 +96,6 @@ What do you need?
 │
 ├─ Deep domain expertise ───────► /do names the domain skill
 │   ├─ Go code ─────────────────► programming
-│   ├─ Kubernetes ──────────────► kubernetes
 │   └─ React ───────────────────► frontend
 │
 ├─ Complex multi-step task ─────► /do plans first

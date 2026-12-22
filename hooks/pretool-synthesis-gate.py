@@ -213,7 +213,7 @@ def _stale_session_note(base_dir: Path, session: dict, adr_name: str) -> str:
         f"A session older than {SESSION_STALE_AFTER_HOURS}h is usually one that was never closed. "
         f"It keeps blocking every Write/Edit under agents/ and skills/ until it is closed.\n"
         f"If that ADR's work is done, end the session:  {_CLOSE_COMMAND}\n"
-        f"If consultation is genuinely still open, run /adr-consultation on {adr_name} instead."
+        f"If consultation is genuinely still open, use the assessment skill (ADR consultation) on {adr_name} instead."
     )
 
 
@@ -378,13 +378,13 @@ def main() -> None:
         print(
             f"[synthesis-gate] {label}: Consultation required. "
             f"Consult on {adr_name} first.\n"
-            f"[fix-with-skill] adr-consultation\n"
+            f"[fix-with-skill] assessment\n"
             f"[synthesis-gate] Expected: {synthesis_path}{stale_note}",
             file=sys.stderr,
         )
         _deny(
             f"ADR consultation required before implementing {adr_name}. "
-            f"[fix-with-skill] adr-consultation\n"
+            f"[fix-with-skill] assessment\n"
             f"Call the Skill tool with `assessment`. The consultation must generate "
             f"{synthesis_path}.{stale_note}",
             event,

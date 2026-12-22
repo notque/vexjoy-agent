@@ -157,7 +157,7 @@ check_log_and_return() {
             for ((i=0; i<window_size-1; i++)); do
                 local prev="${prev_lines[$i]}"
                 # Match log.Print/Printf/Println/Error/Errorf/Warn/Warnf with err
-                # Also match logg.Error (sapcc go-bits pattern)
+                # Also match logg.Error (go-bits pattern)
                 pat_log1='(log\.|logger\.|slog\.|logg\.)[a-zA-Z]*\(.*[^a-zA-Z]err[^a-zA-Z]'
                 pat_log2='(log\.|logger\.|slog\.|logg\.)[a-zA-Z]*\(err[,\)]'
                 if [[ "$prev" =~ $pat_log1 ]] || \

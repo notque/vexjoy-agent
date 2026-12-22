@@ -14,7 +14,7 @@ allowed-tools:
   - Skill
 routing:
   force_route: false
-  not_for: "game UI and combat rendering (use game-dev), backend work (use workflow), brand or logo design without code, TypeScript race conditions or runtime exceptions (use programming), backend or algorithmic performance in a specific language (use programming)"
+  not_for: "game UI and combat rendering (use game-dev), backend work (use workflow), brand or logo design without code, bugs and runtime exceptions (use debugging), Go or Python performance (use programming)"
   triggers:
     - "design"
     - "design system"

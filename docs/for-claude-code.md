@@ -70,7 +70,7 @@ Both indexes are generated and untracked. A script that reads one calls `ensure_
 ```
 1. Classify complexity (Trivial | Simple | Medium | Complex); when unsure, round up
 2. Read the routing manifest and route on intent: skill, pipeline, and worker; FORCE entries bind when their domain matches
-3. Apply the task-verb override when no skill fits (debug -> workflow's systematic-debugging, TDD -> testing)
+3. Apply the task-verb override when no skill fits (debug -> debugging, TDD -> testing)
 4. Stack enhancements on signals (tests, research, review, local-only)
 5. Simple+: write task_plan.md
 6. Execute on the main thread, or dispatch a worker with the skill loaded

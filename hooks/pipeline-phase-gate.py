@@ -105,7 +105,6 @@ PREREQUISITE_REGISTRY: dict[str, dict[str, str]] = {
 }
 
 # Headings from each pipeline's output template, for pipelines that write no sentinel.
-# Keep in sync with Phase 3 of skills/process/workflow/references/do-perspectives.md.
 CONTENT_SIGNATURES: dict[str, re.Pattern[str]] = {
     "do-perspectives": re.compile(
         r"^#+\s*(?:Synthesized Recommendations\b|(?:Must|Should|Nice-to)-Have\s*\(Priority \d\))",

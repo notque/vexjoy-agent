@@ -61,3 +61,4 @@ There is no reference for marketing copy, outlines, or headlines. Do that work d
 | `wordpress-upload.py`, `wordpress-edit-post.py`, `wordpress-media-upload.py`, `wordpress-scraper.py`, `link_scanner.py`, `pagespeed.py` | `${CLAUDE_SKILL_DIR}/scripts/publish/` |
 | `reddit-mod.py`, `reddit-automod-cron.sh` | `${CLAUDE_SKILL_DIR}/scripts/reddit-moderate/` |
 | `x-api-poster.py` | `$HOME/.claude/scripts/` |
+| `video-transcript.py transcript "<url>"`: text of a video on YouTube or any site yt-dlp knows (`--timestamps`, `--json`) | `$HOME/.claude/scripts/` |

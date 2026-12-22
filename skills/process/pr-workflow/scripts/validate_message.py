@@ -110,7 +110,11 @@ def load_banned_patterns() -> List[str]:
 
 
 def detect_style() -> str:
-    """Return the commit style of the repo in the current directory: "conventional" or "house"."""
+    """Return the commit style of the current repo: "conventional", "house", or "none".
+
+    With too little history the answer is "house". An established history that is
+    neither conventional nor mostly lowercase has its own style, so "none".
+    """
     try:
         sys.path.insert(0, str(Path(__file__).parent))
         from validate_state import validate_claude_md
@@ -129,6 +133,9 @@ def detect_style() -> str:
     matches = sum(bool(re.match(CONVENTIONAL_REGEX, subject)) for subject in subjects)
     if len(subjects) >= HISTORY_MINIMUM and matches * 2 > len(subjects):
         return "conventional"
+    lowercase = sum(subject[:1].islower() for subject in subjects)
+    if len(subjects) >= HISTORY_MINIMUM and lowercase * 2 <= len(subjects):
+        return "none"
     return "house"
 
 
@@ -303,7 +310,7 @@ def validate_house_style(message: str) -> Tuple[bool, List[ValidationIssue]]:
         report("Subject has a type prefix; write a plain sentence instead", "error")
     # Acronyms and file names such as "ADR" or "AGENTS.md" may keep their case.
     elif re.match(r"^[A-Z]([a-z]+)?(\s|$)", sentence):
-        report("Subject should start with lowercase", "error")
+        report("Subject should start with lowercase unless it starts with a name", "warning")
 
     if sentence.endswith(".") and not sentence.endswith("..."):
         report("Subject should not end with a period", "error")

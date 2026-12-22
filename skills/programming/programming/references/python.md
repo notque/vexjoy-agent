@@ -22,6 +22,16 @@ Keep ruff `target-version` and mypy `python_version` equal to the floor.
 | A variable-length SQL `IN` list is one JSON array: `id IN (SELECT value FROM json_each(?))` with `json.dumps(ids)`, never an f-string of `?` marks | 1 of 2 built it with an f-string |
 | Pydantic models hold the validation (`StringConstraints(strip_whitespace=True, min_length=1)`); handlers do not repeat it | Guided outputs re-checked lengths by hand |
 
+## Rules from incidents
+
+| Rule | What happened |
+|---|---|
+| Catch `FileNotFoundError` for an expected missing file; report every other `OSError` | `except OSError: pass` hid two critical failures |
+| Validate each field from stdin JSON or the environment before it reaches a path | A subreddit name in stdin JSON allowed path traversal |
+| Put every signal you compute for a model into the prompt, and define each category it can return | A computed offender count never reached the prompt |
+| Response models use `extra="ignore"` | `extra="allow"` returned internal fields to clients |
+| In Peewee queries write `User.active == True` and suppress `E712` there | The ruff fix breaks the generated SQL |
+
 ## Tests
 
 Test files meet the same `ruff` and `mypy` bar as package code. Measured: after one round of fixes, every remaining lint failure was in `tests/`.
