@@ -54,7 +54,7 @@ def test_router_keeps_compact_table_rule_and_pointer() -> None:
     assert _task_rows(router) == _task_rows(_read(CANONICAL)), "router task rows drifted from the canonical file"
     assert MEDIUM_RULE in router
     assert LADDER in router
-    assert CANONICAL in router
+    assert "`references/model-selection.md`" in router, "the installed layout resolves only the skill-relative path"
     assert "Tiers (`model_policy`)" not in router, "router restates the full tier block; keep it in the canonical file"
 
 

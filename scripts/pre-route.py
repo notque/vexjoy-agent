@@ -8,7 +8,7 @@ that survives the semantic guards reports `match_type: force_route`,
 (the orchestrator's in-session self-route) decides the long tail. The guard
 exists so genuine git/security/codex requests always hit their quality gates:
 a high-confidence force match for pr-workflow, pr-pipeline, or security
-overrides a disagreeing semantic pick (/do Phase 2 Step 1(a)).
+overrides a disagreeing semantic pick (/do).
 
 Non-force keyword routing was retired 2026-07: replaying 49 real /do requests
 it fell through 43/49, and both non-force keyword matches it did produce were
@@ -19,7 +19,7 @@ force-route guarantee, pinned by the ADR corpus tests
 Output contract (stable): matched, agent, skill, confidence, match_type,
 reasoning. `agent` is a skill's own agent pairing when it names a dispatchable
 agent, else null: the repo's specialist agents are retired (plans/009), so no
-agents index is read and a retired pairing is dropped. Consumers: skills/meta/do/SKILL.md Phase 2, routing-ab-test.py,
+agents index is read and a retired pairing is dropped. Consumers: skills/meta/do/SKILL.md, routing-ab-test.py,
 router-self-audit.py (load_entries).
 
 Usage:
@@ -1008,7 +1008,7 @@ def determine_confidence(match: ScoredMatch, request: str = "") -> str:
 
     A force_route match that reaches scoring already passed every semantic
     guard (score_matches discards guarded matches), so one surviving trigger
-    is a deterministic signal. /do Phase 2 Step 1(a)'s safety override acts
+    is a deterministic signal. /do's safety override acts
     only on "high".
     """
     if _is_suggestion(match, request):

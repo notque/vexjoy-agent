@@ -13,12 +13,12 @@
 //
 // Two builders, used identically by both workflows:
 //   - skillDirectives(skills): emit one exact Skill-tool call for EVERY skill
-//     in the roster entry's skills list (the Phase-3 enhancement stack: primary
+//     in the roster entry's skills list (primary
 //     skill + testing (verification) + the
-//     per-task-type anti-rationalization patterns the caller stacked).
-//   - mandatoryInjections(): the /do Phase 4 Step 2 MANDATORY block — completeness
+//     per-task-type injection patterns the caller stacked).
+//   - mandatoryInjections(): the block every worker gets — completeness
 //     standard, density standard, base-instructions load, reference-loading
-//     instruction. Verbatim from skills/meta/do/SKILL.md Phase 4 Step 2.
+//     instruction.
 //
 // Determinism: no Date.now()/Math.random(); pure string composition only.
 

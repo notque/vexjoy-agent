@@ -6,7 +6,7 @@ Use this reference when `/do` (or `/d`) runs inside Antigravity CLI (`agy`) or w
 
 ## 1. Runtime Detection & Live Model Discovery
 
-Detect the active harness and live models before Phase 4 dispatch:
+Detect the active harness and live models before dispatch:
 
 ```bash
 python3 "$SDIR/detect-workflow-capability.py"
@@ -52,7 +52,7 @@ Antigravity separates model selection across three distinct surfaces. Never pass
 
 Main thread runs Trivial and Simple work directly (loading the skill in-thread to avoid ~20k-token cold starts). Pure Q&A with zero edits answers in-thread with a 1-line route note. Dispatch workers for Medium+, parallel fan-out, ~5+ files, worktree isolation, read-only scouting, or an overlay agent.
 
-- **Context Gathering Boundary (Phase 3 Step G)**: Reading `git status -s` / `git branch` and ≤5 files in-thread is allowed to populate the Task Spec (`skills/meta/do/SKILL.md#L27`).
+- **Context Gathering Boundary **: Reading `git status -s` / `git branch` and ≤5 files in-thread is allowed to populate the Task Spec.
 - **Plan Approval Continuation Protocol**: When the user approves a plan/artifact (`proceed`, `continue`), immediately resume that plan; never collapse multi-agent streams or restart single-agent routing.
 - **No Multi-Subagent Collapse Rule (HARD)**: When a plan defines multiple subagents, invoke each individually via `invoke_subagent` or `run_workflow`; never collapse them into one prompt.
 
@@ -94,7 +94,7 @@ Antigravity loads declarative custom subagents from `~/.gemini/config/agents/*.m
 
 ## 4. Dynamic Workflows (`run_workflow`)
 
-When `run_workflow` is in your tool list and Phase 2 picks a pipeline or Complex fan-out, invoke `skills/process/workflow/references/fan-out-workflow.py` via `ScriptPath` + `Args`:
+When `run_workflow` is in your tool list and the route has a pipeline or Complex fan-out, invoke `skills/process/workflow/references/fan-out-workflow.py` via `ScriptPath` + `Args`:
 
 ```python
 run_workflow(

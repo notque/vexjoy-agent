@@ -10,7 +10,6 @@
         "integration-checker": "Integration-review route requires changed-component scope.",
         "joy-check": "Editorial judgment companion selected by content workflow state.",
         "plant-seed": "Lifecycle companion selected by deferred-work context, not direct user intent.",
-        "workflow-help": "Help component is selected by workflow-discovery state, not a stable trigger.",
         "assessment": "Umbrella evaluation skill; routing depends on project and artifact context.",
         "data": "Umbrella data-analysis skill; routing depends on dataset and analysis context.",
         "debugging": "Umbrella debugging skill; routing depends on error and investigation context.",

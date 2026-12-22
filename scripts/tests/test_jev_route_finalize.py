@@ -248,7 +248,7 @@ def test_safety_force_route_overrides_the_picked_skill_and_pipeline() -> None:
 
 
 def test_safety_force_route_never_sets_the_agent() -> None:
-    # A force route fixes the skill and pipeline only (/d Step 2, /do Phase 2 Step 1(a)).
+    # A force route fixes the skill and pipeline only (/d Step 2, /do).
     prepared = _prepare(_force("security", agent="reviewer-system"))
     route = jev_route.finalize(prepared, {"skill": "review"}, ENTRIES)
     assert route["agent"] == "general-purpose"

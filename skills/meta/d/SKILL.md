@@ -22,7 +22,7 @@ routing:
 
 # /d — Decisions intent check, then graph loop
 
-`/d` does two things: (1) a **decisions check of intent** (via `jev-route.py` + `jev-intent-align.py`, clarifying only when ambiguous), then (2) hands straight into `/do`'s **graph loop** (`scripts/graph-loop.py`, `skills/meta/do/references/graph-loop-default.md`). It shares `/do`'s exact manifest (`get-routing-manifest.sh`), rule text (`print-route-rules.py`), `build-dispatch.py`, and `d-preflight.py`. `pre-route.py` keeps git/PR and security work on their quality gates; Jev checks intent alignment and attachment signals; scripts validate the pick and enforce gates.
+`/d` does two things: (1) a **decisions check of intent** (via `jev-route.py` + `jev-intent-align.py`, clarifying only when ambiguous), then (2) hands straight into `/do`'s **graph loop** (`scripts/graph-loop.py`, `skills/meta/do/references/graph-loop-default.md`). `pre-route.py` keeps git/PR and security work on their quality gates; Jev checks intent alignment and attachment signals; scripts validate the pick and enforce gates.
 
 Print `/d > Phase N: NAME` at each phase. Design: `references/jev-classifier-design.md`. `$SDIR`: `${HOME}/.claude/scripts`, else `.gemini`/`.hermes`/`.factory`/`.codex`/`.reasonix`, else repo `scripts/`.
 
@@ -43,7 +43,7 @@ route: `pr-workflow`, `pr-pipeline`, `security`, or `null`), `stack`,
 `project` (repo languages, frameworks, datastores, or `null`), `signals`,
 `domain_scores`, `error`. Jev failure never blocks routing.
 
-**Step 2 — Pick.** Set complexity per `/do` Phase 1 (Trivial, Simple, Medium,
+**Step 2 — Pick.** Set complexity as `/do` defines it (Trivial, Simple, Medium,
 Complex). Trivial: go to Phase 1T. Otherwise load the rules and the manifest
 and apply every rule:
 
@@ -67,7 +67,7 @@ JSON, unprinted:
 When `JEV_RESULT.error` is set, add `"signals": {...}` with your own true/false
 for `tests_requested`, `research_needed`, `comprehensive_review`,
 `local_only`, `objective_loop_worthy`, `deeper_worthy`, `strict_scope`,
-`review_only`, `spike_requested`, and `ship_requested` (`/do`'s Phase 3
+`review_only`, `spike_requested`, and `ship_requested` (the attachment
 signals); finalize attaches skills and `prompt_presets` from them instead of Jev's.
 
 `stack` names the domain skill when `skill` is a methodology (e.g. `programming` for Go); `workers` holds independent fan-out parts (`[]` for one thread); add `"agent": "<AGENTS: name>"` only for a matching private overlay agent (keeping `skill`). When `JEV_RESULT.forced` is set, its `skill` and `pipeline` win in Step 3 while your `stack` and `workers` stand.
@@ -177,7 +177,7 @@ Use `ROUTE` as validated. `complexity` `null` → `medium` (a one-line fix →
 
 ### Phase 4: ENHANCE
 
-`stack` = `ROUTE.attach` in order, plus `anti-rationalization-core` and
+`stack` = `ROUTE.attach` in order, plus
 `decisions` (always on, every route; `build-dispatch.py` adds `decisions` and
 its short block when missing). Copy the
 names exactly; `build-dispatch.py` rejects names absent from
@@ -187,7 +187,7 @@ names exactly; `build-dispatch.py` rejects names absent from
 |---|---|
 | `JEV_RESULT.stack` (pre-route, e.g. a `.go` file with PR or security work) | its entries, first |
 | Domain floor: your decision's `stack` | e.g. `programming` for Go and Python work; `frontend` |
-| A game runtime, geometry, motion, or asset step matches the GAME RUNTIME RULE or GAME GEOMETRY RULE printed in Phase 1 | Attach `game-dev` and load the reference the rule names. Keep the owning project route, its rigs and validation gates, and the approval gate for major rewrites. |
+| The work has a game runtime, geometry, motion, or asset step | Attach `game-dev`, which picks the reference. Keep the owning project route, its rigs and validation gates, and the approval gate for major rewrites. |
 | `domain_scores` at 0.6 or higher | `programming`, `frontend`, `testing`, `decisions`, `research` |
 | `tests_requested` / `comprehensive_review` / `objective_loop_worthy` | `testing` / `review` / `workflow` |
 | Request says "our rules", "our standards", "up to standard", "polish it", or "improve X" with no skill named | Load `skills/meta/do/references/standards-resolution.md`: classify the target, attach its domain skill and standards, run audit → fix → verify |
@@ -204,7 +204,8 @@ to `workers`.
 
 ### Phase 5: EXECUTE (main loop by default, bounded graph-loop model)
 
-For Simple+ work, run inside the bounded execute-verify-fix loop (`execute -> verify`, looping on `fail`, escalating to a `toolkit` builder node on capability `gap`). In graph/fan-out runs, skills attach only to worker nodes and command `verify` gates carry no skills; single-node Simple runs stay in-thread. Multi-step or resumable work uses `scripts/graph-loop.py` (`skills/meta/do/references/graph-loop-default.md`). Write the decision to a file and run, with `request_verbatim` unchanged and
+`build-dispatch.py` opens the graph run and prints its commands: finish that run, or `close` it with a reason
+(`skills/meta/do/references/graph-loop-default.md`). Write the decision to a file and run, with `request_verbatim` unchanged and
 `intent` exactly `PROPOSED_INTENT`:
 
 ```bash
@@ -214,7 +215,7 @@ python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_FILE"
 ```
 {"router": "d", "execution": "main", "provider": "<anthropic|openai|google|antigravity|other>",
  "skill": "<ROUTE.skill>", "pipeline": "<ROUTE.pipeline; omit when null>",
- "complexity": "<ROUTE.complexity>", "stack": ["<ROUTE.attach, in order>", "anti-rationalization-core", "decisions"],
+ "complexity": "<ROUTE.complexity>", "stack": ["<ROUTE.attach, in order>", "decisions"],
  "prompt_presets": ["<ROUTE.prompt_presets; omit when empty>"],
  "verify_cmd": "<command whose exit 0 proves the work; omit if none>",
  "write_scope": ["<paths or globs the work may change; omit if open>"], "test_edits": ["<existing tests the task must change; omit if none>"],
@@ -252,14 +253,13 @@ A dispatch also needs `references`: one or more files from the skill's
 `references/` directory, so the worker gets the skill and
 the reference (optional for `overlay-agent`: the agent file carries its domain). The script lists the options when they are missing. On Claude Code, emit parallel `Agent` calls in one message. On Antigravity (`agy`), dispatch via `invoke_subagent` (`Workspace="branch"|"share"` for concurrent edits, `"inherit"` for read-only/sequential) or `run_workflow` for staged pipelines; call `swarm` only when `/swarm` is active. PR work in a worker: `constraints` says
 commit locally, report the SHA, and never push or open a PR without the
-go-ahead. Creation, plan-file, quality-loop, and auto-pipeline rules follow
-`/do` Phase 4.
+go-ahead.
 
 #### Model choice
 
 Set each dispatch's `model` from the task-type table in `skills/meta/do/references/model-selection.md` (Model choice), the canonical copy with tiers, overrides, and the escalation order. Pass the same `model` on every Claude `Agent` call, including Explore and Plan.
 
-On Antigravity (`agy`) / Google AI, check `detect-workflow-capability.py`, load `skills/meta/do/references/antigravity-execution.md`, set `provider="google"`, and discover live IDs via `discover-agy-models.py` (`agy models`). Respect the 3-surface model contract: use live session/CLI IDs in `build-dispatch.py` telemetry and pass `--subagent-spec` to map `invoke_subagent.Model` strictly to `inherit|flash_lite|flash|pro`. Main-loop work runs on the session model; the table sets each dispatch's model.
+On Antigravity (`agy`) / Google AI, check `detect-workflow-capability.py`, load `skills/meta/do/references/antigravity-execution.md`, set `provider="google"`, and follow its model contract. Main-loop work runs on the session model; the table sets each dispatch's model.
 
 ---
 
@@ -267,10 +267,7 @@ On Antigravity (`agy`) / Google AI, check `detect-workflow-capability.py`, load 
 
 Before you report done, run the closing step build-dispatch printed: one
 `verifier` dispatch that gets the change, not your conclusion, and runs
-`acceptance` and `scenario`. Verify that new behavior, bug fixes, retries,
-fallbacks, and error paths emit observable telemetry (structured logs,
-counters, timings, or reason codes; secrets redacted) rather than failing
-silently. Fix what it confirms, re-run the failed check, and report its
+`acceptance` and `scenario`. Fix what it confirms, re-run the failed check, and report its
 verdict. Unit tests passing is not the verdict: both blocking bugs in PR #1156
 passed 8,038 tests and fell to an install-then-upgrade run.
 
@@ -305,7 +302,4 @@ apply `skills/shared-patterns/jev-production-lessons.md`.
 - `references/jev-classifier-design.md`: contract, what Jev decides, what code enforces
 - `references/model-task-fit.md`: model per task type, re-measure method
 - `skills/meta/d/SPEC.md`, `skills/meta/d/EVAL.md`: maintenance contract and evals (load only to change or evaluate /d)
-- `skills/meta/do/references/antigravity-execution.md`: Antigravity (`agy`) / Google AI execution, 3-surface model contract, and dispatch tools
-- `skills/meta/do/references/prompt-compiler.md`: one-turn 5-line prompt compiler (`--shape` / `/prompt`)
-- Scripts: `jev-route.py`, `print-route-rules.py`, `jev-intent-align.py`, `d_gate.py`, `build-dispatch.py`, `prompt_presets.py`, `d-preflight.py`, `router-metrics.py`
-- Rule text: `skills/meta/do/SKILL.md` Phase 2, printed by `print-route-rules.py`
+- Rule text: `skills/meta/do/SKILL.md`, printed by `print-route-rules.py`

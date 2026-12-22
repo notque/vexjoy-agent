@@ -81,7 +81,7 @@ def test_score_row_route_and_exec() -> None:
     decision = {
         "skill": "workflow",
         "pipeline": "systematic-refactoring",
-        "stack": ["testing", "anti-rationalization-core"],
+        "stack": ["testing", "local-only"],
         "complexity": "medium",
         "execution": [{"part": "primary", "mode": "main", "dispatch_reason": None}],
     }

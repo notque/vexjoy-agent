@@ -16,7 +16,7 @@ Skills are invoked via `/do [request]` (routed automatically) or directly as `/s
 Regenerate: `python3 scripts/generate-skills-doc.py`.
 CI check: `python3 scripts/generate-skills-doc.py --check`.
 
-38 routed skills.
+37 routed skills.
 
 ---
 
@@ -95,7 +95,6 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 | `docs-sync-checker` | Detect documentation drift against filesystem state. |  |
 | `google-ultra` | Spend Google AI Ultra benefits: Gemini text tasks (second opinions, web search, reading files, images, video) on the signed-in CLI quota, GPU jobs ... |  |
 | `toolkit` | Toolkit management: create and evaluate skills, agents, and hooks, manage routing tables, audit toolkit drift, apply Claude updates and retros, and generate AGENTS.md. | `/toolkit` |
-| `workflow-help` | Interactive guide to this toolkit: agents, skills, routing, and execution patterns. | `/workflow-help` |
 
 ---
 

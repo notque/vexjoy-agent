@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic /do Phase 4 dispatch-preamble builder (ADR: router-improvement-program, C4).
+"""Deterministic /do dispatch-preamble builder (ADR: router-improvement-program, C4).
 
 Takes one routing decision as JSON and prints the complete dispatch-prompt
 preamble the router prepends to the worker prompt. Hand-assembly of these
@@ -1843,7 +1843,7 @@ def record_main_thread_route(marker: str, decision: dict) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build the /do Phase 4 dispatch preamble from a routing decision.")
+    parser = argparse.ArgumentParser(description="Build the /do dispatch preamble from a routing decision.")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--json", help="Routing decision as a JSON string")
     source.add_argument("--json-file", help="Path to a routing-decision JSON file ('-' = stdin)")

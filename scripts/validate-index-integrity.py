@@ -349,7 +349,6 @@ PINNED_TRIGGERS: list[tuple[str, str]] = [
     ("create pull request", "pr-workflow"),
     ("push my changes", "pr-workflow"),
     ("stage and commit", "pr-workflow"),
-    ("I am stuck", "workflow-help"),
     ("why is this broken", "debugging"),
     ("simplify this", "systematic-refactoring"),
     ("full code review", "comprehensive-review"),

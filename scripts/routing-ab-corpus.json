@@ -1319,19 +1319,6 @@
       }
     },
     {
-      "request": "show me what agents and skills exist in this system and how routing decides which to use",
-      "expected_agent": null,
-      "expected_skill": "workflow-help",
-      "category": "meta-tooling",
-      "bucket": "reachability",
-      "notes": "Workflow help: system guide. Avoid 'explain routing' which triggers explanation-traces.",
-      "provenance": {
-        "source": "catalog-derived",
-        "workload": null,
-        "sample": "Written from skills/INDEX.json and pipeline-index.json semantics; no machine telemetry."
-      }
-    },
-    {
       "request": "chain these three skills together in order with dependency resolution between them",
       "expected_agent": null,
       "expected_skill": "workflow",
@@ -3797,7 +3784,7 @@
       "provenance": {
         "source": "catalog-derived",
         "workload": null,
-        "sample": "Written from the game-trailer and game-dev skill triggers."
+        "sample": "Written from the game-dev skill triggers."
       }
     },
     {
@@ -3810,7 +3797,7 @@
       "provenance": {
         "source": "catalog-derived",
         "workload": null,
-        "sample": "Written from the game-trailer and game-dev skill triggers."
+        "sample": "Written from the game-dev skill triggers."
       }
     }
   ]

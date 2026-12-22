@@ -55,7 +55,7 @@ deterministic detector that errs toward success on ambiguity.
 Per-agent attribution is preserved: each pending entry carries its OWN tool
 ``errors`` flag (recorded by action A). The user reaction is a turn-level
 signal. It names a ROUTE only when every live pending dispatch shares one route
-key. /do Phase 4 fans out several agents per turn, and one "that's wrong"
+key. /do fans out several agents per turn, and one "that's wrong"
 cannot be pinned to one of N different routes. So (v1.2.0):
 
 | Live pending dispatches | Rejection | Acceptance |

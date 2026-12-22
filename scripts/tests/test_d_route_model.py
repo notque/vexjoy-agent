@@ -28,9 +28,9 @@ def test_system_text_holds_the_skill_the_rules_and_the_manifest() -> None:
     with mock.patch.object(drm, "manifest_for", return_value="AGENTS: a\nSKILLS: b\nPIPELINES: c"):
         text = drm.system_text("fix it")
     assert "# /d — Decisions intent check, then graph loop" in text
-    assert "SECTION-INTEGRITY RULE" in text
+    assert "**Routing rules (ALL apply):**" in text
     assert "AGENTS: a" in text
-    assert text.index("SECTION-INTEGRITY RULE") < text.index("AGENTS: a")
+    assert text.index("**Routing rules (ALL apply):**") < text.index("AGENTS: a")
 
 
 def test_prompt_carries_the_request_and_the_prepared_result() -> None:
