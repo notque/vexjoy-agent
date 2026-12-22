@@ -36,6 +36,27 @@ def test_payload_batches_all_independent_questions() -> None:
     assert all(isinstance(question["instructions"], dict) for question in payload["questions"].values())
 
 
+def test_no_route_drops_the_route_questions_and_state() -> None:
+    """/d checks intent before the pick; asking about an absent route reads every faithful intent as scope loss."""
+    with_route = align.build_payload("r", "i", _route())
+    payload = align.build_payload("r", "i")
+    assert "selected_route" not in payload["state"]
+    assert set(with_route["questions"]) - set(payload["questions"]) == set(align.ROUTE_QUESTIONS)
+
+
+@pytest.mark.parametrize("dropped", [False, True])
+def test_no_route_check_still_catches_a_bad_restatement(monkeypatch: pytest.MonkeyPatch, dropped: bool) -> None:
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "test-token")
+    answers = {key: {"noul": 0.9} for key in align.build_payload("r", "i")["questions"]}
+    for key in ("intent_is_too_narrow", "intent_adds_unrequested_work", "essential_clarification_needed"):
+        answers[key] = {"noul": 0.1}
+    if dropped:
+        answers["intent_is_too_narrow"] = {"noul": 0.95}
+    monkeypatch.setattr(align.jev_transport, "evaluate", lambda *_args, **_kwargs: {"answers": answers})
+    result = align.evaluate_alignment("r", None, "i")
+    assert result["alignment"] == ("review" if dropped else "aligned"), result
+
+
 def test_default_intent_preserves_verbatim_request() -> None:
     request = "  Audit every GM-mode surface; do not fix product UI yet.  "
     assert request in align.proposed_intent(request, _route())

@@ -73,7 +73,6 @@ def _semantic_contracts() -> dict[tuple[str, str], str]:
     add("SubagentStart", "context:[warmstart] Parent session context for Explore", "subagent-start-warmstart.py")
     add("UserPromptSubmit", "state:learning-topic:review-false-positive", "review-false-positive-capture.py")
     add("UserPromptSubmit", "state:routing-requeue", "routing-outcome-finalizer.py")
-    add("UserPromptSubmit", "noaction:no-d-invocation", "jev-route-injector-userprompt.py")
     add("UserPromptSubmit", "noaction:observe-mode", "jev-model-route-userprompt.py")
     add(
         "PreToolUse",
@@ -558,11 +557,11 @@ def _cleanup_global_state(session_id: str) -> None:
 
 
 def test_runtime_inventory_contains_all_supported_registrations() -> None:
-    # 49 entries for 48 Claude registrations: the unified gate runs on Bash and apply_patch.
-    assert len(REGISTRATIONS) == 49, "runtime matrix must execute every supported registration"
-    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 49
+    # 48 entries for 47 Claude registrations: the unified gate runs on Bash and apply_patch.
+    assert len(REGISTRATIONS) == 48, "runtime matrix must execute every supported registration"
+    assert len({(item["event"], item["filename"], item["matcher"]) for item in REGISTRATIONS}) == 48
     registrations = {(item["event"], item["filename"]) for item in REGISTRATIONS}
-    assert len(registrations) == 48
+    assert len(registrations) == 47
     assert set(SEMANTIC_CONTRACTS) == registrations, "every registration needs one explicit semantic contract"
 
 

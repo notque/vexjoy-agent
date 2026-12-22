@@ -47,13 +47,16 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--with-route", action="store_true", help="also check the recorded route (/d checks without one)")
     args = ap.parse_args()
     if args.out.exists():
         ap.error(f"{args.out} exists; give each run a fresh path")
     cases = json.loads((HERE / "intent-cases.json").read_text(encoding="utf-8"))["cases"]
 
     def one(case: dict) -> dict:
-        receipt = jev_intent_align.evaluate_alignment(case["request"], case["route"], case["intent"])
+        receipt = jev_intent_align.evaluate_alignment(
+            case["request"], case["route"] if args.with_route else None, case["intent"]
+        )
         return {
             "id": case["id"],
             "kind": case["kind"],

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Print /do's routing rules so /d applies the same text.
+"""Print /do's routing rules for the eval drivers.
 
 The rules live once, in `skills/meta/do/SKILL.md`, from the line
 "**Routing rules (ALL apply):**" up to "**Section validator (before
-dispatch):**". /d prints it instead of copying it, so the
-two routers cannot drift. `scripts/tests/test_print_route_rules.py` fails when
+dispatch):**". The evals print it instead of copying it, so they
+cannot drift from /do. `scripts/tests/test_print_route_rules.py` fails when
 either anchor moves.
 
 Usage:

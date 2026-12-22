@@ -37,7 +37,7 @@ Attached skills are the primary `skill` plus `stack`, excluding shared patterns 
 | Router | What runs | Cost |
 |---|---|---|
 | `d-prepare` | `scripts/jev-route.py` prepare per case: the force guard and one Jev attachment evaluation (Jev through Vercel AI Gateway) | about 800 Jev input tokens per case |
-| `d-model` | A model plays the `/d` session: it reads `skills/meta/d/SKILL.md`, `/do`'s rule text (`print-route-rules.py`), and the per-request manifest, picks the route, then `jev-route.py --finalize` adds the attachments | about $0.07 per case |
+| `d-model` | A model reads `/do`'s rule text (`print-route-rules.py`) and the per-request manifest and picks the route, then `jev-route.py --finalize` adds the attachments | about $0.07 per case |
 | `do-model` | Same model applies `skills/meta/do/SKILL.md` to the per-request routing manifest (`routing-manifest.py --request-file`) and the `pre-route.py` result | about $0.093 per case |
 
 Model runs ask only for the build-dispatch routing JSON; nothing executes. The first call warms the prompt cache before the rest fan out.

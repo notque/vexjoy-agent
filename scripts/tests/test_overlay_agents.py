@@ -241,7 +241,6 @@ def _d_decision(agent: str | None, **overrides) -> dict:
         "skill": "programming",
         "complexity": "medium",
         "model": "opus",
-        "dispatch_reason": "overlay-agent",
         "task_spec": {"request_verbatim": REQUEST, "intent": INTENT},
     }
     if agent is not None:
@@ -250,30 +249,7 @@ def _d_decision(agent: str | None, **overrides) -> dict:
     return decision
 
 
-def test_check_dispatch_overlay_reason_needs_a_live_overlay_agent() -> None:
-    live = frozenset({OVERLAY})
-    assert d_gate.check_dispatch(_d_decision(OVERLAY), "opus", live) is None
-    assert d_gate.check_dispatch(_d_decision(OVERLAY.upper()), "opus", live) is None
-    for agent in (None, "general-purpose", "golang-general-engineer", "quuxcorp-ghost"):
-        problem = d_gate.check_dispatch(_d_decision(agent), "opus", live)
-        assert problem and "overlay-agent" in problem, agent
-    # No overlay set given: the reason never holds.
-    assert d_gate.check_dispatch(_d_decision(OVERLAY), "opus")
-
-
-def test_dispatch_reason_enum_stays_small() -> None:
-    assert set(d_gate.DISPATCH_REASONS) == {
-        "fan-out",
-        "worktree",
-        "haiku-gather",
-        "verifier",
-        "overlay-agent",
-        "context-budget",
-    }
-    assert {"overlay-agent"} == d_gate.REFERENCES_OPTIONAL_REASONS
-
-
-def test_finalized_overlay_route_passes_the_d_gate(dispatch_index: Path) -> None:
+def test_d_dispatch_keeps_an_overlay_agent(dispatch_index: Path) -> None:
     """jev-route --finalize keeps the overlay agent; build-dispatch /d dispatches it."""
     entries = [{"name": "programming", "type": "skill"}, {"name": "workflow", "type": "skill"}]
     route = jev_route.finalize(
@@ -289,19 +265,5 @@ def test_finalized_overlay_route_passes_the_d_gate(dispatch_index: Path) -> None
     out = bd.build_preamble(_d_decision(route["agent"]), gather=False)
     marker = out.splitlines()[0]
     assert marker.startswith(f"[do-route] agent={OVERLAY} skill=programming")
-    assert marker.endswith(" reason=overlay-agent router=d")
-    assert recorder.parse_dispatch_reason(marker) == "overlay-agent"
+    assert marker.endswith(" router=d")
     assert recorder.parse_router(marker) == "d"
-
-
-def test_d_gate_refuses_overlay_reason_for_a_non_overlay_worker(dispatch_index: Path) -> None:
-    _receipt()
-    for agent in ("general-purpose", "golang-general-engineer", None):
-        with pytest.raises(bd.InputError, match="overlay-agent"):
-            bd.build_preamble(_d_decision(agent), gather=False)
-
-
-def test_overlay_reason_still_validates_given_references(dispatch_index: Path) -> None:
-    _receipt()
-    with pytest.raises(bd.InputError, match="not a file"):
-        bd.build_preamble(_d_decision(OVERLAY, references=["no-such-reference.md"]), gather=False)

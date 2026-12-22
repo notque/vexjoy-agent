@@ -63,7 +63,6 @@ USER_PROMPT = [
     "pending-advisory-injector-userprompt.py",
     "review-false-positive-capture.py",
     "routing-outcome-finalizer.py",
-    "jev-route-injector-userprompt.py",
     "jev-model-route-userprompt.py",
 ]
 # Plain: the common call every rule skips. Gated: a command that wakes the hooks' real checks.

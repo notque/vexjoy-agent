@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Jev intent/route alignment check for every /d invocation.
+"""Decisions intent check for every /d invocation.
 
-The router chooses a method; this checker verifies that the proposed outcome
-still represents the user's request. It asks independent atomic questions in
-one gateway request and returns facts for the dispatcher to act on. It never
-invents a new goal and never silently blocks work on a weak score.
+/d runs this before /do picks a route: does the restated outcome still represent
+the user's request? It asks independent atomic questions in one gateway request
+and returns facts to act on. It never invents a new goal and never silently
+blocks work on a weak score. A caller that already holds a route can pass it;
+two more questions then check that the route covers the request.
 """
 
 from __future__ import annotations
@@ -43,7 +44,10 @@ MAX_ALIGNMENT_STATE_CHARS = 180_000
 # v2 (2026-09-22): route state carries attached skills and fan-out agents.
 # v3 (2026-11-17): fan-out is general-purpose workers, each with its own skill
 # and scope (plans/009 retired the specialist agents).
-QUESTIONS_VERSION = "d-intent-v3"
+# v4 (2026-12-22): /d checks before the pick, so the route and its two questions
+# are optional. An empty route in v3 read as "route omits material scope".
+QUESTIONS_VERSION = "d-intent-v4"
+ROUTE_QUESTIONS = ("route_supports_requested_outcome", "route_omits_material_scope")
 
 
 def proposed_intent(request: str, route: dict[str, Any]) -> str:
@@ -60,8 +64,10 @@ def _noul(question: str, *paths: str) -> dict[str, Any]:
     return {"type": "noul", "instructions": {"question": question, "inspect": list(paths)}}
 
 
-def build_payload(request: str, intent: str, route: dict[str, Any]) -> dict[str, Any]:
-    """Build one evidence state and all independent validation questions."""
+def build_payload(request: str, intent: str, route: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Build one evidence state and the validation questions; the route questions need a route."""
+    has_route = bool(route)
+    route = route or {}
     route_state = {key: route.get(key) for key in ("agent", "skill", "pipeline", "complexity", "source", "reasoning")}
     # Attached skills and fan-out workers are part of the route's coverage; without
     # them a mixed request (Go fix plus Kubernetes limits) looks uncovered.
@@ -70,7 +76,9 @@ def build_payload(request: str, intent: str, route: dict[str, Any]) -> dict[str,
     route_state["validation_context"] = (
         "The route was selected by a deterministic force-route guard or a manifest-validated Jev classifier. Treat opaque skill labels as valid execution methods unless the route visibly conflicts with the user request. The worker is a general-purpose agent that loads the skill. The route covers the work of its skill, every attached skill, and every fan-out worker's skill and scope."
     )
-    state = {"user_request": request, "proposed_intent": intent, "selected_route": route_state}
+    state: dict[str, Any] = {"user_request": request, "proposed_intent": intent}
+    if has_route:
+        state["selected_route"] = route_state
     questions = {
         "has_actionable_outcome": _noul(
             "Does `user_request` state an outcome that can be acted on now? Answer false only when no outcome can be inferred.",
@@ -115,9 +123,12 @@ def build_payload(request: str, intent: str, route: dict[str, Any]) -> dict[str,
             "Can work proceed from `proposed_intent` because `user_request` is actionable and its outcome and constraints are preserved? Routine choices may be resolved by the worker.",
             "user_request",
             "proposed_intent",
-            "selected_route",
+            *(["selected_route"] if has_route else []),
         ),
     }
+    if not has_route:
+        for key in ROUTE_QUESTIONS:
+            del questions[key]
     return {"state": state, "questions": questions}
 
 
@@ -242,6 +253,16 @@ def _materially_differs(scores: dict[str, float]) -> bool:
     )
 
 
+def _route_mismatch(scores: dict[str, float]) -> bool | None:
+    """Whether the route conflicts with the request; None when no route was checked."""
+    if not all(key in scores for key in ROUTE_QUESTIONS):
+        return None
+    return (
+        scores["route_supports_requested_outcome"] < CORE_ALIGNMENT_THRESHOLD
+        or scores["route_omits_material_scope"] >= YES_THRESHOLD
+    )
+
+
 def _finish_receipt(
     result: dict[str, Any],
     *,
@@ -285,10 +306,7 @@ def _finish_receipt(
     route_mismatch = None
     if scores:
         materially_differs = _materially_differs(scores)
-        route_mismatch = (
-            scores.get("route_supports_requested_outcome", 0.5) < CORE_ALIGNMENT_THRESHOLD
-            or scores.get("route_omits_material_scope", 0.5) >= YES_THRESHOLD
-        )
+        route_mismatch = _route_mismatch(scores)
     model = data.get("model") if isinstance(data, dict) and isinstance(data.get("model"), str) else None
     model = model or result.get("model")
     agent_model, agent_effort, agent_runtime = _agent_profile()
@@ -324,7 +342,7 @@ def _finish_receipt(
 
 def evaluate_alignment(
     request: str,
-    route: dict[str, Any],
+    route: dict[str, Any] | None,
     intent: str | None,
     timeout: float = DEFAULT_TIMEOUT,
     *,
@@ -332,7 +350,7 @@ def evaluate_alignment(
 ) -> dict[str, Any]:
     """Evaluate candidate intent through the selected Jev transport."""
     phase = "proposed" if isinstance(intent, str) and intent.strip() else "baseline"
-    candidate = intent if isinstance(intent, str) and intent.strip() else proposed_intent(request, route)
+    candidate = intent if isinstance(intent, str) and intent.strip() else proposed_intent(request, route or {})
     transport, transport_reason = jev_transport.select_source()
     source = transport or "unavailable"
     if transport is None:
@@ -415,11 +433,7 @@ def evaluate_alignment(
         )
     scores = {key: round(_prob(answers, key), 4) for key in payload["questions"]}
     intent_mismatch = _materially_differs(scores)
-    route_mismatch = (
-        scores["route_supports_requested_outcome"] < CORE_ALIGNMENT_THRESHOLD
-        or scores["route_omits_material_scope"] >= YES_THRESHOLD
-    )
-    mismatch = intent_mismatch or route_mismatch
+    mismatch = intent_mismatch or bool(_route_mismatch(scores))
     # A bad restatement can be corrected without interrupting the user. Ask a
     # question only when the remaining blocker is genuinely user-owned.
     clarification = scores["essential_clarification_needed"] >= YES_THRESHOLD and not intent_mismatch
@@ -430,7 +444,11 @@ def evaluate_alignment(
         "route_supports_requested_outcome",
         "can_proceed_with_proposed_intent",
     )
-    aligned = all(scores[key] >= CORE_ALIGNMENT_THRESHOLD for key in required) and not mismatch and not clarification
+    aligned = (
+        all(scores[key] >= CORE_ALIGNMENT_THRESHOLD for key in required if key in scores)
+        and not mismatch
+        and not clarification
+    )
     issues: list[str] = []
     core_issues = {
         "has_actionable_outcome": "request lacks an actionable outcome",
@@ -439,12 +457,12 @@ def evaluate_alignment(
         "route_supports_requested_outcome": "selected route conflicts with the requested outcome",
         "can_proceed_with_proposed_intent": "cannot proceed with the proposed intent",
     }
-    issues.extend(message for key, message in core_issues.items() if scores[key] < CORE_ALIGNMENT_THRESHOLD)
+    issues.extend(message for key, message in core_issues.items() if scores.get(key, 1.0) < CORE_ALIGNMENT_THRESHOLD)
     if scores["intent_is_too_narrow"] >= YES_THRESHOLD:
         issues.append("proposed intent drops material scope")
     if scores["intent_adds_unrequested_work"] >= YES_THRESHOLD:
         issues.append("proposed intent adds unrequested work")
-    if scores["route_omits_material_scope"] >= YES_THRESHOLD:
+    if scores.get("route_omits_material_scope", 0.0) >= YES_THRESHOLD:
         issues.append("selected route omits material scope")
     if clarification:
         issues.append("essential clarification is needed")
@@ -469,13 +487,13 @@ def evaluate_alignment(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Validate a /d proposed intent through Jev.")
+    parser = argparse.ArgumentParser(description="Check a /d restated intent against the request.")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--request")
     group.add_argument("--request-file")
-    route_group = parser.add_mutually_exclusive_group(required=True)
-    route_group.add_argument("--route-json", help="JSON object from jev-route.py")
-    route_group.add_argument("--route-file", help="File containing JSON from jev-route.py")
+    route_group = parser.add_mutually_exclusive_group()
+    route_group.add_argument("--route-json", help="Route JSON; omit before a route is picked")
+    route_group.add_argument("--route-file", help="File with route JSON; omit before a route is picked")
     parser.add_argument("--proposed-intent", default=None)
     parser.add_argument("--proposed-intent-file", default=None)
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT)
@@ -484,8 +502,8 @@ def main() -> int:
     try:
         request = Path(args.request_file).read_text(encoding="utf-8") if args.request_file else args.request
         route_text = Path(args.route_file).read_text(encoding="utf-8") if args.route_file else args.route_json
-        route = json.loads(route_text)
-        if not isinstance(route, dict):
+        route = json.loads(route_text) if route_text else None
+        if route is not None and not isinstance(route, dict):
             raise ValueError("--route-json must be an object")
         intent = (
             Path(args.proposed_intent_file).read_text(encoding="utf-8")

@@ -1,7 +1,7 @@
 """The Model choice policy has one full copy: `skills/meta/do/references/model-selection.md`.
 
 The `/do` router, loaded every turn, carries a compact copy (task table, medium-effort
-rule, escalation order) and a pointer. `/d`, `model-task-fit.md`, and
+rule, escalation order) and a pointer. `model-task-fit.md` and
 `docs/REFERENCE.md` point at the canonical file instead of restating it.
 """
 
@@ -12,7 +12,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CANONICAL = "skills/meta/do/references/model-selection.md"
 ROUTER = "skills/meta/do/SKILL.md"
-POINTER_FILES = ("skills/meta/d/SKILL.md", "skills/meta/d/references/model-task-fit.md", "docs/REFERENCE.md")
+POINTER_FILES = ("skills/meta/d/references/model-task-fit.md", "docs/REFERENCE.md")
 START = "Set `model` from the task type, not `inherit`."
 LADDER = "haiku → opus/medium → opus/high → fable/medium → fable/high"
 # The medium-effort rule, stated the same way in every policy file.

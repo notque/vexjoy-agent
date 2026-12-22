@@ -107,12 +107,6 @@
           },
           {
             "type": "command",
-            "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/jev-route-injector-userprompt.py\"",
-            "description": "Pre-run jev-route.py on a /d invocation and inject JEV_RESULT before generation starts",
-            "timeout": 26
-          },
-          {
-            "type": "command",
             "command": "sh \"$HOME/.claude/hooks/lib/pyrun.sh\" \"$HOME/.claude/hooks/jev-model-route-userprompt.py\"",
             "description": "Classify turn task_type, open_endedness, and mid-thread task_shift via Jev for model-routing telemetry (off by default; VEXJOY_MODEL_ROUTING_MODE=observe to log, inject to inject)",
             "timeout": 15

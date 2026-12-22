@@ -51,7 +51,6 @@ def test_repo_settings_keep_the_budgets_the_hooks_were_written_for() -> None:
     """The hooks' own comments name these budgets in seconds."""
     settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
     assert _timeout_of(settings, "sync-to-user-claude.py") == 20  # TIMEOUT_S = 18, under the 20 s hook timeout
-    assert _timeout_of(settings, "jev-route-injector-userprompt.py") == 26  # 24 s budget under 26 s
     assert _timeout_of(settings, "pretool-review-before-push-gate.py") == 10  # 6 s budget, 10 s hook timeout
     assert _timeout_of(settings, "session-bootstrap.sh") == 240  # install.sh capped at 200 s inside 240 s
 

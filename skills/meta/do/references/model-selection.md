@@ -1,6 +1,6 @@
 # Explicit model selection
 
-Canonical model policy for `build-dispatch.py` and every Agent call. The `/do` router carries a compact copy; `/d`, `docs/REFERENCE.md`, and `model-task-fit.md` point here. Evidence and history: `skills/meta/d/references/model-task-fit.md`. The builder produces a prompt; the dispatcher must apply that instruction.
+Canonical model policy for `build-dispatch.py` and every Agent call. The `/do` router carries a compact copy; `docs/REFERENCE.md`, and `model-task-fit.md` point here. Evidence and history: `skills/meta/d/references/model-task-fit.md`. The builder produces a prompt; the dispatcher must apply that instruction.
 
 ## Model choice
 
