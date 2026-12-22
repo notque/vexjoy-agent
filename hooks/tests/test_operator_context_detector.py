@@ -92,25 +92,68 @@ def test_worktree_gitdir_pointer_detects_production_branch(tmp_path: Path, monke
     assert mod.detect_production_context() == f"branch={branch}"
 
 
-def test_worktree_commondir_reads_origin_remote_for_protected_org(tmp_path: Path, monkeypatch) -> None:
-    main_git = tmp_path / "main" / ".git"
-    wt_gitdir = main_git / "worktrees" / "wt-work"
-    wt_gitdir.mkdir(parents=True)
-    (main_git / "config").write_text(
-        '[core]\n\trepositoryformatversion = 0\n[remote "origin"]\n\turl = git@github.com:acme-corp/service.git\n',
-        encoding="utf-8",
-    )
-    (wt_gitdir / "HEAD").write_text("ref: refs/heads/feat/x\n", encoding="utf-8")
-    (wt_gitdir / "commondir").write_text("../..\n", encoding="utf-8")
-
-    wt_dir = tmp_path / "wt-work"
-    wt_dir.mkdir()
-    # Use a relative gitdir pointer to verify relative resolution too.
-    (wt_dir / ".git").write_text("gitdir: ../main/.git/worktrees/wt-work\n", encoding="utf-8")
-
-    monkeypatch.chdir(wt_dir)
+def test_worktree_and_deep_directory_use_the_repo_remote(tmp_path: Path, monkeypatch) -> None:
+    main = _repo(tmp_path, "git@github.com:acme-corp/service.git")
+    git = ["git", "-C", str(main), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+    subprocess.run([*git, "worktree", "add", "-q", str(tmp_path / "wt")], check=True)
+    deep = tmp_path / "wt" / "a" / "b" / "c" / "d" / "e"
+    deep.mkdir(parents=True)
+    monkeypatch.chdir(deep)
     monkeypatch.setenv("PROTECTED_ORGS", "acme-corp")
-    assert mod._read_git_remote() == "git@github.com:acme-corp/service.git"
-    reason = mod.detect_protected_org()
-    assert reason is not None
-    assert "acme-corp" in reason
+    kind, org, _ = mod.classify_repo(Path.cwd())
+    assert (kind, org) == ("work", "acme-corp")
+
+
+def _repo(tmp_path: Path, url: str | None, upstream: str | None = None) -> Path:
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", "-b", "feat", str(repo)], check=True)
+    for name, target in (("origin", url), ("upstream", upstream)):
+        if target:
+            subprocess.run(["git", "-C", str(repo), "remote", "add", name, target], check=True)
+    return repo
+
+
+@pytest.mark.skipif(Path("/.dockerenv").exists(), reason="a container is always the ci profile")
+@pytest.mark.parametrize(
+    ("url", "upstream", "profile"),
+    [
+        ("git@github.com:me/app.git", None, "personal"),
+        ("git@github.com:me/app.git", "https://github.com/someone/app.git", "other"),
+        ("https://github.com/acme/app.git", None, "work"),
+        ("git@git.acme.example:team/app.git", None, "work"),
+        ("https://github.com/stranger/app.git", None, "other"),
+        (None, None, "personal"),
+    ],
+)
+def test_session_gets_only_the_facts_of_its_own_profile(
+    tmp_path: Path, url: str | None, upstream: str | None, profile: str
+) -> None:
+    home, facts = tmp_path / "home", tmp_path / "facts"
+    (home / ".claude" / "vexjoy").mkdir(parents=True)
+    facts.mkdir()
+    for kind in ("personal", "work"):
+        (facts / f"{kind}.md").write_text(f"{kind} fact", encoding="utf-8")
+    config = {"github_account": "me", "work_orgs": ["acme", "acme.example"], "profile_dir": str(facts)}
+    (home / ".claude" / "vexjoy" / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    drop = ("CI", "GITHUB_ACTIONS", "GITLAB_CI", "PRODUCTION", "OPERATOR_PROFILE", "VEXJOY_GH_ACCOUNT")
+    env = {k: v for k, v in os.environ.items() if k not in drop} | {"HOME": str(home), "USERPROFILE": str(home)}
+    result = subprocess.run(
+        [sys.executable, str(HOOK_PATH)],
+        input="{}",
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=_repo(tmp_path, url, upstream),
+        timeout=30,
+    )
+    context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert context.startswith(f"[operator-context] Profile: {profile} — ")
+    assert {kind for kind in ("personal", "work") if f"{kind} fact" in context} == {profile} - {"other"}
+
+
+def test_long_facts_are_cut_and_say_so(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "work.md").write_text("x" * 9000, encoding="utf-8")
+    monkeypatch.setattr(mod, "read_config", lambda: {"profile_dir": str(tmp_path)})
+    assert "[cut at 6000 characters" in mod.read_profile_facts("work")
+    assert mod.read_profile_facts("../work") == ""

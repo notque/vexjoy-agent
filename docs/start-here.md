@@ -127,14 +127,16 @@ The installer registers its hooks in `~/.claude/settings.json`, so they run in e
 | `ci-merge-gate` | `gh pr merge` while CI checks fail or are pending; your own non-fork repos skip the CI wait and rely on local tests (`VEXJOY_PERSONAL_REPO_CI=require` keeps it) | `CI_MERGE_GATE_BYPASS` |
 | `security-review-hook` | `git commit` when the staged changes have HIGH or CRITICAL findings | `VEXJOY_SECURITY_REVIEW_SKIP` |
 | `pretool-ruff-format-gate` | `git push` when changed Python files fail `ruff format`, in repos that enforce ruff format | `RUFF_FORMAT_GATE_BYPASS` |
-| `pretool-plan-gate` | Write and Edit under the project root's `agents/` or `skills/` until a `task_plan.md` modified in the last 24 hours exists there | `PLAN_GATE_BYPASS` |
+| `pretool-plan-gate` | Advice by default. Write and Edit under the project root's `agents/` or `skills/` until a `task_plan.md` modified in the last 24 hours exists there | `PLAN_GATE_BYPASS` |
 | `pretool-adr-creation-gate` | Writing a new `agents/<name>.md`, `skills/<name>/SKILL.md`, `pipelines/<name>/SKILL.md`, or top-level hook file when no ADR for it exists in `~/.vexjoy-agent/<repo>/adrs/` or the repo's `adr/` | `ADR_CREATION_GATE_BYPASS` |
 | `pretool-worktree-edit-guard` | An agent working in a worktree editing the main checkout | `WORKTREE_EDIT_GUARD_BYPASS` |
 | `pretool-config-protection` | Write, Edit, and MultiEdit to a linter or formatter config file (ESLint, Prettier, Biome, `ruff.toml`, `.golangci.*`, `setup.cfg`, and similar; not `pyproject.toml`), so the source gets fixed instead of the rule | `CONFIG_PROTECTION_BYPASS` |
 | `pretool-private-name-leak-gate` | Commits, pushes, and PR text that name a private component; it does nothing without `~/private-skills` or when every target repo is a private GitHub repo | `PRIVATE_NAME_GATE_BYPASS` |
 | `pipeline-phase-gate` | Writes that advance a pipeline phase before the phase's artifact exists | `PIPELINE_PHASE_GATE_BYPASS` |
-| `pretool-synthesis-gate` | Writes during an ADR session that has no synthesis yet | `SYNTHESIS_GATE_BYPASS` |
-| `pretool-dispatch-spec-gate` | Medium/complex `[do-route]` Agent dispatches missing required handoff blocks (or requesting `xhigh`/`max` effort without override); set `DISPATCH_SPEC_GATE_MODE=warn` to downgrade missing-block enforcement to advisory | `DISPATCH_SPEC_GATE_BYPASS` |
+| `pretool-synthesis-gate` | Advice by default. Writes during an ADR session that has no synthesis yet | `SYNTHESIS_GATE_BYPASS` |
+| `pretool-dispatch-spec-gate` | Agent dispatches that request `xhigh` or `max` effort without an override. Missing handoff blocks in medium/complex `[do-route]` dispatches are advice by default | `DISPATCH_SPEC_GATE_BYPASS` |
+
+The three gates marked as advice enforce a working method, not safety. They let the call through and tell the model why, once per session. Set `VEXJOY_PROCESS_GATES=deny` to make them block.
 
 Turn a gate off by setting its variable to `1` in one of three ways. All of them work the same for every gate in this table:
 
@@ -143,6 +145,20 @@ Turn a gate off by setting its variable to `1` in one of three ways. All of them
 - With a session grant, `python3 scripts/hook-bypass.py grant PLAN_GATE_BYPASS`, for the current session, 10 minutes by default.
 
 The prefix and the grant need no restart. Only the user authorizes a bypass. [hooks/README.md](../hooks/README.md#bypass) explains the names. To drop a hook for good, list it under `disabled.hooks` in `.local/profile.yaml` and rerun `./install.sh`.
+
+### Whose repo is it
+
+`hooks/lib/gh_account.py` decides, and every hook and script that cares reads it:
+
+| Kind | Rule |
+|---|---|
+| Personal | Every `origin` and `upstream` URL is under your configured GitHub account, or there is no remote |
+| Work | Under an organization or host you listed. A person approves the merge |
+| Other | Everything else, including anything git cannot read. Push, PR, and merge only when you ask |
+
+A fork of someone else's repo counts as other once the clone has an `upstream` remote. The push and merge gates also ask GitHub.
+
+List your work organizations and hosts once: `python3 scripts/classify-repo.py --set-work-orgs my-company,git.my-company.example`. The list stays in `~/.claude/vexjoy/config.json`, out of the repo. To give the model facts it cannot know, set `profile_dir` there to a private directory holding `work.md` and `personal.md`. Only the file for the current kind of repo loads.
 
 `pretool-unified-gate` adds safety checks to every Bash, Write, Edit, and Read call. It blocks:
 
@@ -158,7 +174,7 @@ The prefix and the grant need no restart. Only the user authorizes a bypass. [ho
 
 It fails open if it crashes. Its overrides are documented only in the hook source, on purpose: a deny that turns out to be a false positive should not teach anyone, or any agent, to switch the guard off.
 
-Everything else is advisory. `pretool-dispatch-spec-gate` denies by default (`DISPATCH_SPEC_GATE_MODE=warn` downgrades missing-block checks to warn-only). No Stop or SubagentStop hook blocks: `stop-drift-guard` can wake a stopped session in this checkout to report drift, and `receipts` can wake one whose final message claims a check passed when the session's own run records show it failed last or files changed after it. Receipts run on Claude Code, Codex, Factory, and Antigravity CLI; on Antigravity its pre-commit advisory arrives on the next model step.
+Everything else is advisory. No Stop or SubagentStop hook blocks: `stop-drift-guard` can wake a stopped session in this checkout to report drift, and `receipts` can wake one whose final message claims a check passed when the session's own run records show it failed last or files changed after it. Receipts run on Claude Code, Codex, Factory, and Antigravity CLI; on Antigravity its pre-commit advisory arrives on the next model step.
 
 ## Where Next
 

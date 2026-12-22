@@ -165,15 +165,16 @@ def test_all_blocks_present_stays_silent() -> None:
 # --- modes --------------------------------------------------------------------
 
 
-def test_warn_mode_downgrades_to_additional_context_with_same_reason(tmp_path: Path) -> None:
+def test_warn_mode_downgrades_to_additional_context(tmp_path: Path) -> None:
     denied = _payload(_run(_event(BARE_MEDIUM), env={"CLAUDE_LEARNING_DIR": str(tmp_path)}))
     assert denied["permissionDecision"] == "deny"
-    result = _run(_event(BARE_MEDIUM), env={"DISPATCH_SPEC_GATE_MODE": "warn"})
+    result = _run(_event(BARE_MEDIUM), env={"DISPATCH_SPEC_GATE_MODE": "warn", "HOME": str(tmp_path)})
     assert result.returncode == 0
     out = _payload(result)
     assert out["hookEventName"] == "PreToolUse"
     assert "permissionDecision" not in out
-    assert out["additionalContext"] == denied["permissionDecisionReason"]
+    advice = out["additionalContext"].split("Advice, not a block: ", 1)[1]
+    assert denied["permissionDecisionReason"].startswith(advice)
 
 
 def test_default_deny_stays_silent_when_complete() -> None:

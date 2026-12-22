@@ -65,3 +65,13 @@ def _isolate_telemetry_state(tmp_path, monkeypatch):
     in-process wrote those files under the real HOME and read them back.
     """
     monkeypatch.setattr(telemetry_capture, "_STATE_DIR", tmp_path / "telemetry-state")
+
+
+_PROCESS_GATE_TESTS = ("test_pretool_plan_gate", "test_pretool_synthesis_gate", "test_pretool_dispatch_spec_gate")
+
+
+@pytest.fixture(autouse=True)
+def _process_gates_block(request, monkeypatch):
+    """Run the process-gate suites in blocking mode. test_process_gate.py covers the advisory default."""
+    if request.module.__name__.rsplit(".", 1)[-1].startswith(_PROCESS_GATE_TESTS):
+        monkeypatch.setenv("VEXJOY_PROCESS_GATES", "deny")

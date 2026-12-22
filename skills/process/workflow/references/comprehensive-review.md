@@ -134,7 +134,7 @@ git diff --name-only HEAD~1
 **Step 2: Detect organization conventions**
 
 ```bash
-REPO_TYPE=$(python3 ~/.claude/scripts/classify-repo.py --type-only 2>/dev/null || echo "personal")
+REPO_TYPE=$(python3 ~/.claude/scripts/classify-repo.py --type-only 2>/dev/null || echo "unknown")
 ```
 
 If the repo belongs to a protected organization: set convention flags for the rest of this review. Wave 1 Agent 9 (`reviewer-code.md`, language-specialist lens) gets organization-specific flags appended. Log: "Organization conventions detected."

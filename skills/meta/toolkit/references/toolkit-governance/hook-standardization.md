@@ -198,8 +198,8 @@ PreToolUse hooks split into **gates** (can block tool execution) and **advisory*
 | `ci-merge-gate.py` | Bash | JSON `permissionDecision: deny` (exit 0) — **non-functional**: uses `gh pr checks --json conclusion` but `conclusion` is invalid; use `bucket` |
 | `pretool-ruff-format-gate.py` | Bash | JSON `permissionDecision: deny` (exit 0) |
 | `pretool-review-before-push-gate.py` | Bash | JSON `permissionDecision: deny` (exit 0); denies on crash once a push or PR is detected |
-| `pretool-synthesis-gate.py` | Write\|Edit | JSON `permissionDecision: deny` (exit 0) |
-| `pretool-plan-gate.py` | Write\|Edit | JSON `permissionDecision: deny` (exit 0) |
+| `pretool-synthesis-gate.py` | Write\|Edit | Advice; JSON `permissionDecision: deny` with `VEXJOY_PROCESS_GATES=deny` (exit 0) |
+| `pretool-plan-gate.py` | Write\|Edit | Advice; JSON `permissionDecision: deny` with `VEXJOY_PROCESS_GATES=deny` (exit 0) |
 | `pretool-adr-creation-gate.py` | Write | JSON `permissionDecision: deny` (exit 0) |
 | `pipeline-phase-gate.py` | Write\|Edit | **exit(2)** — inconsistent with other gates; should migrate to JSON `permissionDecision: deny` |
 
