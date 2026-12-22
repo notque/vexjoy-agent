@@ -57,7 +57,7 @@ def test_tasks_are_unique_and_name_only_real_components(catalog) -> None:
             assert name in catalog["skills"] or name in PRIVATE_OK, (t["id"], name)
         for pipe in t["pipeline"]:
             assert pipe is None or pipe in catalog["pipelines"], (t["id"], pipe)
-        assert set(t["d_exec"]["reasons"]) <= set(rr.d_gate.DISPATCH_REASONS), t["id"]
+        assert set(t["d_exec"]["reasons"]) <= set(rr.DISPATCH_REASONS), t["id"]
         assert t["rubric"], t["id"]
         if t["e2e"]:
             assert t.get("acceptance"), t["id"]

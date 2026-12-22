@@ -1,4 +1,4 @@
-"""/d prints /do's rule text instead of copying it.
+"""print-route-rules.py prints /do's rule text for the evals; /d copies none of it.
 
 If /do's SKILL.md moves an anchor or drops a rule, these tests fail, so the two
 routers cannot drift apart without CI noticing.
@@ -21,7 +21,7 @@ spec.loader.exec_module(rules)
 
 DO_SKILL = REPO / "skills" / "meta" / "do" / "SKILL.md"
 
-# What /d's pick depends on.
+# What the pick depends on.
 REQUIRED_RULES = (
     "`stack` holds the skills that ride along",
     "`workflow`",
@@ -34,7 +34,7 @@ REQUIRED_RULES = (
     "one worker each",
 )
 
-# Retired with the specialist agents (plans/009); /d must not receive them.
+# Retired with the specialist agents (plans/009); the pick must not receive them.
 RETIRED_RULES = ("MULTI-AGENT RULE", "Agent-greediness gate", "Pairing rule", "Fallback reason")
 
 
@@ -92,11 +92,11 @@ def test_anchors_out_of_order_fail() -> None:
         rules.extract_rules(f"{rules.END}\nbody\n{rules.START}\n")
 
 
-def test_d_skill_loads_the_rules_by_script_not_by_copy() -> None:
+def test_d_skill_points_at_do_and_copies_no_rule() -> None:
     text = (REPO / "skills" / "meta" / "d" / "SKILL.md").read_text(encoding="utf-8")
-    assert "print-route-rules.py" in text
     for name in (rules.START, "`pipeline` is for staged work"):
-        assert name not in text, f"{name} is copied into /d; print it from /do instead"
+        assert name not in text, f"{name} is copied into /d; it belongs to /do"
+    assert "Load the `do` skill" in text
 
 
 def test_do_skill_path_resolves_antigravity_installed_layout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

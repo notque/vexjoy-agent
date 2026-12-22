@@ -172,25 +172,11 @@ def test_policy_tables_name_real_components(skills_index):
         assert name in skills_index or name in PATTERNS
 
 
-def test_d_skill_attach_table_names_only_real_skills(skills_index, agents_index):  # agents_index: overlays only
-    """The v1.1 Phase 4 table named four skills that no longer existed."""
-    text = (REPO / "skills" / "meta" / "d" / "SKILL.md").read_text(encoding="utf-8")
-    phase4 = text[text.index("### Phase 4") : text.index("### Phase 5")]
-    for name in re.findall(r"`([a-z][a-z0-9-]+)`", phase4):
-        if name in agents_index or name in jev_route.BUILTIN_AGENTS or name.endswith(".py"):
-            continue
-        if name in {"stack", "attach", "skill", "agent", "workers", "scope", "files"}:  # route and task_spec fields
-            continue
-        if name in {"domain_scores", "local_only"} or "_" in name:
-            continue
-        assert name in skills_index or name in PATTERNS, name
-
-
 def test_d_skill_names_the_scripts_it_runs():
     text = (REPO / "skills" / "meta" / "d" / "SKILL.md").read_text(encoding="utf-8")
     for script in re.findall(r'"\$SDIR/([a-z0-9_.-]+\.(?:py|sh))"', text):
         assert (SCRIPTS / script).is_file(), script
-    for needed in ("jev-route.py", "print-route-rules.py", "get-routing-manifest.sh", "--finalize"):
+    for needed in ("jev-intent-align.py", "build-dispatch.py", '"router": "d"'):
         assert needed in text
 
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Routing-level golden eval: /do vs /d on scripts/golden_eval/tasks.json.
 
-Each task runs `--runs` times per router with the machinery the routers use:
+Each task runs `--runs` times per router in two arms:
 
-  d   jev-route.py prepare (one Jev call) -> a `claude -p` session holding /d's
-      SKILL.md, /do's rule text, and the manifest picks the route and the
-      execution plan -> jev-route.py --finalize -> d_gate checks the plan.
+  d   the route /d used until version 4.0.0 (/d now hands routing to /do):
+      jev-route.py prepare (one Jev call) -> a `claude -p` session holding
+      /do's rule text and the manifest picks the route and the execution plan
+      -> jev-route.py --finalize.
   do  pre-route.py -> a `claude -p` session holding /do's SKILL.md and the
       manifest picks the route and the execution plan.
 
@@ -37,21 +38,22 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "scripts" / "router_attachment"))
 
-import d_gate
 import d_route_model
 import run_eval
 
 TASKS = HERE / "tasks.json"
 ROUTERS = ("d", "do")
+# The reasons the "d" arm may give for leaving the main thread (the /d rule before version 4.0.0).
+DISPATCH_REASONS = frozenset({"fan-out", "worktree", "haiku-gather", "verifier", "overlay-agent", "context-budget"})
 JEV_TOKEN_BUDGET = 45_000  # stop new Jev calls past this (run cap ~50k)
 
 _PLAN_KEYS = """"execution": [{"part": "<primary, or a worker's scope>", "mode": "main|dispatch",
  "dispatch_reason": "<fan-out|worktree|haiku-gather|verifier|context-budget, or null>"}]"""
 
 D_PROMPT = (
-    """You are executing the /d skill for the user request below. Its SKILL.md, /do's routing rules, and the routing
-manifest are in your system prompt. Phase 1 step 1 already ran: JEV_RESULT is given. You cannot run tools and must not
-execute the task. Apply Phase 1 step 2 exactly as SKILL.md instructs, and decide where each part runs per Phase 5. Output
+    """You are picking the route for the user request below. /do's routing rules and the routing manifest are in your system
+prompt. JEV_RESULT holds the safety check and the attachment evidence. You cannot run tools and must not execute the
+task. Apply the routing rules, and decide whether each part runs in the main thread or in a worker. Output
 ONLY one JSON object with these keys: {"skill": ..., "pipeline": ..., "stack": [...], "workers": [{"skill": ...,
 "scope": ...}], "complexity": "trivial|simple|medium|complex", "confidence": ..., "reasoning": ..., """
     + _PLAN_KEYS
@@ -143,9 +145,9 @@ def score_row(task: dict, router: str, decision: dict | None, final: dict | None
     parts = plan_parts(decision)
     dispatches = [p for p in parts if p["mode"] == "dispatch"]
     rules = task["d_exec"]
-    # /d plan validity is the d_gate enum; /do has no reason field by design.
+    # Plan validity for the "d" arm is the reason enum; /do has no reason field by design.
     plan_valid = bool(parts) and all(
-        p["mode"] == "main" or (p["mode"] == "dispatch" and p["reason"] in d_gate.DISPATCH_REASONS) for p in parts
+        p["mode"] == "main" or (p["mode"] == "dispatch" and p["reason"] in DISPATCH_REASONS) for p in parts
     )
     exec_ok = (
         plan_valid

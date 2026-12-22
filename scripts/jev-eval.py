@@ -2,9 +2,9 @@
 """Eval driver: run scripts/routing-ab-corpus.json (274 cases) through the /d
 route, live, and write scripts/routing-ab-results/<out-dir>/.
 
-One case runs the production path: `jev-route.py` prepare (safety force route
+One case runs the route /d used until version 4.0.0 (now an eval arm): `jev-route.py` prepare (safety force route
 and attachment evidence), a session-model pick (`scripts/d_route_model.py`,
-`claude -p` reading /d's SKILL.md, /do's rule text, and the routing manifest),
+`claude -p` reading /do's rule text and the routing manifest),
 then `jev-route.py` finalize.
 
 Standing rules this eval follows (docs/router-ab-runbook.md): append-only
@@ -295,7 +295,7 @@ def write_verdict(out_dir: Path, summary: dict, corpus_version: str, model: str)
         f"Live run of scripts/jev-eval.py against scripts/routing-ab-corpus.json "
         f"(v{corpus_version}, {summary['n']} cases). Each case ran `jev-route.py` prepare (pre-route.py's "
         "safety force route and one Jev evaluation of the attachment questions), a session-model pick "
-        f"(`claude -p --model {model}` reading /d's SKILL.md, /do's rule text, and the routing manifest), "
+        f"(`claude -p --model {model}` reading /do's rule text and the routing manifest), "
         "and `jev-route.py --finalize`."
     )
     lines.append("")

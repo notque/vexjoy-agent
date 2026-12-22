@@ -50,18 +50,11 @@ the Skill-tool calls, and a one-line main-thread note; worker handoff blocks
 are omitted. The CLI then feeds the marker to hooks/routing-decision-recorder.py
 (`--no-record` skips it). Model fields and `flags.worktree` are input errors.
 
-/d mode (`"router": "d"`, scripts/d_gate.py): execution defaults to main; the
-marker gains `router=d` (and `reason=<dispatch_reason>` on a dispatch) before
-`exec=main`. Before any output it requires an intent receipt from
-jev-intent-align.py matching task_spec.request_verbatim and task_spec.intent,
-on every route, Trivial included. A Medium or Complex main-loop route needs
-task_spec.acceptance (plus task_spec.scenario when task_spec.files touches the
-installer, hooks, or routing scripts) and gets the closing verifier step
-(marker `verify=required`). A
-dispatch also needs `dispatch_reason` (fan-out|worktree|haiku-gather|verifier|overlay-agent|context-budget)
-with its precondition, and `references` from the skill's references/ directory
-(optional for overlay-agent: the overlay agent file carries its domain).
-A failed check exits 2 with the instruction to act on. /do output is unchanged.
+/d mode (`"router": "d"`, scripts/d_gate.py): /d is an intent check, then /do.
+Before any output it requires an intent receipt from jev-intent-align.py that
+matches task_spec.request_verbatim and task_spec.intent, on every route, and the
+marker gains `router=d`. All other output is /do's. A failed check exits 2 with
+the instruction to act on.
 
 Input schema (missing optional fields degrade gracefully — block omitted):
 
@@ -351,12 +344,6 @@ DECISIONS_BLOCK = (
     "probabilities, and `_meta.provider`; when `_meta.fallback_from` is `gemini`, note the Jev fallback. "
     "A decisions answer is never user approval."
 )
-# /d main loop with a pipeline: the phases still run in order (pipelines
-# make the same actions happen every time); only fan-out or verifier phases leave.
-D_PIPELINE_NOTE = (
-    "Run every pipeline phase in order in this thread. Dispatch a phase only when it is an independent fan-out "
-    "or an independent verifier: one build-dispatch.py call per worker with execution dispatch and dispatch_reason."
-)
 
 _AGENT_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _SKILL_RE = re.compile(r"^[a-z0-9-]+$")
@@ -392,7 +379,7 @@ try:
 except ImportError:  # pragma: no cover - resolver shipped alongside
     _rim = None
 try:
-    import d_gate  # /d hard rules (intent receipt, dispatch reason); inert for /do
+    import d_gate  # /d intent receipt; inert for /do
 except ImportError:  # pragma: no cover - a profile without d_gate.py keeps /do working
     d_gate = None
 try:
@@ -457,6 +444,7 @@ _TASK_SPEC_REQUIRED_COMPLEXITY = frozenset({"medium", "complex"})
 _TASK_SPEC_FIELDS = (
     ("request_verbatim", "Request (verbatim)"),
     ("intent", "Intent"),
+    ("clarification", "User's clarification"),
     ("constraints", "Constraints"),
     ("acceptance", "Acceptance criteria"),
     ("files", "Relevant file locations"),
@@ -958,74 +946,12 @@ def resolve_router(decision: dict) -> str:
         raise InputError(str(exc)) from None
 
 
-def _repo_top() -> Path:
-    """The git top level of the cwd (the repo the route works in), else the cwd."""
-    try:
-        top = subprocess.run(
-            ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=5, check=False
-        ).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        top = ""
-    return Path(top) if top else Path.cwd()
-
-
-def d_verify_required(decision: dict) -> bool:
-    """True for a Medium or Complex /d main-loop route: it closes with an independent verifier."""
-    complexity = str(decision.get("complexity") or "").strip().lower()
-    return resolve_execution(decision) == "main" and complexity in d_gate.VERIFY_COMPLEXITIES
-
-
-def check_d_route(decision: dict, repo_root: Path | None = None) -> list[str]:
-    """Apply /d's tool-enforced rules. Returns the validated reference paths for a dispatch.
-
-    Raises InputError whose message is the instruction to act on: run the
-    intent validator, name the acceptance check, name a dispatch reason, or
-    hand over the skill reference.
-    """
+def check_d_route(decision: dict) -> None:
+    """/d's one rule: a matching intent receipt. Raises InputError with the command to run."""
     spec = decision.get("task_spec") if isinstance(decision.get("task_spec"), dict) else {}
     problem = d_gate.check_receipt(spec)
     if problem:
         raise InputError(problem)
-    base = repo_root if repo_root is not None else _repo_top()
-    if resolve_execution(decision) == "main":
-        if decision.get("dispatch_reason"):
-            raise InputError("dispatch_reason applies only to execution='dispatch'; drop it for a main-loop route")
-        problem = d_gate.check_verify(str(decision.get("complexity") or "").strip().lower(), spec, base)
-        if problem:
-            raise InputError(problem)
-        return []
-    skill = str(decision.get("skill") or "").strip().lower()
-    if not skill or skill == "-":
-        raise InputError("a /d dispatch needs a skill: the worker loads it and its reference")
-    provider = _resolve_provider(decision)
-    model, _effort = resolve_model_selection(decision, provider)
-    problem = d_gate.check_dispatch(decision, model, load_known_agents() - BUILTIN_AGENTS, base, provider=provider)
-    if problem:
-        raise InputError(problem)
-    reason = str(decision.get("dispatch_reason") or "").strip().lower()
-    if reason in d_gate.REFERENCES_OPTIONAL_REASONS and not decision.get("references"):
-        return []  # the overlay agent's own file carries its domain
-    refs, problem = d_gate.resolve_references(
-        skill,
-        decision.get("references"),
-        load_skill_index_entries(),
-        # The resolved index may be the installed one (flat skills/<name>), also from a checkout.
-        [INSTALL_ROOT, REPO_ROOT, Path.home() / ".claude", Path.home() / ".gemini" / "config", Path.home() / ".gemini"],
-    )
-    if problem:
-        raise InputError(problem)
-    return refs  # absolute paths, so the worker can open them from any cwd
-
-
-def pipeline_phases(pipeline: str) -> list[str]:
-    """Phase names for a pipeline from pipeline-index.json; [] when absent."""
-    try:
-        data = json.loads(PIPELINE_INDEX_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
-    entry = (data.get("pipelines") or {}).get(pipeline) if isinstance(data, dict) else None
-    phases = entry.get("phases") if isinstance(entry, dict) else None
-    return [str(p) for p in phases] if isinstance(phases, list) else []
 
 
 def resolve_execution(decision: dict) -> str:
@@ -1034,9 +960,7 @@ def resolve_execution(decision: dict) -> str:
     execution = str(raw).strip().lower() if raw is not None else ""
     if not execution:
         agent = str(decision.get("agent") or "").strip().lower()
-        # /d runs in the main loop unless the decision says dispatch.
-        main_default = agent == MAIN_THREAD_AGENT or resolve_router(decision) == _ROUTER_D
-        execution = "main" if main_default else "dispatch"
+        execution = "main" if agent == MAIN_THREAD_AGENT else "dispatch"
     if execution not in VALID_EXECUTIONS:
         raise InputError(f"'execution' {raw!r} — must be one of {'/'.join(VALID_EXECUTIONS)}")
     if execution == "main":
@@ -1177,14 +1101,9 @@ def build_marker(decision: dict) -> str:
     # against the real recorder in scripts/tests/test_build_dispatch.py.
     if fallback_reason:
         parts.append(f"fallback={fallback_reason}")
-    # /d only: the dispatch reason and the router token, so telemetry splits the
-    # two routers. Absent token = /do, so /do markers keep every byte.
+    # /d only: the router token, so telemetry splits the two routers. Absent
+    # token = /do, so /do markers keep every byte.
     if resolve_router(decision) == _ROUTER_D:
-        reason = str(decision.get("dispatch_reason") or "").strip().lower()
-        if not main_thread and reason in d_gate.DISPATCH_REASONS:
-            parts.append(f"reason={reason}")
-        if main_thread and d_verify_required(decision):
-            parts.append("verify=required")
         parts.append(f"router={_ROUTER_D}")
     # `exec=main` last for the same reason; main-thread routes carry no fallback.
     if main_thread:
@@ -1637,7 +1556,6 @@ def build_preamble(
     `gather=False` omits the repo-state block and leaves every other byte unchanged.
     Path validation runs either way. `repo_root=None` means `default_repo_root()`.
     """
-    explicit_repo_root = repo_root
     repo_root = repo_root or default_repo_root()
     if not isinstance(decision, dict):
         raise InputError("routing decision must be a JSON object")
@@ -1646,8 +1564,8 @@ def build_preamble(
         raise InputError("'flags' must be an object")
 
     context_mode(decision)
-    d_route = resolve_router(decision) == _ROUTER_D
-    references = check_d_route(decision, explicit_repo_root) if d_route else []
+    if resolve_router(decision) == _ROUTER_D:
+        check_d_route(decision)
     marker = build_marker(decision)
     presets = resolve_prompt_presets(decision)
     preset_banner = _prompt_presets.format_preset_banner(presets) if presets and _prompt_presets else ""
@@ -1667,22 +1585,6 @@ def build_preamble(
             preset_rules = _prompt_presets.format_preset_constraints(presets)
             if preset_rules:
                 extra.append(f"**Constraints:** {preset_rules}")
-        if d_route:
-            # /d runs Medium and Complex work here, so the main loop gets what a
-            # worker would: the reference-loading rule, the pipeline phases, and
-            # the local-only block.
-            pipeline = resolve_pipeline(decision)
-            if pipeline:
-                phases = pipeline_phases(pipeline)
-                note += " " + D_PIPELINE_NOTE
-                if phases:
-                    note += f" Phases of `{pipeline}`: {' -> '.join(phases)}."
-            extra.append(INJ_REFERENCE_LOADING)
-            if flags.get("local_only") or "local-only" in stack:
-                extra.append(LOCAL_ONLY_BLOCK)
-            if d_verify_required(decision):
-                spec = decision.get("task_spec") if isinstance(decision.get("task_spec"), dict) else {}
-                extra.append(d_gate.verify_step(spec))
         graph_block = build_graph_block(decision)
         has_workers = isinstance(decision.get("workers"), list) and any(
             isinstance(w, dict) for w in decision["workers"]
@@ -1692,8 +1594,6 @@ def build_preamble(
         )
         blocks = (marker, preset_banner, main_skill_calls, note, graph_block, telemetry, DECISIONS_BLOCK, *extra)
         return "\n\n".join(block for block in blocks if block) + "\n"
-    if references:
-        skill_calls += "\nRead these references before work: " + ", ".join(f"`{r}`" for r in references) + "."
     thinking = build_thinking(decision)
     token_line = build_token_line(decision, settings_path)
     task_spec = build_task_spec(decision)

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Pre-route guard, Jev attachment evidence, and route finalization for /d.
+"""Pre-route guard, Jev attachment evidence, and route finalization: an eval tool.
 
 The session model picks the primary skill, pipeline, and any fan-out workers
 from the full routing manifest, applying the rule text in `skills/meta/do/SKILL.md`
 (printed by `scripts/print-route-rules.py`). This script does the work around
-that pick. See `skills/meta/d/references/jev-classifier-design.md`.
+that pick. No live route calls it: /d ran it until version 4.0.0. See `skills/meta/d/references/jev-classifier-design.md`.
 
 Two modes, both exit 0 and print JSON to stdout:
 
@@ -30,8 +30,7 @@ Two modes, both exit 0 and print JSON to stdout:
     name is dropped with a problem. The output is the route JSON that
     `jev-intent-align.py --route-file` and `build-dispatch.py` consume.
 
-Cost: one Jev evaluation per prepare, none per finalize. Every /d invocation
-adds one batched intent-alignment evaluation (`jev_intent_align.py`).
+Cost: one Jev evaluation per prepare, none per finalize.
 
 Usage:
     python3 scripts/jev-route.py --request-file /tmp/req.txt --json-compact

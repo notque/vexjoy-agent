@@ -45,7 +45,6 @@ def _isolated_env(tmp_path: Path, **extra: str) -> dict[str, str]:
             "TYPESAFE_API_KEY",
             "JEV_TRANSPORT",
             "JEV_MODEL_ROUTE_USERPROMPT_BYPASS",
-            "JEV_ROUTE_INJECTOR_USERPROMPT_BYPASS",
             "VEXJOY_MODEL_ROUTING_MODE",
             "VEXJOY_MODEL_ROUTING_SYNC",
         }
@@ -620,70 +619,7 @@ class TestWakeupDedupAsyncAndSlashDDedup:
         assert exc.value.code == 0
         mock_popen.assert_not_called()
 
-    def test_slash_d_dedup_updates_state_without_calling_jev_in_observe_mode(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
-    ) -> None:
-        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_MODE", "observe")
-        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
-        monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
-        monkeypatch.delenv("JEV_ROUTE_INJECTOR_USERPROMPT_BYPASS", raising=False)
-        monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
-        monkeypatch.delenv("VEXJOY_MODEL_ROUTING_SYNC", raising=False)
-
-        # Seed turn 1
-        hook._claim_turn_state("d-sess", "Investigate auth.py", hook._request_hash("Investigate auth.py"))
-
-        with (
-            patch.object(
-                hook, "read_stdin", return_value=json.dumps({"prompt": "/d fix login race", "session_id": "d-sess"})
-            ),
-            patch.object(hook, "_is_jev_available", return_value=True),
-            patch.object(hook.subprocess, "Popen") as mock_popen,
-            patch("jev_model_routing.classify_turn") as mock_classify,
-            pytest.raises(SystemExit) as exc,
-        ):
-            hook.main()
-
-        assert exc.value.code == 0
-        mock_popen.assert_not_called()
-        mock_classify.assert_not_called()
-        out = capsys.readouterr().out
-        assert contract_violations("UserPromptSubmit", out) == []
-        assert "additionalContext" not in json.loads(out)["hookSpecificOutput"]
-
-        state = json.loads((tmp_path / "state" / "turn-state-d-sess.json").read_text(encoding="utf-8"))
-        assert state["turn_index"] == 2
-        assert state["last_human_message"] == "/d fix login race"
-        assert state["previous_human_message"] == "Investigate auth.py"
-        assert state["last_request_hash"] == hook._request_hash("/d fix login race")
-
-    def test_slash_d_not_deduped_when_injector_bypassed(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_MODE", "observe")
-        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_SYNC", "1")
-        monkeypatch.setenv("JEV_ROUTE_INJECTOR_USERPROMPT_BYPASS", "1")
-        monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
-        monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
-        monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
-
-        with (
-            patch.object(
-                hook, "read_stdin", return_value=json.dumps({"prompt": "/d fix login race", "session_id": "d-byp"})
-            ),
-            patch("jev_model_routing.classify_turn", return_value=_ok_classification()) as mock_classify,
-            pytest.raises(SystemExit) as exc,
-        ):
-            hook.main()
-        assert exc.value.code == 0
-        mock_classify.assert_called_once()
-
-    def test_slash_d_not_deduped_in_inject_mode(
+    def test_slash_d_is_classified_like_any_prompt(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
@@ -692,7 +628,6 @@ class TestWakeupDedupAsyncAndSlashDDedup:
         monkeypatch.setenv("VEXJOY_MODEL_ROUTING_MODE", "inject")
         monkeypatch.setenv("VEXJOY_MODEL_ROUTING_STATE_DIR", str(tmp_path / "state"))
         monkeypatch.setenv("CLAUDE_LEARNING_DIR", str(tmp_path / "learning"))
-        monkeypatch.delenv("JEV_ROUTE_INJECTOR_USERPROMPT_BYPASS", raising=False)
         monkeypatch.delenv("JEV_MODEL_ROUTE_USERPROMPT_BYPASS", raising=False)
 
         with (

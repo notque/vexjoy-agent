@@ -1,11 +1,11 @@
-"""Session-model route pick for /d, used by the eval drivers.
+"""Session-model route pick plus jev-route.py attachments, used by the eval drivers.
 
-In production the session model reads /d's SKILL.md, the routing manifest, and
-/do's rule text, then picks the skill, pipeline, and stack. The eval drivers
-stand in for that session with `claude -p`: the system prompt holds the same
-three texts, the user prompt holds the request and the prepared JEV_RESULT, and
+The pick follows /do's rule text and the routing manifest. /d ran this path
+until version 4.0.0; it now hands routing to /do, so this is an eval arm only.
+The drivers stand in for the session with `claude -p`: the system prompt holds
+those two texts, the user prompt holds the request and the prepared JEV_RESULT, and
 the reply is the decision JSON. `jev-route.py --finalize` then validates the
-decision and computes `attach`, exactly as in production.
+decision and computes `attach`.
 
 Callers: `scripts/jev-eval.py`, `scripts/jev-eval-live.py`,
 `scripts/router_attachment/run_eval.py`.
@@ -30,9 +30,9 @@ DEFAULT_MODEL = "opus"
 
 _JSON_RE = re.compile(r"\{.*\}", re.S)
 
-D_PROMPT = """You are executing the /d skill for the user request below. Its SKILL.md, /do's routing rules, and the routing
-manifest are in your system prompt. Phase 1 step 1 already ran: JEV_RESULT is given. You cannot run tools and must not
-execute the task. Apply Phase 1 step 2 exactly as SKILL.md instructs, then output ONLY the decision JSON object, with
+D_PROMPT = """You are picking the route for the user request below. /do's routing rules and the routing manifest are in your system
+prompt. JEV_RESULT holds the safety check and the attachment evidence. You cannot run tools and must not execute the
+task. Apply the routing rules, then output ONLY the decision JSON object, with
 these keys: {"skill": ..., "pipeline": ..., "stack": [...], "workers": [{"skill": ..., "scope": ...}],
 "complexity": ..., "confidence": ..., "reasoning": ...}. No prose, no code fences.
 
@@ -98,10 +98,9 @@ def manifest_for(request: str) -> str:
 
 
 def system_text(request: str) -> str:
-    """What the session holds when it picks: /d's SKILL.md, /do's rule text, the manifest."""
+    """What the session holds when it picks: /do's rule text and the manifest."""
     return (
-        (REPO / "skills" / "meta" / "d" / "SKILL.md").read_text(encoding="utf-8")
-        + "\n\n# /do routing rules (output of print-route-rules.py)\n\n"
+        "# /do routing rules (output of print-route-rules.py)\n\n"
         + route_rules()
         + "\n\n# Routing manifest (output of get-routing-manifest.sh)\n\n"
         + manifest_for(request)

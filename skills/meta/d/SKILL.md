@@ -1,7 +1,7 @@
 ---
 name: d
-version: "3.1.0"
-description: "Router that runs the work in the main loop: picks skill, pipeline, and stack with /do's rules; Jev checks intent and attaches skills. Don't invoke inside an active worker subagent."
+version: "4.0.0"
+description: "Intent check, then /do: checks that the restated request matches what the user asked, then runs /do's graph loop. Don't invoke inside an active worker subagent."
 user-invocable: true
 argument-hint: "[request]"
 allowed-tools:
@@ -16,290 +16,71 @@ routing:
     - "jev router"
     - "route with jev"
     - "use the d router"
-  not_for: "Requests that name another router or skill directly; /d routes the request, then runs it in the main loop."
+  not_for: "Requests that name another router or skill directly; /d checks intent, then hands the request to /do."
   category: meta-tooling
 ---
 
-# /d — Decisions intent check, then graph loop
+# /d - Intent check, then /do
 
-`/d` does two things: (1) a **decisions check of intent** (via `jev-route.py` + `jev-intent-align.py`, clarifying only when ambiguous), then (2) hands straight into `/do`'s **graph loop** (`scripts/graph-loop.py`, `skills/meta/do/references/graph-loop-default.md`). `pre-route.py` keeps git/PR and security work on their quality gates; Jev checks intent alignment and attachment signals; scripts validate the pick and enforce gates.
+`/d` checks that you understood the request, then runs `/do`. It has no routing or execution rules of its own.
 
-Print `/d > Phase N: NAME` at each phase. Design: `references/jev-classifier-design.md`. `$SDIR`: `${HOME}/.claude/scripts`, else `.gemini`/`.hermes`/`.factory`/`.codex`/`.reasonix`, else repo `scripts/`.
+## 1. Check intent
 
----
+Do this first, on every request, before you pick a skill, open a run, or change a file.
 
-### Phase 1: CLASSIFY
+Restate the request in one or two sentences: the outcome, and each deliverable it names or directly requires.
 
-**Step 1 — JEV_RESULT.** When `JEV_RESULT` is in context (the
-`jev-route-injector` hook ran), use it. Otherwise:
-
-```bash
-REQUEST_FILE=$(mktemp); printf '%s' "{user_request}" > "$REQUEST_FILE"
-python3 "$SDIR/jev-route.py" --request-file "$REQUEST_FILE" --json-compact
-```
-
-Keep `REQUEST_FILE` until Phase 5. On Antigravity (`agy`), avoid `$(...)` and `>` shell redirections before the Phase 3 banner: pass `--request` directly or write temp files with `write_file` (`skills/meta/do/references/antigravity-execution.md`). Fields you use: `forced` (the safety force
-route: `pr-workflow`, `pr-pipeline`, `security`, or `null`), `stack`,
-`project` (repo languages, frameworks, datastores, or `null`), `signals`,
-`domain_scores`, `error`. Jev failure never blocks routing.
-
-**Step 2 — Pick.** Set complexity as `/do` defines it (Trivial, Simple, Medium,
-Complex). Trivial: go to Phase 1T. Otherwise load the rules and the manifest
-and apply every rule:
+- Copy every limit ("only", "at most"), exclusion ("don't touch"), required method, and permission in the user's words.
+- Add nothing the user did not ask for: no extra tests, docs, cleanup, refactors, or follow-up work.
+- If the message asks for no work (a comment, a correction, an opinion), say that. Do not turn it into a task.
+- Resolve words like "it" and "that" from the conversation. If you read a word as a typo, say how you read it.
 
 ```bash
-python3 "$SDIR/print-route-rules.py"
-bash "$SDIR/get-routing-manifest.sh" --request-file "$REQUEST_FILE"
+SDIR="${HOME}/.claude/scripts"; for d in .gemini .hermes .factory .codex .reasonix; do [ -d "$SDIR" ] || SDIR="${HOME}/$d/scripts"; done
+REQUEST_FILE=$(mktemp); cat > "$REQUEST_FILE" << 'REQUEST_END'
+{user_request}
+REQUEST_END
+INTENT_FILE=$(mktemp); cat > "$INTENT_FILE" << 'INTENT_END'
+{restated_intent}
+INTENT_END
+python3 "$SDIR/jev-intent-align.py" --request-file "$REQUEST_FILE" --proposed-intent-file "$INTENT_FILE" --json-compact
 ```
 
-If Bash truncates the manifest or saves it to a file, read all of it. Use
-`JEV_RESULT.project` when the request names no language. Hold the decision as
-JSON, unprinted:
+Show the user the result before any work:
 
 ```
-{"skill": "<SKILLS: name or null>", "pipeline": "<PIPELINES: name or null>",
- "stack": ["<domain SKILLS that ride with skill, e.g. programming for Go>"],
- "workers": [{"skill": "<SKILLS: name>", "scope": "<files or part this worker owns>"}],
- "complexity": "simple|medium|complex", "confidence": "high|medium|low",
- "reasoning": "<one sentence>"}
-```
-
-When `JEV_RESULT.error` is set, add `"signals": {...}` with your own true/false
-for `tests_requested`, `research_needed`, `comprehensive_review`,
-`local_only`, `objective_loop_worthy`, `deeper_worthy`, `strict_scope`,
-`review_only`, `spike_requested`, and `ship_requested` (the attachment
-signals); finalize attaches skills and `prompt_presets` from them instead of Jev's.
-
-`stack` names the domain skill when `skill` is a methodology (e.g. `programming` for Go); `workers` holds independent fan-out parts (`[]` for one thread); add `"agent": "<AGENTS: name>"` only for a matching private overlay agent (keeping `skill`). When `JEV_RESULT.forced` is set, its `skill` and `pipeline` win in Step 3 while your `stack` and `workers` stand.
-
-**Step 3 — Finalize.**
-
-```bash
-python3 "$SDIR/jev-route.py" --finalize --result-file "$RESULT_FILE" --decision-file "$DECISION_FILE" --json-compact
-```
-
-Hold the output as `ROUTE` (`agent`, `skill`, `pipeline`, `workers`, `attach`,
-`prompt_presets`, `complexity`, `confidence`, `reasoning`, `source`, `problems`).
-The script checks names against the live manifest, applies the safety force
-route, fills an empty skill with `workflow`, builds `attach`, and resolves
-`prompt_presets` (combining explicit flags with preset Noul signals while
-gating auto-inferred `deeper` off Trivial/Simple chores). `problems` set: fix the
-decision and finalize once more; carry what remains into `task_spec.gaps`. An
-`error` key with no route fields: use your decision with `attach` `[]`.
-
-**Step 4 — Preflight.** Simple and above, once you know the paths you will
-create or change:
-
-```bash
-python3 "$SDIR/d-preflight.py" --paths <planned paths>
-```
-
-It names each safety gate those paths will hit and its cost (an ADR and its
-3-reviewer consultation, a commit blocked on a key-shaped string or a private
-name). Advisory, exit 0. Act on it now: pick the cheaper path or plan the
-cost into the work, instead of meeting the gate mid-commit.
-
----
-
-### Phase 1T: TRIVIAL
-
-Run Phase 2 with `{"complexity": "trivial"}` as the route file, then
-`build-dispatch.py` with `"execution": "main", "skill": "-", "complexity":
-"trivial"` (Phase 5 shape). Show `Classification: Trivial`, then answer or do
-the one-line action. Skip Phases 3-4.
-
----
-
-### Phase 2: ALIGN INTENT (every route)
-
-Write `PROPOSED_INTENT`: one or two sentences stating the outcome and each
-deliverable the request names or directly requires. Copy every explicit
-constraint in the user's words: limits ("only", "at most"), exclusions
-("don't touch", "do not deploy"), required methods, and authorization
-boundaries. Add no deliverable the user did not ask for (extra tests, docs,
-cleanup, refactors, verification). Add no notes about missing inputs; the
-validator decides on clarification. Do not describe the skill or mechanics as
-the outcome.
-
-Put `ROUTE` and the intent in files, then:
-
-```bash
-python3 "$SDIR/jev-intent-align.py" --request-file "$REQUEST_FILE" --route-file "$ROUTE_FILE" \
-  --proposed-intent-file "$INTENT_FILE" --json-compact
-```
-
-It returns `alignment` (`aligned`, `review`, `unavailable`, `error`),
-`clarification_needed`, and `issues`, and writes a receipt for this request
-and intent. Show:
-
-```
-Intent alignment (/d):
-  -> Restated outcome: [PROPOSED_INTENT]
-  -> Jev: [alignment] [issues, if any]
+Intent (/d): [restated intent]
+Check: [aligned | review | unavailable | error] [issues, if any]
 ```
 
 | Result | Do |
 |---|---|
-| `clarification_needed` | Ask one concise question naming the ambiguity (or emit the 5-line card from `skills/meta/do/references/prompt-compiler.md` on `--shape` or underspecified prompts). Stop until answered. |
-| `review` | Correct the intent or the route and run the validator once more. Carry remaining issues into `task_spec.gaps`. |
-| `unavailable` / `error` | Say validation was unavailable and continue. A Jev outage never becomes a rejection. |
-| `aligned` | Continue. |
+| `aligned` | Go to step 2. |
+| `clarification_needed` | Ask one short question that names the ambiguity. Stop until the user answers. |
+| `review` | Correct the restated intent and run the check once more. Keep what remains for `task_spec.gaps`. |
+| `review`, only because the message leans on the conversation ("do the same for X") | The check sees the message alone. Do not rewrite a correct intent. Put what the word refers to in `task_spec.gaps`, for example `"the same" = the rounding fix from the last task`. |
+| `unavailable` or `error` | Say the check did not run, and go on. |
 
-`build-dispatch.py` with `"router": "d"` enforces this table: it refuses to run without
-a receipt for the exact `request_verbatim` and `intent`, on a clarification
-without `task_spec.clarification`, and on `review` with empty `gaps`. It is a
-tool check, not a hook; skipping the script skips the gate.
+A message that asks for no work ends here: answer it. A `review` for "no actionable outcome" is then correct.
 
----
+## 2. Run /do
 
-### Phase 3: DECIDE
+Load the `do` skill and follow it from its first step for the request and the checked intent. It picks the skill, opens
+the graph run, and finishes it. In the JSON you give to `build-dispatch.py`, for the main thread and for each worker:
 
-Use `ROUTE` as validated. `complexity` `null` → `medium` (a one-line fix →
-`simple`). Print together:
+- add `"router": "d"`
+- set `task_spec.request_verbatim` to the user's message, without the `/d`
+- set `task_spec.intent` to the restated intent, exactly as checked
+- after a `review`, set `task_spec.gaps` to the issues that are left
+- after a clarification, keep the same request and intent, and set `task_spec.clarification` to the user's answer
 
-```
-===================================================================
- ROUTING (/d): [brief summary]
-===================================================================
- Intent (/d):
-   -> Restated: [PROPOSED_INTENT]
-   -> Alignment: [alignment] [— issues, if any]
- Selected:
-   -> Execution: main loop | dispatch ([reason]) per part
-   -> Skill: [ROUTE.skill] - [ROUTE.reasoning]
-   -> Attached: [ROUTE.attach, or "none"]
-   -> Pipeline: [ROUTE.pipeline, if set]
-   -> Source: [ROUTE.source] (confidence: [ROUTE.confidence])
-===================================================================
-```
+With `"router": "d"`, the script refuses to open the run until a check exists for that exact request and intent.
 
----
+If the intent changes during the work, run step 1 again before you go on.
 
-### Phase 4: ENHANCE
+## Load when needed
 
-`stack` = `ROUTE.attach` in order, plus
-`decisions` (always on, every route; `build-dispatch.py` adds `decisions` and
-its short block when missing). Copy the
-names exactly; `build-dispatch.py` rejects names absent from
-`skills/INDEX.json`.
-
-| Source | Attaches |
+| When | Load |
 |---|---|
-| `JEV_RESULT.stack` (pre-route, e.g. a `.go` file with PR or security work) | its entries, first |
-| Domain floor: your decision's `stack` | e.g. `programming` for Go and Python work; `frontend` |
-| The work has a game runtime, geometry, motion, or asset step | Attach `game-dev`, which picks the reference. Keep the owning project route, its rigs and validation gates, and the approval gate for major rewrites. |
-| `domain_scores` at 0.6 or higher | `programming`, `frontend`, `testing`, `decisions`, `research` |
-| `tests_requested` / `comprehensive_review` / `objective_loop_worthy` | `testing` / `review` / `workflow` |
-| Request says "our rules", "our standards", "up to standard", "polish it", or "improve X" with no skill named | Load `skills/meta/do/references/standards-resolution.md`: classify the target, attach its domain skill and standards, run audit → fix → verify |
-| `local_only` | `local-only` shared pattern and `--local-only` preset |
-| `strict_scope` / `review_only` / `spike_requested` / `ship_requested` (at 0.6+) | `--strict-scope` / `--review-only` / `--spike` / `--ship` in `ROUTE.prompt_presets` |
-| Explicit `--deeper` or `deeper_worthy` at 0.6+ (Medium/Complex only) | `--deeper` in `ROUTE.prompt_presets`; load `skills/meta/toolkit/references/prompt-engineering.md` (Ambition axes), run the 4-question Depth pass inline, and proceed directly (pause only on `/prompt` or `--shape`). Auto `--deeper` skips Trivial/Simple chores; explicit `--deeper` always applies. |
-
-At most three beyond `skill`. Two calls stay with you: `comprehensive_review`
-attached `review` and a real multi-file diff exists → `right-size-review.py`
-outranks it, drop `review`; `signals.research_needed` → add a `research` part
-to `workers`.
-
----
-
-### Phase 5: EXECUTE (main loop by default, bounded graph-loop model)
-
-`build-dispatch.py` opens the graph run and prints its commands: finish that run, or `close` it with a reason
-(`skills/meta/do/references/graph-loop-default.md`). Write the decision to a file and run, with `request_verbatim` unchanged and
-`intent` exactly `PROPOSED_INTENT`:
-
-```bash
-python3 "$SDIR/build-dispatch.py" --json-file "$DISPATCH_FILE"
-```
-
-```
-{"router": "d", "execution": "main", "provider": "<anthropic|openai|google|antigravity|other>",
- "skill": "<ROUTE.skill>", "pipeline": "<ROUTE.pipeline; omit when null>",
- "complexity": "<ROUTE.complexity>", "stack": ["<ROUTE.attach, in order>", "decisions"],
- "prompt_presets": ["<ROUTE.prompt_presets; omit when empty>"],
- "verify_cmd": "<command whose exit 0 proves the work; omit if none>",
- "write_scope": ["<paths or globs the work may change; omit if open>"], "test_edits": ["<existing tests the task must change; omit if none>"],
- "task_spec": {"request_verbatim": "<user message, unchanged>", "intent": "<PROPOSED_INTENT>",
-               "constraints": "<rules, limits, authorization>", "gaps": "<open alignment issues>",
-               "acceptance": "<command> -> <expected>", "files": "<planned paths>",
-               "scenario": "<real-scenario check, when files touch installer/hooks/routing>"}}
-```
-
-Set `"provider": "google"` on Antigravity/Gemini so `build-dispatch.py` emits `~/.gemini/config/skills/<name>/SKILL.md` read directives instead of `Skill` tool calls. Medium and Complex main routes also need `task_spec.acceptance` (the check
-that proves the work), and `task_spec.scenario` when `files` touch the
-installer, hooks, or routing scripts: a real-scenario run, not only unit tests.
-The script refuses without them and prints the closing verifier step.
-
-It prints the marker (`router=d`, recorded for telemetry), any active prompt presets (`--strict-scope`, `--spike`, `--review-only`, `--ship`, `--local-only`, `--deeper` auto-extracted from `request_verbatim` or passed via `"prompt_presets"`), the skill-load
-directives, the pipeline's phases, the reference-loading rule, and the local-only
-block when `local-only` is in the stack. Load the printed skills (on Claude Code, call the `Skill` tool as printed; on Antigravity, read `~/.gemini/config/skills/<name>/SKILL.md`), read
-the matching references, and do the work in this thread, running every
-pipeline phase in order.
-
-**Dispatch only when it pays**, one `build-dispatch.py` call per worker with
-`"execution": "dispatch"`, a `model` from Model choice, and one
-`dispatch_reason`:
-
-| `dispatch_reason` | When | The script requires |
-|---|---|---|
-| `fan-out` | independent parts that each need a fresh context (`ROUTE.workers`, a pipeline's parallel phase) | `task_spec.ownership` or `files` |
-| `worktree` | work that needs worktree isolation | `flags.worktree: true` |
-| `haiku-gather` | read-only gathering (locate, cite, excerpt, fetch) that this thread judges | `model: "haiku"` (Claude) or low-risk gather model (`gemini-4-neon-low`, `flash`, `flash_lite`, `gemini-4-hydrogen*`, `gemini-3.8-flash*`) on `provider="google"`/`"antigravity"` |
-| `verifier` | an independent reviewer or verifier of work already done | `task_spec.acceptance` |
-| `overlay-agent` | `ROUTE.agent` is a private overlay agent (not `general-purpose`) | `"agent": "<ROUTE.agent>"`, a live overlay agent |
-| `context-budget` | one long job whose reading would flood this thread and is not needed afterwards | `task_spec.files` names 10+ existing files or 50+ KB (measured); `acceptance` says what comes back |
-
-A dispatch also needs `references`: one or more files from the skill's
-`references/` directory, so the worker gets the skill and
-the reference (optional for `overlay-agent`: the agent file carries its domain). The script lists the options when they are missing. On Claude Code, emit parallel `Agent` calls in one message. On Antigravity (`agy`), dispatch via `invoke_subagent` (`Workspace="branch"|"share"` for concurrent edits, `"inherit"` for read-only/sequential) or `run_workflow` for staged pipelines; call `swarm` only when `/swarm` is active. PR work in a worker: `constraints` says
-commit locally, report the SHA, and never push or open a PR without the
-go-ahead.
-
-#### Model choice
-
-Set each dispatch's `model` from the task-type table in `skills/meta/do/references/model-selection.md` (Model choice), the canonical copy with tiers, overrides, and the escalation order. Pass the same `model` on every Claude `Agent` call, including Explore and Plan.
-
-On Antigravity (`agy`) / Google AI, check `detect-workflow-capability.py`, load `skills/meta/do/references/antigravity-execution.md`, set `provider="google"`, and follow its model contract. Main-loop work runs on the session model; the table sets each dispatch's model.
-
----
-
-### Post-execute: VERIFY (Medium and Complex)
-
-Before you report done, run the closing step build-dispatch printed: one
-`verifier` dispatch that gets the change, not your conclusion, and runs
-`acceptance` and `scenario`. Fix what it confirms, re-run the failed check, and report its
-verdict. Unit tests passing is not the verdict: both blocking bugs in PR #1156
-passed 8,038 tests and fell to an install-then-upgrade run.
-
-### Post-execute: GRILL-DECISIONS (optional map check)
-
-When the work produced a plan, spec, or design and you are genuinely unsure
-about a risky slice (or the user asked for a grill), run an optional map check
-instead of treating grilling as an automatic gate. Target the specific risky
-section with a small set of clear-answer questions (`--questions-file`) rather
-than dumping a full artifact blindly:
-
-```bash
-python3 "$SDIR/grill-decisions.py" --file <risky-slice-or-artifact> --mode plan --questions-file <battery.json>
-```
-
-Treat findings as a roughly 90% map signal, not a ship verdict. Exit 1: show
-the findings alongside your own check and decide or ask whether to address
-them. Exit 0: note "decisions grill: clean". Skip when you are sure, for
-code-only output (use `--mode code` only when unsure on a code slice), pure
-research answers, and when a grill was the request.
-
----
-
-## Errors
-
-`jev-route.py` errors resolve to an `error` key; routing continues and Phase 2
-reports unavailable. When changing how a script builds or sends Jev requests,
-apply `skills/shared-patterns/jev-production-lessons.md`.
-
-## References
-
-- `references/jev-classifier-design.md`: contract, what Jev decides, what code enforces
-- `references/model-task-fit.md`: model per task type, re-measure method
-- `skills/meta/d/SPEC.md`, `skills/meta/d/EVAL.md`: maintenance contract and evals (load only to change or evaluate /d)
-- Rule text: `skills/meta/do/SKILL.md`, printed by `print-route-rules.py`
+| You change or evaluate `/d` | `SPEC.md`, `EVAL.md` |
+| You compare `/do` and `/d` in telemetry | `references/router-metrics.md` |

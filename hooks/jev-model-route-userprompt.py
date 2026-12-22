@@ -110,15 +110,11 @@ else:
 HOOK_NAME = "jev-model-route-userprompt"
 EVENT_NAME = "UserPromptSubmit"
 _BYPASS_ENV = "JEV_MODEL_ROUTE_USERPROMPT_BYPASS"
-_INJECTOR_BYPASS_ENV = "JEV_ROUTE_INJECTOR_USERPROMPT_BYPASS"
 _MODE_ENV = "VEXJOY_MODEL_ROUTING_MODE"
 _SYNC_ENV = "VEXJOY_MODEL_ROUTING_SYNC"
 _STATE_DIR_ENV = "VEXJOY_MODEL_ROUTING_STATE_DIR"
 _DEFAULT_STATE_DIR = "/tmp/vexjoy-model-routing-state"
 _VALID_MODES = frozenset({"observe", "inject", "off"})
-
-# Mirrors hooks/jev-route-injector-userprompt.py DETECT_PATTERN.
-_D_INVOCATION_RE = re.compile(r"^\s*/d\b\s*", re.IGNORECASE)
 
 # Antigravity / harness non-human wakeup prefixes and trigger markers.
 _NON_HUMAN_WAKEUP_PREFIXES: tuple[str, ...] = (
@@ -153,11 +149,6 @@ def is_non_human_wakeup(prompt: str, event: dict[str, Any] | None = None) -> boo
         return False
     lowered = prompt.strip().lower()
     return any(lowered.startswith(prefix) for prefix in _NON_HUMAN_WAKEUP_PREFIXES)
-
-
-def is_d_invocation(prompt: str) -> bool:
-    """Return True when ``prompt`` starts with a ``/d`` router invocation."""
-    return isinstance(prompt, str) and bool(_D_INVOCATION_RE.match(prompt))
 
 
 def _is_jev_available() -> bool:
@@ -650,13 +641,6 @@ def main() -> None:
 
     current_hash = _request_hash(prompt)
     provider = detect_provider()
-
-    # Deduplicate /d invocations in observe mode: jev-route-injector-userprompt.py
-    # already invokes scripts/jev-route.py --with-model-routing in a single Jev call.
-    if mode == "observe" and os.environ.get(_INJECTOR_BYPASS_ENV) != "1" and is_d_invocation(prompt):
-        _claim_turn_state(session_id, prompt, current_hash)
-        empty_output(EVENT_NAME).print_and_exit()
-        return
 
     use_sync = mode == "inject" or os.environ.get(_SYNC_ENV) == "1"
     if mode == "observe" and not use_sync:

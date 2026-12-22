@@ -33,8 +33,7 @@ SessionStart:sync-to-user-claude.py matcher=startup|resume|clear|compact class=a
 UserPromptSubmit:review-false-positive-capture.py class=native mode=native failure=open
 UserPromptSubmit:routing-outcome-finalizer.py class=native mode=native failure=open
 
-# Adapted UserPromptSubmit: top-level prompt/userMessage normalization (2)
-UserPromptSubmit:jev-route-injector-userprompt.py class=adapted mode=prompt failure=open
+# Adapted UserPromptSubmit: top-level prompt/userMessage normalization (1)
 UserPromptSubmit:jev-model-route-userprompt.py class=adapted mode=prompt failure=open
 
 # Native PreToolUse Bash enforcement (9)

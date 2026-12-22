@@ -9,9 +9,7 @@ worker share (routes on general-purpose) instead of agent accuracy.
 Routers under test:
   d-prepare  jev-route.py prepare output only (safety force route and attachment
              evidence). Writes the JEV_RESULT that d-model replays.
-  d-model    a model plays the /d session: it reads /d's SKILL.md, /do's routing
-             rules, and the routing manifest, picks the skill, pipeline, and
-             stack, and `jev-route.py --finalize` adds the attachments
+  d-model    a model picks with /do's routing rules and the routing manifest, and `jev-route.py --finalize` adds the attachments
              (scripts/d_route_model.py).
   do-model   a model applies /do's SKILL.md to the routing manifest plus the
              pre-route.py result and emits the build-dispatch decision.
