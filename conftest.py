@@ -39,6 +39,17 @@ _PRODUCTION_CLAUDE_DIR = Path.home() / ".claude"
 
 
 @pytest.fixture(autouse=True)
+def isolate_windows_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep a test that redirects only ``HOME`` out of the real home on Windows.
+
+    ``Path.home()`` reads ``USERPROFILE`` there. Tests that ran ``register-hook.py`` with a
+    temporary ``HOME`` left their fixture hooks in the real ``~/.claude/hooks``.
+    """
+    if os.name == "nt":
+        monkeypatch.setenv("USERPROFILE", str(tmp_path_factory.mktemp("userprofile")))
+
+
+@pytest.fixture(autouse=True)
 def isolate_hook_error_log(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Keep hook failures raised by tests out of production telemetry.
 

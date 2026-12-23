@@ -72,7 +72,8 @@ def _run(cmd: list[str], timeout: int = _SUBPROCESS_TIMEOUT) -> subprocess.Compl
     return subprocess.run(
         cmd,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         cwd=str(REPO_ROOT),
         timeout=timeout,
         check=False,

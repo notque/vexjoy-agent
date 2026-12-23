@@ -39,6 +39,7 @@ from .fsops import (
     Guard,
     Trash,
     atomic_symlink,
+    carry_added,
     carry_node_modules,
     copy_entry,
     discard_staged,
@@ -59,8 +60,10 @@ from .plan import (
     TargetPlan,
     build_plan,
     dir_of_adoptable_links,
+    held_back_hooks,
     is_category_entry,
     link_points_into,
+    plan_target,
     source_refusal,
 )
 from .profile import filter_settings_hooks
@@ -115,6 +118,29 @@ def registered_missing_hooks(ctx: Context) -> list[tuple[Path, str]]:
     return out
 
 
+def held_back_line(held: list[Action], root: str) -> str:
+    """One warning for a target's hook copies left out of date, with the steps that update them."""
+    a = held[0]
+    more = f" (and {len(held) - 1} more)" if len(held) > 1 else ""
+    return (
+        f"{a.target} hooks not updated: {a.dest}{more}: {a.reason}; move it aside, run {root}/install.sh,"
+        " then put back any change of yours"
+    )
+
+
+def missing_hook_fix(ctx: Context, path: str, held: list[Action]) -> str:
+    """How to deploy the missing hook file named in the label *path*.
+
+    A pull and install cannot place a file inside a copy the engine holds back (*held*).
+    """
+    root = ctx.ledger.source_root or str(ctx.source_root)
+    file = path.split(": ", 1)[-1]
+    for a in held:
+        if is_inside(file, a.dest):
+            return held_back_line([a], root)
+    return f"run git -C {root} pull --ff-only && {root}/install.sh"
+
+
 def _health_lines(ctx: Context, label: str) -> list[str]:
     """Sync warnings that say how to repair an install a session cannot repair itself (stdout)."""
     lines = []
@@ -124,10 +150,10 @@ def _health_lines(ctx: Context, label: str) -> list[str]:
     missing = registered_missing_hooks(ctx)
     if missing:
         first_file, first = missing[0]
-        root = ctx.ledger.source_root or str(ctx.source_root)
+        held = held_back_hooks(plan_target(ctx, "claude", full_adoption=False))
         lines.append(
             f"[{label}] warning: {len(missing)} registered hook file(s) not deployed (first: {first} in {first_file});"
-            f" they exit 1 and are skipped until you run git -C {root} pull --ff-only && {root}/install.sh"
+            f" they exit 1 and are skipped. Fix: {missing_hook_fix(ctx, first, held)}"
         )
     dirs = interp.unreadable_bytecode_dirs(ctx.home)
     if dirs:
@@ -241,6 +267,7 @@ def _replace(a: Action, trash: Trash, home: Path, guard: Guard, carry: CarryLog)
     staged = stage_link(src, dest, guard) if a.mode == "symlink" else stage_copy(src, dest, guard, a.files)
     trashed: Path | None = None
     try:
+        carry_added(dest, staged, a.carry)
         if os.path.lexists(dest):
             trashed = trash.move(dest, home, reason)
         place_staged(staged, dest)
@@ -689,6 +716,11 @@ def _apply_locked(ctx: Context, opts: Options, sync: bool, guard: Guard, label: 
             f"[{label}] removed {len(pruned)} Antigravity hook registration(s) whose hook file no longer exists"
             f" (first: {pruned[0]}); backup under backups/antigravity-settings"
         )
+    root = ledger.source_root or str(ctx.source_root)
+    by_target = [held_back_hooks(plan.targets[t]) for t in targets]
+    held = [f"[{label}] warning: {held_back_line(h, root)}" for h in by_target if h]
+    # A sync says it on stdout, which the SessionStart hook passes into the session.
+    (res.out if sync else res.err).extend(held)
     if sync:
         # stdout: the SessionStart hook passes it into the session, so the model can tell the user.
         res.out.extend(_health_lines(ctx, label))

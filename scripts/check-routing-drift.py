@@ -165,7 +165,8 @@ def main() -> int:
     result = subprocess.run(
         [sys.executable, str(MANIFEST_SCRIPT)],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         cwd=str(REPO_ROOT),
     )
     if result.returncode != 0:

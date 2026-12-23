@@ -261,7 +261,8 @@ def build_manifest() -> str:
     proc = subprocess.run(
         [sys.executable, str(SCRIPTS / "routing-manifest.py"), "--compact"],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         cwd=str(REPO_ROOT),
         timeout=60,
         check=False,

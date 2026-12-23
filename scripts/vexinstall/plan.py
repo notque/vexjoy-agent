@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from . import gitutil
+from . import gitutil, stale
 from .adapters import ADAPTERS, Adapter, Collision, DesiredEntry, TargetDesire, desired_for, effective_adapter
 from .common import (
     DATA_DIRS,
@@ -33,6 +33,7 @@ from .sources import OverlayConfig, PublicSources, SourceItem, skill_md_of
 WRITE_OPS = frozenset({"add", "replace", "remove", "container"})
 PROFILE_REASON = "disabled by install profile"
 COLLAPSE_REASON = "folded into whole-dir entry"
+STALE_COPY_REASON = "older repo version"
 SPLIT_REASON = "whole-dir entry became a container"
 LEFTOVER_REASON = "not installed per-entry"
 TAKEOVER_REASON = "takeover: unowned entry moved to trash and replaced"
@@ -110,11 +111,13 @@ class Action:
     takeover: bool = False
     reason: str = ""
     files: tuple[str, ...] | None = None
+    carry: tuple[str, ...] = ()  # files the user added to the old copy; a replace moves them into the new one
 
     def to_json(self) -> dict:
         """Serializable form (drops the copy file list)."""
         d = asdict(self)
         d.pop("files", None)
+        d["carry"] = list(self.carry) or None
         return {k: v for k, v in d.items() if v not in (None, "", False)}
 
 
@@ -475,6 +478,37 @@ def _user_edited(dest: Path, led: LedgerEntry, hashes: _Hashes) -> bool:
     return hashes.of(dest) != led.sha256
 
 
+def _plan_changed_copy(dest: Path, de: DesiredEntry, hashes: _Hashes) -> Action:
+    """Action for an owned copy whose bytes are not the ones the engine placed.
+
+    Up to date apart from added files: keep. Only known repo versions and added files: replace,
+    and carry the added files over. Anything else is a user edit, which is never replaced.
+    """
+    if de.mode != "copy":
+        return _action("skip", de, hashes, reason=stale.EDITED_REASON)
+    state = stale.inspect(dest, de.source, de.files)
+    if de.source.is_dir() and dest.is_dir() and (state is None or not (state.edited or state.outdated)):
+        shipped = de.files if de.files is not None else tuple(iter_tree_files(de.source))
+        if hashes.of(dest, shipped) == hashes.of(de.source, de.files):
+            return _action("keep", de, hashes)
+    if state is None or state.edited:
+        return _action("skip", de, hashes, reason=stale.edited_reason(state))
+    reason = STALE_COPY_REASON + (f"; keeps {len(state.added)} added file(s)" if state.added else "")
+    return _action("replace", de, hashes, reason=reason, carry=state.added)
+
+
+def held_back_hooks(tp: TargetPlan) -> list[Action]:
+    """Hook copies this plan leaves out of date because they hold a user edit.
+
+    An edited copy of a hook the repo dropped is not one: there is no newer version to install.
+    """
+    return [
+        a
+        for a in tp.actions
+        if a.op == "skip" and a.kind in ("hook", "hook-lib", "hooks") and "not replaced" in a.reason
+    ]
+
+
 def _desired_parent(d: str, entries: dict[str, DesiredEntry]) -> str | None:
     """The desired entry strictly above *d*, if any."""
     return next((str(p) for p in Path(d).parents if str(p) in entries), None)
@@ -667,7 +701,7 @@ def plan_target(
             if _matches(dest, de, hashes):
                 tp.actions.append(_action("keep", de, hashes))
             elif _user_edited(dest, led, hashes):
-                tp.actions.append(_action("skip", de, hashes, reason="user-edited copy; not replaced"))
+                tp.actions.append(_plan_changed_copy(dest, de, hashes))
             else:
                 tp.actions.append(_action("replace", de, hashes, reason=_why_replace(dest, de, led)))
             continue

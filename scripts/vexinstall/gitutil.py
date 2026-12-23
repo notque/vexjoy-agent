@@ -134,10 +134,36 @@ def checkout_head(root: Path, rel: str) -> bool:
 def clear_cache() -> None:
     """Drop cached listings (tests mutate fixture repos)."""
     _ls_files_cached.cache_clear()
+    _path_history_cached.cache_clear()
 
 
 # The stale-source check runs inside the SessionStart sync (20 s budget): each git call gets 3 s.
 _QUICK_S = 3
+
+
+@lru_cache(maxsize=256)
+def _path_history_cached(root: str, spec: str) -> dict[str, frozenset[str]] | None:
+    args = ("log", "--format=", "--raw", "--no-abbrev", "--no-renames", "--relative", "-z", "--", spec)
+    out = _git(Path(root), *args, timeout=_QUICK_S)
+    if out is None:
+        return None
+    blobs: dict[str, set[str]] = {}
+    fields = iter(out.split("\0"))
+    for raw in fields:
+        meta = raw.strip()
+        if not meta.startswith(":"):
+            continue
+        # ":<old mode> <new mode> <old blob> <new blob> <status>", then the path
+        blobs.setdefault(next(fields, ""), set()).update(meta.split()[2:4])
+    return {path: frozenset(ids) for path, ids in blobs.items()}
+
+
+def path_history(root: Path, spec: str) -> dict[str, frozenset[str]] | None:
+    """Every blob id each file under *spec* has had in HEAD's history, keyed by path relative to *root*.
+
+    None when git fails or takes over 3 s. A shallow clone returns only the history it has.
+    """
+    return _path_history_cached(realpath(root), spec)
 
 
 def _git_rc(root: Path, *args: str) -> int | None:

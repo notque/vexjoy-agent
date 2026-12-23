@@ -12,12 +12,12 @@ from . import githooks, gitutil, interp
 from . import index as index_mod
 from . import settings as settings_mod
 from .adapters import resolve_targets
-from .apply import is_category_entry, registered_missing_hooks, stale_source_line
+from .apply import held_back_line, is_category_entry, missing_hook_fix, registered_missing_hooks, stale_source_line
 from .common import DATA_DIRS, SUPPORT_DIRS, ExitCode, OverlayConfigError, is_dangling
 from .context import Options, Result, load_context
 from .leak import find_leaks
 from .ledger import STATUS_STALE
-from .plan import Context, build_plan
+from .plan import Context, Plan, build_plan, held_back_hooks
 from .sources import skill_md_of
 
 ERROR = "error"
@@ -266,12 +266,28 @@ def _check_settings(ctx: Context, findings: list[Finding]) -> None:
             )
 
 
-def _check_hook_files(ctx: Context, findings: list[Finding]) -> None:
-    """A registered hook whose file is not deployed: pyrun.sh skips it (exit 1), so the hook never runs."""
+def _check_held_back_hooks(ctx: Context, plan: Plan, findings: list[Finding]) -> None:
+    """Hook copies with a user edit: the engine leaves the whole copy out of date."""
     root = ctx.ledger.source_root or str(ctx.source_root)
-    fix = f"not deployed; run git -C {root} pull --ff-only && {root}/install.sh"
+    for t, tp in plan.targets.items():
+        held = held_back_hooks(tp)
+        if held:
+            findings.append(Finding(WARN, "hooks-not-updated", t, held[0].dest, held_back_line(held, root)))
+
+
+def _check_hook_files(ctx: Context, plan: Plan, findings: list[Finding]) -> None:
+    """A registered hook whose file is not deployed: pyrun.sh skips it (exit 1), so the hook never runs."""
+    held = held_back_hooks(plan.targets["claude"])
     for spath, label in registered_missing_hooks(ctx):
-        findings.append(Finding(ERROR, "hook-file-missing", "claude", str(spath), f"{label}: {fix}"))
+        findings.append(
+            Finding(
+                ERROR,
+                "hook-file-missing",
+                "claude",
+                str(spath),
+                f"{label}: not deployed; {missing_hook_fix(ctx, label, held)}",
+            )
+        )
 
 
 def _check_source_fresh(ctx: Context, findings: list[Finding]) -> None:
@@ -385,9 +401,10 @@ def run_doctor(opts: Options) -> Result:
     if "claude" in targets:
         _check_scan_roots(ctx, findings)
         _check_settings(ctx, findings)
-        _check_hook_files(ctx, findings)
+        _check_hook_files(ctx, plan, findings)
         _check_python(ctx, findings)
         _check_accounts(ctx, findings)
+    _check_held_back_hooks(ctx, plan, findings)
     _check_repo(ctx, findings)
     _check_agy_roots(ctx, findings)
     _check_git_hooks(ctx, findings)
