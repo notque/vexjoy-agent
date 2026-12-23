@@ -9,24 +9,29 @@ count as an edit.
 from __future__ import annotations
 
 import hashlib
+import os
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import gitutil
-from .common import file_sha256, iter_tree_files
+from .common import file_sha256, is_ignored_name, iter_tree_files
 
 _SHOWN = 3
+OUTDATED_REASON = "older repo version"
 EDITED_REASON = "user-edited copy; not replaced"
-UNKNOWN_REASON = "changed copy, and no git history to tell an old version from an edit; not replaced"
+UNSAFE_REASON = "a replace would lose files of yours; not replaced"
+UNKNOWN_REASON = "changed copy that could not be compared with its source; not replaced"
 
 
 @dataclass(frozen=True)
 class CopyState:
-    """What an installed copy holds that its source does not."""
+    """How an installed copy differs from its source."""
 
     edited: tuple[str, ...] = ()  # the source ships or shipped the path, never with these bytes
     outdated: tuple[str, ...] = ()  # an older version of a shipped file, or a file the source dropped
     added: tuple[str, ...] = ()  # the source never had the path
+    missing: tuple[str, ...] = ()  # the source ships it and the copy lacks it: deleted, or new in the source
+    unsafe: tuple[str, ...] = ()  # what a replace cannot carry over, each with the cause
 
 
 def _blob_ids(data: bytes) -> set[str]:
@@ -36,43 +41,107 @@ def _blob_ids(data: bytes) -> set[str]:
     return {hashlib.sha1(b"blob %d\0" % len(d) + d, usedforsecurity=False).hexdigest() for d in forms}
 
 
-def inspect(dest: Path, source: Path, files: tuple[str, ...] | None) -> CopyState | None:
-    """Compare the copy at *dest* with *source* and its git history.
+def _is_link(path: str) -> bool:
+    return os.path.islink(path) or getattr(os.path, "isjunction", lambda _p: False)(path)
 
-    Returns None when that cannot be decided (no git history, an unreadable file, a file where a
-    dir belongs). The caller must then treat the copy as edited.
+
+def _clashes(added: list[str], shipped: set[str]) -> list[str]:
+    """Added files whose path the source now needs. Case is ignored: Windows and macOS do too."""
+    files = {p.casefold() for p in shipped}
+    dirs = {str(d).casefold() for p in shipped for d in PurePosixPath(p).parents}
+    out = []
+    for rel in added:
+        parents = {str(d).casefold() for d in PurePosixPath(rel).parents}
+        if rel.casefold() in files | dirs or parents & files:
+            out.append(f"{rel}: the source ships the same path")
+    return out
+
+
+def _uncarried(dest: Path, added: list[str]) -> list[str]:
+    """Links, git repos, and the user's own npm packages in *dest*: copying single files would lose them."""
+    out = []
+    for dirpath, dirnames, filenames in os.walk(dest, followlinks=False):
+        rel_dir = os.path.relpath(dirpath, dest).replace(os.sep, "/")
+        prefix = "" if rel_dir == "." else rel_dir + "/"
+        for name in sorted(dirnames + filenames):
+            if name == ".git":
+                out.append(f"{prefix}{name}: a git repo")
+            elif name == "node_modules" and f"{prefix}package.json" in added:
+                out.append(f"{prefix}{name}: packages you installed")
+            elif not is_ignored_name(name) and _is_link(os.path.join(dirpath, name)):
+                out.append(f"{prefix}{name}: a link")
+        dirnames[:] = [d for d in dirnames if not is_ignored_name(d) and not _is_link(os.path.join(dirpath, d))]
+    return out
+
+
+def inspect(dest: Path, source: Path, files: tuple[str, ...] | None, quick: bool = False) -> CopyState | str:
+    """Compare the copy at *dest* with *source* and its git history (*quick*: see ``path_history``).
+
+    Returns the cause as text when they cannot be compared. The caller must then keep the copy.
     """
     single = source.is_file()
     if dest.is_file() != single or not (single or dest.is_dir()):
-        return None
+        return "one is a file and the other a dir"
     root = source.parent if single else source
-    history = gitutil.path_history(root, source.name if single else ".")
+    try:
+        listed = iter_tree_files(source) if files is None else files
+        shipped = {source.name} if single else {r for r in listed if (source / r).is_file()}
+        present = {source.name} if single else set(iter_tree_files(dest))
+        ids: dict[str, set[str]] = {}  # the files that differ from the source
+        for rel in sorted(present):
+            path = dest if single else dest / rel
+            if rel not in shipped or file_sha256(path) != file_sha256(root / rel):
+                ids[rel] = _blob_ids(path.read_bytes())
+    except OSError as exc:
+        return f"cannot read {exc.filename}: {exc.strerror}"
+    missing = tuple(sorted(shipped - present))
+    if ids and not missing and not shipped & ids.keys():
+        # Only extra files. When none of their bytes are in the repo, none is a file it dropped, so
+        # an added file costs no history walk in every later session.
+        if gitutil.has_any_blob(root, set().union(*ids.values())) is False:
+            return CopyState(added=tuple(ids))
+    history = gitutil.path_history(root, quick)
+    if history is None:
+        return "git log failed or was too slow"
     if not history:
-        return None
-    shipped = {source.name} if single else set(files if files is not None else iter_tree_files(source))
+        return "the source has no git history"
     edited: list[str] = []
     outdated: list[str] = []
     added: list[str] = []
-    try:
-        for rel in [source.name] if single else iter_tree_files(dest):
-            path = dest if single else dest / rel
-            if rel in shipped and file_sha256(path) == file_sha256(root / rel):
-                continue
-            if rel not in shipped and rel not in history:
-                added.append(rel)
-            elif not _blob_ids(path.read_bytes()) & history.get(rel, frozenset()):
-                edited.append(rel)
-            else:
-                outdated.append(rel)
-    except OSError:
-        return None
-    return CopyState(edited=tuple(edited), outdated=tuple(outdated), added=tuple(added))
+    for rel, blobs in ids.items():
+        if rel not in shipped and rel not in history:
+            added.append(rel)
+        elif blobs & history.get(rel, set()):
+            outdated.append(rel)
+        else:
+            edited.append(rel)
+    unsafe = [] if single else _clashes(added, shipped) + _uncarried(dest, added)
+    return CopyState(tuple(edited), tuple(outdated), tuple(added), missing, tuple(unsafe))
 
 
-def edited_reason(state: CopyState | None) -> str:
-    """Skip reason for a copy that stays: the edited files, or that nothing could be compared."""
-    if state is None:
-        return UNKNOWN_REASON
-    more = len(state.edited) - _SHOWN
-    names = ", ".join(state.edited[:_SHOWN]) + (f" and {more} more" if more > 0 else "")
-    return f"{EDITED_REASON} (edited: {names})"
+def _names(items: tuple[str, ...]) -> str:
+    more = len(items) - _SHOWN
+    return ", ".join(items[:_SHOWN]) + (f" and {more} more" if more > 0 else "")
+
+
+def held_reason(state: CopyState | str) -> str | None:
+    """Why the copy must stay, or None when a replace loses nothing."""
+    if isinstance(state, str):
+        return f"{UNKNOWN_REASON} ({state})"
+    if state.edited:
+        return f"{EDITED_REASON} (matches no repo version: {_names(state.edited)})"
+    if state.unsafe:
+        return f"{UNSAFE_REASON} ({_names(state.unsafe)})"
+    return None
+
+
+def replace_reason(state: CopyState) -> str:
+    """What a replace of this copy does."""
+    parts = []
+    if state.outdated:
+        parts.append(OUTDATED_REASON)
+    if state.missing:
+        parts.append(f"installs missing {_names(state.missing)}")
+    if state.added:
+        parts.append(f"keeps {len(state.added)} added file(s)")
+    return "; ".join(parts)

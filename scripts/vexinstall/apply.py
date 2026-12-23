@@ -69,6 +69,7 @@ from .plan import (
 from .profile import filter_settings_hooks
 from .report import plan_diff, summary_line, write_report
 from .sources import skill_md_of
+from .stale import UNKNOWN_REASON
 
 
 def repo_root_refusal(ctx: Context, targets: list[str]) -> str | None:
@@ -121,10 +122,15 @@ def registered_missing_hooks(ctx: Context) -> list[tuple[Path, str]]:
 def held_back_line(held: list[Action], root: str) -> str:
     """One warning for a target's hook copies left out of date, with the steps that update them."""
     a = held[0]
-    more = f" (and {len(held) - 1} more)" if len(held) > 1 else ""
+    copies = {x.held for x in held}
+    more = f" (and {len(copies) - 1} more)" if len(copies) > 1 else ""
+    why = a.reason if a.held == a.dest else "it holds files you changed or added"
+    install = f"{Path(root).as_posix()}/install.sh"  # forward slashes: Git Bash drops backslashes
+    # A sync gives git 3 s, an install 60 s, so an install may settle it.
+    retry = f"run {install}; if it stays, " if a.reason.startswith(UNKNOWN_REASON) else ""
     return (
-        f"{a.target} hooks not updated: {a.dest}{more}: {a.reason}; move it aside, run {root}/install.sh,"
-        " then put back any change of yours"
+        f"{a.target} hooks not updated: {a.held}{more}: {why}; in a terminal outside the agent, {retry}"
+        f"move it aside, run {install}, then put back any change of yours"
     )
 
 
@@ -133,16 +139,19 @@ def missing_hook_fix(ctx: Context, path: str, held: list[Action]) -> str:
 
     A pull and install cannot place a file inside a copy the engine holds back (*held*).
     """
-    root = ctx.ledger.source_root or str(ctx.source_root)
+    root = Path(ctx.ledger.source_root or ctx.source_root).as_posix()
     file = path.split(": ", 1)[-1]
     for a in held:
-        if is_inside(file, a.dest):
+        if a.held and is_inside(file, a.held):
             return held_back_line([a], root)
     return f"run git -C {root} pull --ff-only && {root}/install.sh"
 
 
-def _health_lines(ctx: Context, label: str) -> list[str]:
-    """Sync warnings that say how to repair an install a session cannot repair itself (stdout)."""
+def _health_lines(ctx: Context, label: str, plan: Plan | None = None) -> list[str]:
+    """Sync warnings that say how to repair an install a session cannot repair itself (stdout).
+
+    *plan* is the one this run made, so a claude sync does not hash every copy twice.
+    """
     lines = []
     stale = stale_source_line(ctx)
     if stale:
@@ -150,7 +159,8 @@ def _health_lines(ctx: Context, label: str) -> list[str]:
     missing = registered_missing_hooks(ctx)
     if missing:
         first_file, first = missing[0]
-        held = held_back_hooks(plan_target(ctx, "claude", full_adoption=False))
+        done = plan.targets.get("claude") if plan else None
+        held = held_back_hooks(done or plan_target(ctx, "claude", full_adoption=False))
         lines.append(
             f"[{label}] warning: {len(missing)} registered hook file(s) not deployed (first: {first} in {first_file});"
             f" they exit 1 and are skipped. Fix: {missing_hook_fix(ctx, first, held)}"
@@ -717,13 +727,13 @@ def _apply_locked(ctx: Context, opts: Options, sync: bool, guard: Guard, label: 
             f" (first: {pruned[0]}); backup under backups/antigravity-settings"
         )
     root = ledger.source_root or str(ctx.source_root)
-    by_target = [held_back_hooks(plan.targets[t]) for t in targets]
+    by_target = [[a for a in held_back_hooks(plan.targets[t]) if a.behind] for t in targets]
     held = [f"[{label}] warning: {held_back_line(h, root)}" for h in by_target if h]
     # A sync says it on stdout, which the SessionStart hook passes into the session.
     (res.out if sync else res.err).extend(held)
     if sync:
         # stdout: the SessionStart hook passes it into the session, so the model can tell the user.
-        res.out.extend(_health_lines(ctx, label))
+        res.out.extend(_health_lines(ctx, label, plan))
     py = report.get("python", {})
     if py.get("changed") and not sync:
         how = " (script pin: this host refuses symlinks)" if py.get("kind") == "script" else ""

@@ -270,9 +270,9 @@ def _check_held_back_hooks(ctx: Context, plan: Plan, findings: list[Finding]) ->
     """Hook copies with a user edit: the engine leaves the whole copy out of date."""
     root = ctx.ledger.source_root or str(ctx.source_root)
     for t, tp in plan.targets.items():
-        held = held_back_hooks(tp)
+        held = [a for a in held_back_hooks(tp) if a.behind]
         if held:
-            findings.append(Finding(WARN, "hooks-not-updated", t, held[0].dest, held_back_line(held, root)))
+            findings.append(Finding(WARN, "hooks-not-updated", t, str(held[0].held), held_back_line(held, root)))
 
 
 def _check_hook_files(ctx: Context, plan: Plan, findings: list[Finding]) -> None:

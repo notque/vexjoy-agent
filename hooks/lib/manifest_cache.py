@@ -135,6 +135,8 @@ def refresh(scripts_dir: Path, force: bool = False) -> str:
         return f"failed: generator exit {result.returncode}"
     if not result.stdout.strip():
         return "failed: generator produced empty output"
+    if "\ufffd" in result.stdout:
+        return "failed: generator output is not UTF-8 (not cached)"
 
     # Refuse to cache a manifest with zero entries — the fallback headers
     # ("SKILLS:\n\nPIPELINES:") contain no routable items and would hide the

@@ -33,7 +33,6 @@ from .sources import OverlayConfig, PublicSources, SourceItem, skill_md_of
 WRITE_OPS = frozenset({"add", "replace", "remove", "container"})
 PROFILE_REASON = "disabled by install profile"
 COLLAPSE_REASON = "folded into whole-dir entry"
-STALE_COPY_REASON = "older repo version"
 SPLIT_REASON = "whole-dir entry became a container"
 LEFTOVER_REASON = "not installed per-entry"
 TAKEOVER_REASON = "takeover: unowned entry moved to trash and replaced"
@@ -111,7 +110,9 @@ class Action:
     takeover: bool = False
     reason: str = ""
     files: tuple[str, ...] | None = None
-    carry: tuple[str, ...] = ()  # files the user added to the old copy; a replace moves them into the new one
+    carry: tuple[str, ...] = ()  # files the user added to the old copy; a replace copies them into the new one
+    held: str | None = None  # skip only: the changed copy to move aside before this entry can update
+    behind: bool = False  # skip only: the source has changed since that copy was placed
 
     def to_json(self) -> dict:
         """Serializable form (drops the copy file list)."""
@@ -222,6 +223,7 @@ class Context:
     ledger: Ledger
     ledger_state: str
     profile: Profile = EMPTY
+    quick: bool = False  # a session sync: its caller kills it after 18 s
 
     def adapter(self, target: str) -> Adapter:
         """Layout for *target* adjusted for the install profile."""
@@ -478,35 +480,32 @@ def _user_edited(dest: Path, led: LedgerEntry, hashes: _Hashes) -> bool:
     return hashes.of(dest) != led.sha256
 
 
-def _plan_changed_copy(dest: Path, de: DesiredEntry, hashes: _Hashes) -> Action:
+def _plan_changed_copy(dest: Path, de: DesiredEntry, led: LedgerEntry, hashes: _Hashes, quick: bool) -> Action:
     """Action for an owned copy whose bytes are not the ones the engine placed.
 
-    Up to date apart from added files: keep. Only known repo versions and added files: replace,
-    and carry the added files over. Anything else is a user edit, which is never replaced.
+    Up to date apart from added files: keep. Only known repo versions and files a replace can carry
+    over: replace. Anything else stays.
     """
+    behind = hashes.of(de.source, de.files) != led.sha256
     if de.mode != "copy":
-        return _action("skip", de, hashes, reason=stale.EDITED_REASON)
-    state = stale.inspect(dest, de.source, de.files)
-    if de.source.is_dir() and dest.is_dir() and (state is None or not (state.edited or state.outdated)):
+        return _action("skip", de, hashes, reason=stale.EDITED_REASON, held=str(dest), behind=behind)
+    state = stale.inspect(dest, de.source, de.files, quick)
+    if de.source.is_dir() and dest.is_dir() and (isinstance(state, str) or not (state.edited or state.outdated)):
         shipped = de.files if de.files is not None else tuple(iter_tree_files(de.source))
         if hashes.of(dest, shipped) == hashes.of(de.source, de.files):
             return _action("keep", de, hashes)
-    if state is None or state.edited:
-        return _action("skip", de, hashes, reason=stale.edited_reason(state))
-    reason = STALE_COPY_REASON + (f"; keeps {len(state.added)} added file(s)" if state.added else "")
-    return _action("replace", de, hashes, reason=reason, carry=state.added)
+    why = stale.held_reason(state)
+    if isinstance(state, str) or why:
+        return _action("skip", de, hashes, reason=why, held=str(dest), behind=behind)
+    return _action("replace", de, hashes, reason=stale.replace_reason(state), carry=state.added)
 
 
 def held_back_hooks(tp: TargetPlan) -> list[Action]:
-    """Hook copies this plan leaves out of date because they hold a user edit.
+    """Hook entries this plan does not touch because a changed copy must stay.
 
-    An edited copy of a hook the repo dropped is not one: there is no newer version to install.
+    Only those with ``behind`` are out of date: an edit on top of the current version is not.
     """
-    return [
-        a
-        for a in tp.actions
-        if a.op == "skip" and a.kind in ("hook", "hook-lib", "hooks") and "not replaced" in a.reason
-    ]
+    return [a for a in tp.actions if a.held and a.kind in ("hook", "hook-lib", "hooks")]
 
 
 def _desired_parent(d: str, entries: dict[str, DesiredEntry]) -> str | None:
@@ -690,8 +689,16 @@ def plan_target(
         if why:
             tp.actions.append(_action("blocked", de, hashes, reason=why))
             continue
-        if any(is_inside(d, c) and d != c for c in edited):
-            tp.actions.append(_action("skip", de, hashes, reason="inside a user-edited copy; not replaced"))
+        frozen = next((c for c in edited if is_inside(d, c) and d != c), None)
+        if frozen:
+            whole = led_entries[frozen]
+            listed = ctx.public.files_for(Path(whole.source))
+            behind = hashes.of(Path(whole.source), None if listed is None else tuple(listed)) != whole.sha256
+            tp.actions.append(
+                _action(
+                    "skip", de, hashes, reason="inside a user-edited copy; not replaced", held=frozen, behind=behind
+                )
+            )
             continue
         led = led_entries.get(d)
         if fresh or not os.path.lexists(dest):
@@ -701,7 +708,7 @@ def plan_target(
             if _matches(dest, de, hashes):
                 tp.actions.append(_action("keep", de, hashes))
             elif _user_edited(dest, led, hashes):
-                tp.actions.append(_plan_changed_copy(dest, de, hashes))
+                tp.actions.append(_plan_changed_copy(dest, de, led, hashes, ctx.quick))
             else:
                 tp.actions.append(_action("replace", de, hashes, reason=_why_replace(dest, de, led)))
             continue
@@ -715,7 +722,8 @@ def plan_target(
         refusal = _fold_blocker(dest, de.source, inner, hashes) if inner else None
         if refusal is not None and (refusal[0] == "skip" or not takeover):
             # Takeover replaces only a file no entry owns, never a user edit.
-            tp.actions.append(_action(refusal[0], de, hashes, reason=refusal[1]))
+            held = d if refusal[0] == "skip" else None
+            tp.actions.append(_action(refusal[0], de, hashes, reason=refusal[1], held=held, behind=held is not None))
             continue
         if refusal is None and (inner or adoptable(dest)):
             adopted += 1

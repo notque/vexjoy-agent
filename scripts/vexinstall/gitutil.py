@@ -10,13 +10,14 @@ from pathlib import Path
 from .common import DEFAULT_EPHEMERAL, EPHEMERAL_ENV, is_inside, realpath
 
 
-def _git(root: Path, *args: str, timeout: float = 60) -> str | None:
+def _git(root: Path, *args: str, timeout: float = 60, env: dict[str, str] | None = None) -> str | None:
     try:
         out = subprocess.run(
             ["git", "-C", str(root), *args],
             capture_output=True,
             check=True,
             timeout=timeout,
+            env=env,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -134,36 +135,75 @@ def checkout_head(root: Path, rel: str) -> bool:
 def clear_cache() -> None:
     """Drop cached listings (tests mutate fixture repos)."""
     _ls_files_cached.cache_clear()
-    _path_history_cached.cache_clear()
+    _repo_history.cache_clear()
 
 
 # The stale-source check runs inside the SessionStart sync (20 s budget): each git call gets 3 s.
 _QUICK_S = 3
 
 
-@lru_cache(maxsize=256)
-def _path_history_cached(root: str, spec: str) -> dict[str, frozenset[str]] | None:
-    args = ("log", "--format=", "--raw", "--no-abbrev", "--no-renames", "--relative", "-z", "--", spec)
-    out = _git(Path(root), *args, timeout=_QUICK_S)
+# Git exports these to its hooks. In a linked worktree they would override ``-C``.
+_REPO_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
+
+
+def _own_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if k not in _REPO_ENV}
+
+
+def _top(path: str) -> str | None:
+    """The working tree that holds the real path *path*: the nearest dir with a ``.git``."""
+    return next((str(p) for p in (Path(path), *Path(path).parents) if (p / ".git").exists()), None)
+
+
+@lru_cache(maxsize=16)
+def _repo_history(top: str, quick: bool) -> dict[str, set[str]] | None:
+    """Every blob id each path has had in HEAD's history. One walk serves every copy from this repo."""
+    args = ("log", "--format=", "--raw", "--no-abbrev", "--no-renames", "-z")
+    out = _git(Path(top), *args, timeout=_QUICK_S if quick else 60, env=_own_env())
     if out is None:
         return None
     blobs: dict[str, set[str]] = {}
     fields = iter(out.split("\0"))
     for raw in fields:
         meta = raw.strip()
-        if not meta.startswith(":"):
-            continue
-        # ":<old mode> <new mode> <old blob> <new blob> <status>", then the path
-        blobs.setdefault(next(fields, ""), set()).update(meta.split()[2:4])
-    return {path: frozenset(ids) for path, ids in blobs.items()}
+        if meta.startswith(":"):
+            # ":<old mode> <new mode> <old blob> <new blob> <status>", then the path
+            blobs.setdefault(next(fields, ""), set()).update(meta.split()[2:4])
+    return blobs
 
 
-def path_history(root: Path, spec: str) -> dict[str, frozenset[str]] | None:
-    """Every blob id each file under *spec* has had in HEAD's history, keyed by path relative to *root*.
+def path_history(root: Path, quick: bool = False) -> dict[str, set[str]] | None:
+    """Every blob id each file under the dir *root* has had, keyed by path relative to *root*.
 
-    None when git fails or takes over 3 s. A shallow clone returns only the history it has.
+    Empty when *root* is not in a git checkout. None when git fails or the walk takes too long: over 3 s
+    when *quick* (a session sync), else 60 s. A failed walk is not tried again in this run. A shallow clone
+    returns only the history it has. Bytes that only a merge commit created are not listed.
     """
-    return _path_history_cached(realpath(root), spec)
+    real = realpath(root)
+    top = _top(real)
+    if top is None:
+        return {}
+    history = _repo_history(top, quick)
+    if history is None:
+        return None
+    prefix = "" if real == top else os.path.relpath(real, top).replace(os.sep, "/") + "/"
+    return {path[len(prefix) :]: ids for path, ids in history.items() if path.startswith(prefix)}
+
+
+def has_any_blob(root: Path, ids: set[str]) -> bool | None:
+    """True when the repo at *root* holds any object in *ids*. None when git fails. Walks no history."""
+    try:
+        out = subprocess.run(
+            ["git", "-C", str(root), "cat-file", "--batch-check=%(objecttype)"],
+            input="".join(f"{i}\n" for i in sorted(ids)).encode(),
+            capture_output=True,
+            check=True,
+            timeout=_QUICK_S,
+            env=_own_env(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return b"blob" in out.stdout.split()
 
 
 def _git_rc(root: Path, *args: str) -> int | None:
