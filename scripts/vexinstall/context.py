@@ -96,6 +96,7 @@ def load_context(opts: Options) -> Context:
         ledger=ledger,
         ledger_state=led_state,
         profile=load_profile(profile_path(source_root)),
+        quick=opts.command == "sync",
     )
 
 

@@ -58,6 +58,7 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import sqlite3
@@ -525,6 +526,11 @@ def main() -> int:
         help="Tiered mode (EXPERIMENT ONLY — rejected for production by two A/B runs, see module docstring): FULL lines for the live working set and force-route entries, one-line stubs otherwise",
     )
     args = parser.parse_args()
+
+    # The manifest holds characters a Windows code page lacks. Printing them raised
+    # UnicodeEncodeError, and the fallback below then hid it behind an empty manifest.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
 
     try:
         entries = load_entries()
