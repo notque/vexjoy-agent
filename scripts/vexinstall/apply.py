@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import shlex
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -124,9 +125,9 @@ def held_back_line(held: list[Action], root: str) -> str:
     a = held[0]
     copies = {x.held for x in held}
     more = f" (and {len(copies) - 1} more)" if len(copies) > 1 else ""
-    why = a.reason if a.held == a.dest else "it holds files you changed or added"
-    install = f"{Path(root).as_posix()}/install.sh"  # forward slashes: Git Bash drops backslashes
-    # A sync gives git 3 s, an install 60 s, so an install may settle it.
+    why = a.reason if a.held == a.dest else "it differs from what the installer placed"
+    install = shlex.quote(f"{Path(root).as_posix()}/install.sh")  # forward slashes: Git Bash drops backslashes
+    # A sync gives git 6 s, an install 60 s, so an install may settle it.
     retry = f"run {install}; if it stays, " if a.reason.startswith(UNKNOWN_REASON) else ""
     return (
         f"{a.target} hooks not updated: {a.held}{more}: {why}; in a terminal outside the agent, {retry}"
@@ -144,7 +145,7 @@ def missing_hook_fix(ctx: Context, path: str, held: list[Action]) -> str:
     for a in held:
         if a.held and is_inside(file, a.held):
             return held_back_line([a], root)
-    return f"run git -C {root} pull --ff-only && {root}/install.sh"
+    return f"run git -C {shlex.quote(root)} pull --ff-only && {shlex.quote(root + '/install.sh')}"
 
 
 def _health_lines(ctx: Context, label: str, plan: Plan | None = None) -> list[str]:

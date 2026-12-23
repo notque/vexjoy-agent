@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import os
 import sys
+from collections.abc import Collection
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -489,7 +490,7 @@ def _plan_changed_copy(dest: Path, de: DesiredEntry, led: LedgerEntry, hashes: _
     behind = hashes.of(de.source, de.files) != led.sha256
     if de.mode != "copy":
         return _action("skip", de, hashes, reason=stale.EDITED_REASON, held=str(dest), behind=behind)
-    state = stale.inspect(dest, de.source, de.files, quick)
+    state = stale.inspect(dest, de.source, de.files, quick, led.sha256)
     if de.source.is_dir() and dest.is_dir() and (isinstance(state, str) or not (state.edited or state.outdated)):
         shipped = de.files if de.files is not None else tuple(iter_tree_files(de.source))
         if hashes.of(dest, shipped) == hashes.of(de.source, de.files):
@@ -498,6 +499,14 @@ def _plan_changed_copy(dest: Path, de: DesiredEntry, led: LedgerEntry, hashes: _
     if isinstance(state, str) or why:
         return _action("skip", de, hashes, reason=why, held=str(dest), behind=behind)
     return _action("replace", de, hashes, reason=stale.replace_reason(state), carry=state.added)
+
+
+def _held_by_content(dest: Path, de: DesiredEntry, hashes: _Hashes, owned: Collection[str] = ()) -> Action | None:
+    """A skip when the unedited dir at *dest* holds a link or git repo that a replace would lose, else None."""
+    if os.path.islink(dest) or not os.path.isdir(dest):
+        return None
+    why = stale.held_reason(stale.CopyState(unsafe=tuple(stale.uncarried(dest, owned=owned))))
+    return _action("skip", de, hashes, reason=why, held=str(dest), behind=True) if why else None
 
 
 def held_back_hooks(tp: TargetPlan) -> list[Action]:
@@ -710,7 +719,10 @@ def plan_target(
             elif _user_edited(dest, led, hashes):
                 tp.actions.append(_plan_changed_copy(dest, de, led, hashes, ctx.quick))
             else:
-                tp.actions.append(_action("replace", de, hashes, reason=_why_replace(dest, de, led)))
+                tp.actions.append(
+                    _held_by_content(dest, de, hashes)
+                    or _action("replace", de, hashes, reason=_why_replace(dest, de, led))
+                )
             continue
         # Fold: a real dir of owned entries that is one whole-dir entry again (hook profile
         # cleared). Those entries prove its files ours, even where the source has changed since.
@@ -726,6 +738,10 @@ def plan_target(
             tp.actions.append(_action(refusal[0], de, hashes, reason=refusal[1], held=held, behind=held is not None))
             continue
         if refusal is None and (inner or adoptable(dest)):
+            held_fold = _held_by_content(dest, de, hashes, inner) if inner else None
+            if held_fold and not _matches(dest, de, hashes):
+                tp.actions.append(held_fold)
+                continue
             adopted += 1
             if _matches(dest, de, hashes):
                 tp.actions.append(_action("adopt", de, hashes, adopt=True))

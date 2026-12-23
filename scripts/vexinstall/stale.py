@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from . import gitutil
-from .common import file_sha256, is_ignored_name, iter_tree_files
+from .common import file_sha256, is_ignored_name, iter_tree_files, tree_sha256
 
 _SHOWN = 3
 OUTDATED_REASON = "older repo version"
@@ -57,8 +58,12 @@ def _clashes(added: list[str], shipped: set[str]) -> list[str]:
     return out
 
 
-def _uncarried(dest: Path, added: list[str]) -> list[str]:
-    """Links, git repos, and the user's own npm packages in *dest*: copying single files would lose them."""
+def uncarried(dest: Path, added: list[str] | None = None, owned: Collection[str] = ()) -> list[str]:
+    """Links, git repos, and the user's own npm packages in *dest*: copying single files would lose them.
+
+    The tree hash sees none of these, so a copy that equals its ledger hash can still hold them. *owned* are
+    the paths of installed entries inside *dest*; a link at one of them is the engine's.
+    """
     out = []
     for dirpath, dirnames, filenames in os.walk(dest, followlinks=False):
         rel_dir = os.path.relpath(dirpath, dest).replace(os.sep, "/")
@@ -66,16 +71,23 @@ def _uncarried(dest: Path, added: list[str]) -> list[str]:
         for name in sorted(dirnames + filenames):
             if name == ".git":
                 out.append(f"{prefix}{name}: a git repo")
-            elif name == "node_modules" and f"{prefix}package.json" in added:
+            elif name == "node_modules" and f"{prefix}package.json" in (added or ()):
                 out.append(f"{prefix}{name}: packages you installed")
-            elif not is_ignored_name(name) and _is_link(os.path.join(dirpath, name)):
+            elif os.path.join(dirpath, name) in owned or is_ignored_name(name):
+                continue
+            elif _is_link(os.path.join(dirpath, name)):
                 out.append(f"{prefix}{name}: a link")
         dirnames[:] = [d for d in dirnames if not is_ignored_name(d) and not _is_link(os.path.join(dirpath, d))]
     return out
 
 
-def inspect(dest: Path, source: Path, files: tuple[str, ...] | None, quick: bool = False) -> CopyState | str:
+def inspect(
+    dest: Path, source: Path, files: tuple[str, ...] | None, quick: bool = False, placed: str | None = None
+) -> CopyState | str:
     """Compare the copy at *dest* with *source* and its git history (*quick*: see ``path_history``).
+
+    *placed* is the tree hash the engine recorded for this copy. When the copy without its added files still
+    has it, nothing was edited, even where the bytes never reached this history (a branch merged by squash).
 
     Returns the cause as text when they cannot be compared. The caller must then keep the copy.
     """
@@ -115,7 +127,9 @@ def inspect(dest: Path, source: Path, files: tuple[str, ...] | None, quick: bool
             outdated.append(rel)
         else:
             edited.append(rel)
-    unsafe = [] if single else _clashes(added, shipped) + _uncarried(dest, added)
+    if edited and placed and not single and tree_sha256(dest, present - set(added)) == placed:
+        outdated, edited = sorted(outdated + edited), []
+    unsafe = [] if single else _clashes(added, shipped) + uncarried(dest, added)
     return CopyState(tuple(edited), tuple(outdated), tuple(added), missing, tuple(unsafe))
 
 

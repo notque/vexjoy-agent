@@ -140,6 +140,8 @@ def clear_cache() -> None:
 
 # The stale-source check runs inside the SessionStart sync (20 s budget): each git call gets 3 s.
 _QUICK_S = 3
+# The one history walk of a sync. On a busy host it takes far longer than its CPU time.
+_QUICK_WALK_S = 6
 
 
 # Git exports these to its hooks. In a linked worktree they would override ``-C``.
@@ -159,7 +161,7 @@ def _top(path: str) -> str | None:
 def _repo_history(top: str, quick: bool) -> dict[str, set[str]] | None:
     """Every blob id each path has had in HEAD's history. One walk serves every copy from this repo."""
     args = ("log", "--format=", "--raw", "--no-abbrev", "--no-renames", "-z")
-    out = _git(Path(top), *args, timeout=_QUICK_S if quick else 60, env=_own_env())
+    out = _git(Path(top), *args, timeout=_QUICK_WALK_S if quick else 60, env=_own_env())
     if out is None:
         return None
     blobs: dict[str, set[str]] = {}
@@ -175,7 +177,7 @@ def _repo_history(top: str, quick: bool) -> dict[str, set[str]] | None:
 def path_history(root: Path, quick: bool = False) -> dict[str, set[str]] | None:
     """Every blob id each file under the dir *root* has had, keyed by path relative to *root*.
 
-    Empty when *root* is not in a git checkout. None when git fails or the walk takes too long: over 3 s
+    Empty when *root* is not in a git checkout. None when git fails or the walk takes too long: over 6 s
     when *quick* (a session sync), else 60 s. A failed walk is not tried again in this run. A shallow clone
     returns only the history it has. Bytes that only a merge commit created are not listed.
     """
