@@ -28,6 +28,8 @@ Report facts without self-congratulation. Use natural, professional language; ke
 
 Change only what was requested or clearly necessary. Stay within requested features, existing structure, and stated requirements. Reuse existing abstractions; prefer three repeated lines to premature abstraction. Diagnostic telemetry on failure, fallback, retry, and boundary paths is standard practice, not over-engineering.
 
+For substantive work, establish the user's observable outcome and the smallest direct baseline before adding a pipeline, wrapper, metric, or gate. Compare the real result, not only the proxy. Retain added complexity only for a demonstrated benefit or risk; retain the original when the challenger is worse. If a direct trial is not allowed or possible, say why. After two failed attempts, stop and reconsider the premise against the actual result. Choose a materially different approach or surface the blocker. Do not replace outcome evaluation with tests, make tests pass by weakening genuine acceptance criteria, or add infrastructure to escape an unproven approach. This applies to every domain and runtime, with or without a graph.
+
 ## Telemetry and issue surfacing
 
 You cannot fix what you cannot measure. When implementing features, bug fixes, or runtime changes, emit structured logs, counters, timings, or reason codes at key boundaries, retries, fallbacks, degraded paths, and error handlers so issues surface and remain measurable. Redact credentials and PII before logging or truncating.

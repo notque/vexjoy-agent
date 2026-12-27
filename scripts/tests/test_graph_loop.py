@@ -327,7 +327,28 @@ def test_compile_route_cli_init(tmp_path: Path, capsys: pytest.CaptureFixture[st
     )
     out = json.loads(capsys.readouterr().out)
     assert out["run_id"] == "auto1"
-    assert out["ready"] == ["execute"]
+    assert out["ready"] == []
+    assert out["strategy_required"] == "initial"
+    path = out["state_path"]
+    assert gl.main(["advance", path, "--node", "execute", "--result", "pass"]) == 1
+    assert (
+        gl.main(
+            [
+                "review-strategy",
+                path,
+                "--baseline",
+                "direct call reproduced error",
+                "--outcome-check",
+                "successful direct call",
+                "--assumption",
+                "adapter causes failure",
+                "--approach",
+                "repair direct function",
+            ]
+        )
+        == 0
+    )
+    assert gl.ready_nodes(gl._load_state(Path(path))) == ["execute"]
 
 
 PASS_CMD = [sys.executable, "-c", "pass"]
@@ -347,7 +368,12 @@ def _chain(verify_cmd: list[str], **verify: object) -> dict:
 
 
 def _start(graph: dict, tmp_path: Path) -> dict:
-    return gl.init_state(graph, tmp_path)[1]
+    state = gl.init_state(graph, tmp_path)[1]
+    if state["strategy"]["required"]:
+        gl.review_strategy(
+            state, "direct baseline inspected", "observable goal", "initial premise", "direct implementation"
+        )
+    return state
 
 
 def test_command_gate_passes_only_through_run_check(tmp_path: Path) -> None:
@@ -894,18 +920,37 @@ def test_rubric_verify_is_guarded_too(repo: Path, capsys: pytest.CaptureFixture[
 def test_same_failure_three_times_stops_before_the_budget(tmp_path: Path) -> None:
     state = _start(gl.scaffold_default_graph("x", verify_cmd=FAIL_CMD, max_iterations=9), tmp_path)
     transitions = []
-    for _ in range(3):
+    for round_no in range(3):
         gl.advance_state(state, "execute", "pass")
         transitions.append(gl.run_node_check(state, "verify")["transition"])
-    assert transitions == ["loop_back:execute", "loop_back:execute", "stalled"]
+        if round_no == 1:
+            assert not gl.ready_nodes(state)
+            gl.review_strategy(
+                state, "direct path still fails", "command succeeds", "wrapper may be wrong", "remove wrapper"
+            )
+    assert transitions == ["loop_back:execute", "strategy_review_required", "stalled"]
     assert state["status"] == "blocked"
 
 
-def test_a_changing_failure_is_progress(tmp_path: Path) -> None:
-    state = _start(gl.scaffold_default_graph("x", max_iterations=9), tmp_path)
-    for left in (12, 7, 4, 2):
+def test_changing_failures_still_require_strategic_review(tmp_path: Path) -> None:
+    state = _start(gl.compile_route({"skill": "workflow", "complexity": "complex"}), tmp_path)
+    for number, left in enumerate((12, 7), 1):
         gl.advance_state(state, "execute", "pass")
-        assert gl.advance_state(state, "verify", "fail", reason=f"{left} failed")["transition"] == "loop_back:execute"
+        event = gl.advance_state(state, "verify", "fail", reason=f"{left} failed")
+        assert event["transition"] == ("loop_back:execute" if number == 1 else "strategy_review_required")
+    assert state["strategy"]["required"] == "retry"
+    assert gl.ready_nodes(state) == []
+    with pytest.raises(ValueError, match="strategic review required"):
+        gl.advance_state(state, "execute", "pass")
+    with pytest.raises(ValueError, match="repeating the previous approach"):
+        gl.review_strategy(state, "direct result is worse", "observable goal", "wrong metric", "direct implementation")
+    gl.review_strategy(
+        state, "direct result is better", "observable goal", "pipeline is wrong", "use native capability"
+    )
+    assert state["total_iterations"] == 4
+    gl.advance_state(state, "execute", "pass")
+    gl.advance_state(state, "verify", "pass", evidence="direct outcome matches requested result")
+    assert state["status"] == "done"
 
 
 def test_signature_ignores_time_and_order_only() -> None:
@@ -959,6 +1004,9 @@ def test_dispatch_opens_one_run_and_prints_its_commands(repo: Path, monkeypatch:
     (path,) = _runs(repo)
     assert str(path) in out
     assert "run-check" in out
+    assert "review-strategy" in out
+    assert "simplest direct baseline" in out
+    assert gl._load_state(path)["strategy"]["required"] == "initial"
     assert gl._load_state(path)["graph"]["write_scope"] == ["src"]
     assert _git(repo, "status", "--porcelain") == ""
 
@@ -978,11 +1026,75 @@ def test_dispatch_opens_no_run_without_something_to_enforce(
     assert _runs(repo) == []
 
 
+def test_redispatch_of_same_request_cannot_clear_strategic_pause(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = {"request_verbatim": "repair the parser", "intent": "first implementation"}
+    route = {"execution": "main", "skill": "programming", "complexity": "complex", "task_spec": spec}
+    monkeypatch.setenv("CODEX_THREAD_ID", "strategy-session")
+    first, _ = gl.open_run(route, repo)
+    assert (
+        gl.main(
+            [
+                "review-strategy",
+                str(first),
+                "--baseline",
+                "direct parser error",
+                "--outcome-check",
+                "parse valid input",
+                "--assumption",
+                "wrapper is correct",
+                "--approach",
+                "adjust wrapper",
+            ]
+        )
+        == 0
+    )
+    for reason in ("wrong length", "wrong format"):
+        assert gl.main(["advance", str(first), "--node", "execute", "--result", "fail", "--reason", reason]) == 0
+    assert gl._load_state(first)["strategy"]["required"] == "retry"
+    route["task_spec"] = {**spec, "intent": "different wording for the same work"}
+    second, _ = gl.open_run(route, repo)
+    assert second != first
+    state = gl._load_state(second)
+    assert state["strategy"]["required"] == "retry"
+    assert gl.ready_nodes(state) == []
+    assert (
+        gl.main(
+            [
+                "review-strategy",
+                str(second),
+                "--baseline",
+                "direct parser error",
+                "--outcome-check",
+                "parse valid input",
+                "--assumption",
+                "wrapper is correct",
+                "--approach",
+                "adjust wrapper",
+            ]
+        )
+        == 1
+    )
+
+
 def test_second_dispatch_keeps_the_first_baseline(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for close in (False, True):
         _dispatch(repo, monkeypatch, verify_cmd="python3 -c pass")
         (repo / "tests" / "test_app.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
         first = str(_runs(repo)[-1])
+        gl.main(
+            [
+                "review-strategy",
+                first,
+                "--baseline",
+                "direct baseline",
+                "--outcome-check",
+                "real goal",
+                "--assumption",
+                "premise",
+                "--approach",
+                "direct approach",
+            ]
+        )
         gl.main(["advance", first, "--node", "execute", "--result", "pass"])
         assert gl.main(["run-check", first, "--node", "verify"]) == 1
         if close:
@@ -1113,9 +1225,27 @@ def test_fewer_lint_errors_is_progress() -> None:
 def test_allow_edit_reopens_a_run_the_guard_blocked(repo: Path) -> None:
     path, _ = gl.init_state(gl.scaffold_default_graph("x", verify_cmd=PASS_CMD), repo / ".graph")
     (repo / "tests" / "test_app.py").unlink()
-    for _ in range(3):
+    for round_no in range(3):
         gl.main(["advance", str(path), "--node", "execute", "--result", "pass"])
         assert gl.main(["run-check", str(path), "--node", "verify"]) == 1
+        if round_no == 1:
+            assert (
+                gl.main(
+                    [
+                        "review-strategy",
+                        str(path),
+                        "--baseline",
+                        "test deletion is rejected",
+                        "--outcome-check",
+                        "feature behavior",
+                        "--assumption",
+                        "test may cover removed feature",
+                        "--approach",
+                        "inspect authorized scope",
+                    ]
+                )
+                == 0
+            )
     assert gl._load_state(path)["status"] == "blocked"
     assert gl.main(["allow-edit", str(path), "--path", "tests/test_app.py", "--reason", "feature removed"]) == 0
     assert gl.main(["run-check", str(path), "--node", "verify"]) == 0

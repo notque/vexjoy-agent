@@ -80,6 +80,11 @@ def _describe(path: Path, state: dict) -> str:
     nodes = state.get("nodes") or {}
     steps = ", ".join(f"{nid}={n.get('status')}" for nid, n in nodes.items() if n.get("kind") != "builder")
     lines = [f"- `{path}`: {state['status']} ({steps})"]
+    strategy = state.get("strategy") or {}
+    if strategy.get("required"):
+        lines.append(
+            "  strategic review required: inspect the outcome and direct baseline; use `review-strategy` before retrying"
+        )
     lines += [f"  refused, do not repeat: {r.get('approach')}: {r.get('why')}" for r in state.get("rejected") or []]
     return "\n".join(lines)
 
@@ -105,7 +110,8 @@ def handle_stop(event: dict) -> None:
         "[graph-run-guard] This session opened a graph run that is not done:\n"
         + "\n".join(_describe(path, state) for path, state in runs)
         + "\nRunning: finish it with `graph-loop.py advance` and `run-check` (`graph-loop.py status <state.json>` "
-        "shows the next step). Blocked: tell the user which check never passed; do not call the work done. "
+        "shows the next step). Strategic review pending: use `review-strategy` or close, not another retry. "
+        "Otherwise blocked: tell the user which check never passed; do not call the work done. "
         "Dropped or no longer needed: `graph-loop.py close <state.json> --reason WHY`. If you wait for a worker "
         "or for the user, keep waiting.\n"
     )

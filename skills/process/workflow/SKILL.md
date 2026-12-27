@@ -57,7 +57,7 @@ routing:
 
 # Workflow
 
-Plan around what the recipient will observe. Record a baseline, and keep a final integrated comparison across work packages.
+Plan around what the recipient will observe. First prove the simplest direct baseline, or state why a trial is unavailable. Compare each additional layer with that result, and retain it only for demonstrated outcome improvement or risk. After two failed attempts, pause to reassess the premise and choose a materially different approach; do not add a new loop, gate, or builder just to keep the old approach alive. Keep a final integrated comparison across work packages.
 
 A verification phase counts what it checked: a pass over zero tests, cases, or samples is vacuous.
 

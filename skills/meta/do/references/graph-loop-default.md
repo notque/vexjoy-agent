@@ -34,6 +34,14 @@ python3 scripts/graph-loop.py run-check .graph/<run-id>/state.json --node verify
 python3 scripts/graph-loop.py advance .graph/<run-id>/state.json --node execute --result pass|fail|gap --reason "<short reason>"
 ```
 
+For a compiled route, before its first execution, record the actual outcome and simplest direct baseline; a missing or unauthorized trial is a limitation, not a pass. Use the command the dispatch prints:
+
+```bash
+python3 scripts/graph-loop.py review-strategy <state.json> --baseline "observed direct result or limitation" --outcome-check "user-visible outcome" --assumption "premise to test" --approach "smallest path"
+```
+
+After two failed attempts the runner pauses even if the error text changes. Inspect the actual product and challenge the premise. Run `review-strategy` with a materially different next approach or close the run. This is a decision record, not a claim that the approach works or a waiver of any gate or limit. Apply the same two-attempt stop rule to work without graph state.
+
 `run-check` runs `verify_cmd` without a shell and advances the state machine from
 the real exit code. A command can chain steps with `&&`, start with `cd DIR`, and
 set `NAME=value`. Put pipes, redirects, globs, and `$` expansion in a script, or
@@ -102,9 +110,7 @@ work out readiness yourself. Give parallel workers one node each: updates are lo
 - **Bounded loops only.** Every node enforces a positive `max_iterations`
   (defaults: `task=3`, `loop=5`, `fanout=2`, `verify=3`, `builder=1`) and
   every graph enforces `max_total_iterations` (default `20`).
-- **No progress, no more rounds.** The same failure three times in a row blocks the
-  node (`stalled`), or sends it to the builder when `on_fail` says so. Timings and
-  line order do not count as a change. Change the plan or ask the user.
+- **Strategy before more rounds.** Two failed attempts since the last recorded strategy pause the run before another retry, regardless of changing signatures. Review the outcome, the direct baseline and a different approach. Preserve the existing stall, builder, and iteration caps; a strategy review grants no extra attempts. A failing gate that measures the wrong thing is a reason to reconsider the approach, not to game the gate.
 - **No self-loops on `pass` or `always`.** Cycles must go through a failure or
   verification edge so runs terminate.
 - **No criteria gaming.** Never satisfy a `verify` node by weakening a hook,
