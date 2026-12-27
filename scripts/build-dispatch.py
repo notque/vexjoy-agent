@@ -151,6 +151,12 @@ INJ_CRAFT = (
     "including a likely failure or adjacent case. Within scope, address the highest-impact cause "
     "and recheck. Report observed improvement or remaining uncertainty. Keep reviews read-only."
 )
+INJ_STRATEGY = (
+    "Strategy check: for substantive work, first identify the user outcome and prove the simplest direct baseline "
+    "(or state why it is unavailable). Compare every added layer with that result; keep it only for demonstrated "
+    "benefit or risk. After two failed attempts, stop, reconsider the premise against the actual outcome, and "
+    "choose a materially different approach or report the blocker. Tests protect outcomes, not proxies."
+)
 INJ_COMPLETENESS = "Deliver the finished product. Ship the complete thing."
 
 INJ_DENSE_COMPLETE = "Follow the Dense-Complete Writing rules in `skills/shared-patterns/base-instructions.md`."
@@ -1580,7 +1586,7 @@ def build_preamble(
         # Main thread: the worker handoff blocks (Task Spec, repo state,
         # injections) have no reader; the thread already holds that context.
         note = MAIN_THREAD_NOTE
-        extra: list[str] = [craft] if craft else []
+        extra: list[str] = [INJ_STRATEGY, *([craft] if craft else [])]
         if presets and _prompt_presets:
             preset_rules = _prompt_presets.format_preset_constraints(presets)
             if preset_rules:
@@ -1611,6 +1617,7 @@ def build_preamble(
         build_gather_block(decision, repo_root) if gather else "",
         INJ_REFERENCE_LOADING,
         completeness,
+        INJ_STRATEGY,
         craft,
         INJ_DENSE_COMPLETE,
         INJ_GOOGLE_DEVDOCS,

@@ -70,6 +70,7 @@ MAX_OUTPUT_CHARS = 2000
 LOCK_TIMEOUT_S = 30.0
 STATE_DIR_NAME = ".graph"
 STALL_LIMIT = 2  # Repeats of the same failure, with no change, before a node stops.
+STRATEGY_FAILURE_LIMIT = 2  # Failed attempts since the last strategic review, irrespective of signature.
 OPEN_STATUSES = frozenset({"running", "blocked"})
 _CODE = r"(py|pyi|js|jsx|ts|tsx|mjs|cjs|mts|cts|vue|svelte|rb|go|rs|java|kt|kts|scala|groovy|cs|fs|vb|swift|m|mm|c|cc|cpp|h|hpp|php|lua|dart|ex|exs|erl|clj|hs|ml|pl|t|r|jl|sh|bats|sql)"
 _DOC_FILE_RE = re.compile(r"\.(md|mdx|rst|adoc)$", re.IGNORECASE)
@@ -816,10 +817,14 @@ def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
     graph: dict[str, Any] = {
         "goal": goal,
         "complexity": complexity,
+        "strategy_checkpoint": True,
         "max_total_iterations": max(max_iter * max(len(nodes), 3), DEFAULT_MAX_TOTAL_ITERATIONS),
         "nodes": nodes,
         "edges": edges,
     }
+    request = spec.get("request_verbatim")
+    if isinstance(request, str) and request.strip():
+        graph["request_key"] = hashlib.sha256(request.strip().encode("utf-8")).hexdigest()
     for key in ("write_scope", "test_edits"):
         if decision.get(key):
             graph[key] = decision[key]
@@ -841,12 +846,20 @@ def _run_steps_text(graph: dict[str, Any], state_path: Path) -> str:
         check = (
             f'{runner} advance {path} --node verify --result pass --evidence "<what was checked and what it showed>"'
         )
+    strategy = (
+        f"- Before execution, record the smallest direct baseline (or why it is unavailable), the outcome check, "
+        f'the key assumption and approach: `{runner} review-strategy {path} --baseline "..." '
+        '--outcome-check "..." --assumption "..." --approach "..."`. Use this again when the run reports '
+        "`strategy_review_required`; inspect the actual result, reconsider the assumption and choose a different "
+        "approach rather than retrying the same one.\n"
+    )
     return (
         f"- Run opened: `{path}`. The thread that dispatches owns it. A dispatched worker does not advance it.\n"
+        f"{strategy}"
         f"- After the work of {', '.join(f'`{w}`' for w in work)}: "
         f"`{runner} advance {path} --node {work[0] if len(work) == 1 else '<worker>'} --result pass`, then `{check}`\n"
-        f'- The task is done only at `"run_status": "done"`. After a fail, fix the work and repeat both steps. '
-        f"Existing tests stay as they are.\n"
+        f'- The task is done only at `"run_status": "done"`. After one fail, correct the cause; after two, '
+        f"the runner requires strategic review before more attempts. Protect existing tests except scoped, justified edits.\n"
         f"- Refused idea: `reject {path} --approach A --why W`. Will not finish: `close {path} --reason R`"
     )
 
@@ -963,7 +976,9 @@ def init_state(graph: dict[str, Any], state_dir: Path, run_id: str | None = None
         "gaps": [],
         "rejected": [],
         "allowed_edits": [],
+        "strategy": {"required": "initial" if graph.get("strategy_checkpoint") else None, "failures": 0, "history": []},
     }
+    _update_run_status(state)
     _save_json(state_path, state)
     _append_event(
         events_path,
@@ -993,6 +1008,8 @@ def ready_nodes(state: dict[str, Any]) -> list[str]:
     once anything is blocked, only those nodes stay ready.
     """
     graph, nodes = state["graph"], state["nodes"]
+    if state.get("strategy", {}).get("required"):
+        return []
     if state["status"] == "closed" or state["total_iterations"] >= state["max_total_iterations"]:
         return []
     deps = _dependency_map(graph)
@@ -1023,6 +1040,8 @@ def _not_ready_reason(state: dict[str, Any], node_id: str) -> str:
     nstate = state["nodes"][node_id]
     if state["status"] == "closed":
         return "the run is closed"
+    if state.get("strategy", {}).get("required"):
+        return "strategic review required: run review-strategy before continuing"
     if state["total_iterations"] >= state["max_total_iterations"]:
         return "the run's iteration budget is spent"
     if nstate["status"] in {"done", "blocked"}:
@@ -1053,7 +1072,7 @@ def _require_ready(state: dict[str, Any], node_id: str) -> dict[str, Any]:
 def _update_run_status(state: dict[str, Any]) -> None:
     nodes = state["nodes"]
     required = [n for n in nodes.values() if n["kind"] != "builder"]
-    if any(n["status"] == "blocked" for n in nodes.values()):
+    if state.get("strategy", {}).get("required") or any(n["status"] == "blocked" for n in nodes.values()):
         state["status"] = "blocked"
     elif all(n["status"] == "done" for n in required):
         state["status"] = "done"
@@ -1197,6 +1216,16 @@ def advance_state(
         transition = "retry"
 
     _update_run_status(state)
+    strategy = state.setdefault("strategy", {"required": None, "failures": 0, "history": []})
+    if result == "fail":
+        strategy["failures"] += 1
+        # Count every actual failed attempt, even when symptoms or nodes change. A genuinely
+        # exhausted run still stops; a review does not grant extra iterations.
+        if strategy["failures"] >= STRATEGY_FAILURE_LIMIT and state["status"] == "running":
+            strategy["required"] = "retry"
+            strategy["failed_node"] = node_id
+            transition = "strategy_review_required"
+            _update_run_status(state)
     event = {
         "ts": _utc_now(),
         "run_id": state["run_id"],
@@ -1209,6 +1238,7 @@ def advance_state(
         "run_status": state["status"],
         "reason": reason,
         "stalls": node_state["stalls"],
+        "strategy_required": strategy["required"],
         "duration_ms": duration_ms,
     }
     _append_event(Path(state["events_path"]), event)
@@ -1436,7 +1466,12 @@ def _report(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     if event["result"] != "fail":
         return event
     out = {**event, "evidence": state["nodes"][event["node_id"]].get("last_evidence")}
-    if event["stalls"]:
+    if event.get("strategy_required"):
+        out["hint"] = (
+            "Stop retrying. Inspect the real outcome and direct baseline, reconsider the premise, "
+            "then record a materially different approach with review-strategy or close the run."
+        )
+    elif event["stalls"]:
         out["hint"] = f"same failure {event['stalls'] + 1} times: change the approach, do not repeat the fix"
     if state.get("rejected"):
         out["rejected"] = [f"{r['approach']}: {r['why']}" for r in state["rejected"]]
@@ -1446,8 +1481,8 @@ def _report(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
 def _earlier_runs(state_dir: Path, graph: dict[str, Any]) -> list[tuple[Path, dict[str, Any]]]:
     """Return this session's unfinished runs of the same work, newest first.
 
-    That is the same goal, or the same gate when the change guard refused the earlier run:
-    a reworded goal must not clear that. A shared gate alone, such as `pytest`, proves nothing.
+    That is the same original request or goal, or the same gate when the change guard refused the
+    earlier run. A reworded goal must not clear a checkpoint. A shared gate alone proves nothing.
     """
 
     def gates(g: dict[str, Any]) -> list[Any]:
@@ -1465,7 +1500,8 @@ def _earlier_runs(state_dir: Path, graph: dict[str, Any]) -> list[tuple[Path, di
             continue
         other = state["graph"]
         refused = any(n.get("last_reason") == GUARD_REASON for n in state["nodes"].values())
-        if other.get("goal") == graph["goal"] or (refused and gates(other) == gates(graph)):
+        same_request = graph.get("request_key") and graph["request_key"] == other.get("request_key")
+        if same_request or other.get("goal") == graph["goal"] or (refused and gates(other) == gates(graph)):
             found.append((path, state))
     return found
 
@@ -1484,7 +1520,9 @@ def open_run(decision: dict[str, Any], start: Path) -> tuple[Path, dict[str, Any
     state_dir = root / STATE_DIR_NAME
     earlier = _earlier_runs(state_dir, graph)
     for path, state in earlier:
-        if state["status"] == "running" and state["graph"] == graph:
+        if state["graph"] == graph and (
+            state["status"] == "running" or (state["status"] == "blocked" and state.get("strategy", {}).get("required"))
+        ):
             return path, graph
     path, state = init_state(graph, state_dir)
     if earlier:
@@ -1492,6 +1530,12 @@ def open_run(decision: dict[str, Any], start: Path) -> tuple[Path, dict[str, Any
         # whatever the first try did to the tests.
         source, first = min(earlier, key=lambda item: item[1]["created_at"])
         state.update({k: first[k] for k in ("base", "rejected", "allowed_edits") if k in first})
+        latest = max(earlier, key=lambda item: item[1]["created_at"])[1]
+        if latest.get("strategy"):
+            state["strategy"] = latest["strategy"]
+            if state["strategy"]["failures"] >= STRATEGY_FAILURE_LIMIT:
+                state["strategy"]["required"] = "retry"
+            _update_run_status(state)
         if (source.parent / "base").is_dir():
             shutil.copytree(source.parent / "base", path.parent / "base", dirs_exist_ok=True)
         _save_json(path, state)
@@ -1513,6 +1557,11 @@ def _format_status(state: dict[str, Any]) -> str:
         lines.append(
             f"  - {nid} [{n['kind']}] status={n['status']} iter={n['iterations']}/{n['max_iterations']} skill={n['skill'] or 'none'}{extra}"
         )
+    strategy = state.get("strategy", {})
+    if strategy.get("required"):
+        lines.append(f"strategic review required ({strategy['required']}): run review-strategy before continuing")
+    if strategy.get("history"):
+        lines.append(f"last strategic approach: {strategy['history'][-1]['approach']}")
     if state.get("gaps"):
         lines.append("gaps:")
         for gap in state["gaps"]:
@@ -1575,6 +1624,21 @@ def _build_parser() -> argparse.ArgumentParser:
         "--retry", action="append", metavar="NODE", help="If the check fails, loop back to this earlier node only."
     )
 
+    p_strategy = sub.add_parser(
+        "review-strategy", help="Record direct baseline and outcome before work or after failures."
+    )
+    p_strategy.add_argument("state", type=Path)
+    p_strategy.add_argument(
+        "--baseline", required=True, help="Direct result/evidence, or specific reason it cannot be exercised."
+    )
+    p_strategy.add_argument(
+        "--outcome-check", required=True, help="Observable user outcome, independent of the process metrics."
+    )
+    p_strategy.add_argument("--assumption", required=True, help="Premise to test; after failure, what might be wrong.")
+    p_strategy.add_argument(
+        "--approach", required=True, help="Smallest approach; after failure, materially different next approach."
+    )
+
     p_rej = sub.add_parser("reject", help="Record an approach that was refused, so no later attempt repeats it.")
     p_rej.add_argument("state", type=Path)
     p_rej.add_argument("--approach", required=True)
@@ -1604,6 +1668,46 @@ def _reopen_guarded(state: dict[str, Any]) -> None:
         elif refused and nstate["status"] == "blocked" and nstate["last_result"] == "pass":
             _touch(nstate, "done")  # The refused gate sent it back with no tries left. Its work still stands.
     _update_run_status(state)
+    strategy = state.get("strategy", {})
+    if state["status"] == "running" and strategy.get("failures", 0) >= STRATEGY_FAILURE_LIMIT:
+        strategy["required"] = "retry"
+        _update_run_status(state)
+
+
+def review_strategy(
+    state: dict[str, Any], baseline: str, outcome_check: str, assumption: str, approach: str
+) -> dict[str, Any]:
+    """Record product evidence and a strategy decision; do not waive any acceptance gate or iteration cap."""
+    if state["status"] not in OPEN_STATUSES:
+        raise ValueError(f"the run is already {state['status']}")
+    fields = {
+        "baseline": baseline.strip(),
+        "outcome_check": outcome_check.strip(),
+        "assumption": assumption.strip(),
+        "approach": approach.strip(),
+    }
+    if any(value.casefold() in {"", "...", "-", "n/a", "none", "unknown"} for value in fields.values()):
+        raise ValueError("review-strategy needs substantive text in every option")
+    strategy = state.setdefault("strategy", {"required": None, "failures": 0, "history": []})
+    history = strategy["history"]
+    if strategy["failures"] and history:
+        previous = " ".join(history[-1]["approach"].casefold().split())
+        if " ".join(fields["approach"].casefold().split()) == previous:
+            raise ValueError(
+                "repeating the previous approach does not resolve the strategic review; change the premise or close"
+            )
+    record = {
+        **fields,
+        "kind": strategy["required"] or "voluntary",
+        "failed_attempts": strategy["failures"],
+        "ts": _utc_now(),
+    }
+    history.append(record)
+    strategy["required"], strategy["failures"] = None, 0
+    strategy.pop("failed_node", None)
+    state["updated_at"] = _utc_now()
+    _update_run_status(state)
+    return _log(state, "strategy_review", **record, run_status=state["status"], next_nodes=ready_nodes(state))
 
 
 def _record(state: dict[str, Any], args: argparse.Namespace) -> dict[str, Any]:
@@ -1667,7 +1771,14 @@ def main(argv: list[str] | None = None) -> int:
             if args.init_dir:
                 state_path, state = init_state(graph, args.init_dir, run_id=args.run_id)
                 print(
-                    json.dumps({"state_path": str(state_path), "run_id": state["run_id"], "ready": ready_nodes(state)})
+                    json.dumps(
+                        {
+                            "state_path": str(state_path),
+                            "run_id": state["run_id"],
+                            "ready": ready_nodes(state),
+                            "strategy_required": state["strategy"]["required"],
+                        }
+                    )
                 )
             else:
                 sys.stdout.write(json.dumps(graph, indent=2) + "\n")
@@ -1676,7 +1787,16 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "init":
             graph = _load_json(args.graph)
             state_path, state = init_state(graph, args.state_dir, run_id=args.run_id)
-            print(json.dumps({"state_path": str(state_path), "run_id": state["run_id"], "ready": ready_nodes(state)}))
+            print(
+                json.dumps(
+                    {
+                        "state_path": str(state_path),
+                        "run_id": state["run_id"],
+                        "ready": ready_nodes(state),
+                        "strategy_required": state["strategy"]["required"],
+                    }
+                )
+            )
             return 0
 
         if args.command == "status":
@@ -1692,6 +1812,7 @@ def main(argv: list[str] | None = None) -> int:
                     "gaps": state.get("gaps", []),
                     "rejected": state.get("rejected", []),
                     "allowed_edits": state.get("allowed_edits", []),
+                    "strategy": state.get("strategy", {}),
                 }
                 print(json.dumps(out, indent=2))
             else:
@@ -1710,6 +1831,14 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 _save_json(args.state, state)
             print(json.dumps(_report(state, event)))
+            return 0
+
+        if args.command == "review-strategy":
+            with _state_lock(args.state):
+                state = _load_state(args.state)
+                event = review_strategy(state, args.baseline, args.outcome_check, args.assumption, args.approach)
+                _save_json(args.state, state)
+            print(json.dumps(event))
             return 0
 
         if args.command in {"reject", "allow-edit", "close"}:

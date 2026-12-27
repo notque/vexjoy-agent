@@ -112,6 +112,17 @@ Full rules and scope: `skills/shared-patterns/google-devdocs-style.md`.
 
 ## Craftsmanship by default
 
+For every substantive task, prove the smallest direct approach against the
+actual user outcome before building abstractions, gates, or automation around
+it. Compare added layers with that baseline; retain a layer only when it
+improves the outcome or addresses a demonstrated risk. A passing proxy is not
+proof of product quality. If a direct trial is outside scope or unavailable,
+state why instead of inventing evidence. After two failed attempts, stop local
+iteration, inspect the result, challenge the premise, and choose a materially
+different approach or stop. Keep the user's acceptance criteria and technical
+safety constraints. The graph runner records this decision and blocks retries
+until reviewed. Apply the same rule without a graph; trivial work stays direct.
+
 For substantial work, define success in the recipient's terms. Exercise the
 real path through the result and its surroundings. Compare with the starting
 point, fix the most consequential gap within scope, then repeat the check
