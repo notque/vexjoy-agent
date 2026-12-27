@@ -96,7 +96,7 @@ call, Explore and Plan included. Add `"flags":{"worktree":true}` when it needs i
 installed private agent fits the work. Then finish the run it opened: `run-check` until the check passes,
 or `close` it with a reason. A missing capability is `--result gap`. Engine: `references/graph-loop-default.md`.
 
-- Before substantial work, demonstrate the simplest direct approach and compare the actual user outcome; don't automate an unproven approach. The graph prints `review-strategy` for this checkpoint. Without a graph, record it in one line. If a direct trial is unavailable or outside scope, say why.
+- Before substantial work, demonstrate the simplest direct approach and compare the actual user outcome; don't automate an unproven approach. Use the strategy review command printed by the graph. Without a graph, record it in one line. If a direct trial is unavailable or outside scope, say why.
 - Choose `verify_cmd` before you start. It must fail if the work is not done. A mechanical check is evidence, not a replacement for viewing or exercising a subjective result. After two failed attempts, stop retrying and review the premise; choose a materially different approach or close.
 - Done means every item of the request, checked in the real result. Compare the list before you say so.
 - Give PR workers this constraint: commit locally, report the SHA, do not push or open a PR.
