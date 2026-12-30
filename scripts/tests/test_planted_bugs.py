@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 SCRIPT = Path(__file__).resolve().parents[1] / "planted-bugs.py"
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="sandboxes use symlinks")
@@ -256,3 +257,41 @@ def test_no_workers_means_one(repo: Repo) -> None:
     repo.write("scripts/size.py", CODE)
     repo.write("scripts/tests/test_size.py", STRONG)
     assert repo("--workers", "0", "--cap", "2").returncode == 0
+
+
+def test_machines_share_the_bugs_and_miss_none(repo: Repo) -> None:
+    repo.write("scripts/size.py", CODE)
+    repo.write("scripts/tests/test_size.py", WEAK)
+    repo.write("scripts/more.py", CODE)
+    repo.write("scripts/tests/test_more.py", WEAK.replace("size", "more"))
+    whole = json.loads(repo("--json").stdout)
+    parts = [json.loads(repo("--json", "--shard", f"{k}/3").stdout) for k in (1, 2, 3)]
+    assert whole["planted"] > 3
+    assert sorted(p for part in parts for p in part["problems"]) == sorted(whole["problems"])
+    counts = [part["planted"] for part in parts]
+    assert sum(counts) == whole["planted"] and max(counts) - min(counts) <= 1
+
+
+def test_a_part_with_no_bugs_passes_and_says_which_part_it_was(repo: Repo) -> None:
+    repo.write("scripts/size.py", CODE)
+    repo.write("scripts/tests/test_size.py", STRONG)
+    proc = repo("--shard", "99/99")
+    assert proc.returncode == 0
+    assert "0 bugs planted, 0 problems (part 99 of 99)" in proc.stdout
+    assert "part" not in repo("--cap", "1").stdout.splitlines()[-1]
+
+
+@pytest.mark.parametrize("text", ["0/4", "5/4", "1", "1/0", "a/b", "1/4x"])
+def test_a_part_that_does_not_exist_is_refused(repo: Repo, text: str) -> None:
+    proc = repo("--shard", text)
+    assert proc.returncode == 2
+    assert "is not K/N" in proc.stderr
+
+
+def test_ci_runs_every_part() -> None:
+    jobs = yaml.safe_load((SCRIPT.parent.parent / ".github/workflows/test.yml").read_text(encoding="utf-8"))["jobs"]
+    parts = jobs["planted-bugs-shard"]["strategy"]["matrix"]["shard"]
+    command = jobs["planted-bugs-shard"]["steps"][-1]["run"]
+    assert parts == list(range(1, len(parts) + 1))
+    assert command.endswith("--shard ${{ matrix.shard }}/" + str(len(parts)))
+    assert jobs["planted-bugs"]["needs"] == "planted-bugs-shard" and jobs["planted-bugs"]["if"] == "always()"

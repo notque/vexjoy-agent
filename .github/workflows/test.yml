@@ -364,10 +364,14 @@ jobs:
       - name: Smoke-test all registered hooks
         run: python scripts/smoke-test-hooks.py --ci
 
-  planted-bugs:
+  planted-bugs-shard:
     # Plants bugs in the changed lines. Fails when the tests miss one, or when changed code has no test.
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -377,7 +381,14 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.lock pytest==9.0.3 pytest-xdist==3.8.0
       - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
-      - run: python scripts/planted-bugs.py --base origin/main
+      - run: python scripts/planted-bugs.py --base origin/main --shard ${{ matrix.shard }}/4
+
+  planted-bugs:
+    if: always()
+    needs: planted-bugs-shard
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.planted-bugs-shard.result }}" = "success"
 
   bench-abba:
     # Old and new code interleaved. Fails when a hook or router script got slower or uses more memory.

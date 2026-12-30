@@ -8,7 +8,7 @@
   "timeout_s": 5400,
   "auto_land": true,
   "setup": "python3 scripts/generate-skill-index.py && python3 scripts/generate-agent-index.py",
-  "presubmit": "python3 scripts/generate-skill-index.py && python3 scripts/generate-agent-index.py && python3 scripts/planted-bugs.py --base origin/main",
+  "presubmit": "python3 scripts/generate-skill-index.py && python3 scripts/generate-agent-index.py && ruff check . --config pyproject.toml && ruff format --check . --config pyproject.toml",
   "gate": {
     "type": "github",
     "repo": "notque/vexjoy-agent",

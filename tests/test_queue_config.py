@@ -31,7 +31,9 @@ def test_the_queue_accepts_this_config_and_its_scripts_exist() -> None:
     assert config["auto_land"] is True
     for command in (config["setup"], config["presubmit"]):
         for step in command.split(" && "):
-            assert (REPO / step.split()[1]).is_file(), step
+            tool, target = step.split()[:2]
+            assert tool == "ruff" or (REPO / target).is_file(), step
+    assert "planted-bugs" not in config["presubmit"], "GitHub runs it on every landing, and it can take 20 minutes"
 
 
 COMMAND = {"type": "command", "command": "true", "count_pattern": "([0-9]+) passed"}

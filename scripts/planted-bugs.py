@@ -180,6 +180,14 @@ def check(boxes: queue.Queue[engine.Sandbox], path: str, tests: list[str], bugs:
     ]
 
 
+def shard(text: str) -> tuple[int, int]:
+    """`2/4` is the second of four machines that share the bugs."""
+    match = re.fullmatch(r"(\d+)/(\d+)", text)
+    if not match or not 1 <= int(match[1]) <= int(match[2]):
+        raise argparse.ArgumentTypeError(f"{text!r} is not K/N with K from 1 to N")
+    return int(match[1]), int(match[2])
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base", required=True, help="compare with this commit or branch")
@@ -187,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--path", action="append", help="check only this file (repeatable)")
     parser.add_argument("--cap", type=int, default=40, help="most bugs planted per file (default 40)")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--shard", type=shard, default=(1, 1), metavar="K/N", help="plant only every Nth bug")
     parser.add_argument("--seed", type=int, default=0)  # planted-bug: ok - any number will do
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--json", action="store_true")
@@ -196,7 +205,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.path:
         changed = {p: n for p, n in changed.items() if p in args.path}
     problems: list[str] = []
-    planted = 0
+    planted = seen = 0
+    part, parts = args.shard
     jobs = []
     for path, lines in changed.items():
         bugs, exempt = plan(repo, path, lines, args.cap, args.seed)
@@ -208,8 +218,12 @@ def main(argv: list[str] | None = None) -> int:
         if bugs and not tests:
             problems.append(f"{path}: {len(lines)} changed lines and no test covers this file")
         elif bugs:
-            jobs.append((path, tests, bugs))
-            planted += len(bugs)
+            # Count over all files, so that many files with one bug each are also shared out.
+            mine = [bug for number, bug in enumerate(bugs, seen) if number % parts == part - 1]
+            seen += len(bugs)
+            planted += len(mine)
+            if mine:
+                jobs.append((path, tests, mine))
     if jobs and not args.list:
         root = engine.make_root("planted-bugs-")
         try:
@@ -222,13 +236,14 @@ def main(argv: list[str] | None = None) -> int:
                 problems += found
         finally:
             shutil.rmtree(root, ignore_errors=True)
+    share = f" (part {part} of {parts})" if parts > 1 else ""
     if args.json:
         print(
             json.dumps({"files": len(changed), "planted": planted, "problems": problems}, indent=1)
         )  # planted-bug: ok - layout only
     else:
         print("\n".join(problems))
-        print(f"planted-bugs: {len(changed)} files, {planted} bugs planted, {len(problems)} problems")
+        print(f"planted-bugs: {len(changed)} files, {planted} bugs planted, {len(problems)} problems{share}")
     return 1 if problems else 0
 
 
