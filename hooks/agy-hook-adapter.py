@@ -46,7 +46,6 @@ if sys.version_info < (3, 10):  # vexjoy-pyguard adapter
 
 import argparse
 import copy
-import hashlib
 import json
 import os
 import re
@@ -207,6 +206,8 @@ def _write_queue(path: Path, items: list[str]) -> None:
 
 
 def _queue_prefix(conversation_id: str) -> str:
+    import hashlib  # Loads OpenSSL, 4 MB. Most calls queue nothing.
+
     raw_id = (conversation_id.strip() or "default").encode("utf-8", "backslashreplace")
     return f"queued-{hashlib.sha256(raw_id).hexdigest()[:32]}~"
 
