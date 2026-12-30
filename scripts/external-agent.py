@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Run Codex or Antigravity as a worker, and fail when it could not really work.
+"""Run Codex, Antigravity, or Claude Code as a worker, and fail when it could not really work.
 
-Both CLIs can exit 0 after every command they tried was refused. This script first makes the CLI prove that it
+These CLIs can exit 0 after every command they tried was refused. This script first makes the CLI prove that it
 can run a command in the target directory, and passes the task on only then.
 
-  probe  --provider codex|agy            exit 0 when the CLI can run commands here
-  run    --provider codex|agy --dir D --prompt-file F --out REPORT [--model M] [--effort E]
+  probe  --provider codex|agy|claude     exit 0 when the CLI can run commands here
+  run    --provider codex|agy|claude --dir D --prompt-file F --out REPORT [--model M] [--effort E]
 
 Exit codes: 0 the agent ran, 1 the agent failed, 2 wrong use, 3 the CLI cannot run commands on this machine.
 Access is never widened: the sandbox stays on, and permission prompts are never skipped.
@@ -23,7 +23,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-DEFAULT_MODEL = {"codex": "gpt-6-sol", "agy": "gemini-4-neon-medium"}
+DEFAULT_MODEL = {"codex": "gpt-6-sol", "agy": "gemini-4-neon-medium", "claude": "claude-opus-5-6"}
 _USERNS = Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
 
 
@@ -44,6 +44,22 @@ def command(provider: str, model: str, effort: str, cwd: Path, out: Path, prompt
     if provider == "codex":
         args = ["codex", "exec", "-m", model, "-c", f"model_reasoning_effort={effort}", "-s", "workspace-write"]
         return [*args, "--skip-git-repo-check", "-C", str(cwd), "-o", str(out), "-"], prompt
+    if provider == "claude":
+        # An exact model name: the short ones follow an environment variable. Hooks stay on.
+        tools = ["Read", "Write", "Bash"]
+        args = [
+            "claude",
+            "-p",
+            "--model",
+            model,
+            "--effort",
+            effort,
+            "--tools",
+            ",".join(tools),
+            "--allowedTools",
+            *tools,
+        ]
+        return [*args, "--strict-mcp-config", "--no-session-persistence"], prompt
     return ["agy", "-p", prompt, "--model", model, "--sandbox", "--mode", "auto"], ""
 
 
@@ -101,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
     prompt = args.prompt_file.read_text(encoding="utf-8")
     cmd, data = command(args.provider, model, args.effort, args.dir.resolve(), args.out.resolve(), prompt)
     code, output = _call(cmd, args.dir, args.timeout, data)
-    if args.provider == "agy":
+    if args.provider != "codex":
         args.out.write_text(output, encoding="utf-8")
     report = args.out.read_text(encoding="utf-8").strip() if args.out.is_file() else ""
     if code or not report:

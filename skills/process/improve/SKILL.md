@@ -110,7 +110,7 @@ Pass `model` on every Agent call.
 | Role | Model |
 |---|---|
 | Audit agents, executors, cold plan readers | `opus` at `medium` |
-| Inventory only: file lists, command lookup, churn counts | `haiku` |
+| Inventory only: file lists, command lookup, churn counts | `opus` at `low` |
 | A model the user names for this run (`execute 003 haiku`) | That model, for that run |
 
 When an executor fails its done criteria, escalate in this order:
@@ -179,7 +179,7 @@ Agent choice: a `general-purpose` worker that reads
 `~/.claude/skills/review/references/reviewer-code.md` for correctness,
 performance, tests, tech debt, developer experience, and docs; one that reads
 `~/.claude/skills/review/references/reviewer-system.md` for security and
-dependencies; `Explore` on `haiku` for inventory. Audit direction yourself: it
+dependencies; `Explore` on `opus` for inventory. Audit direction yourself: it
 needs the whole recon.
 
 Drop any finding that lacks `file:line` evidence.

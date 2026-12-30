@@ -44,7 +44,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 import d_route_model
 
 CASES = HERE / "cases.json"
-DEFAULT_MODEL = "claude-opus-4-6"
+DEFAULT_MODEL = "claude-opus-5-6"
 
 
 # ---------------------------------------------------------------- catalog

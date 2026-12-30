@@ -595,7 +595,7 @@ class TestLlmExtraction:
         ]
         # Extraction judges which rules generalize: a decision, so Opus. Sonnet is no default.
         cmd = mock_run.call_args.args[0]
-        assert cmd[cmd.index("--model") + 1] == "opus"
+        assert cmd[cmd.index("--model") + 1] == "claude-opus-5-6"
         assert mock_run.call_args.args[0][:2] == ["claude", "-p"]
 
     def test_llm_extract_principles_parses_single_dict_result_envelope(self):

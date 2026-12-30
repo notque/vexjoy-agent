@@ -267,7 +267,7 @@ class TestPurePolicy:
     @pytest.mark.parametrize(
         ("provider", "expected_low", "expected_std"),
         [
-            ("anthropic", ("haiku", "low"), ("opus", "medium")),
+            ("anthropic", ("opus", "low"), ("opus", "medium")),
             ("google", ("gemini-4-neon-low", "low"), ("gemini-4-neon-medium", "medium")),
             ("antigravity", ("gemini-4-neon-low", "low"), ("gemini-4-neon-medium", "medium")),
             ("openai", ("gpt-6-luna", "high"), ("gpt-6-sol", "high")),

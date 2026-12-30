@@ -276,3 +276,23 @@ class TestRunnerUpAndReplay:
             ],
         }
         assert agent.check_replay(trace, result) == []
+
+
+@pytest.mark.parametrize(("setting", "effort"), [(None, "low"), ("none", "low"), ("high", "high")])
+def test_the_api_request_fits_a_model_that_always_thinks(monkeypatch, setting, effort):
+    """A small reply limit leaves no room for the answer, and a manual thinking budget is an error."""
+    sent = {}
+
+    def fake_open(req, timeout):
+        sent.update(agent.json.loads(req.data))
+        raise TimeoutError
+
+    monkeypatch.setenv("TEXT_MODEL_API_KEY", "k")
+    monkeypatch.setattr(agent, "TEXT_MODEL_BACKEND", "api")
+    monkeypatch.setattr(agent, "_NO_REDIRECT_OPENER", mock.Mock(open=fake_open))
+    monkeypatch.delenv("TEXT_MODEL_REASONING", raising=False)
+    if setting:
+        monkeypatch.setenv("TEXT_MODEL_REASONING", setting)
+    agent.generate_text("search", {"label": "q"}, {}, [])
+    assert sent["max_tokens"] >= 4096 and sent["output_config"] == {"effort": effort}
+    assert "thinking" not in sent

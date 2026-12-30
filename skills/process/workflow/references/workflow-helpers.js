@@ -57,7 +57,7 @@ const KNOWN_SKILLS = indexNames(skillIndex, "skills", "skill");
 //   work:   edits, verification, findings that decide, and anything else.
 //   lead:   synthesis across many agents, architecture, and final reports.
 //           `undefined` makes agent() inherit the session model.
-const ROLE_MODELS = { gather: "haiku", work: "opus", lead: undefined };
+const ROLE_MODELS = { gather: "opus", work: "opus", lead: undefined };
 const MODEL_ALIASES = new Set(["haiku", "sonnet", "opus", "fable"]);
 const MODEL_ID_RE = /^claude-[a-z0-9][a-z0-9.-]*$/;
 

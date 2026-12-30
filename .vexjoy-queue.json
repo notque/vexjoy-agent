@@ -1,0 +1,17 @@
+{
+  "branch": "main",
+  "core": [
+    ".github/*", ".vexjoy-queue.json", "install.sh", "hooks/*", "scripts/lib/*", "scripts/vexinstall/*",
+    "scripts/merge-queue.py", "scripts/blind-build.py", "scripts/build-dispatch.py", "scripts/graph-loop.py",
+    "scripts/check-test-count.py", "scripts/planted-bugs.py", "scripts/bench-abba.*", "scripts/skill-eval.py"
+  ],
+  "timeout_s": 5400,
+  "gate": {
+    "type": "github",
+    "repo": "notque/vexjoy-agent",
+    "required": [
+      "lint", "linux", "macos", "windows", "planted-bugs", "bench-abba", "hook-health", "routing-benchmark",
+      "routing-drift", "router-self-audit", "trigger-ambiguity", "index-colocation"
+    ]
+  }
+}

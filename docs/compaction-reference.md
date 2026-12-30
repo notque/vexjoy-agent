@@ -80,7 +80,7 @@ context faster than the counter reflects — use judgment in those cases.
 ## Prompt Cache and Auto-Compact Window
 
 The model reads the full conversation on every turn. Cache hits bill those tokens at a
-fraction of the input price (0.05x on Opus 5.5); a miss after the cache expires bills a
+fraction of the input price (0.05x on Opus 5.6); a miss after the cache expires bills a
 full rewrite. Message threads, which Claude Code uses since about 2.1.316, send only new
 messages each turn and cut time to first token on long requests, but do not reduce the
 tokens billed. Long context also degrades answers, while each compaction drops detail.

@@ -77,7 +77,7 @@ def _compute_fingerprint(elements: list[dict]) -> str:
     return hashlib.sha256(parts.encode()).hexdigest()[:16]
 
 
-TEXT_MODEL = os.environ.get("TEXT_MODEL", "claude-opus-4-6")
+TEXT_MODEL = os.environ.get("TEXT_MODEL", "claude-opus-5-6")
 TEXT_MODEL_BASE_URL = os.environ.get("TEXT_MODEL_BASE_URL", "https://api.anthropic.com").rstrip("/")
 TEXT_MODEL_TIMEOUT = 30.0
 # Backend: "api" (Anthropic Messages via urllib), "claude-cli" (`claude -p`, uses the
@@ -451,13 +451,14 @@ def generate_text(
     if not _text_base_url_ok(TEXT_MODEL_BASE_URL):
         return None, "text-model-insecure-url"
     prompt = _text_prompt(goal, field, page, history)
+    effort = os.environ.get("TEXT_MODEL_REASONING", "low")
     body = {
         "model": TEXT_MODEL,
-        "max_tokens": 200,
+        # Opus 5.6 always thinks, and thinking counts against max_tokens.
+        "max_tokens": 4096,
+        "output_config": {"effort": effort if effort in {"low", "medium", "high"} else "low"},
         "messages": [{"role": "user", "content": prompt}],
     }
-    if os.environ.get("TEXT_MODEL_REASONING", "none") != "none":
-        body["thinking"] = {"type": "enabled", "budget_tokens": 1024}
     req = urllib.request.Request(
         f"{TEXT_MODEL_BASE_URL}/v1/messages",
         data=json.dumps(body).encode(),

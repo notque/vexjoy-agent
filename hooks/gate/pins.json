@@ -52,7 +52,7 @@
     "lib/learning_db_v2.py": "4c71eebebea21dd38a51468e82fb18409fba48d3b0431b5d21c0e688723ed7bb",
     "lib/secret_redact.py": "8a993f021ec5bdccac1eca3f8fad52573ec46c569e015fcf1318ced673676873",
     "lib/stdin_timeout.py": "3b9ebc0e7b762b561bf9fa5651dcf1010323ce4fb8576286c2cc1385129d503e",
-    "pretool-branch-safety.py": "14fc71f459d4c1e6bfd531d47efa8d2a5cc30f9ebad5c1c60d8ad48f439fccc9"
+    "pretool-branch-safety.py": "8fc2fd0a91eaf456637b681010ad83b67d6fa68e1e89bf2fa2854b8b0caf38ba"
   },
   "pretool-private-name-leak-gate.py": {
     "lib/atomic_io.py": "24dfd17c13e187c4221a1ab559a16ff811e74e81db4ffc887ae2be2a262d22ce",

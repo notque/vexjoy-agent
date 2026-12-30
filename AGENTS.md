@@ -57,14 +57,15 @@ mechanics: `skills/meta/do/SKILL.md`.
   - Long lanes (~5+ files or work that bloats main context)
   - Worktree isolation (`Workspace="branch"` or `"share"` on Antigravity;
     `worktree` flag on Claude Code)
-  - Read-only gathering (`research` subagent on Antigravity; Haiku worker on
-    Claude Code)
+  - Read-only gathering (`research` subagent on Antigravity; Opus worker at low
+    effort on Claude Code)
   - A private overlay agent pick
 
 ### Verification and dispatch gates
 
 - Run the tests and inspect exit codes and test counts; never assume code is correct, and a pass with zero tests run proves nothing.
 - Give concrete execution proof, even for trivial changes.
+- Medium and complex builds go through `scripts/blind-build.py`, which the dispatch opens by itself: two builders, a hidden check, two blind reviewers. Never report such work as built until `verify` exits 0.
 - Dispatch each planned subagent; never collapse a plan into one worker.
 - Instrument new behavior, bug fixes, retries, fallbacks, and error paths with telemetry (structured logs, counters, timings, or reason codes; redact secrets and PII) so failures surface instead of hiding silently — you cannot fix what you cannot measure.
 
@@ -198,9 +199,23 @@ only after every GitHub Actions check has passed; while any check is failing,
 pending, or still running, wait. `ci-merge-gate` enforces both and still
 blocks merge conflicts, `--admin`, and `--force` everywhere.
 
+## Landing work
+
+Personal repos use no pull requests. Commit on a branch in a worktree, then
+land it with `scripts/merge-queue.py submit` and `run`
+(`skills/process/pr-workflow/references/queue.md`). In this repo the queue is
+the only writer to `main`, and it tests the exact commit it pushes on Linux,
+macOS, and Windows. Never push to `main` around it. Repos that are not
+personal keep pull requests.
+
+Short judgment skills for work on this repo live in `.agents/skills/`: decide
+(`design-principles`, `project-goals`, `empirical-research`), ship
+(`blind-review`, `perf-analysis`), and evolve (`create-skill`). Every skill
+edit needs a blinded A/B eval that passes (`scripts/skill-eval.py`).
+
 ## Branch cleanup
 
-After a PR merges, delete its local and remote branch and its worktree
+After a PR merges or the queue lands a branch, delete its local and remote branch and its worktree
 (`gh pr merge --delete-branch` after `git worktree remove`). Delete a
 `worktree-agent-*` branch once the worker's commits are merged or
 cherry-picked. For a backlog of stale or unmerged branches, run

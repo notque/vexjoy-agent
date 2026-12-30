@@ -98,21 +98,28 @@ or `close` it with a reason. A missing capability is `--result gap`. Engine: `re
 
 - Before substantial work, demonstrate the simplest direct approach and compare the actual user outcome; don't automate an unproven approach. Use the strategy review command printed by the graph. Without a graph, record it in one line. If a direct trial is unavailable or outside scope, say why.
 - Choose `verify_cmd` before you start. It must fail if the work is not done. A mechanical check is evidence, not a replacement for viewing or exercising a subjective result. After two failed attempts, stop retrying and review the premise; choose a materially different approach or close.
+- **Medium and complex builds are blind by default.** The dispatch prints the steps: two agents build apart, a hidden check
+  runs on both, two fresh agents review them unnamed, and only a bug that reproduces counts. The run cannot finish without
+  that proof, so follow the steps; a worker's "done" is a claim. Trivial and simple work skips it. Set `"build":"blind"` to
+  turn it on, or `"build":"off"` with `"build_reason"` when the user says to skip it.
 - Done means every item of the request, checked in the real result. Compare the list before you say so.
-- Give PR workers this constraint: commit locally, report the SHA, do not push or open a PR.
+- Workers commit on their own branch and report the SHA. They do not push, open a PR, or touch `main`.
+- In a personal repo with `.vexjoy-queue.json`, work lands without a PR: `merge-queue.py submit --repo . --ref BRANCH`, then
+  `merge-queue.py run --repo .`. The queue is the only writer to `main`. Landing still needs the user's request.
 - User limits go in as given: `prompt_presets` takes `strict-scope`, `review-only`, `spike`, `ship`, `local-only`, `deeper`.
 
 **Model choice.** Set `model` from the task type, not `inherit`.
 
 | Task type | Model / effort |
 |---|---|
-| read-only gathering: locate, lookup, cite lines, excerpts, research fetch, log reading | haiku |
+| read-only gathering: locate, lookup, cite lines, excerpts, research fetch, log reading | opus / low |
 | code writing and edits, debugging, features, refactors, planning, research synthesis, reviews that decide, decisions, no row fits | opus / medium, then high |
 | high-risk: auth, data, security, concurrency, irreversible | opus / medium, then high |
-| the user asked for Fable, or Opus at high fell short | fable / medium, then high |
+| the user named another model | that model, with `"manual_model_override":true` |
 
-Opus runs at medium effort by default; use high only as an escalation step. After a failed check, step up:
-haiku → opus/medium → opus/high → fable/medium → fable/high. Details: `references/model-selection.md`.
+All Claude work runs on Opus 5.6. Opus runs at medium effort by default; use high only as an escalation step. After a failed
+check, step up: opus/low → opus/medium → opus/high, then stop and report.
+Scripts that call `claude` pass the full model name, because the short one can point to an older model. Details: `references/model-selection.md`.
 
 ## Load when needed
 

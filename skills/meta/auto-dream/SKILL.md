@@ -78,7 +78,7 @@ cat ~/.claude/state/last-dream.md         # what a live run would change
 
 ## Cost estimate
 
-~0.18 USD per nightly run with 50 memory files (~20-30K input tokens at Opus 5.5 list price; the wrapper passes `--model opus`). ~66 USD/year for automated overnight operation. Budget capped at 3.00 USD/run via wrapper script.
+~0.18 USD per nightly run with 50 memory files (~20-30K input tokens at Opus 5.6 list price; the wrapper passes `--model claude-opus-5-6`). ~66 USD/year for automated overnight operation. Budget capped at 3.00 USD/run via wrapper script.
 
 ## Cron setup
 

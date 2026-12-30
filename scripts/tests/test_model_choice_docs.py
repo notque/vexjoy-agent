@@ -14,11 +14,11 @@ CANONICAL = "skills/meta/do/references/model-selection.md"
 ROUTER = "skills/meta/do/SKILL.md"
 POINTER_FILES = ("skills/meta/d/references/model-task-fit.md", "docs/REFERENCE.md")
 START = "Set `model` from the task type, not `inherit`."
-LADDER = "haiku → opus/medium → opus/high → fable/medium → fable/high"
+LADDER = "opus/low → opus/medium → opus/high, then stop and report"
 # The medium-effort rule, stated the same way in every policy file.
 MEDIUM_RULE = "Opus runs at medium effort by default; use high only as an escalation step."
 POLICY_FILES = (CANONICAL, ROUTER, "skills/meta/d/references/model-task-fit.md", "scripts/build-dispatch.py")
-MODEL_CELLS = ("| haiku", "| opus / medium, then high", "| fable / medium, then high")
+MODEL_CELLS = ("| opus / low", "| opus / medium, then high", "| that model, with")
 
 
 def _read(path: str) -> str:
@@ -27,21 +27,21 @@ def _read(path: str) -> str:
 
 def _task_rows(text: str) -> list[str]:
     """The four `| task | model / effort |` rows of a Model choice table."""
-    return [line for line in text.splitlines() if line.startswith("| ") and line.rstrip(" |").endswith(MODEL_CELLS)]
+    return [line for line in text.splitlines() if line.startswith("| ") and any(cell in line for cell in MODEL_CELLS)]
 
 
 def test_canonical_file_states_the_full_block() -> None:
     text = _read(CANONICAL)
     assert text.count(START) == 1, "canonical Model choice block start missing or repeated"
     for required in (
-        "low-risk = haiku/low",
+        "low-risk = opus/low",
         "standard = opus/medium",
         "high-risk = opus/medium",
         MEDIUM_RULE,
         "opus/high is no tier's default",
-        "max-power = fable/high",
+        "max-power = opus/high",
         LADDER,
-        "Sonnet is no row's default.",
+        "All Claude work runs on Opus 5.6",
         "manual_model_override=true",
     ):
         assert required in text, f"canonical Model choice block lost {required!r}"
@@ -51,7 +51,11 @@ def test_canonical_file_states_the_full_block() -> None:
 def test_router_keeps_compact_table_rule_and_pointer() -> None:
     router = _read(ROUTER)
     assert router.count(START) == 1
-    assert _task_rows(router) == _task_rows(_read(CANONICAL)), "router task rows drifted from the canonical file"
+    rows = [
+        [line.replace('"manual_model_override":true', "manual_model_override=true") for line in _task_rows(t)]
+        for t in (router, _read(CANONICAL))
+    ]
+    assert rows[0] == rows[1], "router task rows drifted from the canonical file"
     assert MEDIUM_RULE in router
     assert LADDER in router
     assert "`references/model-selection.md`" in router, "the installed layout resolves only the skill-relative path"

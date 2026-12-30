@@ -137,7 +137,7 @@ class TestDefaultModel:
         for name in ("agent-scheduler.py", "scheduler-ctl.py"):
             assert '"model", "sonnet"' not in (scripts / name).read_text(), name
 
-    def test_cron_scripts_pass_no_sonnet_model(self) -> None:
+    def test_cron_scripts_name_the_exact_model(self) -> None:
         repo = Path(__file__).resolve().parent.parent.parent
         cron_scripts = sorted(
             [
@@ -154,7 +154,7 @@ class TestDefaultModel:
             if "--model" in line and not line.lstrip().startswith("#")
         ]
         assert len(models) == 4
-        assert [m for m in models if m[1] != "opus"] == []
+        assert [m for m in models if m[1] != "claude-opus-5-6"] == []
 
 
 # ---------------------------------------------------------------------------

@@ -281,20 +281,16 @@ OPENAI_AUTO_POLICIES = {
 }
 # Anthropic lane, with the effort ladder from Anthropic's model guide
 # (skills/meta/d/references/model-task-fit.md).
-# Opus does all code, edits, debugging, deciding reviews, and decisions. Haiku
-# does read-only gathering that an Opus thread judges. Sonnet is no tier's
-# default (Sonnet code work needed redo).
+# Every tier runs Opus. Another Claude model needs manual_model_override=true,
+# which means that the user named it.
 # Opus runs at medium effort by default; use high only as an escalation step.
-# Opus runs at medium on every tier, high-risk included. opus/high is no tier's default: it
-# is an explicit pick (model=opus, model_effort=high, no model_policy) and the
-# escalation step after a failed opus/medium attempt.
-# Past opus/high, go up a model at a lower effort instead of raising effort:
-# haiku -> opus/medium -> opus/high -> fable/medium -> fable/high.
+# Read-only gathering runs at low. High-risk work starts at medium too. opus/high is
+# the step after a failed opus/medium attempt: an explicit pick (model=opus, model_effort=high, no model_policy).
 ANTHROPIC_AUTO_POLICIES = {
-    "low-risk": ("haiku", "low"),  # read-only gathering only
+    "low-risk": ("opus", "low"),  # read-only gathering only
     "standard": ("opus", "medium"),
     "high-risk": ("opus", "medium"),  # opus runs at medium by default
-    "max-power": ("fable", "high"),  # explicit only
+    "max-power": ("opus", "high"),  # explicit only
 }
 # Explicit <model>/max needs manual_model_override=true: the top effort is an
 # escalation, never a starting point.
@@ -548,12 +544,12 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
     """Return the validated ``(model, effort)`` for one dispatch decision.
 
     Harness-aware: ``provider`` selects the automatic policy table.
-    Anthropic lane defaults map low-risk to haiku (read-only gathering),
-    standard and high-risk to opus/medium, and max-power to fable/high
+    Anthropic lane defaults map low-risk to opus/low (read-only gathering),
+    standard and high-risk to opus/medium, and max-power to opus/high
     (opus runs at medium by default). opus/high is no tier's default: pick it explicitly
     (model=opus, model_effort=high, no model_policy) to escalate after a
-    failed opus/medium attempt. Explicit haiku, sonnet, opus, and fable
-    need no override, except opus/xhigh and opus/max or fable/max.
+    failed opus/medium attempt. Explicit haiku, sonnet, and fable need
+    manual_model_override=true, and so do opus/xhigh and opus/max.
     OpenAI lane defaults select GPT-6 models.  Effort is recorded in
     the marker for all models; for Claude lanes it is advisory (the harness
     Agent tool does not accept per-call effort).
@@ -641,11 +637,12 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
     # Claude models (fable, opus, sonnet, haiku), Google models (gemini-4-neon*,
     # older argon/flash ids, flash_lite, flash, pro), and codex wrapper.
     # Effort is optional and recorded in the marker (model@effort) for telemetry.
-    if model == "opus" and effort == "xhigh" and not manual:
+    if model in ANTHROPIC_MODELS and model != "opus" and not manual:
         raise InputError(
-            "opus/xhigh requires manual_model_override=true; test fable at high first "
-            "(past high, the next model up at a lower effort costs less than one more effort level)"
+            f"model={model!r} requires manual_model_override=true: Opus does all Claude work unless the user names another model"
         )
+    if model == "opus" and effort == "xhigh" and not manual:
+        raise InputError("opus/xhigh requires manual_model_override=true: the user approves effort past high")
     if model == "gemini-4-neon-xhigh" and not manual:
         raise InputError("gemini-4-neon-xhigh requires manual_model_override=true (top tier; escalate on a miss)")
     if model in _MAX_EFFORT_OVERRIDE_MODELS and effort == "max" and not manual:

@@ -111,8 +111,8 @@ class TestLoadConfig:
             )
         )
         config = agent_scheduler.load_config(path)
-        assert agent_scheduler._DEFAULT_MODEL == "opus"
-        assert config["jobs"][0]["model"] == "opus"
+        assert agent_scheduler._DEFAULT_MODEL == "claude-opus-5-6"
+        assert config["jobs"][0]["model"] == "claude-opus-5-6"
 
     @pytest.mark.parametrize(
         "bad_job",

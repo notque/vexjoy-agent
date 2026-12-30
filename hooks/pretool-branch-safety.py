@@ -186,6 +186,7 @@ def main() -> None:
             )
             reason = (
                 f"Cannot commit directly to {branch}. Create a feature branch first. "
+                "If the repo has .vexjoy-queue.json, land that branch with merge-queue.py. "
                 "[fix-with-skill] pr-workflow\nCall the Skill tool with `pr-workflow`.\n"
                 + bypass_hint(_BYPASS_ENV, bash=True)
             )

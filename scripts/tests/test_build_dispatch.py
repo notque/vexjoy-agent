@@ -884,7 +884,7 @@ def test_exceptional_max_power_requires_explicit_override():
     marker = bd.build_marker(
         _decision(model=None, model_policy="max-power", manual_model_override=True, provider="anthropic")
     )
-    assert "model=fable" in marker
+    assert "model=opus" in marker
     assert "effort=high" in marker
 
 
@@ -979,13 +979,13 @@ SUPPLIED_CLAUDE_POINTS = {
 @pytest.mark.parametrize(
     ("task_class", "model", "effort"),
     [
-        ("low-risk", "haiku", "low"),
+        ("low-risk", "opus", "low"),
         ("standard", "opus", "medium"),
         ("high-risk", "opus", "medium"),
     ],
 )
 def test_anthropic_policy_maps_tiers_to_measured_models(task_class, model, effort):
-    """Low-risk haiku (read-only); standard and high-risk opus/medium (opus runs at medium by default)."""
+    """Low-risk opus/low (read-only); standard and high-risk opus/medium (opus runs at medium by default)."""
     decision = _decision(model=None, model_policy=task_class, provider="anthropic")
     marker = bd.build_marker(decision)
 
@@ -1006,22 +1006,15 @@ def test_anthropic_policy_models_are_known_and_effort_never_falls_with_risk():
         previous = order.index(effort)
 
 
-def test_anthropic_policy_sonnet_is_no_tier_default():
-    """Haiku for read-only, opus for work, sonnet for none; fable is max-power."""
+def test_anthropic_policy_is_opus_on_every_tier():
+    """Only effort differs between tiers."""
     tiers = bd.ANTHROPIC_AUTO_POLICIES
-    assert all(model != "sonnet" for model, _ in tiers.values())
     assert tiers == {
-        "low-risk": ("haiku", "low"),
+        "low-risk": ("opus", "low"),
         "standard": ("opus", "medium"),
         "high-risk": ("opus", "medium"),
-        "max-power": ("fable", "high"),
+        "max-power": ("opus", "high"),
     }
-
-
-def test_anthropic_policy_runs_opus_at_medium_on_every_tier():
-    """Opus runs at medium by default. opus/high is no tier's default."""
-    opus_tiers = {tier: effort for tier, (model, effort) in bd.ANTHROPIC_AUTO_POLICIES.items() if model == "opus"}
-    assert opus_tiers == {"standard": "medium", "high-risk": "medium"}
 
 
 def test_explicit_opus_high_needs_no_override():
@@ -1148,18 +1141,20 @@ def test_supplied_points_match_the_documented_benchmark_table():
     )
 
 
-@pytest.mark.parametrize("model", ("haiku", "sonnet", "opus"))
-def test_explicit_claude_models_need_no_override(model):
-    """haiku, sonnet, and opus are all accepted explicitly; the marker and recorder carry them."""
-    marker = bd.build_marker(_decision(model=model))
+@pytest.mark.parametrize("model", ("haiku", "sonnet", "fable"))
+def test_a_claude_model_other_than_opus_needs_the_user(model):
+    """Opus needs no override; the others are refused until the user names them."""
+    assert "model=opus" in bd.build_marker(_decision(model="opus"))
+    with pytest.raises(bd.InputError, match="Opus does all Claude work"):
+        bd.build_marker(_decision(model=model, model_effort="medium"))
+    marker = bd.build_marker(_decision(model=model, manual_model_override=True))
     assert f"model={model}" in marker
     assert recorder.parse_model(marker) == model
 
 
 @pytest.mark.parametrize("effort", (None, "medium", "high", "xhigh"))
-def test_explicit_fable_needs_no_override(effort):
-    """fable is accepted wherever opus is; only fable/max needs an override."""
-    marker = bd.build_marker(_decision(model="fable", model_effort=effort))
+def test_fable_keeps_its_effort_when_the_user_names_it(effort):
+    marker = bd.build_marker(_decision(model="fable", model_effort=effort, manual_model_override=True))
     assert "model=fable" in marker
     assert ("effort=" in marker) == (effort is not None)
     assert "fable" in bd.VALID_MODELS and "fable" in bd.ANTHROPIC_MODELS
@@ -1167,22 +1162,21 @@ def test_explicit_fable_needs_no_override(effort):
 
 def test_fable_marker_round_trips_through_the_recorder():
     """The recorder (hooks/routing-decision-recorder.py) must accept the fable marker the builder emits."""
-    marker = bd.build_marker(_decision(model="fable", model_effort="high"))
+    marker = bd.build_marker(_decision(model="fable", model_effort="high", manual_model_override=True))
     assert recorder.parse_model(marker) == "fable"
     assert recorder.parse_model_effort(marker) == "high"
 
 
 def test_fable_max_requires_manual_override():
     """fable/max is an explicit escalation, as opus/max is."""
-    with pytest.raises(bd.InputError, match="fable/max requires manual_model_override"):
+    with pytest.raises(bd.InputError, match="requires manual_model_override"):
         bd.build_marker(_decision(model="fable", model_effort="max"))
     marker = bd.build_marker(_decision(model="fable", model_effort="max", manual_model_override=True))
     assert "model=fable" in marker and "effort=max" in marker
 
 
-def test_explicit_opus_xhigh_requires_manual_override_and_points_to_fable():
-    """Past high, the next model up at a lower effort is tried before more Opus effort."""
-    with pytest.raises(bd.InputError, match="manual_model_override=true; test fable at high first"):
+def test_explicit_opus_xhigh_requires_manual_override():
+    with pytest.raises(bd.InputError, match="the user approves effort past high"):
         bd.build_marker(_decision(model="opus", model_effort="xhigh"))
     marker = bd.build_marker(_decision(model="opus", model_effort="xhigh", manual_model_override=True))
     assert "model=opus" in marker and "effort=xhigh" in marker
@@ -1213,7 +1207,7 @@ def test_user_per_task_model_override_is_recordable(model, complexity):
 def test_policy_differing_pick_still_requires_manual_override():
     """A model that differs from the policy's tier needs manual_model_override and an effort."""
     with pytest.raises(bd.InputError, match="manual_model_override"):
-        bd.build_marker(_decision(model="opus", model_policy="low-risk"))
+        bd.build_marker(_decision(model="sonnet", model_policy="low-risk"))
     marker = bd.build_marker(
         _decision(model="sonnet", model_effort="medium", model_policy="low-risk", manual_model_override=True)
     )
@@ -1402,7 +1396,7 @@ def test_cli_model_missing_error_message():
     assert result.returncode == 2
     assert "'model' is required" in result.stderr
     assert "fable" in result.stderr
-    assert "standard=opus/medium" in result.stderr and "max-power=fable/high" in result.stderr
+    assert "standard=opus/medium" in result.stderr and "max-power=opus/high" in result.stderr
 
 
 # ---------------------------------------------------------------------------

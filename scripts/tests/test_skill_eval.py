@@ -214,3 +214,43 @@ def test_removing_a_section_takes_its_subsections() -> None:
 def test_a_step_before_start_says_what_to_run(lab: Lab) -> None:
     proc = lab("collect")
     assert proc.returncode == 2 and "run `start` first" in proc.stdout + proc.stderr
+
+
+@pytest.fixture
+def robot(lab: Lab, tmp_path: Path) -> Path:
+    """A fake `claude`: answers well only with the new text, and judges by what the answers say."""
+    fake = tmp_path / "bin" / "claude"
+    fake.parent.mkdir()
+    fake.write_text(
+        "#!/bin/bash\ncat > /dev/null\necho x >> " + str(tmp_path / "calls") + "\n"
+        "if [ -f judge.txt ]; then grep -q good P.md && echo 'P: better' || echo '**Q** better'; exit 0; fi\n"
+        "grep -q Wave skill/SKILL.md && echo good > answer.md || echo bad > answer.md\n",
+        encoding="utf-8",
+    )
+    fake.chmod(0o755)
+    lab.env["PATH"] = f"{fake.parent}{os.pathsep}{os.environ['PATH']}"
+    lab.cases([{"id": i, "task": f"greet {i}", "check": CHECK, "judge": "warmer"} for i in "abc"])
+    lab.skill.write_text(NEW, encoding="utf-8")
+    assert lab("start").returncode == 0
+    return fake
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake CLI is a shell script")
+def test_run_answers_judges_and_decides(lab: Lab, robot: Path, tmp_path: Path) -> None:
+    proc = lab("run")
+    assert proc.returncode == 0 and "checks +3 -0, judges 6 new, 0 old, 0 tie" in proc.stdout, proc.stdout + proc.stderr
+    assert (tmp_path / "calls").read_text(encoding="utf-8").count("x") == 12
+    assert lab("gate").returncode == 0
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake CLI is a shell script")
+def test_run_stops_when_an_agent_fails_or_a_judge_gives_no_pick(lab: Lab, robot: Path) -> None:
+    good = robot.read_text(encoding="utf-8")
+    robot.write_text("#!/bin/bash\nexit 5\n", encoding="utf-8")
+    proc = lab("run")
+    assert proc.returncode == 2 and "exit 5" in proc.stderr
+    robot.write_text(good.replace("'P: better'", "'Perhaps'").replace("'**Q** better'", "'Perhaps'"), encoding="utf-8")
+    proc = lab("run")
+    assert proc.returncode == 2 and "gave no pick" in proc.stderr
+    robot.write_text(good, encoding="utf-8")
+    assert lab("run").returncode == 0, "a second try keeps the answers"

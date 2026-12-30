@@ -71,13 +71,13 @@ SHIFT_DETECTED_THRESHOLD = 1.5
 SHIFT_PIVOT_THRESHOLD = 2.3
 
 # Mirrors scripts/build-dispatch.py AUTO_POLICIES_BY_PROVIDER and
-# skills/meta/d/references/model-task-fit.md (Sonnet is never a default).
+# skills/meta/d/references/model-task-fit.md (every Claude tier is Opus).
 AUTO_POLICIES_BY_PROVIDER: dict[str, dict[str, tuple[str, str]]] = {
     "anthropic": {
-        "low-risk": ("haiku", "low"),
+        "low-risk": ("opus", "low"),
         "standard": ("opus", "medium"),
         "high-risk": ("opus", "medium"),
-        "max-power": ("fable", "high"),
+        "max-power": ("opus", "high"),
     },
     "google": {
         "low-risk": ("gemini-4-neon-low", "low"),
@@ -544,7 +544,7 @@ def recommend_model_routing(
     Never calls Jev. Strictly follows ``skills/meta/d/references/model-task-fit.md``:
       - ``low-risk`` ONLY when ``task_type`` is a settled ``lookup`` with
         ``open_endedness.score <= LOOKUP_MAX_OPEN_ENDEDNESS``.
-      - Otherwise ``standard`` (Opus/medium on Anthropic; Sonnet is never a default).
+      - Otherwise ``standard`` (Opus/medium on Anthropic).
       - ``advisory_tier="fable_candidate"`` on highly open-ended ``design``
         (never auto-selects ``max-power`` without an explicit manual override).
       - Evaluates mid-thread shift when ``task_shift`` is present, noting

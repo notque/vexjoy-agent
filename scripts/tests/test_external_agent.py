@@ -16,14 +16,14 @@ WORKS = 'if [ "$1" = sandbox ]; then exit 0; fi\n[ -f probe.sh ] && bash probe.s
 REPORT = 'while [ $# -gt 0 ]; do [ "$1" = -o ] && echo "did it" > "$2"; shift; done\nexit 0\n'
 
 
-def _run(tmp_path: Path, fake: str, *args: str) -> subprocess.CompletedProcess[str]:
+def _run(tmp_path: Path, fake: str, *args: str, provider: str = "codex") -> subprocess.CompletedProcess[str]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
-    cli = bin_dir / "codex"
+    cli = bin_dir / provider
     cli.write_text("#!/bin/bash\n" + fake, encoding="utf-8")
     cli.chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
-    cmd = [sys.executable, str(SCRIPT), *args, "--provider", "codex"]
+    cmd = [sys.executable, str(SCRIPT), *args, "--provider", provider]
     return subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60, check=False)
 
 
@@ -126,3 +126,13 @@ def test_the_cause_is_named_only_when_it_is_the_cause(
         (tmp_path / "userns").write_text(setting, encoding="utf-8")
     monkeypatch.setattr(agent, "_USERNS", tmp_path / "userns")
     assert ("AppArmor" in agent._explain(text)) is named
+
+
+def test_claude_gets_an_exact_model_and_keeps_its_hooks(tmp_path: Path) -> None:
+    fake = WORKS + f'cat > /dev/null; echo "$@" >> {tmp_path}/args; echo "done here"\n'
+    proc = _run(tmp_path, fake, *_task(tmp_path), provider="claude")
+    assert proc.returncode == 0, proc.stdout
+    assert (tmp_path / "out.md").read_text(encoding="utf-8").strip() == "done here"
+    args = (tmp_path / "args").read_text(encoding="utf-8")
+    assert "--model claude-opus-5-6 --effort medium" in args
+    assert not any(flag in args for flag in ("safe-mode", "bare", "dangerously", "bypass"))

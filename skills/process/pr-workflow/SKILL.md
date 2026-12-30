@@ -111,11 +111,15 @@ cover or one the repository's rules reserve.
 
 A check that ran zero tests or files is not a pass.
 
+**No PR in a personal repo.** "Push", "ship", and "land" there mean `references/queue.md`, unless the user asks for a PR or the
+repo's own instructions require one. `python3 ~/.claude/scripts/classify-repo.py` says which kind a repo is.
+
 ## Modes
 
 | Intent | Load |
 |--------|------|
-| Push, create PR, sync (default) | `references/sync.md` |
+| Land work in a personal repo | `references/queue.md` |
+| Push, create PR, sync (default elsewhere) | `references/sync.md` |
 | Submit a PR end to end, through merge and cleanup | `references/pipeline.md` |
 | Stage and commit | `references/commit.md` |
 | Fix PR review comments | `references/fix.md` |

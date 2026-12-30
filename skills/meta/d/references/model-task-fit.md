@@ -2,29 +2,29 @@
 
 Evidence and history behind the `model` field in `build-dispatch.py` and every Agent call. The current task table, tiers, overrides, and escalation order live in `skills/meta/do/references/model-selection.md`.
 
-## Current policy (2026-11-09)
+## Current policy (2026-12-29)
 
 Sources: Anthropic, "Which Claude model should you build with?" (2026-11-09) and local experience with code work (2026-11-01). Where they differ, local experience wins.
 
-Opus runs at medium effort by default; use high only as an escalation step. Opus runs at medium on every row and tier, high-risk included.
+All Claude work runs on Opus 5.6: low effort for read-only gathering, medium for everything else. Opus runs at medium effort by default; use high only as an escalation step. Another model needs the user to name it. The tables that follow are background, not the policy.
 
 ### What Anthropic suggests
 
-Lineup: Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2. Start most work on Opus 5.5 at medium effort. Adjust effort before changing model.
+Lineup: Haiku 5.5, Sonnet 5.6, Opus 5.6, Fable 5.2. Start most work on Opus 5.6 at medium effort. Adjust effort before changing model. The guide named Sonnet 5.5 and Opus 5.5; the 5.6 models replaced them on 2026-12-21 at the same prices.
 
 | Task | Starting model | Starting effort |
 |---|---|---|
-| Everyday engineering, debugging, multi-PR feature work | Opus 5.5 | medium, then high |
+| Everyday engineering, debugging, multi-PR feature work | Opus 5.6 | medium, then high |
 | Classification, routing, tagging, high-volume extraction | Haiku 5.5 | medium |
-| Subagents that search files, read logs, summarize | Haiku 5.5 or Sonnet 5.5 | model default |
-| Chat, interactive | Sonnet 5.5 (Haiku for simple chat at volume) | low or medium |
-| Well-scoped coding: bug fixes, feature iteration, spec-driven | Sonnet 5.5 | medium, then high |
-| Everyday documents, slides, spreadsheets | Sonnet 5.5 (Opus for a complex financial model or large source pile) | high (medium in Claude Code) |
-| Repeated agent tasks: investigation, review, drafting | Sonnet 5.5 | medium |
-| Computer use, vision-heavy | Opus 5.5 | medium |
+| Subagents that search files, read logs, summarize | Haiku 5.5 or Sonnet 5.6 | model default |
+| Chat, interactive | Sonnet 5.6 (Haiku for simple chat at volume) | low or medium |
+| Well-scoped coding: bug fixes, feature iteration, spec-driven | Sonnet 5.6 | medium, then high |
+| Everyday documents, slides, spreadsheets | Sonnet 5.6 (Opus for a complex financial model or large source pile) | high (medium in Claude Code) |
+| Repeated agent tasks: investigation, review, drafting | Sonnet 5.6 | medium |
+| Computer use, vision-heavy | Opus 5.6 | medium |
 | Major refactors and migrations, architecture planning, leading many subagents | Fable 5.2 | medium, then high |
 | Deep research, scientific or quantitative analysis | Fable 5.2 | medium, then high |
-| Not sure | Opus 5.5 | medium |
+| Not sure | Opus 5.6 | medium |
 
 The Sonnet rows are Anthropic's suggestion. Local experience supersedes them for code, edits, and decisions: Sonnet code work needed redo. The guide itself says to keep edits and judgment on the main model and to measure on your own work. Re-measure with the loop under "Jev as a map" before changing a row.
 
@@ -42,11 +42,11 @@ Prices are in `model-selection.md`. Default effort is medium in Claude Code. Fas
 - Switch models at a natural break: `/compact`, or a fresh session with a short plan. The first turn on a new model pays a cache write on the whole conversation.
 - Moving down a tier drops earlier thinking blocks. Moving from Fable 5.2 to any other model drops its reasoning.
 - Keep small-model subagents on work where a mistake is cheap to spot: find files, run tests, read logs. Keep code edits and judgment calls on the main model.
-- `CLAUDE_CODE_SUBAGENT_MODEL` sets the model for subagents that name none. The built-in Explore subagent runs on the session model, so pass `model: "haiku"` to keep exploration cheap. The `haiku` alias is Haiku 5.5 from Claude Code v2.1.293.
+- `CLAUDE_CODE_SUBAGENT_MODEL` sets the model for subagents that name none. The built-in Explore subagent runs on the session model, so pass `model: "opus"` there too.
 - `opusplan` plans on Opus and edits on Sonnet, the reverse of this policy. Do not default to it.
 - Advisor tool: none of four pairings clearly beat the executor alone. Measure the consult rate first.
 - A lead with cheaper workers pays for work larger than one context window (Opus lead plus up to 25 Sonnet workers: about a third cheaper at the same score on a 22M-token defect search). Skip it for one chain of dependent steps, or for work that fits one context.
-- When the routing rule is one model per step type, let code pick the model. Workflow scripts use `modelFor(role, override)` in `workflow-helpers.js`: gather → haiku, work → opus, lead → the session model. The run arg `modelOverride` wins for every role.
+- When the routing rule is one model per step type, let code pick the model. Workflow scripts use `modelFor(role, override)` in `workflow-helpers.js`: gather and work → opus, lead → the session model. The run arg `modelOverride` wins for every role.
 
 ### Measure on your own work
 
@@ -56,9 +56,8 @@ Sample real tasks with outcome checks. Run each candidate at 2-3 effort levels i
 
 Work sent to weaker models had to be redone, which saved no tokens. This stays binding, and supersedes the Sonnet results below:
 
-- Opus: all code, edits, debugging, reviews that decide, and decisions.
-- Haiku: read-only gathering that an Opus thread judges.
-- Sonnet: no row's or tier's default.
+- Opus: everything, read-only gathering included.
+- Haiku, Sonnet, and Fable: only when the user names them.
 
 The rest of this file is the 2026-10 eval, kept for re-measurement.
 

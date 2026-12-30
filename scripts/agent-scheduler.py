@@ -62,8 +62,8 @@ _UNTRUSTED_PREAMBLE = (
 
 _COST_PER_MILLION: dict[str, dict[str, float]] = {
     # Claude API list price per 1M tokens for the model each alias resolves to
-    # (haiku -> Haiku 5.5, sonnet -> Sonnet 5.5, opus -> Opus 5.5, fable ->
-    # Fable 5.2). Source: Anthropic model guide, 2026-11-09. Re-check whenever
+    # (haiku -> Haiku 5.5, sonnet -> Sonnet 5.6, opus -> Opus 5.6, fable ->
+    # Fable 5.2). Source: Anthropic model pages, 2026-12-29. Re-check whenever
     # the alias targets change.
     "haiku": {"input": 0.10, "output": 0.50},
     "sonnet": {"input": 2.00, "output": 10.00},
@@ -72,7 +72,7 @@ _COST_PER_MILLION: dict[str, dict[str, float]] = {
 }
 # Model for a Claude job that names none. Sonnet is no
 # default; scheduled jobs edit, decide, or write, so they run on Opus.
-_DEFAULT_MODEL = "opus"
+_DEFAULT_MODEL = "claude-opus-5-6"
 # Haiku 5.5 bills a higher rate when the prompt exceeds 100K tokens.
 _LONG_PROMPT_TOKENS = 100_000
 _LONG_PROMPT_COST_PER_MILLION: dict[str, dict[str, float]] = {

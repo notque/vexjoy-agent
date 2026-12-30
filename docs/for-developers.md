@@ -105,9 +105,29 @@ The `/do` router connects the components. After creating one, test it with a req
 /do [request that should trigger your new component]
 ```
 
-## PR Workflow
+## Landing a change
 
-The full cycle:
+Work in this repo lands without pull requests. `scripts/merge-queue.py` is the only writer to `main`:
+
+1. **Branch** in a worktree.
+2. **Build.** Medium and complex work goes through `scripts/blind-build.py`: two builders, a hidden check, two blind reviewers.
+3. **Check** with `bash scripts/ci-local.sh --all`.
+4. **Submit**: `python3 scripts/merge-queue.py submit --repo . --ref my-branch`.
+5. **Run**: `python3 scripts/merge-queue.py run --repo .`. It replays up to 3 entries on `main`, waits for the Linux, macOS, and Windows checks on that exact commit, and pushes it. A failing entry bounces, and the clean ones land.
+
+### Checks before `main`
+
+| Check | Fails when |
+|---|---|
+| `scripts/planted-bugs.py` | The tests miss a small bug planted in a changed line. Exempt a line with `# planted-bug: ok - reason` |
+| `scripts/bench-abba.py` | A changed path takes more instructions, time, or memory than `main` in interleaved runs |
+| `scripts/skill-eval.py gate` | A skill changed and no blinded A/B eval shows that this exact text helps |
+| `scripts/check-test-count.py` | A test job ran too few tests |
+| `scripts/tests/test_race_sim.py` and the race tests | A seeded schedule finds a race. The same seed replays it |
+
+### Pull requests
+
+Contributors, and any other repo, use this cycle:
 
 1. **Branch** from main (`feature/`, `fix/`, `refactor/` prefix)
 2. **Implement** changes
@@ -147,9 +167,9 @@ Fixtures: `scripts/tests/fixtures/` for script test data. Hook tests inline thei
 
 **Commit messages.** One lowercase past-tense sentence saying what changed and why, with no type prefix and no trailing period. The full rule is in [AGENTS.md](../AGENTS.md) (Writing style).
 
-**Attribution.** No "Generated with Claude Code" or `Co-Authored-By` lines; the repo's `.claude/settings.json` sets `attribution` to empty strings. Trailer lines such as `Claude-Session: <url>` are allowed after a blank line.
+**Attribution.** No "Generated with Claude Code" or `Co-Authored-By` lines; the repo's `.claude/settings.json` sets `attribution` to empty strings. Session links stay out too.
 
-**Branch safety.** Create feature branches for all work. The `pretool-branch-safety.py` hook enforces this by blocking commits to protected branches.
+**Branch safety.** Create feature branches for all work; the merge queue lands them. The `pretool-branch-safety.py` hook enforces this by blocking commits to protected branches.
 
 **Review before push.** In any repo that is not a non-fork repo under your configured GitHub account (`VEXJOY_GH_ACCOUNT`, else the value `install.sh` records in `~/.claude/vexjoy/config.json`; with none, every repo needs a review), `pretool-review-before-push-gate.py` blocks `git push`, `git subtree push`, `gh pr create`, and `gh pr edit --base` until `/pr-review` has recorded the commit with `scripts/review-record.py mark`. Each fix commit needs its own review. Title, body, and label edits and `gh pr ready` pass. Not caught: git aliases (`git p`), nested `$( $(...) )` substitutions, and PR creation through `gh api`. Commands it cannot judge (an unresolvable `cd` or `GIT_DIR` target, `git $SUB push`) are denied. It fails closed on purpose: a repo under your account that also has a mirror or colleague remote, or an origin that uses an ssh host alias, counts as not mine and needs a review.
 

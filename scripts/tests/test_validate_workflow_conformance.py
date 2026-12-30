@@ -671,7 +671,7 @@ def test_real_workflows_pass_static_gate_with_model_rule():
 @pytest.mark.parametrize(
     "role,override,expected",
     [
-        ("gather", None, "haiku"),
+        ("gather", None, "opus"),
         ("work", None, "opus"),
         ("lead", None, None),
         ("gather", "opus", "opus"),

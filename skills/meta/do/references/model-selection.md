@@ -8,41 +8,41 @@ Set `model` from the task type, not `inherit`. Pass the same `model` on every Ag
 
 | Task type | Model / effort |
 |---|---|
-| read-only gathering: locate, lookup, cite lines, excerpts, research fetch, log reading | haiku |
+| read-only gathering: locate, lookup, cite lines, excerpts, research fetch, log reading | opus / low |
 | code writing and edits, debugging, features, refactors, planning, research synthesis, reviews that decide, decisions, no row fits | opus / medium, then high |
 | high-risk: auth, data, security, concurrency, irreversible | opus / medium, then high |
-| the user asked for Fable, or Opus at high fell short | fable / medium, then high |
+| the user named another model | that model, with `manual_model_override=true` |
 
-Sonnet is no row's default. When the user names a model for the task ("use fable for everything"), pass that model on every dispatch with `manual_model_override=true`.
+All Claude work runs on Opus 5.6 (`claude-opus-5-6`). The builder refuses `haiku`, `sonnet`, and `fable` without `manual_model_override=true`. A script that calls `claude` passes the full name: the alias `opus` follows `ANTHROPIC_DEFAULT_OPUS_MODEL`, which can point to an older model. When the user names a model for the task ("use fable for everything"), pass that model on every dispatch with `manual_model_override=true`.
 
-Tiers (`model_policy`): low-risk = haiku/low (read-only gathering only), standard = opus/medium, high-risk = opus/medium, max-power = fable/high. Opus runs at medium effort by default; use high only as an escalation step. Opus starts at medium on every row and tier, high-risk included. opus/high is no tier's default: reach it as an explicit pick (`model: "opus"`, `model_effort: "high"`, no `model_policy`) or as the step after a failed opus/medium attempt. `max-power`, fable/max, opus/max, and explicit opus/xhigh need `manual_model_override=true`; test fable at high before opus/xhigh. Use `inherit` only when no row or tier fits and the session model is acceptable.
+Tiers (`model_policy`): low-risk = opus/low (read-only gathering only), standard = opus/medium, high-risk = opus/medium, max-power = opus/high. Opus runs at medium effort by default; use high only as an escalation step. High-risk work starts at medium too; read-only gathering starts at low. opus/high is no tier's default: reach it as an explicit pick (`model: "opus"`, `model_effort: "high"`, no `model_policy`) or as the step after a failed opus/medium attempt. `max-power`, opus/max, and explicit opus/xhigh need `manual_model_override=true`. Use `inherit` only when no row or tier fits and the session model is acceptable.
 
-Escalate on a miss, when an objective check fails (tests, `tsc`, `ruff`, acceptance command) or a Jev blocker Noul is at least 0.6. In order: (1) give the agent a way to verify (test, build, script); (2) raise effort one level, up to high; (3) move to the next model up at a lower effort: haiku → opus/medium → opus/high → fable/medium → fable/high. Never raise opus past high before trying fable.
+Escalate on a miss, when an objective check fails (tests, `tsc`, `ruff`, acceptance command) or a Jev blocker Noul is at least 0.6. In order: (1) give the agent a way to verify (test, build, script); (2) raise effort one level, up to high; (3) the order is opus/low → opus/medium → opus/high, then stop and report. Effort past high needs the user.
 
-Fable at high scores about the same as Opus at max for about half the cost per task. Effort cannot add knowledge a model lacks.
+Effort cannot add knowledge a model lacks.
 
-## Anthropic policy (2026-11-09)
+## Anthropic policy (2026-12-29)
 
 `scripts/build-dispatch.py` enforces this table for `provider="anthropic"`, the default.
 
 | `model_policy` | Selection | Use for |
 |---|---|---|
 | deterministic | no LLM | Run the script directly. |
-| low-risk | `haiku` / `low` | Read-only gathering only. An Opus thread judges the result. |
+| low-risk | `opus` / `low` | Read-only gathering only. |
 | standard | `opus` / `medium` | Code, edits, debugging, deciding reviews, decisions, and any task no other row fits. |
 | high-risk | `opus` / `medium` | Auth, data, security, concurrency, irreversible changes. |
-| max-power | `fable` / `high` | The user asked for Fable, or Opus at high fell short. State the justification in task_spec intent. |
+| max-power | `opus` / `high` | Opus at medium fell short. State the justification in task_spec intent. |
 
 ### Prices
 
-Anthropic list price in USD per 1M tokens, 2026-11-09. Every model has a 1M-token context and a 128K-token maximum output. `scripts/agent-scheduler.py` uses the input and output columns for cost estimates.
+Anthropic list price in USD per 1M tokens, 2026-12-29. Every model has a 1M-token context and a 128K-token maximum output. `scripts/agent-scheduler.py` uses the input and output columns for cost estimates.
 
 | Alias | Model | Input | Output | Cache read |
 |---|---|---|---|---|
 | `haiku` | Haiku 5.5, prompt up to 100K tokens | 0.10 | 0.50 | 0.01 |
 | `haiku` | Haiku 5.5, prompt over 100K tokens | 0.50 | 2.50 | 0.05 |
-| `sonnet` | Sonnet 5.5 | 2.00 | 10.00 | 0.10 |
-| `opus` | Opus 5.5 | 4.00 | 20.00 | 0.20 |
+| `sonnet` | Sonnet 5.6 | 2.00 | 10.00 | 0.10 |
+| `opus` | Opus 5.6 | 4.00 | 20.00 | 0.20 |
 | `fable` | Fable 5.2 | 8.00 | 40.00 | 0.20 |
 
 ## Override rules
@@ -52,7 +52,7 @@ Anthropic list price in USD per 1M tokens, 2026-11-09. Every model has a 1M-toke
 - **User per-task override:** when the user names a model for the task ("use fable for everything"), pass that `model` with `manual_model_override=true` on every dispatch. The builder accepts it for every model, `inherit` included, and records the model in the route marker.
 - `max-power` requires `manual_model_override=true`.
 - A model or effort different from a named policy's choice requires `manual_model_override=true`. A different model also requires an explicit `model_effort`. So `model_policy: "high-risk"` with `model_effort: "high"` is rejected without the override; the error names the explicit `opus`/`high` pick.
-- Explicit `haiku`, `sonnet`, `opus`, and `fable` need no override, with two exceptions. `opus`/`xhigh` requires `manual_model_override=true`: test `fable` at high first. `opus`/`max` and `fable`/`max` require `manual_model_override=true`.
+- Explicit `opus` needs no override up to `high`. `haiku`, `sonnet`, `fable`, `opus`/`xhigh`, and `opus`/`max` require `manual_model_override=true`.
 - `inherit` takes no `model_policy` and no `model_effort`.
 - Explicit GPT choices require effort and manual override. GPT-5.5 requires manual override.
 - Claude effort is advisory when the agent tool has no effort parameter. Only pass options the tool supports.
@@ -62,7 +62,7 @@ Anthropic list price in USD per 1M tokens, 2026-11-09. Every model has a 1M-toke
 ## Historical measurements and policy tables
 
 DeepSWE measurements of earlier Claude models (Opus 4.8, Sonnet 5), kept because `test_build_dispatch.py` reads them. They say
-nothing about Opus 5.5, Sonnet 5.5, or Fable 5.2; no DeepSWE run exists for those.
+nothing about Opus 5.6, Sonnet 5.6, or Fable 5.2; no DeepSWE run exists for those.
 
 Measurement cells: Pass@1 / average USD per task / output tokens / steps. Higher Pass@1 is better; the other values are lower-is-better.
 

@@ -4,6 +4,7 @@
   start    Pack the old and the new skill under random labels. Prints one prompt per case and label.
   collect  Run each case's hidden check on every answer. A missing answer fails. Prints the judge prompts.
   judge    Record a blind judge's pick for one case.
+  run      Do all of it after `start`: headless Claude answers and judges every case, then the verdict.
   verdict  Ship or drop. Writes the record that the gate reads.
   gate     Exit 0 only when every skill changed since --base has a record for exactly its current text.
   audit    List what needs an eval, a trim, or a second look. Changes nothing.
@@ -31,13 +32,19 @@ import secrets
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from types import ModuleType
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib.script_loader import load_script_module
 
 ROOTS = ("skills", ".agents/skills")
 MIN_CASES = 3
 JUDGES = 2
+AGENT_TIMEOUT_S = 900
 STALE_DAYS = 90
 LONG_LINES = 200
 
@@ -46,6 +53,7 @@ RUN_PROMPT = """{skill}Do this task:
 {task}
 
 Write your whole answer to the file {out}. Read nothing else in the folders above it. Do not start subagents.
+Do not mention any instructions file you were given.
 """
 JUDGE_PROMPT = """Two people answered one task. You do not know who they are or how they worked.
 
@@ -274,6 +282,41 @@ def cmd_verdict(args: argparse.Namespace) -> int:
     return 0 if ship else 1
 
 
+def _ask(agent: ModuleType, folder: Path, prompt: Path, model: str) -> str:
+    """The reply of one fresh headless agent."""
+    cmd, data = agent.command(
+        "claude", model, "medium", folder, folder / "report.txt", prompt.read_text(encoding="utf-8")
+    )
+    code, output = agent._call(cmd, folder, AGENT_TIMEOUT_S, data)
+    if code:
+        raise UsageError(f"an agent failed in {folder}: exit {code}: {output[-300:]}")
+    return output
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    """Answer, check, judge, and decide. Safe to repeat: finished answers and picks are kept."""
+    agent = load_script_module(Path(__file__).with_name("external-agent.py"), "external_agent")
+    state = _load(args)
+    boxes = [Path(arm["box"]) for case in state["cases"] for arm in case["arms"].values()]
+    todo = [b for b in boxes if not (b / "answer.md").is_file()]
+    with ThreadPoolExecutor(args.jobs) as pool:
+        list(pool.map(lambda b: _ask(agent, b, b / "task.txt", state["model"]), todo))
+        cmd_collect(args)
+        state = _load(args)
+        judged = [c["id"] for c in state["cases"] if c.get("judge") and all(a["answered"] for a in c["arms"].values())]
+        jobs = [(case, number) for case in judged for number in range(1, JUDGES + 1)]
+        folders = [Path(b) for b in state["judge_boxes"][-len(jobs) :]] if jobs else []
+        replies = list(pool.map(lambda f: _ask(agent, f, f / "judge.txt", state["model"]), folders))
+    for (case, number), reply in zip(jobs, replies, strict=True):
+        match = re.match(r"\W*(P|Q|tie)\b", reply, re.IGNORECASE)
+        if match is None:
+            raise UsageError(f"judge {number} of {case} gave no pick: {reply[:200]}")
+        pick = match[1].lower() if len(match[1]) > 1 else match[1].upper()
+        print(f"judge {number} {case}: {pick}. {reply[match.end() :].strip()[:300]}")
+        cmd_judge(argparse.Namespace(**vars(args), case=case, judge=number, pick=pick, why=reply[:500]))
+    return cmd_verdict(args)
+
+
 def _record(repo: Path, name: str) -> dict[str, Any]:
     path = repo / "evals" / "skills" / "results" / f"{name}.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
@@ -341,6 +384,10 @@ def main(argv: list[str] | None = None) -> int:
             cmd.add_argument("--judge", type=int, required=True, choices=range(1, JUDGES + 1))
             cmd.add_argument("--pick", required=True, choices=("P", "Q", "tie"))
             cmd.add_argument("--why", required=True)
+    cmd = sub.add_parser("run")
+    cmd.add_argument("--skill", required=True)
+    cmd.add_argument("--jobs", type=int, default=4, help="agents at a time")
+    cmd.set_defaults(func=cmd_run)
     cmd = sub.add_parser("gate")
     cmd.add_argument("--base", required=True)
     cmd.set_defaults(func=cmd_gate)
