@@ -16,8 +16,8 @@ per-event JSON output schema:
   - Stop: `{"decision": "continue"|"allow", "reason": "..."}`
 
 stdin is read with the --timeout bound; a pipe left open past it gets the
---failure-policy answer. The deferred queue is read and rewritten under a
-bounded lock with per-writer temp files. Its last-resort directory is a
+--failure-policy answer. The deferred queue keeps each message in its own file,
+so no writer can overwrite another's. Its last-resort directory is a
 per-user, owner-only (0700) one under the system temp dir; when that path is a
 symlink, another user's, or open to others, nothing is queued there.
 """
@@ -46,6 +46,7 @@ if sys.version_info < (3, 10):  # vexjoy-pyguard adapter
 
 import argparse
 import copy
+import hashlib
 import json
 import os
 import re
@@ -93,13 +94,18 @@ class AdapterError(RuntimeError):
     """A conversion or child-hook result cannot be represented safely."""
 
 
-# Queue read-modify-writes and drains hold an exclusive lock on this file in the
-# queue directory. Hooks can run in parallel; unlocked, two writers each kept
-# only their own message and a drain could delete one queued after its read.
-# The wait is capped: past it the operation runs unlocked rather than stall.
+# Hooks run in parallel, so each message is its own file, published by rename:
+#   queued-<conversation hash>~<time stamp>~<writer>~<random>.json
+# A drain delivers a file only when it renamed, read, and deleted it itself. The
+# renamed file keeps a queue name, so a drain killed midway leaves it pending.
+# This holds with no lock. The lock keeps drains from splitting a batch and older
+# versions, which rewrite deferred-<id>.json, from racing its pickup. The wait is
+# capped: past it the operation runs unlocked rather than stall.
 _QUEUE_LOCK_NAME = "deferred.lock"
 _LOCK_WAIT_SECONDS = 1.0
 _LOCK_POLL_SECONDS = 0.01
+_STALE_TEMP_SECONDS = 86_400  # a temp file this old belongs to a killed writer
+_last_stamp = 0
 
 
 def _private_fallback_dir() -> Path | None:
@@ -190,7 +196,7 @@ def _write_queue(path: Path, items: list[str]) -> None:
     fd, tmp_name = tempfile.mkstemp(prefix=".deferred-", suffix=".tmp", dir=str(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(items, ensure_ascii=False))
+            handle.write(json.dumps(items))
         os.replace(tmp_name, path)
     except BaseException:
         try:
@@ -200,64 +206,112 @@ def _write_queue(path: Path, items: list[str]) -> None:
         raise
 
 
-def queue_deferred_context(conversation_id: str, text: str) -> None:
-    """Append PostToolUse advisory context for delivery on the next PreInvocation."""
-    cleaned = text.strip()
-    if not cleaned:
-        return
-    path = _deferred_path(conversation_id)
-    if path is None:
-        return
+def _queue_prefix(conversation_id: str) -> str:
+    raw_id = (conversation_id.strip() or "default").encode("utf-8", "backslashreplace")
+    return f"queued-{hashlib.sha256(raw_id).hexdigest()[:32]}~"
+
+
+def _pending_files(directory: Path, prefix: str) -> list[tuple[str, str, str]]:
+    """The conversation's queue files as sorted (stamp, writer, name)."""
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        names = os.listdir(directory)
     except OSError:
-        return
-    with _queue_lock(path.parent):
-        existing: list[str] = []
+        return []
+    return sorted((*n.split("~")[1:3], n) for n in names if n.startswith(prefix) and n.endswith(".json"))
+
+
+def _take_file(source: Path, claimed: Path) -> list[str]:
+    """Remove one queue file and return its messages, or [] when another drain has it.
+
+    Both the rename and the delete must succeed: on Windows two processes can
+    each see one of them succeed for the same file, but never both.
+    """
+    try:
+        os.rename(source, claimed)
+        data = claimed.read_bytes()
+        claimed.unlink()
+    except OSError:
+        return []
+    try:
+        loaded = json.loads(data)
+    except (ValueError, RecursionError):
+        loaded = None
+    if not isinstance(loaded, list):
+        print(f"agy-hook-adapter: dropped corrupt queue file {source.name}", file=sys.stderr)
+        return []
+    return [str(item).strip() for item in loaded]
+
+
+def _dedup_messages(messages: list[str]) -> list[str]:
+    """Drop repeated messages and [diagnostic] lines an earlier message holds."""
+    kept: list[str] = []
+    seen = {""}
+    seen_diag: set[str] = set()
+    for message in messages:
+        if message in seen:
+            continue
+        seen.add(message)
+        lines = [line for line in message.splitlines() if line.strip() not in seen_diag]
+        seen_diag.update(line.strip() for line in lines if line.strip().startswith("[diagnostic]"))
+        text = "\n".join(lines).strip()
+        if text == message or text not in seen:
+            seen.add(text)
+            kept.append(text)
+    return kept
+
+
+def _remove_stale_temps(directory: Path) -> None:
+    for temp in directory.glob(".deferred-*.tmp"):
         try:
-            if path.is_file():
-                loaded = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(loaded, list):
-                    existing = [str(item) for item in loaded if str(item).strip()]
-        except (OSError, json.JSONDecodeError):
-            # Corrupt or unreadable: replace it with [cleaned] so the advisory
-            # is not silently dropped.
-            existing = []
-        existing_diag = {
-            line.strip() for item in existing for line in item.splitlines() if line.strip().startswith("[diagnostic]")
-        }
-        deduped_lines = [
-            line
-            for line in cleaned.splitlines()
-            if not (line.strip().startswith("[diagnostic]") and line.strip() in existing_diag)
-        ]
-        cleaned = "\n".join(deduped_lines).strip()
-        if cleaned and cleaned not in existing:
-            existing.append(cleaned)
-        try:
-            _write_queue(path, existing)
+            if time.time() - temp.stat().st_mtime > _STALE_TEMP_SECONDS:
+                temp.unlink()
         except OSError:
             pass
 
 
+def queue_deferred_context(conversation_id: str, text: str) -> None:
+    """Queue PostToolUse advisory context for delivery on the next PreInvocation."""
+    global _last_stamp
+    cleaned = text.strip()
+    if not cleaned:
+        return
+    directory = _deferred_dir()
+    if directory is None:
+        return
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        with _queue_lock(directory):
+            # Never repeat or step back within a process, whatever the clock does.
+            _last_stamp = max(time.time_ns(), _last_stamp + 1)
+            name = f"{_queue_prefix(conversation_id)}{_last_stamp:020d}~{os.getpid()}~{os.urandom(8).hex()}.json"
+            _write_queue(directory / name, [cleaned])
+    except OSError as exc:
+        print(f"agy-hook-adapter: could not queue an advisory: {exc}", file=sys.stderr)
+
+
 def drain_deferred_context(conversation_id: str) -> list[str]:
-    """Read and clear queued PostToolUse advisory messages for *conversation_id*."""
-    path = _deferred_path(conversation_id)
-    if path is None or not path.is_file():
+    """Remove and return queued advisory messages for *conversation_id*, oldest first."""
+    legacy = _deferred_path(conversation_id)
+    if legacy is None:
         return []
-    with _queue_lock(path.parent):
-        try:
-            loaded = json.loads(path.read_text(encoding="utf-8"))
-            path.unlink(missing_ok=True)
-        except (OSError, json.JSONDecodeError):
-            try:
-                path.unlink(missing_ok=True)
-            except OSError:
-                pass
-            return []
-    if isinstance(loaded, list):
-        return [str(item).strip() for item in loaded if str(item).strip()]
-    return []
+    directory = legacy.parent
+    prefix = _queue_prefix(conversation_id)
+    _remove_stale_temps(directory)
+    if not legacy.is_file() and not _pending_files(directory, prefix):
+        return []
+    messages: list[str] = []
+    with _queue_lock(directory):
+        if legacy.is_file():
+            messages += _take_file(legacy, directory / f"{prefix}{0:020d}~0~{os.urandom(8).hex()}.json")
+        # A listing taken while a writer runs can hold its newer file and miss an
+        # older one. The second listing has every file older than those in the
+        # first; anything newer waits for the next drain.
+        newest = {writer: stamp for stamp, writer, _ in _pending_files(directory, prefix)}
+        for stamp, writer, name in _pending_files(directory, prefix):
+            if stamp <= newest.get(writer, ""):
+                claimed = f"{name.rpartition('~')[0]}~{os.urandom(8).hex()}.json"
+                messages += _take_file(directory / name, directory / claimed)
+    return _dedup_messages(messages)
 
 
 def map_agy_tool_to_claude(tool_name: str, args: dict[str, Any]) -> tuple[str, dict[str, Any]]:

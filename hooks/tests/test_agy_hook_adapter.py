@@ -840,3 +840,229 @@ def test_no_workspace_takes_cwd_from_leading_set_location(adapter, tmp_path):
     assert "cwd" not in norm("git push")
     assert "cwd" not in norm(f"Set-Location {tmp_path / 'nope'}; git push")
     assert norm(f"cd {tmp_path}; x", workspacePaths=["/elsewhere"])["cwd"] == "/elsewhere"
+
+
+# ---------------------------------------------------------------------------
+# The deferred queue loses, repeats, and strands nothing, with or without its lock
+# ---------------------------------------------------------------------------
+
+_DRAIN_DRIVER = """
+import importlib.util, json, sys, time
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("agy_driver", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+module._LOCK_WAIT_SECONDS = float(sys.argv[3])
+batches, slowest = [], 0.0
+while True:
+    last = Path(sys.argv[2]).exists()
+    started = time.monotonic()
+    batches.append(module.drain_deferred_context("conv-parallel"))
+    slowest = max(slowest, time.monotonic() - started)
+    if last:
+        break
+print(json.dumps({"batches": batches, "slowest": slowest}))
+"""
+
+_LOCK_HOLDER = """
+import importlib.util, os, sys, time
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("agy_driver", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+fd = os.open(str(Path(sys.argv[2]) / module._QUEUE_LOCK_NAME), os.O_CREAT | os.O_RDWR, 0o600)
+assert module._try_lock(fd)
+print("held", flush=True)
+time.sleep(120)
+"""
+
+
+@pytest.fixture
+def queue_dir(tmp_path: Path, monkeypatch) -> Path:
+    directory = tmp_path / "queue"
+    directory.mkdir()
+    monkeypatch.setenv("VEXJOY_AGY_DEFERRED_DIR", str(directory))
+    return directory
+
+
+@pytest.fixture
+def held_lock(queue_dir: Path):
+    """Another process holds the queue lock for the whole test."""
+    holder = subprocess.Popen(
+        [sys.executable, "-c", _LOCK_HOLDER, str(ADAPTER_PATH), str(queue_dir)], stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert holder.stdout is not None
+        assert holder.stdout.readline().strip() == "held"
+        yield holder
+    finally:
+        holder.kill()
+        holder.communicate()
+
+
+def _race(tmp_path: Path, *, lock_wait: float, writers: int, per_writer: int, drainers: int) -> list[list[list[str]]]:
+    """Run writers against drainers; return each drainer's batches."""
+    done = tmp_path / "writers-done"
+    write = _QUEUE_DRIVER.replace("for n in", f"module._LOCK_WAIT_SECONDS = {lock_wait}\nfor n in", 1)
+
+    def start(code: str, *args: str) -> subprocess.Popen[str]:
+        cmd = [sys.executable, "-c", code, str(ADAPTER_PATH), *args]
+        return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+    drain_procs = [start(_DRAIN_DRIVER, str(done), str(lock_wait)) for _ in range(drainers)]
+    write_procs = [start(write, f"w{w}", str(per_writer)) for w in range(writers)]
+    try:
+        for proc in write_procs:
+            _, err = proc.communicate(timeout=60)
+            assert proc.returncode == 0 and not err, err
+        done.touch()
+        results = []
+        for proc in drain_procs:
+            out, err = proc.communicate(timeout=60)
+            assert proc.returncode == 0 and not err, err
+            results.append(json.loads(out))
+    finally:
+        for proc in [*write_procs, *drain_procs]:
+            proc.kill()
+            proc.wait()
+    assert max(r["slowest"] for r in results) < 2
+    return [r["batches"] for r in results]
+
+
+def _assert_in_writer_order(messages: list[str]) -> None:
+    by_writer: dict[str, list[int]] = {}
+    for message in messages:
+        writer, n = message.split("-")
+        by_writer.setdefault(writer, []).append(int(n))
+    assert all(numbers == sorted(numbers) for numbers in by_writer.values()), by_writer
+
+
+@pytest.mark.parametrize("drainers", [1, 4])
+def test_held_lock_with_concurrent_writers_and_drains_delivers_each_message_once(
+    adapter, tmp_path: Path, queue_dir: Path, held_lock, drainers: int
+):
+    writers, per_writer = 6, 100
+    results = _race(tmp_path, lock_wait=0.0, writers=writers, per_writer=per_writer, drainers=drainers)
+
+    drained = [m for batches in results for batch in batches for m in batch]
+    drained += adapter.drain_deferred_context("conv-parallel")  # what a losing drain left pending
+    assert sorted(drained) == sorted(f"w{w}-{n}" for w in range(writers) for n in range(per_writer))
+    for batches in results:
+        for batch in batches:
+            _assert_in_writer_order(batch)
+    if drainers == 1:
+        _assert_in_writer_order(drained)
+    assert [p.name for p in queue_dir.iterdir()] == [adapter._QUEUE_LOCK_NAME]
+
+
+def test_working_lock_with_concurrent_writers_and_drains_delivers_each_message_once(
+    adapter, tmp_path: Path, queue_dir: Path
+):
+    results = _race(tmp_path, lock_wait=1.0, writers=4, per_writer=40, drainers=3)
+    drained = [m for batches in results for batch in batches for m in batch]
+    drained += adapter.drain_deferred_context("conv-parallel")
+    assert sorted(drained) == sorted(f"w{w}-{n}" for w in range(4) for n in range(40))
+
+
+def test_stuck_lock_holder_never_blocks_a_call_past_two_seconds(adapter, held_lock):
+    import time
+
+    started = time.monotonic()
+    adapter.queue_deferred_context("conv-stuck", "advisory")
+    queued = time.monotonic()
+    assert adapter.drain_deferred_context("conv-stuck") == ["advisory"]
+    drained = time.monotonic()
+    assert queued - started < 2
+    assert drained - queued < 2
+
+
+def test_order_survives_a_clock_that_steps_back(adapter, queue_dir: Path, monkeypatch):
+    clock = iter([5_000, 5_000, 4_000, 9_000])
+    monkeypatch.setattr(adapter.time, "time_ns", lambda: next(clock))
+    for n in range(4):
+        adapter.queue_deferred_context("conv-clock", f"m{n}")
+    assert adapter.drain_deferred_context("conv-clock") == ["m0", "m1", "m2", "m3"]
+
+
+def test_listing_that_misses_an_older_file_does_not_reorder(adapter, queue_dir: Path, monkeypatch):
+    for n in range(3):
+        adapter.queue_deferred_context("conv-list", f"m{n}")
+    real, calls = os.listdir, []
+
+    def listdir(path):
+        calls.append(path)
+        names = sorted(real(path))
+        return [n for n in names if n != oldest] if len(calls) == 2 else names
+
+    oldest = min(p.name for p in queue_dir.glob("queued-*"))
+    monkeypatch.setattr(adapter.os, "listdir", listdir)
+    assert adapter.drain_deferred_context("conv-list") == ["m0", "m1", "m2"]
+
+
+def test_drain_killed_before_its_delete_leaves_the_message_pending(adapter, queue_dir: Path, monkeypatch):
+    adapter.queue_deferred_context("conv-kill", "survivor")
+    (queue_dir / "deferred-conv-kill.json").write_text('["older"]', encoding="utf-8")
+
+    class Killed(BaseException):
+        pass
+
+    def die(self):
+        raise Killed
+
+    for _ in range(2):
+        with monkeypatch.context() as patch:
+            patch.setattr(adapter.Path, "read_bytes", die)
+            with pytest.raises(Killed):
+                adapter.drain_deferred_context("conv-kill")
+    assert adapter.drain_deferred_context("conv-kill") == ["older", "survivor"]
+
+
+def test_duplicates_pending_across_files_appear_once(adapter, queue_dir: Path):
+    diag = "[diagnostic] Tool 'run_command' failed"
+    for text in ("note", f"first\n{diag}", "note", f"first\n{diag}", f"second\n{diag}", diag):
+        adapter.queue_deferred_context("conv-dup", text)
+    assert adapter.drain_deferred_context("conv-dup") == ["note", f"first\n{diag}", "second"]
+    adapter.queue_deferred_context("conv-dup", "note")
+    assert adapter.drain_deferred_context("conv-dup") == ["note"], "only pending messages suppress a repeat"
+
+
+def test_queue_file_from_the_previous_version_is_delivered_first(adapter, queue_dir: Path):
+    adapter.queue_deferred_context("conv-old", "new")
+    adapter.queue_deferred_context("conv-old", "old one")
+    (queue_dir / "deferred-conv-old.json").write_text('["old one", "caf\u00e9"]', encoding="utf-8")
+    assert adapter.drain_deferred_context("conv-old") == ["old one", "caf\u00e9", "new"]
+    assert adapter.drain_deferred_context("conv-old") == []
+
+
+def test_similar_conversation_ids_stay_separate(adapter, queue_dir: Path):
+    ids = ["a", "a.b", "a~b", "a_b", "a/b", "A", "x" * 90, "x" * 91, "\ud800"]
+    for n, conversation_id in enumerate(ids):
+        adapter.queue_deferred_context(conversation_id, f"for {n}")
+    assert [adapter.drain_deferred_context(i) for i in ids] == [[f"for {n}"] for n in range(len(ids))]
+
+
+@pytest.mark.parametrize("garbage", [b"{not json", b"\xff\xfe", b"", b'{"a": 1}'])
+def test_one_corrupt_file_does_not_lose_the_others(adapter, queue_dir: Path, garbage: bytes):
+    for n in range(3):
+        adapter.queue_deferred_context("conv-bad", f"m{n}")
+    sorted(queue_dir.glob("queued-*"))[1].write_bytes(garbage)
+    (queue_dir / "deferred-conv-bad.json").write_bytes(garbage)
+    assert adapter.drain_deferred_context("conv-bad") == ["m0", "m2"]
+    assert list(queue_dir.glob("*.json")) == []
+
+
+def test_empty_drain_and_leftover_temp_files(adapter, queue_dir: Path, monkeypatch):
+    stale, fresh = queue_dir / ".deferred-dead.tmp", queue_dir / ".deferred-live.tmp"
+    stale.touch()
+    fresh.touch()
+    os.utime(stale, (1, 1))
+    assert adapter.drain_deferred_context("conv-empty") == []
+    assert [p.name for p in queue_dir.iterdir()] == [fresh.name], "a live writer keeps its temp file"
+    monkeypatch.setenv("VEXJOY_AGY_DEFERRED_DIR", str(queue_dir / "missing"))
+    assert adapter.drain_deferred_context("conv-empty") == []
+
+
+@posix_only
+def test_queue_files_are_owner_only(adapter, queue_dir: Path):
+    adapter.queue_deferred_context("conv-private", "private advisory")
+    assert {p.stat().st_mode & 0o777 for p in queue_dir.iterdir()} == {0o600}

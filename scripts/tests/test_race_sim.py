@@ -1,0 +1,173 @@
+"""race_sim finds a lost update, replays it exactly from the seed, and passes code that has no race."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from lib import race_sim
+from lib.race_sim import Result, simulate
+
+
+def _lossy(path: Path, text: str) -> None:
+    """The bug this tool exists for: read, change, write back, with nothing to stop a second writer."""
+    items = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    path.write_text(json.dumps([*items, text]), encoding="utf-8")
+
+
+def _safe(folder: Path, text: str) -> None:
+    tmp = folder / f".{text}"
+    tmp.write_text(text, encoding="utf-8")
+    os.rename(tmp, folder / text)
+
+
+def _run_lossy(root: Path, seed: int) -> tuple[Result, list[str]]:
+    path = root / str(seed) / "q.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.unlink(missing_ok=True)
+    result = simulate(seed, {n: lambda n=n: _lossy(path, n) for n in "ab"})
+    return result, json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_a_lost_update_is_found_and_replays_exactly(tmp_path: Path) -> None:
+    runs = {seed: _run_lossy(tmp_path, seed) for seed in range(40)}
+    lost = [seed for seed, (_, items) in runs.items() if len(items) < 2]
+    assert lost and len(lost) < 40, "some schedules lose a message and some do not"
+    for seed in lost[:3]:
+        again, items = _run_lossy(tmp_path, seed)
+        assert again.trace == runs[seed][0].trace and items == runs[seed][1]
+
+
+def test_different_seeds_give_different_schedules(tmp_path: Path) -> None:
+    assert len({tuple(_run_lossy(tmp_path, seed)[0].trace) for seed in range(20)}) >= 4
+
+
+def test_safe_code_passes_every_schedule(tmp_path: Path) -> None:
+    for seed in range(60):
+        folder = tmp_path / str(seed)
+        folder.mkdir()
+        result = simulate(seed, {n: lambda n=n, f=folder: _safe(f, n) for n in "abc"})
+        assert not result.errors
+        assert sorted(p.name for p in folder.iterdir()) == ["a", "b", "c"], f"seed {seed}"
+
+
+def test_a_killed_actor_stops_where_it_stood(tmp_path: Path) -> None:
+    states = set()
+    for seed in range(60):
+        folder = tmp_path / str(seed)
+        folder.mkdir()
+
+        def work(f: Path = folder) -> None:
+            try:
+                for n in range(8):
+                    _safe(f, str(n))
+            finally:
+                (f / "cleanup").write_text("a dead process runs no cleanup", encoding="utf-8")
+
+        result = simulate(seed, {"a": work}, kill=("a",))
+        if "a" in result.killed:
+            assert not (folder / "cleanup").exists() and "KILLED" in result.trace[-1]
+            states.add(len(list(folder.iterdir())))
+    assert len(states) > 3, "the kill lands at different points"
+
+
+def test_time_is_simulated() -> None:
+    started = time.monotonic()
+
+    def nap() -> float:
+        before = time.monotonic()
+        time.sleep(3600)
+        return time.monotonic() - before
+
+    result = simulate(1, {"a": nap})
+    assert result.values["a"] >= 3600 and time.monotonic() - started < 10
+
+
+def test_temp_files_and_descriptors_replay(tmp_path: Path) -> None:
+    def work(folder: Path) -> None:
+        for _ in range(5):
+            fd, name = tempfile.mkstemp(dir=folder)
+            with os.fdopen(fd, "w") as handle:
+                handle.write("x")
+            os.unlink(name)
+
+    def trace(run: str) -> list[str]:
+        folder = tmp_path / run
+        folder.mkdir()
+        result = simulate(5, {n: lambda: work(folder) for n in "abc"})
+        assert not result.errors
+        return result.trace
+
+    assert trace("one") == trace("two")
+
+
+def test_folder_order_and_process_ids_come_from_the_simulation(tmp_path: Path) -> None:
+    folder = tmp_path / "files"
+    folder.mkdir()
+    for name in ("b", "c", "a"):
+        (folder / name).touch()
+    out = simulate(1, {n: lambda: (os.listdir(folder), os.getpid()) for n in "xy"}).values
+    assert out["x"][0] == ["a", "b", "c"]
+    assert {out["x"][1], out["y"][1]} == {1000, 1001} and os.getpid() not in (1000, 1001)
+
+
+def test_an_actor_blocked_outside_the_simulation_is_named(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(race_sim, "_TURN_LIMIT_S", 0.2)
+    gate = threading.Event()
+
+    def stuck() -> None:
+        gate.wait(0.3)
+
+    result = simulate(1, {"a": stuck, "b": stuck})
+    assert any("never gave up its turn" in str(e) for e in result.errors.values())
+
+
+def test_a_dead_actor_cannot_act_from_its_cleanup_code(tmp_path: Path) -> None:
+    def work() -> None:
+        try:
+            for _ in range(100):
+                time.sleep(1)
+        finally:
+            os.mkdir(tmp_path / "after death")
+
+    result = simulate(1, {"a": work}, kill=("a",))
+    assert "a" in result.killed and not (tmp_path / "after death").exists()
+
+
+def test_errors_are_reported() -> None:
+    def fail() -> None:
+        raise ValueError("boom")
+
+    assert isinstance(simulate(1, {"a": fail}).errors["a"], ValueError)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs flock")
+def test_a_killed_actor_drops_its_lock(tmp_path: Path) -> None:
+    import fcntl
+
+    def hold() -> None:
+        fd = os.open(tmp_path / "lock", os.O_CREAT | os.O_RDWR)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for _ in range(100):
+            time.sleep(1)
+
+    def take() -> bool:
+        fd = os.open(tmp_path / "lock", os.O_CREAT | os.O_RDWR)
+        for _ in range(500):
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+            except OSError:
+                time.sleep(1)
+        return False
+
+    for seed in range(10):
+        assert simulate(seed, {"hold": hold, "take": take}, kill=("hold",)).values["take"] is True
