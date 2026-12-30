@@ -1006,12 +1006,12 @@ def test_drain_killed_before_its_delete_leaves_the_message_pending(adapter, queu
     class Killed(BaseException):
         pass
 
-    def die(self):
+    def die(*_args):
         raise Killed
 
     for _ in range(2):
         with monkeypatch.context() as patch:
-            patch.setattr(adapter.Path, "read_bytes", die)
+            patch.setattr(adapter.Path, "open", die)
             with pytest.raises(Killed):
                 adapter.drain_deferred_context("conv-kill")
     assert adapter.drain_deferred_context("conv-kill") == ["older", "survivor"]
@@ -1095,3 +1095,49 @@ def test_a_blocked_prompt_keeps_the_queued_messages(tmp_path: Path) -> None:
     assert "ADVISORY-1" not in call("block", "PreInvocation")
     assert "ADVISORY-1" in call("ok", "PreInvocation")
     assert "ADVISORY-1" not in call("ok", "PreInvocation")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows deletes one file only once")
+def test_two_renames_of_one_file_deliver_it_once(adapter, tmp_path: Path, monkeypatch, capsys):
+    """macOS can let both renames succeed. A hard link gives the same two names on every system."""
+    monkeypatch.setattr(adapter.os, "rename", os.link)
+    source = tmp_path / "queued.json"
+    source.write_text('["hello"]', encoding="utf-8")
+    first, second = tmp_path / "first.json", tmp_path / "second.json"
+    with source.open("rb") as other:
+        assert adapter._try_lock(other.fileno())
+        assert adapter._take_file(source, first) == [], "another drain is reading it"
+    first.unlink()  # The name stays for the next drain, in case the other one dies.
+    assert adapter._take_file(source, first) == ["hello"]
+    assert adapter._take_file(source, second) == []
+    assert not first.exists() and not second.exists()
+    assert capsys.readouterr().err == ""
+
+
+def test_without_file_locks_the_delete_decides(adapter, tmp_path: Path, monkeypatch):
+    def unsupported(_fd):
+        raise OSError("no locks here")
+
+    monkeypatch.setattr(adapter, "_try_lock", unsupported)
+    source, claimed = tmp_path / "queued.json", tmp_path / "claimed.json"
+    source.write_text('["hello"]', encoding="utf-8")
+    with monkeypatch.context() as patch:
+        patch.setattr(adapter.Path, "unlink", unsupported)
+        assert adapter._take_file(source, claimed) == [], "another drain deleted it first"
+    assert claimed.read_text(encoding="utf-8") == '["hello"]'
+    assert adapter._take_file(claimed, source) == ["hello"]
+    assert not source.exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no lock on the file itself")
+def test_with_file_locks_a_failed_delete_loses_nothing(adapter, tmp_path: Path, monkeypatch):
+    def gone(_path):
+        raise FileNotFoundError
+
+    source, claimed = tmp_path / "queued.json", tmp_path / "claimed.json"
+    source.write_text('["hello"]', encoding="utf-8")
+    with monkeypatch.context() as patch:
+        patch.setattr(adapter.Path, "unlink", gone)
+        assert adapter._take_file(source, claimed) == ["hello"], "another drain renamed the claim"
+    assert adapter._take_file(claimed, source) == []
+    assert list(tmp_path.iterdir()) == [], "the empty file goes with the next drain"

@@ -224,14 +224,32 @@ def _pending_files(directory: Path, prefix: str) -> list[tuple[str, str, str]]:
 def _take_file(source: Path, claimed: Path) -> list[str]:
     """Remove one queue file and return its messages, or [] when another drain has it.
 
-    Both the rename and the delete must succeed: on Windows two processes can
-    each see one of them succeed for the same file, but never both.
+    Another drain can rename this drain's claim again, and on macOS a rename and
+    a rename or delete of the same file can both succeed. So the drain that
+    empties the file under its lock owns the messages. Without file locks both
+    the rename and the delete must succeed: on Windows two processes can each
+    see one of them succeed for the same file, but never both.
     """
+    locks = fcntl is not None
     try:
         os.rename(source, claimed)
-        data = claimed.read_bytes()
+        with claimed.open("r+b") as handle:
+            try:
+                if locks and not _try_lock(handle.fileno()):
+                    return []  # The next drain removes the file.
+            except OSError:
+                locks = False
+            data = handle.read()
+            if locks:
+                handle.truncate(0)
+    except OSError:
+        return []
+    try:
         claimed.unlink()
     except OSError:
+        if not locks:
+            return []
+    if not data:
         return []
     try:
         loaded = json.loads(data)
