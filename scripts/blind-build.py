@@ -347,6 +347,8 @@ def _judge(state: dict[str, Any], name: str) -> dict[str, Any]:
     """Snapshot one version and run every check on a clean copy of it."""
     cand = state["candidates"][name]
     repo = Path(cand["repo"])
+    if cand.get("review"):  # the copy of the round before
+        shutil.rmtree(Path(cand["review"]).parent, ignore_errors=True)
     commit = _snapshot(repo, state["base"], _unchanged(repo, state["skip"]) if state["mode"] == "review" else [])
     stat = _text(repo, "diff", "--numstat", state["base"], commit).splitlines()
     lines = sum(int(n) for row in stat for n in row.split("\t")[:2] if n.isdigit())
@@ -434,6 +436,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
         print("acceptance script, then `collect` again. To stop instead: `verdict --give-up`.")
     else:
         _write_reviewer_prompts(state, live)
+        _save(state, "prompts_written", round=state["round"])
     return 0 if live else 1
 
 
@@ -444,6 +447,7 @@ def _write_reviewer_prompts(state: dict[str, Any], live: list[str]) -> None:
         order = live if number % 2 else live[::-1]
         out = _home() / f"f-{secrets.token_hex(4)}"
         out.mkdir(mode=0o700)
+        state.setdefault("desks", []).append(str(out))
         shutil.copy(run / "brief.md", out / "TASK.md")
         listing = "".join(f"Version {x}: {state['candidates'][state['labels'][x]]['review']}\n" for x in order)
         many = len(order) > 1
@@ -701,6 +705,8 @@ def cmd_clean(args: argparse.Namespace) -> int:
     state = _load(args)
     keep = state.get("winner")
     gone = 0
+    for desk in state.get("desks", []):  # accepted repros have their own copy in the run's folder
+        shutil.rmtree(desk, ignore_errors=True)
     for name, cand in state["candidates"].items():
         doomed = [Path(cand["review"]).parent] if cand.get("review") else []
         if state["mode"] == "blind" and name != keep:

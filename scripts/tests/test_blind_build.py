@@ -540,3 +540,16 @@ def test_the_log_shows_the_price_and_the_later_fixes(bench: Bench) -> None:
             handle.write("# more\n")
         bench.commit(bench.repo, subject)
     assert log().endswith("| 1,700 | 1 | 1 |")
+
+
+def test_clean_leaves_only_the_run_and_what_verify_reads(bench: Bench) -> None:
+    bench.start()
+    bench.build(GOOD, LONGER)
+    for _ in range(2):
+        bench("collect")
+        bench.review()
+    bench("verdict")
+    assert bench("clean").returncode == 0
+    left = {p.name.split("-")[0] for p in (bench.tmp / "builds").iterdir()}
+    assert left == {"k", "w"} and len(list((bench.tmp / "builds").glob("w-*"))) == 1
+    assert bench("verify").returncode == 0
