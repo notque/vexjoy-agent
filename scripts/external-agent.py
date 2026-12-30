@@ -14,39 +14,77 @@ Access is never widened: the sandbox stays on, and permission prompts are never 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 DEFAULT_MODEL = {"codex": "gpt-6-sol", "agy": "gemini-4-neon-medium", "claude": "claude-opus-5-6"}
+CLAUDE_TOOLS = ("Read", "Write", "Bash")
 _USERNS = Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
 
 
 def _call(cmd: list[str], cwd: Path, timeout: int, data: str = "") -> tuple[int, str]:
     env = {k: v for k, v in os.environ.items() if k not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"}}
+    proc = subprocess.Popen(
+        cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        encoding="utf-8", errors="replace", env=env,
+    )  # fmt: skip
     try:
-        proc = subprocess.run(
-            cmd, cwd=cwd, input=data, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-            errors="replace", timeout=timeout, check=False, env=env,
-        )  # fmt: skip
+        output = proc.communicate(data, timeout=timeout)[0]
+        return proc.returncode, output
     except subprocess.TimeoutExpired:
         return 124, f"timed out after {timeout}s"
-    return proc.returncode, proc.stdout
+    finally:
+        _stop(proc)
 
 
-def command(provider: str, model: str, effort: str, cwd: Path, out: Path, prompt: str) -> tuple[list[str], str]:
-    """The CLI call and what goes to its stdin."""
+def _family(root: int) -> list[int]:
+    """*root* and every process below it."""
+    if os.name == "nt":
+        return [root]
+    rows = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True, check=False).stdout
+    children: dict[int, list[int]] = {}
+    for row in rows.splitlines():
+        pid, parent = map(int, row.split())
+        children.setdefault(parent, []).append(pid)
+    found = [root]
+    for pid in found:
+        found += children.get(pid, [])
+    return found
+
+
+def _stop(proc: subprocess.Popen[str]) -> None:
+    """End a timed-out agent and what it started. Its commands can have sessions of their own, so a group is not enough."""
+    if proc.poll() is not None:
+        return
+    family = _family(proc.pid)
+    proc.terminate()  # A polite end lets the CLI stop its own commands first.
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        proc.wait(3)
+    for pid in dict.fromkeys([*family, *_family(proc.pid)]):
+        if pid != proc.pid:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGKILL)
+    proc.kill()
+    proc.communicate()
+
+
+def command(
+    provider: str, model: str, effort: str, cwd: Path, out: Path, prompt: str, tools: tuple[str, ...] = CLAUDE_TOOLS
+) -> tuple[list[str], str]:
+    """The CLI call and what goes to its stdin. *tools* is for claude."""
     if provider == "codex":
         args = ["codex", "exec", "-m", model, "-c", f"model_reasoning_effort={effort}", "-s", "workspace-write"]
         return [*args, "--skip-git-repo-check", "-C", str(cwd), "-o", str(out), "-"], prompt
     if provider == "claude":
         # An exact model name: the short ones follow an environment variable. Hooks stay on.
-        tools = ["Read", "Write", "Bash"]
         args = [
             "claude",
             "-p",
@@ -115,6 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ok: {args.provider} ({model}) {why}")
         return 0
     prompt = args.prompt_file.read_text(encoding="utf-8")
+    args.out.unlink(missing_ok=True)  # An earlier report must not pass for this one.
     cmd, data = command(args.provider, model, args.effort, args.dir.resolve(), args.out.resolve(), prompt)
     code, output = _call(cmd, args.dir, args.timeout, data)
     if args.provider != "codex":

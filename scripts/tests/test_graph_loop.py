@@ -1511,3 +1511,29 @@ def test_a_run_from_before_blind_builds_still_prints(tmp_path: Path) -> None:
         node.pop("stack", None)
     text = gl.format_graph_summary(graph, tmp_path / "state.json")
     assert "Blind build: off (small task)" in text and "blind-build.py" not in text
+
+
+def test_a_finished_request_asked_again_needs_a_new_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """'Fix the next open issue' is new work each time, so the first build proves nothing about the second."""
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.chdir(tmp_path)
+    keys = []
+    for _ in range(3):
+        opened = gl.open_run(_route(verify_cmd="true"), tmp_path)
+        assert opened is not None
+        path, graph = opened
+        assert gl.open_run(_route(verify_cmd="true"), tmp_path)[1]["build"]["key"] == graph["build"]["key"]
+        assert f"verify --key {graph['build']['key']}" in next(
+            n["verify_cmd"] for n in graph["nodes"] if n["kind"] == "verify"
+        )
+        keys.append(graph["build"]["key"])
+        state = json.loads(path.read_text(encoding="utf-8"))
+        path.write_text(json.dumps({**state, "status": "done"}), encoding="utf-8")
+    assert keys == [keys[0], f"{keys[0]}-2", f"{keys[0]}-3"]
+
+
+def test_a_blind_build_gets_time_to_verify(tmp_path: Path) -> None:
+    for size, longer in (("medium", True), ("simple", False)):
+        graph = gl.compile_route(_route(complexity=size, verify_cmd="true"))
+        text = gl.format_graph_summary(graph, tmp_path / "state.json")
+        assert (f"--timeout {gl.BLIND_BUILD_TIMEOUT_S}" in text) is longer

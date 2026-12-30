@@ -11,9 +11,13 @@ import sys
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from lib.script_loader import load_script_module
 
 if sys.platform == "win32":
     pytest.skip("the queue needs fcntl; it runs on Linux and macOS", allow_module_level=True)
@@ -551,6 +555,29 @@ def test_gate_that_cannot_start_bounces_nothing(world: World) -> None:
     assert world.subjects() == []
 
 
+@pytest.mark.parametrize("gate", ["exit 127", "sleep 60"])
+def test_an_entry_that_silences_the_gate_bounces_and_the_clean_ones_land(world: World, gate: str) -> None:
+    world.seed(world.config("sh gate.sh", timeout_s=2), **{"gate.sh": "echo 1 passed\n"})
+    world.branch("a", {"gate.sh": gate + "\n"})
+    world.branch("b", {"b": "1"})
+    world.submit("a")
+    world.submit("b")
+    world.run(1)
+    assert world.states() == ["bounced", "landed"]
+    assert world.subjects() == ["added b"]
+
+
+def test_a_silent_gate_is_asked_about_the_target_once(world: World) -> None:
+    """An outage must not cost one timeout per split of the batch."""
+    world.seed(world.config("no-such-gate-command"))
+    for name in "abc":
+        world.branch(name, {name: "1"})
+        world.submit(name)
+    world.run(1)
+    assert [e["event"] for e in world.events()].count("gate_silent") == 2
+    assert world.states() == ["queued"] * 3
+
+
 PLAIN = "import os, sys; os.execvp(sys.argv[1], sys.argv[1:])"
 OWN_GROUP = "import os, sys; os.setpgid(0, 0); os.execvp(sys.argv[1], sys.argv[1:])"
 OWN_SESSION = "import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])"
@@ -833,6 +860,7 @@ def test_github_newest_run_can_be_on_a_later_page(world: World) -> None:
     world.submit("a")
     world.run(1)
     assert world.states() == ["bounced"]
+    assert [log["argv"][1].count("&page=") for log in gh_log(world)][:2] == [0, 1]
 
 
 def test_github_check_that_never_appears_is_a_timeout(world: World) -> None:
@@ -857,7 +885,75 @@ def test_github_queue_branch_of_a_killed_run_is_deleted(world: World, sig: signa
     if sig == signal.SIGTERM:
         assert queue_branches(world) == ""
     rule = world.tmp / "rule.py"
-    rule.write_text(rule.read_text().replace("say()\n", "say(run(1, 'linux'), run(2, 'macos'))\n"))
+    rule.write_text(rule.read_text().replace("say()\n", "say(run(polls, 'linux'), run(polls + 1, 'macos'))\n"))
     world.run(0)
     assert world.states() == ["landed"]
     assert queue_branches(world) == ""
+
+
+def test_a_gate_without_a_time_limit_gets_an_hour() -> None:
+    queue = load_script_module(SCRIPT, "merge_queue")
+    text = json.dumps({"branch": "main", "gate": {"type": "command", "command": "c", "count_pattern": COUNT}})
+    assert queue.parse_config(text)["timeout_s"] == 3600
+
+
+def test_what_is_wrong_with_the_origin_is_named(world: World) -> None:
+    world.seed(None)
+    world.branch("a", {"a": "1"})
+    res = world.cli("submit", "--ref", "a")
+    assert res.returncode == 2 and "no .vexjoy-queue.json on origin branch main" in res.stderr
+
+
+def test_a_failed_fetch_stops_the_queue(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    queue = load_script_module(SCRIPT, "merge_queue")
+    failed = subprocess.CompletedProcess([], 128, b"", b"fatal: no route")
+    monkeypatch.setattr(queue, "git_raw", lambda *_a, **_k: failed)
+    with pytest.raises(queue.QueueStop, match=r"cannot fetch main from origin: .*no route"):
+        queue.Queue.fetch(SimpleNamespace(store=world.tmp), "main", "refs/heads/main")
+
+
+def test_a_history_of_its_own_bounces_without_a_gate_run(world: World) -> None:
+    world.seed(world.config("echo 1 passed"))
+    world.git("checkout", "-q", "--orphan", "alone")
+    world.commit("started over", {"alone": "1"})
+    world.git("checkout", "-q", "main")
+    world.submit("alone")
+    world.run(1)
+    assert "history of its own" in world.status()[0]["reason"]
+    assert "gate_started" not in {e["event"] for e in world.events()}
+
+
+def test_github_answer_from_a_failed_call_is_not_used(world: World) -> None:
+    github(world, "say(run(1, 'linux'), run(2, 'macos'))\nsys.exit(polls < 3)\n")
+    world.branch("a", {"a": "1"})
+    world.submit("a")
+    world.run(0)
+    assert len(gh_log(world)) == 3
+
+
+def test_github_check_from_an_earlier_try_does_not_answer_for_this_one(world: World) -> None:
+    """GitHub lists the old, failed check of the same commit until the new one starts."""
+    github(
+        world,
+        "old = [run(1, 'linux', 'failure' if has('a') else 'success'), run(2, 'macos')]\n"
+        "say(*old, *([run(3, 'linux'), run(4, 'macos')] if (home / 'fixed').exists() and refs else []))\n",
+    )
+    world.branch("a", {"a": "1"})
+    world.submit("a")
+    world.run(1)
+    assert world.states() == ["bounced"]
+    (world.tmp / "fixed").touch()
+    world.submit("a")
+    world.run(0)
+    assert world.states() == ["bounced", "landed"]
+
+
+def test_github_that_never_lists_the_earlier_checks_judges_nothing(world: World) -> None:
+    github(world, "say(run(1, 'linux', 'failure' if has('a') else 'success'), run(2, 'macos'))\n", timeout_s=2)
+    world.branch("a", {"a": "1"})
+    world.submit("a")
+    world.run(1)
+    (world.tmp / "rule.py").write_text("sys.exit(1)\n")
+    world.submit("a")
+    assert "did not list the earlier checks" in world.run(1).stderr
+    assert world.states() == ["bounced", "queued"]

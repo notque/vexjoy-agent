@@ -45,7 +45,7 @@ import tempfile
 import time
 from collections import Counter
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -922,8 +922,8 @@ def _build_steps_text(graph: dict[str, Any]) -> str:
         "of it works. Show it to no builder.\n"
         f"  2. `{start}`. It refuses a script that already passes. Read why it fails now.\n"
         f"  3. {builders[0].upper()}{builders[1:]}. Then `{tool} collect {key}`.\n"
-        "  4. Give each printed reviewer file to one fresh agent that built nothing here. Use different models when "
-        '`python3 "$SDIR/external-agent.py" probe` passes for them, and say so when it does not.\n'
+        "  4. Give each printed reviewer file to one fresh agent that built nothing here. When the user "
+        'named another vendor, `python3 "$SDIR/external-agent.py" probe --provider codex` (or `agy`) must pass first.\n'
         f"  5. `{tool} block {key} --label X --reviewer 1 --claim ... --requirement N --repro FILE` for each bug: only one "
         f"that reproduces counts. `{tool} passed {key} --reviewer 1 --model M --ran ...` for each reviewer.\n"
         "  6. A version with a bug goes back to its builder once: fix, `collect`, fresh reviewers. Two rounds at most.\n"
@@ -1610,6 +1610,20 @@ def _earlier_runs(state_dir: Path, graph: dict[str, Any]) -> list[tuple[Path, di
     return found
 
 
+def _with_unused_build_key(graph: dict[str, Any], state_dir: Path) -> dict[str, Any]:
+    """The same request asked again after it was finished is new work, so the old build cannot prove it."""
+    key = (graph.get("build") or {}).get("key")
+    if not key:
+        return graph
+    used = 0
+    for path in state_dir.glob("*/state.json"):
+        with suppress(OSError, ValueError, AttributeError):
+            state = _load_json(path)
+            other = str((state["graph"].get("build") or {}).get("key") or "")
+            used += state.get("status") == "done" and other.partition("-")[0] == key
+    return json.loads(json.dumps(graph).replace(key, f"{key}-{used + 1}")) if used else graph
+
+
 def open_run(decision: dict[str, Any], start: Path) -> tuple[Path, dict[str, Any]] | None:
     """Open a run for a route that has something to enforce. None means it needs no run.
 
@@ -1622,6 +1636,7 @@ def open_run(decision: dict[str, Any], start: Path) -> tuple[Path, dict[str, Any
     if root is None or not (gated or decision.get("workers") or graph["complexity"] in {"medium", "complex"}):
         return None
     state_dir = root / STATE_DIR_NAME
+    graph = _with_unused_build_key(graph, state_dir)
     earlier = _earlier_runs(state_dir, graph)
     for path, state in earlier:
         if state["graph"] == graph and (

@@ -213,3 +213,46 @@ def test_a_cleanup_option_is_not_planted(repo: Repo) -> None:
     repo.write("scripts/size.py", text)
     repo.write("scripts/tests/test_size.py", STRONG.split("def test_small")[0])
     assert "`True` -> `False`" not in repo().stdout
+
+
+@pytest.mark.parametrize("setting", ["diff.noprefix", "diff.mnemonicPrefix", "core.quotePath"])
+@pytest.mark.parametrize("name", ["size.py", "si ze.py", "siz\u00e9.py"])
+def test_no_git_setting_or_file_name_hides_a_change(tmp_path: Path, setting: str, name: str) -> None:
+    repo = Repo(tmp_path)
+    repo.write(f"scripts/{name}", "# old\n" + OLD)
+    repo.commit()
+    repo.git("config", setting, "true")
+    repo.git("checkout", "-qb", "work")
+    repo.write(f"scripts/{name}", CODE)
+    repo.commit()
+    assert f"scripts/{name}" in repo("--list").stdout
+
+
+def test_a_name_git_must_quote_is_refused_not_skipped(tmp_path: Path) -> None:
+    repo = Repo(tmp_path)
+    repo.git("checkout", "-qb", "work")
+    repo.write('scripts/a"b.py', CODE)
+    repo.commit()
+    proc = repo("--list")
+    assert proc.returncode != 0 and "rename it" in proc.stderr
+
+
+def test_one_path_can_be_checked_alone(repo: Repo) -> None:
+    repo.write("scripts/size.py", CODE)
+    repo.write("scripts/other.py", CODE)
+    out = repo("--list", "--path", "scripts/other.py").stdout
+    assert "scripts/other.py" in out and "scripts/size.py" not in out
+
+
+def test_a_boolean_that_is_the_answer_is_planted(repo: Repo) -> None:
+    repo.write("scripts/size.py", OLD + "\n\ndef ready():\n    return True\n")
+    repo.write(
+        "scripts/tests/test_size.py", STRONG.split("def test_small")[0] + "def test_ready():\n    size.ready()\n"
+    )
+    assert "scripts/size.py:6: tests miss this bug: `True` -> `False`" in repo().stdout
+
+
+def test_no_workers_means_one(repo: Repo) -> None:
+    repo.write("scripts/size.py", CODE)
+    repo.write("scripts/tests/test_size.py", STRONG)
+    assert repo("--workers", "0", "--cap", "2").returncode == 0

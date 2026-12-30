@@ -136,3 +136,20 @@ def test_claude_gets_an_exact_model_and_keeps_its_hooks(tmp_path: Path) -> None:
     args = (tmp_path / "args").read_text(encoding="utf-8")
     assert "--model claude-opus-5-6 --effort medium" in args
     assert not any(flag in args for flag in ("safe-mode", "bare", "dangerously", "bypass"))
+
+
+def test_a_report_from_an_earlier_run_is_not_this_runs_report(tmp_path: Path) -> None:
+    (tmp_path / "out.md").write_text("old news", encoding="utf-8")
+    proc = _run(tmp_path, WORKS + "exit 0\n", *_task(tmp_path))
+    assert proc.returncode == 1 and "missing" in proc.stdout
+
+
+@pytest.mark.parametrize("escape", ["", "setsid "])
+@pytest.mark.parametrize("deaf", ["", "trap '' TERM\n"])
+def test_a_timeout_ends_what_the_agent_started(tmp_path: Path, escape: str, deaf: str) -> None:
+    pid = tmp_path / "pid"
+    fake = WORKS + f"[ -f probe.sh ] && exit 0\n{deaf}{escape}bash -c 'echo $$ > {pid}; sleep 60; true' &\nwait; wait\n"
+    proc = _run(tmp_path, fake, *_task(tmp_path), "--timeout", "2")
+    assert proc.returncode == 1
+    alive = subprocess.run(["ps", "-o", "stat=", "-p", pid.read_text().strip()], capture_output=True, text=True).stdout
+    assert alive.strip()[:1] in {"", "Z"}

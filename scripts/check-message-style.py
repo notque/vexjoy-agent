@@ -20,8 +20,8 @@ from pathlib import Path
 TYPE_PREFIX = re.compile(
     r"^(?:feat|fix|docs?|chore|refactor|tests?|ci|perf|style|build|revert)(?:\([^)]*\))?!?:\s", re.IGNORECASE
 )
-# "Fix" and "Make", not an acronym or a name such as "AGENTS.md", "CI", or "GitHub".
-CAPITALIZED = re.compile(r"^[A-Z][a-z]+(?=\s|$)")
+# "Fix", "A", "Don't", and "Re-ran", not an acronym or a name such as "AGENTS.md", "CI", or "GitHub".
+CAPITALIZED = re.compile(r"^[A-Z][a-z]*(?:['\u2019-][a-z]+)*(?=[\s:;,!?]|$)")
 PR_NUMBER = re.compile(r"\s*\(#\d+\)$")
 # Git writes these subjects itself.
 GENERATED = re.compile(r"^(?:Merge |Revert \"|Reapply \"|fixup! |squash! |amend! )")

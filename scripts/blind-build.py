@@ -35,12 +35,21 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.script_loader import load_script_module
+
+fcntl: Any
+try:
+    import fcntl
+except ImportError:  # Windows
+    import msvcrt
+
+    fcntl = None
 
 BUG_SHOWN = 42
 MAX_REVIEW_ROUNDS = 2
@@ -155,7 +164,7 @@ def _find(key: str, repo: Path) -> dict[str, Any] | None:
     """The newest run of this key for this repo."""
     for path in sorted(_home().glob(f"{key}-*/state.json"), reverse=True):
         state = json.loads(path.read_text(encoding="utf-8"))
-        if state["repo"] == str(repo):
+        if state["key"] == key and state["repo"] == str(repo):  # The pattern for `fix` also finds `fix-login`.
             return state
     return None
 
@@ -165,6 +174,26 @@ def _load(args: argparse.Namespace) -> dict[str, Any]:
     if state is None:
         raise UsageError(f"no build run for key {args.key} in {args.repo}: run `start` first")
     return state
+
+
+def _locked(func: Callable[[argparse.Namespace], int]) -> Callable[[argparse.Namespace], int]:
+    """One writer at a time: two commands that load the same state would each save it without the other's change."""
+
+    def run(args: argparse.Namespace) -> int:
+        with (Path(_load(args)["dir"]) / "lock").open("a+b") as handle:
+            if fcntl:
+                fcntl.flock(handle, fcntl.LOCK_EX)
+            else:
+                handle.seek(0)
+                while True:
+                    try:
+                        msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+                        break
+                    except OSError:  # It gives up after ten seconds.
+                        continue
+            return func(args)
+
+    return run
 
 
 def _accept_script(state: dict[str, Any]) -> Path:
@@ -246,7 +275,9 @@ def cmd_start(args: argparse.Namespace) -> int:
         state["candidates"][name] = {"repo": str(repo)}
     _save(state, "started", mode=args.mode, base_exit=code)
     if args.mode == "blind":
-        print("Give each file above to one fresh agent, as its whole prompt. Use two different models when you can.")
+        print(
+            "Give each file above to one fresh agent, as its whole prompt. Another vendor's model needs the user's word."
+        )
         print("Never tell a builder about the other one or the acceptance script. When both finish, run `collect`.")
     else:
         print("Do the work in the repo, then run `collect`.")
@@ -320,8 +351,10 @@ def _judge(state: dict[str, Any], name: str) -> dict[str, Any]:
             if code:
                 problems.append(f"test suite failed (exit {code}):\n{output[-1500:]}")
         problems += [f"weakened test: {w}" for w in _weakened(state, repo, commit)]
-        for block in _open_blocks(state, name):
+        # Fixed bugs too: a later fix can bring one back.
+        for block in [b for b in state["blocks"] if b["candidate"] == name and b["status"] in {"open", "fixed"}]:
             if _shows_bug(Path(block["repro"]), copy, state["timeout"])[0]:
+                block["status"] = "open"
                 problems.append(f"bug {block['id']} still shows: {block['claim']}")
             else:
                 block["status"] = "fixed"
@@ -441,11 +474,23 @@ def cmd_block(args: argparse.Namespace) -> int:
     if not source.is_file():
         raise UsageError(f"no such repro: {source}")
     name = state["labels"][args.label]
-    number = len(state["blocks"]) + 1
-    repro = Path(state["dir"]) / f"repro-{number}{source.suffix}"
-    shutil.copy(source, repro)
+    trial = Path(state["dir"]) / f"trial-{secrets.token_hex(6)}{source.suffix}"
+    shutil.copy(source, trial)
     copy = Path(state["candidates"][name]["review"])
-    shown, output = _shows_bug(repro, copy, args.timeout or state["timeout"])
+    args.shown, args.output = _shows_bug(trial, copy, args.timeout or state["timeout"])
+    args.trial, args.copy = trial, copy
+    return _locked(_record_block)(args)  # Only now: a repro can take minutes, and the other reviewer must not wait.
+
+
+def _record_block(args: argparse.Namespace) -> int:
+    state = _reviewing(args)
+    name = state["labels"].get(args.label)
+    if name is None or Path(state["candidates"][name]["review"]) != args.copy:
+        args.trial.unlink()
+        raise UsageError("the round changed while the repro ran: block it again on the new version")
+    shown, output, number = args.shown, args.output, len(state["blocks"]) + 1
+    repro = Path(state["dir"]) / f"repro-{number}{args.trial.suffix}"
+    args.trial.replace(repro)
     state["blocks"].append(
         {
             "id": number, "round": state["round"], "reviewer": args.reviewer, "label": args.label, "candidate": name,
@@ -536,7 +581,9 @@ def cmd_verdict(args: argparse.Namespace) -> int:
     repo = Path(state["repo"])
     if winner and state["mode"] == "blind":
         cand = state["candidates"][winner]
-        patch = _git(cand["repo"], "diff", "--binary", state["base"], cand["commit"])
+        # The user's own diff settings could drop the prefixes that `apply` needs.
+        plain = ("--binary", "--no-ext-diff", "--no-textconv", "--no-color", "--src-prefix=a/", "--dst-prefix=b/")
+        patch = _git(cand["repo"], "diff", *plain, state["base"], cand["commit"])
         _git(repo, "apply", "--whitespace=nowarn", data=patch)
     state.update(status="shipped" if winner else "failed", winner=winner)
     report = Path(state["dir"]) / "report.md"
@@ -562,22 +609,21 @@ def cmd_verify(args: argparse.Namespace) -> int:
     cand = state["candidates"][state["winner"]]
     now = _snapshot(args.repo, state["base"], state["skip"])
     source = Path(cand["repo"])
-    changed = _git(source, "diff", "--name-only", "-z", state["base"], cand["commit"]).decode(
-        "utf-8", "surrogateescape"
-    )
-    edited = [
-        p for p in changed.split("\0") if p and _tree_entry(args.repo, now, p) != _tree_entry(source, cand["commit"], p)
-    ]
+    seen, here = _tree(source, cand["commit"]), _tree(args.repo, now)
+    edited = sorted(p for p in seen.keys() | here.keys() if seen.get(p) != here.get(p))
     print(
         f"PROVEN: builder {state['winner']} shipped after {len(state['reviews'])} blind reviews; acceptance passes here."
     )
     if edited:
-        print(f"Changed after review, so tell the user: {', '.join(edited)}")
+        more = f", and {len(edited) - 20} more" if len(edited) > 20 else ""
+        print(f"Changed after review, so tell the user: {', '.join(edited[:20])}{more}")
     return 0
 
 
-def _tree_entry(repo: Path, commit: str, path: str) -> str:
-    return _text(repo, "ls-tree", commit, "--", path)
+def _tree(repo: Path, commit: str) -> dict[str, str]:
+    """Every file in *commit*: path to mode and content id."""
+    rows = _git(repo, "ls-tree", "-r", "-z", "--full-tree", commit).decode("utf-8", "surrogateescape").split("\0")
+    return {path: entry for entry, _, path in (row.partition("\t") for row in rows if row)}
 
 
 def cmd_status(args: argparse.Namespace) -> int:
@@ -630,7 +676,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--skills", nargs="*", default=[], help="skills each builder loads")
     p.add_argument("--test-edits", nargs="*", default=[], help="existing tests the task must change")
     p.add_argument("--timeout", type=int, default=TIMEOUT_S)
-    add("collect", cmd_collect, "check what was really built and make the review copies")
+    add("collect", _locked(cmd_collect), "check what was really built and make the review copies")
     p = add("block", cmd_block, "test a reviewer's bug")
     p.add_argument("--label", required=True, choices=("X", "Y"))
     p.add_argument("--reviewer", type=int, required=True, choices=range(1, REVIEWERS + 1))
@@ -638,14 +684,14 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--requirement", required=True, help="the requirement in the brief that it breaks")
     p.add_argument("--repro", required=True)
     p.add_argument("--timeout", type=int)
-    p = add("drop", cmd_drop, "set aside a reproduced bug that breaks no requirement")
+    p = add("drop", _locked(cmd_drop), "set aside a reproduced bug that breaks no requirement")
     p.add_argument("--id", type=int, required=True)
     p.add_argument("--why", required=True)
-    p = add("passed", cmd_passed, "record that a reviewer finished this round")
+    p = add("passed", _locked(cmd_passed), "record that a reviewer finished this round")
     p.add_argument("--reviewer", type=int, required=True, choices=range(1, REVIEWERS + 1))
     p.add_argument("--model", required=True)
     p.add_argument("--ran", required=True, help="what the reviewer ran and saw")
-    p = add("verdict", cmd_verdict, "pick, apply, and report")
+    p = add("verdict", _locked(cmd_verdict), "pick, apply, and report")
     p.add_argument("--give-up", action="store_true", help="end the run with nothing shipped")
     add("verify", cmd_verify, "the gate")
     add("status", cmd_status, "show the run")

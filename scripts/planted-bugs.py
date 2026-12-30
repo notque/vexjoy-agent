@@ -57,9 +57,14 @@ def changed_lines(repo: Path, base: str) -> dict[str, set[int]]:
     fork = _git(repo, "merge-base", base, "HEAD").strip()
     out: dict[str, set[int]] = {}
     current = ""
-    for line in _git(repo, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-renames", fork).splitlines():
+    # The user's own diff settings must not hide a file: fix the prefixes, and print names as they are.
+    plain = ("--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/")
+    for line in _git(repo, "-c", "core.quotePath=false", "diff", "-U0", *plain, fork).splitlines():
         if line.startswith("+++ "):
-            current = line[6:] if line.startswith("+++ b/") else ""
+            name = line[4:].rstrip("\t")  # git ends a name that has a space with a tab
+            if name.startswith('"'):
+                raise SystemExit(f"planted-bugs: cannot read the file name {name}: rename it")
+            current = name[2:] if name.startswith("b/") else ""
         elif (hunk := _HUNK.match(line)) and current and is_code(current):
             first, count = int(hunk[1]), int(hunk[2] or 1)
             out.setdefault(current, set()).update(range(first, first + count))
@@ -182,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--path", action="append", help="check only this file (repeatable)")
     parser.add_argument("--cap", type=int, default=40, help="most bugs planted per file (default 40)")
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--seed", type=int, default=0)  # planted-bug: ok - any number will do
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
@@ -218,7 +223,9 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             shutil.rmtree(root, ignore_errors=True)
     if args.json:
-        print(json.dumps({"files": len(changed), "planted": planted, "problems": problems}, indent=1))
+        print(
+            json.dumps({"files": len(changed), "planted": planted, "problems": problems}, indent=1)
+        )  # planted-bug: ok - layout only
     else:
         print("\n".join(problems))
         print(f"planted-bugs: {len(changed)} files, {planted} bugs planted, {len(problems)} problems")

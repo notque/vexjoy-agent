@@ -39,9 +39,10 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # planted-bug: ok - position only
 from lib.script_loader import load_script_module
 
+CHECK_SECONDS = 300
 ROOTS = ("skills", ".agents/skills")
 MIN_CASES = 3
 JUDGES = 2
@@ -210,7 +211,9 @@ def cmd_collect(args: argparse.Namespace) -> int:
             arm["passed"] = arm["answered"]
             if arm["answered"] and case.get("check"):
                 cmd = [sys.executable, "-c", case["check"], str(answer)]
-                arm["passed"] = subprocess.run(cmd, capture_output=True, timeout=300, check=False).returncode == 0
+                arm["passed"] = (
+                    subprocess.run(cmd, capture_output=True, timeout=CHECK_SECONDS, check=False).returncode == 0
+                )
             print(
                 f"{case['id']} {label}: {'pass' if arm['passed'] else 'FAIL'}{'' if arm['answered'] else ' (no answer)'}"
             )
@@ -291,9 +294,12 @@ def cmd_verdict(args: argparse.Namespace) -> int:
 
 def _ask(agent: ModuleType, folder: Path, prompt: Path, model: str) -> str:
     """The reply of one fresh headless agent."""
+    # The live rules are installed under the home folder. An agent that reads them follows, or judges by, those
+    # and not the text under test. So: no shell, no installed skills, and no reading there. Runs live in the temp folder.
     cmd, data = agent.command(
-        "claude", model, "medium", folder, folder / "report.txt", prompt.read_text(encoding="utf-8")
+        "claude", model, "medium", folder, folder / "report.txt", prompt.read_text(encoding="utf-8"), ("Read", "Write")
     )
+    cmd += ["--disable-slash-commands", "--disallowedTools", "Read(~/**)"]
     code, output = agent._call(cmd, folder, AGENT_TIMEOUT_S, data)
     if code:
         raise UsageError(f"an agent failed in {folder}: exit {code}: {output[-300:]}")

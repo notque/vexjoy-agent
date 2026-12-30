@@ -6,9 +6,13 @@ import json
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from lib.script_loader import load_script_module
 
 SCRIPT = Path(__file__).resolve().parents[1] / "blind-build.py"
 ACCEPT = """import subprocess, sys
@@ -352,3 +356,99 @@ def test_the_log_keeps_every_claim(bench: Bench) -> None:
 def test_a_setup_that_fails_is_named(bench: Bench) -> None:
     proc = bench.start("--setup", "echo no such package; exit 3")
     assert proc.returncode == 2 and "setup failed (exit 3)" in proc.stderr and "no such package" in proc.stderr
+
+
+def test_a_key_does_not_answer_for_a_longer_one(bench: Bench) -> None:
+    """`verify --key k` once passed on the shipped run of `k-login`."""
+    assert bench.start("--key", "k-login", "--mode", "review").returncode == 0
+    proc = bench("verify")
+    assert proc.returncode == 1 and "no build run was started" in proc.stdout
+
+
+def test_two_bugs_reported_at_once_are_both_kept(bench: Bench) -> None:
+    bench.start()
+    bench.build(FAKE, GOOD)
+    bench("collect")
+    (bench.tmp / "slow.py").write_text("import time\ntime.sleep(1)\n" + REPRO, encoding="utf-8")
+    with ThreadPoolExecutor(4) as pool:
+        done = list(pool.map(lambda _: bench.block("one", "slow.py").returncode, range(4)))
+    assert done == [0] * 4
+    assert [b["id"] for b in bench.state["blocks"]] == [1, 2, 3, 4]
+    assert len({b["repro"] for b in bench.state["blocks"]}) == 4
+
+
+def test_a_fixed_bug_that_comes_back_blocks_again(bench: Bench) -> None:
+    bench.start()
+    bench.build(FAKE, None)
+    (bench.tmp / "accept.py").write_text("import sys\n", encoding="utf-8")
+    bench("collect")
+    bench.block("one")
+    bench.review()
+    bench.build(GOOD, None)
+    bench("collect")
+    assert bench.state["blocks"][0]["status"] == "fixed"
+    bench.review()
+    bench.build(FAKE, None)
+    assert "bug 1 still shows" in bench("collect").stdout
+    assert bench.state["blocks"][0]["status"] == "open"
+    assert bench("verdict").returncode == 1
+
+
+def test_a_bug_on_a_version_that_changed_meanwhile_is_refused(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    tool = load_script_module(SCRIPT, "blind_build")
+    monkeypatch.setenv("VEXJOY_BUILD_DIR", bench.env["VEXJOY_BUILD_DIR"])
+    bench.start()
+    bench.build(FAKE, None)
+    bench("collect")
+
+    def shows(*_args: object) -> tuple[bool, str]:
+        path = next((bench.tmp / "builds").glob("k-*/state.json"))
+        state = json.loads(path.read_text(encoding="utf-8"))
+        state["candidates"]["one"]["review"] = "/elsewhere"
+        path.write_text(json.dumps(state), encoding="utf-8")
+        return True, ""
+
+    monkeypatch.setattr(tool, "_shows_bug", shows)
+    label = bench.state["candidates"]["one"]["label"]
+    words = ["block", "--key", "k", "--repo", str(bench.repo), "--label", label, "--reviewer", "1"]
+    assert tool.main([*words, "--claim", "c", "--requirement", "1", "--repro", str(bench.tmp / "repro.py")]) == 2
+    assert bench.state["blocks"] == [] and not list((bench.tmp / "builds").glob("k-*/trial-*"))
+
+
+def test_files_no_reviewer_saw_are_named(bench: Bench) -> None:
+    bench.start("--mode", "review")
+    (bench.repo / "add.py").write_text(GOOD, encoding="utf-8")
+    bench("collect")
+    bench.review()
+    bench("verdict")
+    for number in range(21):
+        (bench.repo / f"late{number:02}.py").write_text("x = 1\n", encoding="utf-8")
+    (bench.repo / "test_old.py").write_text("", encoding="utf-8")
+    out = bench("verify").stdout
+    assert "late00.py" in out and "late19.py" in out and "late20.py" not in out and "and 2 more" in out
+
+
+@pytest.mark.parametrize("setting", ["diff.noprefix", "diff.mnemonicPrefix"])
+def test_the_users_diff_settings_do_not_stop_the_winner(bench: Bench, setting: str) -> None:
+    bench.git(bench.repo, "config", setting, "true")
+    bench.env |= {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": setting, "GIT_CONFIG_VALUE_0": "true"}
+    bench.start()
+    bench.build(GOOD, None)
+    bench("collect")
+    bench.review()
+    assert bench("verdict").returncode == 0
+    assert (bench.repo / "add.py").read_text(encoding="utf-8") == GOOD
+
+
+def test_a_file_the_user_already_had_is_not_the_work(bench: Bench) -> None:
+    (bench.repo / "mine.txt").write_text("notes", encoding="utf-8")
+    bench.start("--mode", "review")
+    assert "NOT BUILT" in bench("collect").stdout
+
+
+def test_the_report_says_why_a_claim_was_dropped_and_only_then(bench: Bench) -> None:
+    bench.start()
+    bench.build(FAKE, GOOD)
+    bench("collect")
+    assert bench.block("one").returncode == 0 and bench.block("two").returncode == 1
+    assert [b["why"].startswith("did not reproduce") for b in bench.state["blocks"]] == [False, True]

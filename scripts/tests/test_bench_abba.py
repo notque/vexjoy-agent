@@ -127,7 +127,7 @@ def test_code_that_never_worked_is_nothing_to_compare(tmp_path: Path) -> None:
 def test_each_round_pairs_both_runs_of_each_side(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The order is old, new, new, old. The first two runs only warm up."""
     runs = iter([0, 0, 1, 10, 20, 2])
-    monkeypatch.setattr(bench, "measure", lambda *_a: bench.Sample(0, None, float(next(runs)), 1))
+    monkeypatch.setattr(bench, "measure", lambda *_a: bench.Sample(0, None, float(next(runs)), 1.0, 1))
     seen = []
     monkeypatch.setattr(bench, "verdict", lambda old, new, _limit: seen.append((old, new)) or (1.0, False))
     bench.run_case({"name": "n", "command": "c"}, tmp_path, tmp_path, 1, {})
@@ -148,3 +148,15 @@ def test_a_system_without_fork_is_told_so(monkeypatch: pytest.MonkeyPatch, capsy
     monkeypatch.delattr(bench.os, "fork")
     assert bench.main(["--base", "HEAD"]) == 2
     assert "needs Linux or macOS" in capsys.readouterr().out
+
+
+def test_waiting_longer_is_a_slowdown(tmp_path: Path) -> None:
+    """It takes no more instructions, CPU time, or memory."""
+    text = "import time\ntime.sleep({})\n"
+    proc = _bench(tmp_path, text.format(0.02), text.format(0.4))
+    assert proc.returncode == 1 and "wall_s" in proc.stdout and "REGRESSED" in proc.stdout
+
+
+def test_a_case_with_new_files_is_not_run_on_the_old_side(tmp_path: Path) -> None:
+    proc = _bench(tmp_path, None, FAST)
+    assert "work: new, nothing to compare" in proc.stdout

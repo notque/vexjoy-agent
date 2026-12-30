@@ -31,3 +31,10 @@ def test_every_check_in_the_rule_table_exists() -> None:
     named = set(re.findall(r"`((?:scripts|hooks|tests|\.github)/[\w./-]+\.\w+)`", table))
     assert len(named) >= 12
     assert [p for p in sorted(named) if not (REPO / p).is_file()] == []
+
+
+def test_new_eval_cases_and_project_skills_reach_git() -> None:
+    """An ignored case file passes locally and is missing in CI."""
+    for path in ("evals/skills/new.json", "evals/skills/results/new.json", ".claude/skills"):
+        proc = subprocess.run(["git", "check-ignore", "-q", "--no-index", path], cwd=REPO, check=False)
+        assert proc.returncode == 1, path

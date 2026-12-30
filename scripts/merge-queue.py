@@ -113,7 +113,7 @@ def adopt_orphans(on: bool) -> None:
 
 def _processes() -> list[tuple[int, int, str]]:
     """The pid, parent pid, and state of every process."""
-    if sys.platform != "linux":
+    if sys.platform != "linux":  # planted-bug: ok - macOS only, and CI runs these tests there
         out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,stat="], capture_output=True, text=True, check=True).stdout
         return [(int(pid), int(ppid), state) for pid, ppid, state in map(str.split, out.splitlines())]
     found = []
@@ -138,7 +138,7 @@ def kill_children(proc: subprocess.Popen[bytes]) -> None:
                 os.kill(pid, signal.SIGKILL)
         proc.poll()  # before the loop below can take its exit code
         try:
-            while os.waitpid(-1, os.WNOHANG)[0]:
+            while os.waitpid(-1, os.WNOHANG)[0]:  # planted-bug: ok - the listing below finds what is left
                 pass
         except ChildProcessError:
             return  # no child is left: the kernel's word, where a listing can miss a fork
@@ -225,7 +225,7 @@ class Queue:
         """Create or repair the private repository. The caller holds submit.lock."""
         for pattern in stale_locks:  # left by a killed git; the process behind it held a lock we now hold
             for path in list(self.store.glob(pattern)):
-                path.unlink(missing_ok=True)
+                path.unlink(missing_ok=True)  # planted-bug: ok - only a lock that goes away by itself
         git(self.dir, "init", "-q", "--bare", str(self.store))
         git(self.store, "config", "remote.origin.url", self.url)
         git(self.store, "config", "remote.origin.pushurl", self.push_url)
@@ -346,7 +346,7 @@ class Queue:
         would hide that a line was built upon, so none applies here.
         """
         paths = self.changed(f"{copy}^", copy)
-        limit = ["--", *paths] if len(paths) < 1000 else []  # keep the command line short
+        limit = ["--", *paths] if len(paths) < 1000 else []  # planted-bug: ok - keeps the command line short
         walk = ("rev-list", "--reverse", "--topo-order", "--first-parent", f"{copy}..{base}", *limit)
         gone = False
         by_design: set[str] = set()
@@ -421,15 +421,15 @@ class Queue:
 
     # --- gate ---------------------------------------------------------------
 
-    def gate(self, cfg: dict[str, Any], sha: str) -> tuple[bool, str]:
-        """Gate one commit. Return pass or fail and what it showed; a gate that gave no verdict stops the queue."""
+    def gate(self, cfg: dict[str, Any], sha: str) -> tuple[bool | None, str]:
+        """Gate one commit. Return pass, fail, or None for a gate that gave no verdict, and what it showed."""
         self.log("gate_started", sha=sha)
         check = self._gate_command if cfg["gate"]["type"] == "command" else self._gate_github
         ok, shown = check(cfg["gate"], cfg["timeout_s"], sha)
-        self.log("gate_passed" if ok else "gate_failed", sha=sha, output=shown)
+        self.log({True: "gate_passed", False: "gate_failed", None: "gate_silent"}[ok], sha=sha, output=shown)
         return ok, shown
 
-    def _gate_command(self, gate: dict[str, Any], timeout_s: float, sha: str) -> tuple[bool, str]:
+    def _gate_command(self, gate: dict[str, Any], timeout_s: float, sha: str) -> tuple[bool | None, str]:
         work = self.dir / "work"
         work.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=work, ignore_cleanup_errors=True) as tmp, tempfile.TemporaryFile() as out:
@@ -461,9 +461,9 @@ class Queue:
             out.seek(0)
             text = out.read().decode("utf-8", "replace")
         if timed_out:
-            raise QueueStop(f"the gate timed out after {timeout_s:g}s on {sha[:12]}:\n{_tail(text)}")
+            return None, f"the gate timed out after {timeout_s:g}s on {sha[:12]}:\n{_tail(text)}"
         if proc.returncode in (126, 127):  # the shell's codes for a command it cannot run
-            raise QueueStop(f"the gate could not start on {sha[:12]} (exit {proc.returncode}):\n{_tail(text)}")
+            return None, f"the gate could not start on {sha[:12]} (exit {proc.returncode}):\n{_tail(text)}"
         if proc.returncode:
             return False, f"gate failed (exit {proc.returncode}):\n{_tail(text)}"
         counts = [m[1] or "" for m in re.finditer(gate["count_pattern"], text)]
@@ -471,12 +471,17 @@ class Queue:
             return False, f"gate exited 0 but count_pattern found no number above zero:\n{_tail(text)}"
         return True, _tail(text)
 
-    def _gate_github(self, gate: dict[str, Any], timeout_s: float, sha: str) -> tuple[bool, str]:
+    def _gate_github(self, gate: dict[str, Any], timeout_s: float, sha: str) -> tuple[bool | None, str]:
         branch = f"queue/{sha[:12]}-{uuid.uuid4().hex[:8]}"
+        again = any(ev["event"] == "queue_branch_created" and ev["sha"] == sha for ev in self.events())
         self.log("queue_branch_created", branch=branch, sha=sha)  # first, so a killed run is cleaned up later
         try:
+            # GitHub keeps the checks of an earlier try on the same commit. They must not answer for this one.
+            old = self._old_checks(gate, timeout_s, sha) if again else 0
+            if old is None:
+                return None, f"the gate timed out: GitHub did not list the earlier checks of {sha[:12]}"
             git(self.store, "push", "-q", "origin", f"{sha}:refs/heads/{branch}")
-            return self._poll_checks(gate, timeout_s, sha)
+            return self._poll_checks(gate, timeout_s, sha, old)
         finally:
             self.delete_branch(branch)
 
@@ -490,14 +495,26 @@ class Queue:
                 return
         self.log("queue_branch_deleted", branch=branch)
 
-    def _poll_checks(self, gate: dict[str, Any], timeout_s: float, sha: str) -> tuple[bool, str]:
+    def _old_checks(self, gate: dict[str, Any], timeout_s: float, sha: str) -> int | None:
+        """The highest check id that this commit has before the push, or None when GitHub gave no answer in time."""
+        deadline = time.monotonic() + timeout_s
+        while time.monotonic() < deadline:
+            try:
+                return max((run["id"] for run in self._check_runs(gate["repo"], sha, deadline)), default=0)
+            except FileNotFoundError:
+                raise QueueStop("the gate could not start: gh is not installed")
+            except (subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+                time.sleep(min(poll_seconds(), max(0.0, deadline - time.monotonic())))
+        return None
+
+    def _poll_checks(self, gate: dict[str, Any], timeout_s: float, sha: str, old: int) -> tuple[bool | None, str]:
         deadline = time.monotonic() + timeout_s
         while True:
             newest: dict[str, dict[str, Any]] = {}
             trouble = ""
             try:
                 for run in self._check_runs(gate["repo"], sha, deadline):
-                    if run.get("head_sha", sha) == sha and run["id"] > newest.get(run["name"], {"id": -1})["id"]:
+                    if run.get("head_sha", sha) == sha and run["id"] > newest.get(run["name"], {"id": old})["id"]:
                         newest[run["name"]] = run
             except FileNotFoundError:
                 raise QueueStop("the gate could not start: gh is not installed")
@@ -515,7 +532,7 @@ class Queue:
                 return False, f"required checks failed:\n{shown}"
             left = deadline - time.monotonic()
             if left <= 0:
-                raise QueueStop(f"the gate timed out after {timeout_s:g}s on {sha[:12]}:\n{shown}{trouble}")
+                return None, f"the gate timed out after {timeout_s:g}s on {sha[:12]}:\n{shown}{trouble}"
             time.sleep(min(poll_seconds(), left))
 
     def _check_runs(self, repo: str, sha: str, deadline: float) -> list[dict[str, Any]]:
@@ -566,6 +583,7 @@ class Queue:
         """Land or bounce until nothing is queued. Return whether everything landed."""
         clean = True
         limit = BATCH_SIZE
+        good_tip = ""  # a target commit that the gate passed in this run
         while True:
             tip, cfg = self.target("refs/heads/")
             self.recover(tip)
@@ -600,11 +618,17 @@ class Queue:
 
             self.log("batch_built", tip=tip, sha=head, ids=list(batch))
             ok, shown = self.gate(cfg, head)
+            # Silence can be the gate's own fault. Ask it about the target first, or an outage costs a wait per split.
+            if ok is None and good_tip != tip:
+                tip_ok, tip_shown = self.gate(cfg, tip)
+                if tip_ok is None:
+                    raise QueueStop(tip_shown)
+                good_tip = tip if tip_ok else ""
             if not ok and len(batch) > 1:
                 limit = len(batch) // 2
                 self.log("batch_split", ids=list(batch), next_size=limit)
                 continue
-            if self.moved(tip):
+            if self.moved(tip):  # planted-bug: ok - saves work: the push and the bounce look again
                 continue
             if ok:
                 self.log("pushing", tip=tip, sha=head, landed_as=batch, copies=copies, already_there=already_there)
@@ -614,8 +638,11 @@ class Queue:
                         continue
                     raise QueueStop(f"origin refused the push to {cfg['branch']}: {_git_error(res)}")
                 self.land(batch, already_there)
+                good_tip = head
             else:
-                tip_ok, tip_shown = self.gate(cfg, tip)
+                tip_ok, tip_shown = (True, "") if good_tip == tip else self.gate(cfg, tip)
+                if tip_ok is None:
+                    raise QueueStop(tip_shown)
                 if not tip_ok:
                     raise QueueStop(
                         f"{cfg['branch']} is broken: the gate also fails on the bare origin tip {tip[:12]}, "

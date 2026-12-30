@@ -5,7 +5,7 @@
     python3 scripts/bench-abba.py --base HEAD --head HEAD           # control: must report no regression
 
 Interleaving cancels drift: a machine that slows down during the run slows both sides. The measure is retired user
-instructions when the kernel allows counting them, else CPU time, plus peak memory. A case regresses when the median
+instructions when the kernel allows counting them, else CPU time, plus peak memory and elapsed time. A case regresses when the median
 round is over the limit AND at least 4 of 5 rounds agree, so one noisy round cannot fail a change.
 
 Cases live in ``scripts/bench-abba.json``: a name, a command that runs at the root of a checkout, and optional stdin.
@@ -28,11 +28,13 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
-LIMITS = {"instructions": 1.03, "cpu_s": 1.15, "peak_kb": 1.10}
+# Wall time also sees waiting, but a busy machine moves it, so only a large change counts.
+LIMITS = {"instructions": 1.03, "cpu_s": 1.15, "wall_s": 1.5, "peak_kb": 1.10}
 AGREE = 0.8
 _PERF_OPEN = {"x86_64": 298, "aarch64": 241}
 
@@ -41,6 +43,7 @@ class Sample(NamedTuple):
     code: int
     instructions: int | None
     cpu_s: float
+    wall_s: float
     peak_kb: int
 
 
@@ -77,14 +80,16 @@ def _measure(command: str, cwd: Path, stdin_fd: int, env: dict[str, str]) -> Sam
             os.dup2(null, 1)
             os.dup2(null, 2)
             os.chdir(cwd)
+            began = time.monotonic()
             child = os.fork()
             if child == 0:
                 argv = shlex.split(command)
                 os.execvpe(argv[0], argv, env)
             _, status, usage = os.wait4(child, 0)
+            wall = time.monotonic() - began
             # planted-bug: ok - needs a hardware counter, which test machines may refuse
             count = struct.unpack("Q", os.read(fd, 8))[0] if fd is not None else -1
-            line = [os.waitstatus_to_exitcode(status), count, usage.ru_utime + usage.ru_stime, usage.ru_maxrss]
+            line = [os.waitstatus_to_exitcode(status), count, usage.ru_utime + usage.ru_stime, wall, usage.ru_maxrss]
             os.write(write, json.dumps(line).encode())
         finally:
             os._exit(0)
@@ -92,8 +97,8 @@ def _measure(command: str, cwd: Path, stdin_fd: int, env: dict[str, str]) -> Sam
     with os.fdopen(read, "rb") as pipe:
         raw = pipe.read()
     os.waitpid(pid, 0)  # planted-bug: ok - the pipe is at its end, so the child is gone
-    code, count, cpu, peak = json.loads(raw)
-    return Sample(code, count if count > 0 else None, cpu, peak)
+    code, count, cpu, wall, peak = json.loads(raw)
+    return Sample(code, count if count > 0 else None, cpu, wall, peak)
 
 
 def verdict(old: list[tuple[float, float]], new: list[tuple[float, float]], limit: float) -> tuple[float, bool]:
@@ -107,6 +112,7 @@ def verdict(old: list[tuple[float, float]], new: list[tuple[float, float]], limi
 
 def checkout(repo: Path, ref: str, dest: Path, setup: list[str]) -> Path:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    # planted-bug: ok - git takes the commit id as bytes too
     sha = subprocess.run(
         ["git", "-C", str(repo), "rev-parse", "--verify", f"{ref}^{{commit}}"], capture_output=True, text=True, env=env
     )

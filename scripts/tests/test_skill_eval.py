@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -287,3 +288,26 @@ def test_runs_live_outside_home_and_in_a_folder_of_our_own(lab: Lab, monkeypatch
     lab.skill.write_text(NEW, encoding="utf-8")
     start = ["--repo", str(lab.repo), "start", "--skill", "greet", "--base", "main", "--model", "m"]
     assert skill_eval.main(start) == 2 and not list(lab.runs.glob("greet-*"))
+
+
+def test_the_order_of_files_does_not_change_the_digest() -> None:
+    assert skill_eval.digest({"a": "1", "b": "2"}) == skill_eval.digest({"b": "2", "a": "1"})
+
+
+def test_a_skill_without_cases_is_told_to_write_them(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    (lab.repo / "evals" / "skills" / "greet.json").unlink()
+    proc = lab("start")
+    assert proc.returncode == 2 and "no cases: write evals/skills/greet.json first" in proc.stderr
+
+
+def test_answers_and_judges_cannot_read_the_installed_rules(tmp_path: Path) -> None:
+    """Judges once marked a new text down because the live one said something else."""
+    calls = []
+    real = load_script_module(SCRIPT.with_name("external-agent.py"), "external_agent")
+    agent = SimpleNamespace(command=real.command, _call=lambda cmd, *_a: calls.append(cmd) or (0, "x"))
+    (tmp_path / "task.txt").write_text("t", encoding="utf-8")
+    skill_eval._ask(agent, tmp_path, tmp_path / "task.txt", "m")
+    (cmd,) = calls
+    assert "Bash" not in " ".join(cmd) and cmd[cmd.index("--tools") + 1] == "Read,Write"
+    assert cmd[-3:] == ["--disable-slash-commands", "--disallowedTools", "Read(~/**)"]

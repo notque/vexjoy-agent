@@ -129,8 +129,8 @@ class TestDefaultModel:
         path = tmp_path / "schedules.json"
         path.write_text(json.dumps({"jobs": [{"name": "bare", "prompt": "do the thing"}]}))
         monkeypatch.setattr(scheduler_ctl, "_DEFAULT_CONFIG", path)
-        assert scheduler_ctl._DEFAULT_MODEL == "opus"
-        assert scheduler_ctl.load_config()["jobs"][0]["model"] == "opus"
+        assert scheduler_ctl._DEFAULT_MODEL == "claude-opus-5-6"
+        assert scheduler_ctl.load_config()["jobs"][0]["model"] == "claude-opus-5-6"
 
     def test_no_sonnet_fallback_in_scheduler_sources(self) -> None:
         scripts = Path(__file__).resolve().parent.parent

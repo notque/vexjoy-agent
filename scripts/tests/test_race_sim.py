@@ -5,10 +5,12 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import random
 import sys
 import tempfile
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -221,3 +223,52 @@ def test_waiting_for_a_lock_lets_the_holder_finish(tmp_path: Path) -> None:
 
     for seed in range(20):
         assert not simulate(seed, {n: lambda n=n: work(n) for n in "abc"}).errors
+
+
+def test_chance_and_the_date_come_from_the_seed(tmp_path: Path) -> None:
+    def work() -> list[object]:
+        out: list[object] = []
+        for _ in range(4):
+            if random.random() < 0.5:
+                os.stat(tmp_path / ".")
+            (tmp_path / "f").write_text("x", encoding="utf-8")
+            out += [random.random(), datetime.now(), datetime.now(timezone.utc), datetime.utcnow()]
+        return out
+
+    before = random.getstate()
+    first, second = (simulate(5, {"a": work, "b": work}) for _ in range(2))
+    assert not first.errors and first.values == second.values and first.trace == second.trace
+    assert random.getstate() == before
+    naive, aware, utc = first.values["a"][1:4]
+    assert isinstance(naive, datetime) and aware.tzinfo is timezone.utc and utc == aware.replace(tzinfo=None)
+    assert datetime.now().year > 2023  # the real clock is back
+
+
+def test_the_date_is_real_outside_an_actor(tmp_path: Path) -> None:
+    seen: list[datetime] = []
+
+    def work() -> None:
+        thread = threading.Thread(target=lambda: seen.append(datetime.now()))
+        thread.start()
+        thread.join()
+
+    simulate(1, {"a": work})
+    assert abs(seen[0].timestamp() - time.time()) < 60
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs fcntl")
+def test_a_lock_that_does_not_wait_says_it_is_taken(tmp_path: Path) -> None:
+    import fcntl
+
+    def work() -> str:
+        with (tmp_path / "l").open("w") as one, (tmp_path / "l").open("w") as two:
+            fcntl.flock(one, fcntl.LOCK_EX)
+            try:
+                fcntl.flock(two, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                fcntl.flock(one, fcntl.LOCK_UN)
+                fcntl.flock(two, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return "taken, then free"
+        return "both got it"
+
+    assert simulate(3, {"a": work}).values == {"a": "taken, then free"}

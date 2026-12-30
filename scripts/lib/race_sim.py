@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import builtins
 import contextlib
+import datetime
 import io
 import os
 import random
+import sys
 import tempfile
 import threading
 import time
@@ -133,6 +135,23 @@ def _patches(world: _World) -> list[Any]:
     out += [mock.patch.object(builtins, "open", opened), mock.patch.object(io, "open", opened)]
     out += [mock.patch.object(time, n, simulated(f, getattr(time, n))) for n, f in now.items()]
     out.append(mock.patch.object(time, "sleep", sleep))
+
+    class Clock(datetime.datetime):
+        """`datetime.now()` reads the system clock in C, so the class itself is replaced where a module holds it."""
+
+        @classmethod
+        def now(cls, tz: datetime.tzinfo | None = None) -> Any:  # a real datetime, not this class
+            return real_datetime.fromtimestamp(world.clock / 1e9, tz) if world.me() else real_datetime.now(tz)
+
+        @classmethod
+        def utcnow(cls) -> Any:
+            return cls.now(datetime.timezone.utc).replace(tzinfo=None)
+
+    real_datetime = datetime.datetime
+    for module in list(sys.modules.values()):
+        for name, value in list(getattr(module, "__dict__", {}).items()):
+            if value is real_datetime and module is not sys.modules[__name__]:
+                out.append(mock.patch.object(module, name, Clock))
     out.append(mock.patch.object(os, "getpid", simulated(lambda: world.pids[world.me() or ""], os.getpid)))
 
     def urandom(count: int, _real: Callable[[int], bytes] = os.urandom) -> bytes:
@@ -183,8 +202,12 @@ def simulate(seed: int, actors: dict[str, Callable[[], Any]], kill: Iterable[str
                 world.live.remove(name)
                 world.pick()
 
+    shared = random.getstate()
+    random.seed(seed)  # One actor runs at a time, so the shared generator is part of the schedule too.
+    # planted-bug: ok - daemon only matters to a run that hangs
     threads = [threading.Thread(target=body, args=item, daemon=True) for item in actors.items()]
     with contextlib.ExitStack() as stack:
+        stack.callback(random.setstate, shared)
         for patch in _patches(world):
             stack.enter_context(patch)
         for thread in threads:
