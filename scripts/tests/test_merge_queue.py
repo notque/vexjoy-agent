@@ -33,10 +33,14 @@ home = Path({home!r})
 sha, page = re.fullmatch(r"repos/o/n/commits/([0-9a-f]{{40}})/check-runs\?per_page=100(?:&page=(\d+))?", sys.argv[2]).groups()
 refs = subprocess.run(["git", "-C", {origin!r}, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/queue"],
                       capture_output=True, text=True).stdout
+rule = (home / "rule.py").read_text()
+if not refs and "refs" not in rule:  # GitHub has no check for a commit that nobody pushed
+    print(json.dumps({{"total_count": 0, "check_runs": []}}))
+    sys.exit()
 with (home / "gh.log").open("a") as log:
     log.write(json.dumps({{"argv": sys.argv[1:], "sha": sha, "refs": refs}}) + "\n")
 polls = len((home / "gh.log").read_text().splitlines())
-exec((home / "rule.py").read_text())
+exec(rule)
 """
 
 
@@ -536,6 +540,21 @@ def test_broken_branch_bounces_nothing(world: World) -> None:
     assert world.tip() == before
 
 
+def test_the_entry_that_mends_a_broken_branch_lands_from_behind(world: World) -> None:
+    """Also when a core entry, and one that builds on it, are in front."""
+    world.seed(world.config("test ! -f bad && echo 1 passed", core=("core*",)), bad="1")
+    world.branch("a", {"core1": "1"})
+    world.branch("b", {"b": "1"}, start="a")
+    world.git("checkout", "-q", "-b", "mend", "main")
+    world.git("rm", "-q", "bad")
+    world.git("commit", "-qm", "added the fix")
+    world.git("checkout", "-q", "main")
+    for name in ("a", "b", "mend"):
+        world.submit(name)
+    world.run(0)
+    assert world.subjects() == ["added the fix", "added a", "added b"]
+
+
 @pytest.mark.parametrize("output", ["0 passed", "all good", "no tests ran"])
 def test_a_pass_without_a_count_does_not_land(world: World, output: str) -> None:
     world.seed(world.config(f"test -e a && echo '{output}' || echo 1 passed"))
@@ -931,12 +950,28 @@ def test_github_answer_from_a_failed_call_is_not_used(world: World) -> None:
     assert len(gh_log(world)) == 3
 
 
+@pytest.mark.parametrize(("before", "after", "code"), [("success", "failure", 1), ("failure", "success", 0)])
+def test_github_checks_of_a_pull_request_do_not_answer(world: World, before: str, after: str, code: int) -> None:
+    github(
+        world,
+        f"if has('a') or not has('base.txt') or not refs:\n    old = [run(1, 'linux', {before!r}), run(2, 'macos', {before!r})]\n"
+        f"    say(*old, *([run(3, 'linux', {after!r}), run(4, 'macos', {after!r})] if refs and polls > 3 else []))\n"
+        "else:\n    say(run(5, 'linux'), run(6, 'macos'))\n",
+    )
+    world.branch("a", {"a": "1"})
+    world.submit("a")
+    world.run(code)
+    assert world.states() == ["bounced" if code else "landed"]
+
+
 def test_github_check_from_an_earlier_try_does_not_answer_for_this_one(world: World) -> None:
     """GitHub lists the old, failed check of the same commit until the new one starts."""
     github(
         world,
         "old = [run(1, 'linux', 'failure' if has('a') else 'success'), run(2, 'macos')]\n"
-        "say(*old, *([run(3, 'linux'), run(4, 'macos')] if (home / 'fixed').exists() and refs else []))\n",
+        "fixed = (home / 'fixed').exists()\n"
+        "new = [run(3, 'linux'), run(4, 'macos')]\n"
+        "say(*(old if refs or fixed else []), *(new if refs and fixed else []))\n",
     )
     world.branch("a", {"a": "1"})
     world.submit("a")
@@ -953,7 +988,7 @@ def test_github_that_never_lists_the_earlier_checks_judges_nothing(world: World)
     world.branch("a", {"a": "1"})
     world.submit("a")
     world.run(1)
-    (world.tmp / "rule.py").write_text("sys.exit(1)\n")
+    (world.tmp / "rule.py").write_text("sys.exit(1)  # with or without refs\n")
     world.submit("a")
     assert "did not list the earlier checks" in world.run(1).stderr
     assert world.states() == ["bounced", "queued"]

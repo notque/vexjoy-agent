@@ -18,13 +18,15 @@ import sys
 from pathlib import Path
 
 TYPE_PREFIX = re.compile(
-    r"^(?:feat|fix|docs?|chore|refactor|tests?|ci|perf|style|build|revert)(?:\([^)]*\))?!?:\s", re.IGNORECASE
+    r"^(?:feat|fix|docs?|chore|refactor|tests?|ci|perf|style|build|revert)(?:\([^)]*\))?!?:(?!:)\s*", re.IGNORECASE
 )
 # "Fix", "A", "Don't", and "Re-ran", not an acronym or a name such as "AGENTS.md", "CI", or "GitHub".
-CAPITALIZED = re.compile(r"^[A-Z][a-z]*(?:['\u2019-][a-z]+)*(?=[\s:;,!?]|$)")
+CAPITALIZED = re.compile(r"^[A-Z][a-z]*(?:['\u2019-][a-z]+)*(?![\w+#-]|\.\w|/[A-Z])")
 PR_NUMBER = re.compile(r"\s*\(#\d+\)$")
 # Git writes these subjects itself.
-GENERATED = re.compile(r"^(?:Merge |Revert \"|Reapply \"|fixup! |squash! |amend! )")
+GENERATED = re.compile(
+    r"^(?:Merge (?:(?:remote-tracking )?branch(?:es)? '|tag '|commit '|pull request #)|Revert \"|Reapply \"|fixup! |squash! |amend! )"
+)
 
 
 def style_findings(subject: str) -> list[str]:

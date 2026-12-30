@@ -1079,3 +1079,19 @@ def test_a_message_that_cannot_be_queued_is_reported(adapter, queue_dir: Path, m
     monkeypatch.setattr(adapter, "_write_queue", full)
     adapter.queue_deferred_context("c", "text")
     assert "could not queue an advisory: disk full" in capsys.readouterr().err
+
+
+def test_a_blocked_prompt_keeps_the_queued_messages(tmp_path: Path) -> None:
+    hooks = {"say": "print('ADVISORY-1')", "block": "import sys; sys.exit(2)", "ok": ""}
+    for name, text in hooks.items():
+        (tmp_path / f"{name}.py").write_text(text, encoding="utf-8")
+    env = {"VEXJOY_AGY_DEFERRED_DIR": str(tmp_path / "q")}
+
+    def call(name: str, event: str, drain: bool = True) -> str:
+        payload = {"conversationId": "c1"}
+        return _run_cli(tmp_path / f"{name}.py", event, "open", payload, drain_deferred=drain, extra_env=env).stdout
+
+    call("say", "PostToolUse", False)
+    assert "ADVISORY-1" not in call("block", "PreInvocation")
+    assert "ADVISORY-1" in call("ok", "PreInvocation")
+    assert "ADVISORY-1" not in call("ok", "PreInvocation")

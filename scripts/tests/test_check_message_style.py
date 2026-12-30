@@ -8,6 +8,11 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from lib.script_loader import load_script_module
+
+style = load_script_module(Path(__file__).resolve().parents[1] / "check-message-style.py", "check_message_style")
+
 SCRIPT = Path(__file__).resolve().parents[1] / "check-message-style.py"
 
 
@@ -75,3 +80,13 @@ def test_git_comment_lines_are_not_the_subject() -> None:
 def test_only_a_blocked_message_prints_the_example() -> None:
     assert "fixed the stale routing map" in _cli("--message-file", "Fix it\n").stderr
     assert _cli("--message-file", "fixed it\n").stderr == ""
+
+
+@pytest.mark.parametrize("subject", ["Fixed/updated it", "Added(again) it", "feat:added it", "Merge the two parsers"])
+def test_no_way_around_with_punctuation_or_merge(subject: str) -> None:
+    assert style.style_findings(subject)
+
+
+@pytest.mark.parametrize("subject", ["A/B tests ran", "C++ parser fixed", "Merge branch 'x'", "Merge tag 'v1'"])
+def test_names_and_git_subjects_pass(subject: str) -> None:
+    assert not style.style_findings(subject)

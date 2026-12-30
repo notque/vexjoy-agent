@@ -100,6 +100,17 @@ def _untracked(root: Path) -> list[str]:
     ]
 
 
+def _digest(path: Path) -> str:
+    if path.is_symlink():
+        return os.readlink(path)
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
+
+
+def _unchanged(root: Path, skip: dict[str, str]) -> list[str]:
+    """The user's own untracked files that nobody touched since the start. A finished draft is work."""
+    return [p for p, digest in dict(skip).items() if _digest(root / p) == digest]
+
+
 def _snapshot(root: Path, parent: str | None, skip: list[str]) -> str:
     """Commit the work tree as it is now, without touching its index, branch, or files."""
     index = _home() / f".index-{secrets.token_hex(6)}"
@@ -236,7 +247,8 @@ def cmd_start(args: argparse.Namespace) -> int:
     shutil.copy(accept, hidden)
     shutil.copy(brief, run / "brief.md")
     state: dict[str, Any] = {
-        "dir": str(run), "key": args.key, "repo": str(args.repo), "mode": args.mode, "base": base, "skip": skip,
+        "dir": str(run), "key": args.key, "repo": str(args.repo), "mode": args.mode, "base": base,
+        "skip": {p: _digest(args.repo / p) for p in skip}, "reviewed": [],
         "accept": str(hidden), "accept_sha": hashlib.sha256(hidden.read_bytes()).hexdigest(), "suite": args.suite,
         "setup": args.setup, "test_edits": args.test_edits, "timeout": args.timeout, "status": "building", "round": 0,
         "candidates": {}, "blocks": [], "reviews": [],
@@ -332,7 +344,7 @@ def _judge(state: dict[str, Any], name: str) -> dict[str, Any]:
     """Snapshot one version and run every check on a clean copy of it."""
     cand = state["candidates"][name]
     repo = Path(cand["repo"])
-    commit = _snapshot(repo, state["base"], state["skip"] if state["mode"] == "review" else [])
+    commit = _snapshot(repo, state["base"], _unchanged(repo, state["skip"]) if state["mode"] == "review" else [])
     stat = _text(repo, "diff", "--numstat", state["base"], commit).splitlines()
     lines = sum(int(n) for row in stat for n in row.split("\t")[:2] if n.isdigit())
     problems: list[str] = []
@@ -389,7 +401,10 @@ def cmd_collect(args: argparse.Namespace) -> int:
         raise UsageError(f"round {state['round']} is open: each reviewer needs `passed` first")
     for name in state["candidates"]:
         state["candidates"][name] = _judge(state, name)
-    state["round"] += 1
+    # A round in which no version passes gives the reviewers nothing to read, so it does not count.
+    state["round"] += (
+        any(not c["problems"] for c in state["candidates"].values()) or state["round"] == MAX_REVIEW_ROUNDS
+    )
     final = state["round"] > MAX_REVIEW_ROUNDS
     names = list(state["candidates"])
     random.SystemRandom().shuffle(names)
@@ -403,15 +418,17 @@ def cmd_collect(args: argparse.Namespace) -> int:
         for problem in cand["problems"]:
             print("  " + problem.replace("\n", "\n    "))
         cand["label"] = label
-    _save(state, "collected", round=state["round"], failed=[n for n in names if state["candidates"][n]["problems"]])
     live = [label for label, name in state["labels"].items() if not state["candidates"][name]["problems"]]
+    if not live and not final:
+        state["status"] = "building"
+    if not final:
+        state["reviewed"] = sorted({*state["reviewed"], *(state["labels"][x] for x in live)})
+    _save(state, "collected", round=state["round"], failed=[n for n in names if state["candidates"][n]["problems"]])
     if final:
         print("Both review rounds are used. Run `verdict`.")
     elif not live:
         print("No version passes, so there is nothing to review yet. Send each builder its own failures, not the")
-        print(
-            f"acceptance script, then mark the round with `passed` for reviewers 1-{REVIEWERS} --ran none, and `collect` again."
-        )
+        print("acceptance script, then `collect` again. To stop instead: `verdict --give-up`.")
     else:
         _write_reviewer_prompts(state, live)
     return 0 if live else 1
@@ -519,8 +536,8 @@ def cmd_drop(args: argparse.Namespace) -> int:
 
 def cmd_passed(args: argparse.Namespace) -> int:
     state = _reviewing(args)
-    if args.ran.strip().lower() == "none" and any(not c["problems"] for c in state["candidates"].values()):
-        raise UsageError("--ran none is only for a round in which no version passed the checks")
+    if args.ran.strip().lower() == "none":
+        raise UsageError("--ran says what the reviewer ran and saw: a review that ran nothing does not count")
     state["reviews"].append({"round": state["round"], "reviewer": args.reviewer, "model": args.model, "ran": args.ran})
     _save(state, "review_done", reviewer=args.reviewer, round=state["round"])
     if not _round_done(state):
@@ -544,7 +561,8 @@ def cmd_passed(args: argparse.Namespace) -> int:
 
 
 def _failing(state: dict[str, Any], name: str) -> bool:
-    return bool(state["candidates"][name].get("problems") or _open_blocks(state, name))
+    unseen = name not in state["reviewed"]
+    return bool(unseen or state["candidates"][name].get("problems") or _open_blocks(state, name))
 
 
 def _report(state: dict[str, Any], winner: str | None) -> str:
@@ -552,7 +570,8 @@ def _report(state: dict[str, Any], winner: str | None) -> str:
     rows += ["| Builder | Files | Lines | Result |", "|---|---|---|---|"]
     for name, cand in state["candidates"].items():
         bugs = [f"bug {b['id']}" for b in _open_blocks(state, name)]
-        why = "; ".join([p.splitlines()[0] for p in cand.get("problems", [])] + bugs)
+        unseen = [] if name in state["reviewed"] else ["no reviewer saw it"]
+        why = "; ".join([p.splitlines()[0] for p in cand.get("problems", [])] + bugs + unseen)
         rows.append(f"| {name} | {cand.get('files', 0)} | {cand.get('lines', 0)} | {why or 'passes everything'} |")
     rows += ["", "## What the reviewers claimed", ""]
     if state["blocks"]:
@@ -572,7 +591,8 @@ def _report(state: dict[str, Any], winner: str | None) -> str:
 
 def cmd_verdict(args: argparse.Namespace) -> int:
     state = _load(args)
-    if state["status"] not in {"reviewing", "judging"} or (state["status"] == "reviewing" and not _round_done(state)):
+    ready = {"judging": True, "reviewing": _round_done(state), "building": args.give_up}
+    if not ready.get(state["status"]):
         raise UsageError(f"not ready (status: {state['status']}): collect, then get both reviews")
     good = [n for n in state["candidates"] if not _failing(state, n)]
     winner = min(good, key=lambda n: state["candidates"][n]["lines"]) if good else None
@@ -607,7 +627,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
         print(f"NOT PROVEN: the acceptance script fails in the real tree (exit {code}):\n{output[-2000:]}")
         return 1
     cand = state["candidates"][state["winner"]]
-    now = _snapshot(args.repo, state["base"], state["skip"])
+    now = _snapshot(args.repo, state["base"], _unchanged(args.repo, state["skip"]))
     source = Path(cand["repo"])
     seen, here = _tree(source, cand["commit"]), _tree(args.repo, now)
     edited = sorted(p for p in seen.keys() | here.keys() if seen.get(p) != here.get(p))

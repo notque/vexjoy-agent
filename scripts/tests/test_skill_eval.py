@@ -311,3 +311,18 @@ def test_answers_and_judges_cannot_read_the_installed_rules(tmp_path: Path) -> N
     (cmd,) = calls
     assert "Bash" not in " ".join(cmd) and cmd[cmd.index("--tools") + 1] == "Read,Write"
     assert cmd[-3:] == ["--disable-slash-commands", "--disallowedTools", "Read(~/**)"]
+
+
+def test_a_longer_name_with_the_same_start_is_another_skill(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    assert lab("start").returncode == 0
+    (own,) = lab.runs.glob("greet-*/state.json")
+    other = lab.runs / "greet-zz" / "state.json"
+    other.parent.mkdir()
+    other.write_text(
+        own.read_text(encoding="utf-8").replace('"skill": "greet"', '"skill": "greet-zz"'), encoding="utf-8"
+    )
+    args = SimpleNamespace(skill="greet")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("VEXJOY_SKILL_EVAL_DIR", str(lab.runs))
+        assert skill_eval._load(args)["skill"] == "greet"

@@ -129,11 +129,26 @@ def _patches(world: _World) -> list[Any]:
         "monotonic": lambda: world.clock / 1e9,
         "monotonic_ns": lambda: world.clock,
         "perf_counter": lambda: world.clock / 1e9,
+        "perf_counter_ns": lambda: world.clock,
+        "process_time": lambda: world.clock / 1e9,
+        "process_time_ns": lambda: world.clock,
+    }
+    real_gmtime, real_localtime, real_strftime = time.gmtime, time.localtime, time.strftime
+
+    def at(seconds: float | None) -> float | None:
+        return world.clock / 1e9 if seconds is None and world.me() else seconds
+
+    texts: dict[str, Any] = {
+        "gmtime": lambda secs=None: real_gmtime(at(secs)),
+        "localtime": lambda secs=None: real_localtime(at(secs)),
+        "strftime": lambda form, when=None: real_strftime(form, when or real_localtime(at(None))),
+        "ctime": lambda secs=None: time.asctime(real_localtime(at(secs))),
     }
     out = [mock.patch.object(os, c, wrap(c, getattr(os, c))) for c in _CALLS if hasattr(os, c)]
     opened = wrap("fopen", builtins.open)
     out += [mock.patch.object(builtins, "open", opened), mock.patch.object(io, "open", opened)]
     out += [mock.patch.object(time, n, simulated(f, getattr(time, n))) for n, f in now.items()]
+    out += [mock.patch.object(time, n, f) for n, f in texts.items()]
     out.append(mock.patch.object(time, "sleep", sleep))
 
     class Clock(datetime.datetime):

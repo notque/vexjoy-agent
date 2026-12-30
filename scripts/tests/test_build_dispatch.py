@@ -1288,7 +1288,6 @@ def test_neon_xhigh_explicit_pick_requires_manual_override():
         "gemini-4-carbon-medium",
         "gemini-4-hydrogen-medium",
         "gemini-pro-orchestrator-neon",
-        "claude-opus-5-5-medium",
         "gemini-4-argon",
         "gemini-4-argon-low",
         "gemini-4-argon-medium",
@@ -1960,3 +1959,10 @@ def test_gpt_picks_need_their_effort_and_their_own_family() -> None:
     crossed = {"model_policy": "standard", "model": "opus", "model_effort": "high", "manual_model_override": True}
     with pytest.raises(bd.InputError, match="must use a GPT model"):
         bd.build_marker(_decision(provider="openai", **crossed))
+
+
+@pytest.mark.parametrize("model", ("claude-sonnet-5-5-medium", "claude-opus-5-5-high"))
+def test_the_full_name_of_another_claude_model_needs_the_user(model: str) -> None:
+    with pytest.raises(bd.InputError, match="manual_model_override"):
+        bd.build_marker(_decision(model=model))
+    assert model in bd.build_marker(_decision(model=model, manual_model_override=True))

@@ -473,11 +473,10 @@ class Queue:
 
     def _gate_github(self, gate: dict[str, Any], timeout_s: float, sha: str) -> tuple[bool | None, str]:
         branch = f"queue/{sha[:12]}-{uuid.uuid4().hex[:8]}"
-        again = any(ev["event"] == "queue_branch_created" and ev["sha"] == sha for ev in self.events())
         self.log("queue_branch_created", branch=branch, sha=sha)  # first, so a killed run is cleaned up later
         try:
-            # GitHub keeps the checks of an earlier try on the same commit. They must not answer for this one.
-            old = self._old_checks(gate, timeout_s, sha) if again else 0
+            # GitHub keeps the checks of an earlier try or a pull request. They must not answer for this one.
+            old = self._old_checks(gate, timeout_s, sha)
             if old is None:
                 return None, f"the gate timed out: GitHub did not list the earlier checks of {sha[:12]}"
             git(self.store, "push", "-q", "origin", f"{sha}:refs/heads/{branch}")
@@ -584,12 +583,23 @@ class Queue:
         clean = True
         limit = BATCH_SIZE
         good_tip = ""  # a target commit that the gate passed in this run
+        broken_tip, broken = "", ""  # a target commit that the gate failed, and what it said
+        waiting: set[str] = set()  # entries that cannot be judged on the broken tip
         while True:
             tip, cfg = self.target("refs/heads/")
             self.recover(tip)
             queued = [e for e in self.entries().values() if e["state"] == "queued"]
             if not queued:
                 return clean
+            if tip != broken_tip:
+                waiting.clear()
+            # On a broken target, look for the entry that mends it before giving up.
+            queued = [e for e in queued if e["id"] not in waiting]
+            if not queued:
+                raise QueueStop(
+                    f"{cfg['branch']} is broken: the gate also fails on the bare origin tip {tip[:12]}, "
+                    f"so nothing bounced\n{broken}"
+                )
 
             batch: dict[str, list[str]] = {}
             already_there: dict[str, list[str]] = {}
@@ -600,7 +610,9 @@ class Queue:
                     new, there = self.replay(head, entry["sha"], copies)
                 except Unfit as exc:
                     # Behind other entries this proves nothing yet: they may bounce. Judge it on the real tip.
-                    if not batch:
+                    if waiting and not batch:
+                        waiting.add(entry["id"])  # it may build on an entry that waits
+                    elif not batch:
                         self.bounce(entry["id"], str(exc))
                         clean = False
                     break
@@ -619,11 +631,14 @@ class Queue:
             self.log("batch_built", tip=tip, sha=head, ids=list(batch))
             ok, shown = self.gate(cfg, head)
             # Silence can be the gate's own fault. Ask it about the target first, or an outage costs a wait per split.
-            if ok is None and good_tip != tip:
+            if ok is None and tip not in (good_tip, broken_tip):
                 tip_ok, tip_shown = self.gate(cfg, tip)
                 if tip_ok is None:
                     raise QueueStop(tip_shown)
-                good_tip = tip if tip_ok else ""
+                if tip_ok:
+                    good_tip = tip
+                else:
+                    broken_tip, broken = tip, tip_shown
             if not ok and len(batch) > 1:
                 limit = len(batch) // 2
                 self.log("batch_split", ids=list(batch), next_size=limit)
@@ -640,14 +655,17 @@ class Queue:
                 self.land(batch, already_there)
                 good_tip = head
             else:
-                tip_ok, tip_shown = (True, "") if good_tip == tip else self.gate(cfg, tip)
-                if tip_ok is None:
-                    raise QueueStop(tip_shown)
-                if not tip_ok:
-                    raise QueueStop(
-                        f"{cfg['branch']} is broken: the gate also fails on the bare origin tip {tip[:12]}, "
-                        f"so nothing bounced\n{tip_shown}"
-                    )
+                if tip not in (good_tip, broken_tip):
+                    tip_ok, tip_shown = self.gate(cfg, tip)
+                    if tip_ok is None:
+                        raise QueueStop(tip_shown)
+                    if not tip_ok:
+                        broken_tip, broken = tip, tip_shown
+                if tip == broken_tip:
+                    waiting.update(batch)
+                    self.log("target_broken", tip=tip, ids=list(batch))
+                    limit = BATCH_SIZE
+                    continue
                 if self.moved(tip):
                     continue
                 self.bounce(next(iter(batch)), shown)

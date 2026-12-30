@@ -218,16 +218,12 @@ def test_a_fixed_bug_reopens_the_version_and_an_unfixed_one_ends_with_nothing(be
     assert [b["status"] for b in bench.state["blocks"]] == ["fixed", "open"]
 
 
-def test_nothing_ships_after_two_failed_rounds(bench: Bench) -> None:
+def test_nothing_ships_when_nothing_passes(bench: Bench) -> None:
     bench.start()
     bench.build("print(9)\n", None)
     for _ in range(2):
         assert bench("collect").returncode == 1
-        for number in ("1", "2"):
-            bench("passed", "--reviewer", number, "--model", "m", "--ran", "none")
-    assert bench("collect").returncode == 1
-    assert bench("collect").returncode == 2, "no third round"
-    assert bench("verdict").returncode == 1
+    assert bench("verdict", "--give-up").returncode == 1
     assert not (bench.repo / "add.py").exists()
     assert bench("verify").returncode == 1
 
@@ -273,8 +269,6 @@ def test_the_user_tree_is_untouched_until_the_verdict(bench: Bench) -> None:
 def test_review_mode_checks_work_done_in_the_repo(bench: Bench) -> None:
     assert bench.start("--mode", "review").returncode == 0
     assert "NOT BUILT" in bench("collect").stdout
-    for number in ("1", "2"):
-        bench("passed", "--reviewer", number, "--model", "m", "--ran", "none")
     (bench.repo / "add.py").write_text(GOOD, encoding="utf-8")
     assert bench("collect").returncode == 0
     bench.review()
@@ -320,13 +314,10 @@ def test_each_step_says_what_comes_next(bench: Bench) -> None:
     bench.start()
     bench.build("print(9)\n", None)
     assert "nothing to review yet" in bench("collect").stdout
-    for number in ("1", "2"):
-        bench("passed", "--reviewer", number, "--model", "m", "--ran", "none")
     bench.build(GOOD, GOOD)
     assert "Give each file above" in bench("collect").stdout
     assert "Waiting" in bench("passed", "--reviewer", "1", "--model", "m", "--ran", "all").stdout
     assert "Every version passes" in bench("passed", "--reviewer", "2", "--model", "m", "--ran", "all").stdout
-    assert "Both review rounds are used" in bench("collect").stdout
     assert "work tree, not committed" in bench("verdict").stdout
 
 
@@ -452,3 +443,51 @@ def test_the_report_says_why_a_claim_was_dropped_and_only_then(bench: Bench) -> 
     bench("collect")
     assert bench.block("one").returncode == 0 and bench.block("two").returncode == 1
     assert [b["why"].startswith("did not reproduce") for b in bench.state["blocks"]] == [False, True]
+
+
+def test_failed_rounds_do_not_count_and_an_unseen_version_never_ships(bench: Bench) -> None:
+    bench.start()
+    bench.build("print('no')\n", None)
+    for _ in range(3):
+        assert bench("collect").returncode == 1
+        assert bench("passed", "--reviewer", "1", "--model", "m", "--ran", "x").returncode == 2, "nothing to review"
+    assert bench.state["round"] == 0
+    bench.build(GOOD, None)
+    assert "REVIEWER 1" in bench("collect").stdout
+
+
+def test_a_version_that_first_passes_after_the_last_review_does_not_win(bench: Bench) -> None:
+    bench.start()
+    bench.build(GOOD + "# a longer version\n" * 9, "print('no')\n")
+    for _ in range(2):
+        bench("collect")
+        bench.review()
+    bench.build(None, GOOD)
+    bench("collect")
+    out = bench("verdict").stdout
+    assert "shipped builder one" in out and "no reviewer saw it" in out
+
+
+def test_giving_up_works_when_nothing_ever_passed(bench: Bench) -> None:
+    bench.start()
+    bench("collect")
+    assert bench("verdict").returncode == 2
+    proc = bench("verdict", "--give-up")
+    assert proc.returncode == 1 and "NOTHING SHIPPED" in proc.stdout
+
+
+def test_no_third_review_round(bench: Bench) -> None:
+    bench.start()
+    bench.build(GOOD, GOOD)
+    for _ in range(2):
+        bench("collect")
+        bench.review()
+    assert "Both review rounds are used" in bench("collect").stdout
+    assert bench("collect").returncode == 2
+
+
+def test_a_finished_draft_is_work(bench: Bench) -> None:
+    (bench.repo / "add.py").write_text("raise NotImplementedError\n", encoding="utf-8")
+    bench.start("--mode", "review")
+    (bench.repo / "add.py").write_text(GOOD, encoding="utf-8")
+    assert "PASS" in bench("collect").stdout

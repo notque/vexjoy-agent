@@ -153,3 +153,12 @@ def test_a_timeout_ends_what_the_agent_started(tmp_path: Path, escape: str, deaf
     assert proc.returncode == 1
     alive = subprocess.run(["ps", "-o", "stat=", "-p", pid.read_text().strip()], capture_output=True, text=True).stdout
     assert alive.strip()[:1] in {"", "Z"}
+
+
+@pytest.mark.parametrize("out", [">/dev/null 2>&1 ", ""])
+def test_a_child_that_outlives_the_agent_is_ended(tmp_path: Path, out: str) -> None:
+    pid = tmp_path / "pid"
+    fake = WORKS + f"[ -f probe.sh ] && exit 0\nsleep 60 {out}&\necho $! > {pid}\necho done\n"
+    _run(tmp_path, fake, *_task(tmp_path), "--timeout", "3")
+    state = subprocess.run(["ps", "-o", "stat=", "-p", pid.read_text().strip()], capture_output=True, text=True).stdout
+    assert not state.strip() or state.strip().startswith("Z")

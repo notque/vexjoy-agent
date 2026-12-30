@@ -637,7 +637,8 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
     # Claude models (fable, opus, sonnet, haiku), Google models (gemini-4-neon*,
     # older argon/flash ids, flash_lite, flash, pro), and codex wrapper.
     # Effort is optional and recorded in the marker (model@effort) for telemetry.
-    if model in ANTHROPIC_MODELS and model != "opus" and not manual:
+    # Antigravity lists Claude models by their full names, all of them older than Opus 5.6.
+    if (model in ANTHROPIC_MODELS or model.startswith("claude-")) and model != "opus" and not manual:
         raise InputError(
             f"model={model!r} requires manual_model_override=true: Opus does all Claude work unless the user names another model"
         )

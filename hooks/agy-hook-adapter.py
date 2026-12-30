@@ -771,13 +771,6 @@ def translate_child_result(
         return {}
 
     if agy_event in ("SessionStart", "PreInvocation"):
-        messages: list[str] = []
-        if drain_deferred:
-            messages.extend(drain_deferred_context(conv_id))
-        for key in ("system_message", "additional_context"):
-            val = fields.get(key)
-            if isinstance(val, str) and val and val not in messages:
-                messages.append(val)
         if agy_event == "PreInvocation" and (
             returncode == 2
             or fields.get("decision") in ("block", "deny")
@@ -789,6 +782,14 @@ def translate_child_result(
                 "injectSteps": [{"errorMessage": {"userMessage": block_reason}}],
                 "terminationBehavior": "terminate",
             }
+        # Only now: a blocked prompt shows no messages, so they must stay queued for the next one.
+        messages: list[str] = []
+        if drain_deferred:
+            messages.extend(drain_deferred_context(conv_id))
+        for key in ("system_message", "additional_context"):
+            val = fields.get(key)
+            if isinstance(val, str) and val and val not in messages:
+                messages.append(val)
         if not messages:
             return {}
         combined = "\n\n".join(messages)

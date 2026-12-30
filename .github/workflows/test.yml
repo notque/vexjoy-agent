@@ -302,7 +302,9 @@ jobs:
     needs: [test-shard, test-full, node-tests]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.test-shard.result }} ${{ needs.test-full.result }} ${{ needs.node-tests.result }}" = "success success success"
+      - run: test "${{ needs.test-shard.result }} ${{ needs.node-tests.result }}" = "success success"
+      # The full tier does not run on a pull request. Everywhere else a skip is a failure.
+      - run: test "${{ needs.test-full.result }}" = "${{ github.event_name == 'pull_request' && 'skipped' || 'success' }}"
 
   macos:
     if: always()

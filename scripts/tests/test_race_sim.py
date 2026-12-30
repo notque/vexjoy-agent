@@ -272,3 +272,14 @@ def test_a_lock_that_does_not_wait_says_it_is_taken(tmp_path: Path) -> None:
         return "both got it"
 
     assert simulate(3, {"a": work}).values == {"a": "taken, then free"}
+
+
+def test_every_clock_follows_the_seed() -> None:
+    def work() -> list[object]:
+        reads = (time.perf_counter_ns, time.process_time, time.process_time_ns, time.gmtime, time.localtime, time.ctime)
+        return [*(read() for read in reads), time.strftime("%Y-%m-%d %H:%M:%S"), time.gmtime(0).tm_year]
+
+    first = simulate(3, {"a": work}).values["a"]
+    time.sleep(1.1)
+    assert simulate(3, {"a": work}).values["a"] == first and first[-1] == 1970
+    assert abs(time.mktime(time.localtime()) - time.time()) < 5, "the real clock is back"

@@ -27,11 +27,13 @@ from pathlib import Path
 
 DEFAULT_MODEL = {"codex": "gpt-6-sol", "agy": "gemini-4-neon-medium", "claude": "claude-opus-5-6"}
 CLAUDE_TOOLS = ("Read", "Write", "Bash")
+MARK = "VEXJOY_AGENT_RUN"
 _USERNS = Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
 
 
 def _call(cmd: list[str], cwd: Path, timeout: int, data: str = "") -> tuple[int, str]:
     env = {k: v for k, v in os.environ.items() if k not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"}}
+    env[MARK] = secrets.token_hex(16)
     proc = subprocess.Popen(
         cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         encoding="utf-8", errors="replace", env=env,
@@ -42,7 +44,7 @@ def _call(cmd: list[str], cwd: Path, timeout: int, data: str = "") -> tuple[int,
     except subprocess.TimeoutExpired:
         return 124, f"timed out after {timeout}s"
     finally:
-        _stop(proc)
+        _stop(proc, f"{MARK}={env[MARK]}")
 
 
 def _family(root: int) -> list[int]:
@@ -60,15 +62,34 @@ def _family(root: int) -> list[int]:
     return found
 
 
-def _stop(proc: subprocess.Popen[str]) -> None:
-    """End a timed-out agent and what it started. Its commands can have sessions of their own, so a group is not enough."""
-    if proc.poll() is not None:
-        return
-    family = _family(proc.pid)
+def _marked(mark: str) -> list[int]:
+    """Every process that inherited *mark*, also one whose parent is gone."""
+    if os.name == "nt":
+        return []
+    if not Path("/proc/self/environ").exists():
+        rows = subprocess.run(
+            ["ps", "-A", "-E", "-ww", "-o", "pid=,command="],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            check=False,
+        )  # planted-bug: ok - macOS only, and CI runs these tests there
+        return [int(row.split()[0]) for row in rows.stdout.splitlines() if mark in row.split()]
+    found = []
+    for path in Path("/proc").glob("[0-9]*/environ"):
+        with contextlib.suppress(OSError):
+            if mark.encode() in path.read_bytes().split(b"\0"):
+                found.append(int(path.parent.name))
+    return found
+
+
+def _stop(proc: subprocess.Popen[str], mark: str) -> None:
+    """End the agent and what it started. Its commands can have sessions of their own, so a group is not enough."""
+    family = _family(proc.pid) if proc.poll() is None else []
     proc.terminate()  # A polite end lets the CLI stop its own commands first.
     with contextlib.suppress(subprocess.TimeoutExpired):
         proc.wait(3)
-    for pid in dict.fromkeys([*family, *_family(proc.pid)]):
+    for pid in dict.fromkeys([*family, *_family(proc.pid), *_marked(mark)]):
         if pid != proc.pid:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.kill(pid, signal.SIGKILL)

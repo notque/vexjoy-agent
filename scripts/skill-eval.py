@@ -147,10 +147,11 @@ def load_cases(repo: Path, name: str) -> list[dict[str, str]]:
 
 
 def _load(args: argparse.Namespace) -> dict[str, Any]:
-    runs = sorted(_runs().glob(f"{args.skill}-*/state.json"))
-    if not runs:
-        raise UsageError(f"no eval run for {args.skill}: run `start` first")
-    return json.loads(runs[-1].read_text(encoding="utf-8"))
+    for path in sorted(_runs().glob(f"{args.skill}-*/state.json"), reverse=True):
+        state = json.loads(path.read_text(encoding="utf-8"))
+        if state["skill"] == args.skill:  # The pattern for `review` also finds `review-notes`.
+            return state
+    raise UsageError(f"no eval run for {args.skill}: run `start` first")
 
 
 def _save(state: dict[str, Any]) -> None:
