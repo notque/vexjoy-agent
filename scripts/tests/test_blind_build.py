@@ -504,3 +504,39 @@ def test_a_bug_set_aside_after_the_last_check_no_longer_blocks(bench: Bench) -> 
     assert "bug 1 still shows" in bench("collect").stdout
     assert bench("drop", "--id", "1", "--why", "the repro is wrong").returncode == 0
     assert "shipped builder one" in bench("verdict").stdout
+
+
+def test_the_log_shows_the_price_and_the_later_fixes(bench: Bench) -> None:
+    def log() -> str:
+        cmd = [sys.executable, str(SCRIPT), "log", "--repo", str(bench.repo)]
+        proc = subprocess.run(cmd, env=bench.env, capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, proc.stderr
+        return proc.stdout.splitlines()[-1]
+
+    bench.start()
+    assert "| k |" not in log(), "not shipped yet"
+    bench.build(FAKE, None)
+    bench("collect")
+    bench.block("one")
+    bench.review()
+    bench.build(GOOD, None)
+    bench("collect")
+    bench.review()
+    assert "Record each builder" in bench("verdict").stdout
+    assert log().endswith("| not recorded | 1 | 0 |")
+    assert bench("tokens", "--who", "builder-one", "--count", "0").returncode == 2
+    bench("tokens", "--who", "builder-one", "--count", "1000")
+    assert "builder-one: 1,500 tokens" in bench("tokens", "--who", "builder-one", "--count", "500").stdout
+    for count in ("1", "199"):
+        assert bench("tokens", "--who", "reviewer-1", "--count", count).returncode == 0
+    bench.commit(bench.repo, "fixed the sum by building it")
+    assert log().endswith("| 1,700 | 1 | 0 |"), "the build's own commit is no later fix"
+    for name, subject in (
+        ("add.py", "fixed the sum"),
+        ("add.py", "added a comment"),
+        ("other.py", "fixed something else"),
+    ):
+        with (bench.repo / name).open("a", encoding="utf-8") as handle:
+            handle.write("# more\n")
+        bench.commit(bench.repo, subject)
+    assert log().endswith("| 1,700 | 1 | 1 |")

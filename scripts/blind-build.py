@@ -13,6 +13,9 @@ An agent's report that work is done is a claim. This script replaces the claim w
   passed   Record that a reviewer finished the round, and what it ran.
   verdict  Pick the version that passes everything (smallest diff wins a tie), apply it, write the report.
   verify   The gate: exit 0 only when a verdict shipped and the acceptance script passes in the real tree.
+  tokens   Record what one agent of this build used.
+  log      One line per shipped build: tokens, bugs caught before landing, and fixes that its files needed later.
+           The first number is the price and the last one is what the price should bring down.
   status, clean   Show the run; delete its clones and keep its report.
 
 Modes: ``blind`` has two builders. ``review`` has one build, made in the repo itself (parallel workers on
@@ -608,11 +611,18 @@ def cmd_verdict(args: argparse.Namespace) -> int:
         patch = _git(cand["repo"], "diff", *plain, state["base"], cand["commit"])
         _git(repo, "apply", "--whitespace=nowarn", data=patch)
     state.update(status="shipped" if winner else "failed", winner=winner)
+    if winner:
+        cand = state["candidates"][winner]
+        names = _git(cand["repo"], "diff", "--name-only", "-z", state["base"], cand["commit"])
+        state["files"] = [n for n in names.decode("utf-8", "surrogateescape").split("\0") if n]
+        state["shipped_at"] = int(time.time())
     report = Path(state["dir"]) / "report.md"
     report.write_text(_report(state, winner), encoding="utf-8")
     _save(state, "verdict", winner=winner, passing=good)
     print(report.read_text(encoding="utf-8"))
     print(f"Report: {report}")
+    if not state.get("tokens"):
+        print("Record each builder's and reviewer's token count: `tokens --who builder-one --count N`.")
     if winner and state["mode"] == "blind":
         print("The winning change is in the work tree, not committed.")
     return 0 if winner else 1
@@ -657,6 +667,35 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_tokens(args: argparse.Namespace) -> int:
+    if args.count <= 0:
+        raise UsageError("--count is the number of tokens that the agent used")
+    state = _load(args)
+    tokens = state.setdefault("tokens", {})
+    tokens[args.who] = tokens.get(args.who, 0) + args.count
+    _save(state, "tokens", who=args.who, count=args.count)
+    print(f"{args.who}: {tokens[args.who]:,} tokens, {sum(tokens.values()):,} for this build")
+    return 0
+
+
+def cmd_log(args: argparse.Namespace) -> int:
+    """A later fix is a commit whose subject starts with "fix" or "revert" and that touches a file of the build."""
+    print("| Build | Shipped | Tokens | Bugs caught before landing | Later fixes |\n|---|---|---|---|---|")
+    for path in sorted(_home().glob("*/state.json")):
+        state = json.loads(path.read_text(encoding="utf-8"))
+        if state["repo"] != str(args.repo) or not state.get("shipped_at"):
+            continue
+        since = f"--since={state['shipped_at']}"
+        rows = _text(args.repo, "log", "--reverse", since, "--format=%s", "--", *state["files"]).splitlines()
+        # The oldest commit is the build itself.
+        fixes = sum(row.lower().startswith(("fix", "revert")) for row in rows[1:])
+        caught = sum(b["status"] == "fixed" for b in state["blocks"])
+        tokens = sum(state.get("tokens", {}).values())
+        day = datetime.fromtimestamp(state["shipped_at"], timezone.utc).date()
+        print(f"| {state['key']} | {day} | {f'{tokens:,}' if tokens else 'not recorded'} | {caught} | {fixes} |")
+    return 0
+
+
 def cmd_clean(args: argparse.Namespace) -> int:
     """Delete this run's clones. A shipped run keeps what `verify` reads."""
     state = _load(args)
@@ -679,9 +718,10 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    def add(name: str, func: Any, text: str) -> argparse.ArgumentParser:
+    def add(name: str, func: Any, text: str, keyed: bool = True) -> argparse.ArgumentParser:
         cmd = sub.add_parser(name, help=text)
-        cmd.add_argument("--key", required=True, help="the build key that build-dispatch.py printed, or any short name")
+        if keyed:
+            cmd.add_argument("--key", required=True, help="the key that build-dispatch.py printed, or any short name")
         cmd.add_argument("--repo", default=".", help="the repository (default: the current one)")
         cmd.set_defaults(func=func)
         return cmd
@@ -717,6 +757,10 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--give-up", action="store_true", help="end the run with nothing shipped")
     add("verify", cmd_verify, "the gate")
     add("status", cmd_status, "show the run")
+    p = add("tokens", _locked(cmd_tokens), "record what one agent used")
+    p.add_argument("--who", required=True, help="for example builder-one or reviewer-2-round-1")
+    p.add_argument("--count", type=int, required=True)
+    add("log", cmd_log, "what each build cost, caught, and still needed fixed later", keyed=False)
     add("clean", cmd_clean, "delete the clones")
     return parser
 
