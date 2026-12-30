@@ -23,6 +23,12 @@ def _cli(flag: str, text: str) -> subprocess.CompletedProcess:
         ("Make craftsmanship part of normal delivery (#1238)", "lowercase"),
         ("Fix private-name checks for PowerShell repository paths (#1216)", "lowercase"),
         ("fixed the stale routing map.", "trailing period"),
+        ("Fix", "lowercase"),
+        *(
+            (f"{kind}: changed it", "type prefix")
+            for kind in ["feat", "fix", "doc", "docs", "chore", "refactor", "test", "tests"]
+        ),
+        *((f"{kind}!: changed it", "type prefix") for kind in ["ci", "perf", "style", "build", "revert"]),
     ],
 )
 def test_past_mistakes_are_blocked(subject: str, finding: str) -> None:
@@ -39,8 +45,15 @@ def test_past_mistakes_are_blocked(subject: str, finding: str) -> None:
         "AGENTS.md now names one place for commit style",
         "CI runs the title check",
         "Merge pull request #1205 from someone/fix/colab-large-uploads",
+        "squash! Fix: a thing.",
+        "fixup! Fix: a thing.",
+        "amend! Fix: a thing.",
+        'Reapply "Fix: a thing."',
         'Revert "made do always print the skill list"',
         "fixup! fixed the map",
+        "squash! Fix the map",
+        "amend! Fix the map",
+        'Reapply "Fix the map"',
         "fixed: the colon is part of the sentence",
     ],
 )
@@ -50,3 +63,9 @@ def test_good_and_generated_subjects_pass(subject: str) -> None:
 
 def test_git_comment_lines_are_not_the_subject() -> None:
     assert _cli("--message-file", "# Please enter the message\n\nfixed it\n").returncode == 0
+    assert _cli("--message-file", "\nFix it\n").returncode == 1
+
+
+def test_only_a_blocked_message_prints_the_example() -> None:
+    assert "fixed the stale routing map" in _cli("--message-file", "Fix it\n").stderr
+    assert _cli("--message-file", "fixed it\n").stderr == ""

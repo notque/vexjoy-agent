@@ -88,7 +88,7 @@ CI check: `python3 scripts/generate-skills-doc.py --check`.
 |-------|-------------|--------|
 | `accounts` | Manage multiple isolated Claude Code accounts (CLAUDE_CONFIG_DIR profiles): add, list, check, launch, and install shell aliases. | `/accounts` |
 | `auto-dream` | Background memory consolidation — overnight review, merge, and injection payload for memory files. | `/auto-dream` |
-| `codex` | Run benchmark-selected GPT-5.6 work through the Codex CLI. |  |
+| `codex` | Run GPT work through the Codex CLI. |  |
 | `d` | Intent check, then /do: checks that the restated request matches what the user asked, then runs /do's graph loop. | `/d` |
 | `decisions` | Ask decision questions (Noul, Choice, Score) of Gemini Decisions first or Jev second: build and fix decision programs, grill plans and specs, pick shadcn designs, and drive the browser harness. | `/decisions` |
 | `do` | Classify user requests and route to the correct skill, pipeline, and stack. | `/do` |

@@ -37,7 +37,7 @@ def _workflow() -> str:
 
 def test_ci_fast_tier_runs_default_markers_in_parallel():
     """PR CI runs the default filter under xdist."""
-    assert "- run: python -m pytest --tb=short -q -n auto --dist loadfile\n" in _workflow(), (
+    assert "- run: python -m pytest --tb=short -q -n auto --dist loadfile --junitxml=results.xml\n" in _workflow(), (
         "the fast CI tier must run the default marker set with xdist"
     )
 

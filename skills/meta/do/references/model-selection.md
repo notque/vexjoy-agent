@@ -54,7 +54,7 @@ Anthropic list price in USD per 1M tokens, 2026-11-09. Every model has a 1M-toke
 - A model or effort different from a named policy's choice requires `manual_model_override=true`. A different model also requires an explicit `model_effort`. So `model_policy: "high-risk"` with `model_effort: "high"` is rejected without the override; the error names the explicit `opus`/`high` pick.
 - Explicit `haiku`, `sonnet`, `opus`, and `fable` need no override, with two exceptions. `opus`/`xhigh` requires `manual_model_override=true`: test `fable` at high first. `opus`/`max` and `fable`/`max` require `manual_model_override=true`.
 - `inherit` takes no `model_policy` and no `model_effort`.
-- Explicit GPT-5.6 choices require effort and manual override. GPT-5.5 requires manual override.
+- Explicit GPT choices require effort and manual override. GPT-5.5 requires manual override.
 - Claude effort is advisory when the agent tool has no effort parameter. Only pass options the tool supports.
 - Cross-provider calls remain deliberate, explicit choices. Do not infer a cross-provider upgrade from historical scores.
 - A route marker records a requested selection. It does not establish which model ran. Report actual identity only from harness execution metadata.
@@ -71,15 +71,17 @@ Measurement cells: Pass@1 / average USD per task / output tokens / steps. Higher
 | Opus-4.8 (prior measurement) | 59 / 13.22 / 135k / 120 | 54 / 8.01 / 86k / 95 | 52 / 4.28 / 50k / 73 | 49 / 3.44 / 41k / 66 | 41 / 2.29 / 29k / 54 |
 | Sonnet-5 (prior measurement) | 54 / 26.40 / 214k / 268 | 50 / 11.89 / 121k / 186 | 48 / 7.43 / 87k / 147 | 40 / 4.08 / 57k / 108 | 31 / 2.19 / 36k / 77 |
 
-The `provider="openai"` table, with the measurement behind each pick:
+The `provider="openai"` table. It follows the CLI's own model descriptions and has not been measured:
 
-| Task class | Selection | pts/$ | Why |
-|---|---|---|---|
-| deterministic | no LLM | — | Run the script directly. |
-| low-risk | `gpt-5.6-terra` / `high` | 47.8 | 54 Pass@1 at 1.13, 22k tokens, 34 steps. |
-| standard | `gpt-5.6-sol` / `high` | 19.9 | 69 Pass@1 at 3.47, 28k tokens, 37 steps. |
-| high-risk | `gpt-5.6-sol` / `xhigh` | 15.1 | 71 Pass@1 at 4.70, 41k tokens, 44 steps. |
-| max-power | `gpt-5.6-sol` / `max` | 8.7 | 73 Pass@1 at 8.39, 60k tokens, 61 steps; `manual_model_override=true`; state justification in task_spec intent. |
+| Task class | Selection |
+|---|---|
+| deterministic | no LLM: run the script directly |
+| low-risk | `gpt-6-luna` / `high` |
+| standard | `gpt-6-sol` / `high` |
+| high-risk | `gpt-6-astra` / `high` |
+| max-power | `gpt-6-astra` / `max`; `manual_model_override=true`; state justification in task_spec intent |
+
+`codex debug models` lists what the account can run. `gpt-5.6-sol`, `gpt-5.6-terra`, and `gpt-5.5` are no longer served: `codex exec` can exit 0 having built nothing. Before a Codex or Antigravity worker, run `scripts/external-agent.py probe --provider codex|agy`; exit 3 means it cannot work on this machine.
 
 ## Google AI / Antigravity CLI (`provider="google"` or `"antigravity"`)
 

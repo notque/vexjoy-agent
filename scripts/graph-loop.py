@@ -72,7 +72,20 @@ STATE_DIR_NAME = ".graph"
 STALL_LIMIT = 2  # Repeats of the same failure, with no change, before a node stops.
 STRATEGY_FAILURE_LIMIT = 2  # Failed attempts since the last strategic review, irrespective of signature.
 OPEN_STATUSES = frozenset({"running", "blocked"})
+# How a route proves that something was built. Medium and complex work gets a blind build unless the route says why not.
+BUILD_MODES = ("blind", "review", "off")
+BLIND_BUILD_TIMEOUT_S = 1800
+SMALL_CODE_FILES = 3
+# Skills whose result is a report, prose, media, or a repo action. A new skill is a build until it is listed here.
+NOT_A_BUILD = frozenset(
+    {
+        "accounts", "assessment", "auto-dream", "content", "data", "decisions", "deploy", "docs-sync-checker", "github",
+        "image-gen", "improve", "joy-check", "plant-seed", "pr-workflow", "research", "review", "session-reels",
+        "video-editing", "writing",
+    }
+)  # fmt: skip
 _CODE = r"(py|pyi|js|jsx|ts|tsx|mjs|cjs|mts|cts|vue|svelte|rb|go|rs|java|kt|kts|scala|groovy|cs|fs|vb|swift|m|mm|c|cc|cpp|h|hpp|php|lua|dart|ex|exs|erl|clj|hs|ml|pl|t|r|jl|sh|bats|sql)"
+_CODE_FILE_RE = re.compile(rf"\.{_CODE}$", re.IGNORECASE)
 _DOC_FILE_RE = re.compile(r"\.(md|mdx|rst|adoc)$", re.IGNORECASE)
 # Test folders may hold expected output, so any file there counts. A bare name must be code:
 # `.github/workflows/test.yml` and `spec/openapi.yaml` are not tests.
@@ -393,7 +406,7 @@ def _guard_changes(state: dict[str, Any]) -> list[str]:
     graph = state["graph"]
     allowed = [*(graph.get("test_edits") or []), *(e["path"] for e in state.get("allowed_edits", []))]
     scope = graph.get("write_scope") or []
-    found = []
+    found, code = [], []
     # A file that was dirty at the start and went back to its commit is a change too.
     for path in sorted({*changed, *dirty}):
         target = root / path
@@ -405,6 +418,8 @@ def _guard_changes(state: dict[str, Any]) -> list[str]:
             continue
         if scope and not _in_scope(path, scope):
             found.append(f"{path}: outside write_scope")
+        if _CODE_FILE_RE.search(path) and not _is_test(path):
+            code.append(path)
         if not _is_test(path):
             continue
         if path in dirty:
@@ -422,6 +437,11 @@ def _guard_changes(state: dict[str, Any]) -> list[str]:
         problem = _weakened_test(path, old, new)
         if problem:
             found.append(f"{path}: {problem}")
+    if (graph.get("build") or {}).get("why") == "small task" and len(code) > SMALL_CODE_FILES:
+        found.append(
+            f"{len(code)} code files changed ({', '.join(code[:6])}): too much for a small task. Dispatch it again as "
+            f"medium, and run blind-build.py start with --mode review --since {commit[:12]} to get this work reviewed"
+        )
     return found
 
 
@@ -697,6 +717,43 @@ def _extract_verify_cmd(decision: dict[str, Any]) -> tuple[str | list[str] | Non
     return command, None
 
 
+def build_proof(decision: dict[str, Any]) -> dict[str, str]:
+    """How this route proves its work: {"mode": blind|review|off, "why": ..., "key": ...}.
+
+    ``build`` in the route picks the mode. ``off`` needs ``build_reason``, so nobody drops the proof silently.
+    """
+    chosen, reason = decision.get("build"), decision.get("build_reason")
+    if chosen is not None and chosen not in BUILD_MODES:
+        raise ValueError(f"'build' {chosen!r}: use {', '.join(BUILD_MODES)}")
+    if chosen == "off":
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValueError("'build': 'off' needs 'build_reason': why this work needs no blind build")
+        return {"mode": "off", "why": reason.strip()}
+    presets = decision.get("prompt_presets") or []
+    names = [presets] if isinstance(presets, str) else [str(p) for p in presets]
+    size = str(decision.get("complexity") or "simple").strip().lower()
+    if chosen is None:
+        if decision.get("skill") in NOT_A_BUILD or "review-only" in names:
+            return {"mode": "off", "why": "not a build"}
+        if size not in {"medium", "complex"}:
+            return {"mode": "off", "why": "small task"}
+        chosen = "review" if decision.get("workers") else "blind"
+    raw_spec = decision.get("task_spec")
+    spec: dict[str, Any] = raw_spec if isinstance(raw_spec, dict) else {}
+    # Two parts of one request have different intents, so each one gets its own build run.
+    said = [str(v or "").strip() for v in (spec.get("request_verbatim"), spec.get("intent"), decision.get("goal"))]
+    seed = "\0".join([*said, str(decision.get("skill"))])
+    return {"mode": chosen, "why": size, "key": "b" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:10]}
+
+
+def _with_build_gate(verify_cmd: str | list[str] | None, key: str) -> str:
+    """The route's own check first, then the check that only a shipped blind build passes."""
+    script = Path(__file__).resolve().parent / "blind-build.py"
+    own = shlex.join(verify_cmd) if isinstance(verify_cmd, list) else verify_cmd
+    proof = f"python3 {shlex.quote(str(script))} verify --key {key}"
+    return f"{own} && {proof}" if own else proof
+
+
 def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
     """Compile a /do or /d routing decision into a validated task graph.
 
@@ -724,6 +781,10 @@ def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
     complexity = str(decision.get("complexity") or "simple").strip().lower()
     max_iter = {"simple": 3, "medium": 4, "complex": 5}.get(complexity, 3)
     verify_cmd, gate_note = _extract_verify_cmd(decision)
+    build = build_proof(decision)
+    if build["mode"] != "off":
+        build["suite"] = shlex.join(verify_cmd) if isinstance(verify_cmd, list) else verify_cmd or ""
+        verify_cmd = _with_build_gate(verify_cmd, build["key"])
 
     raw_workers = decision.get("workers")
     workers = [w for w in raw_workers if isinstance(w, dict)] if isinstance(raw_workers, list) else []
@@ -818,6 +879,7 @@ def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
         "goal": goal,
         "complexity": complexity,
         "strategy_checkpoint": True,
+        "build": build,
         "max_total_iterations": max(max_iter * max(len(nodes), 3), DEFAULT_MAX_TOTAL_ITERATIONS),
         "nodes": nodes,
         "edges": edges,
@@ -834,14 +896,52 @@ def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
     return graph
 
 
+def _build_steps_text(graph: dict[str, Any]) -> str:
+    """The blind build, as commands. Empty when the route has none."""
+    build = graph.get("build") or {"mode": "off"}
+    if build["mode"] == "off":
+        return ""
+    tool = 'python3 "$SDIR/blind-build.py"'
+    key = f"--key {build['key']}"
+    loops = [n for n in graph["nodes"] if n["kind"] == "loop"]
+    skills = list(dict.fromkeys(s for n in loops for s in [n["skill"], *(n.get("stack") or [])]))
+    suite = f" --suite {shlex.quote(build['suite'])}" if build.get("suite") else ""
+    tests = f" --test-edits {shlex.join(graph['test_edits'])}" if graph.get("test_edits") else ""
+    start = f"{tool} start {key} --brief BRIEF.md --accept ACCEPT.py{suite}{tests}"
+    if build["mode"] == "blind":
+        builders = "two fresh agents build it apart, each with one printed builder file as its whole prompt"
+        start += f" --skills {shlex.join(skills)}"
+    else:
+        builders = "do the work here"
+        start += " --mode review"
+    return (
+        f"- **Prove the build ({build['mode']}).** A report that the work is done is not evidence. The gate opens only for "
+        "a version that passed a hidden check and two blind reviews.\n"
+        "  1. Outside the repo, write a brief with numbered requirements that covers every item of the request, and an "
+        "acceptance script that takes the repo path, uses the result the way its user would, and exits 0 only when all "
+        "of it works. Show it to no builder.\n"
+        f"  2. `{start}`. It refuses a script that already passes. Read why it fails now.\n"
+        f"  3. {builders[0].upper()}{builders[1:]}. Then `{tool} collect {key}`.\n"
+        "  4. Give each printed reviewer file to one fresh agent that built nothing here. Use different models when "
+        '`python3 "$SDIR/external-agent.py" probe` passes for them, and say so when it does not.\n'
+        f"  5. `{tool} block {key} --label X --reviewer 1 --claim ... --requirement N --repro FILE` for each bug: only one "
+        f"that reproduces counts. `{tool} passed {key} --reviewer 1 --model M --ran ...` for each reviewer.\n"
+        "  6. A version with a bug goes back to its builder once: fix, `collect`, fresh reviewers. Two rounds at most.\n"
+        f"  7. `{tool} verdict {key}` applies the winner and writes the report. Show the user what the reviewers "
+        f"caught, then `{tool} clean {key}`.\n"
+    )
+
+
 def _run_steps_text(graph: dict[str, Any], state_path: Path) -> str:
     """Tell the thread that opened a run how to finish it."""
     runner = 'python3 "$SDIR/graph-loop.py"'
     path = shlex.quote(str(state_path))
     work = [n["id"] for n in graph["nodes"] if n["kind"] == "loop"]
     verify = next(n for n in graph["nodes"] if n["kind"] == "verify")
+    build = graph.get("build") or {"mode": "off"}
     if _has_verify_cmd(verify.get("verify_cmd")):
-        check = f"{runner} run-check {path} --node verify"
+        limit = "" if build["mode"] == "off" else f" --timeout {BLIND_BUILD_TIMEOUT_S}"
+        check = f"{runner} run-check {path} --node verify{limit}"
     else:
         check = (
             f'{runner} advance {path} --node verify --result pass --evidence "<what was checked and what it showed>"'
@@ -856,6 +956,7 @@ def _run_steps_text(graph: dict[str, Any], state_path: Path) -> str:
     return (
         f"- Run opened: `{path}`. The thread that dispatches owns it. A dispatched worker does not advance it.\n"
         f"{strategy}"
+        f"{_build_steps_text(graph)}"
         f"- After the work of {', '.join(f'`{w}`' for w in work)}: "
         f"`{runner} advance {path} --node {work[0] if len(work) == 1 else '<worker>'} --result pass`, then `{check}`\n"
         f'- The task is done only at `"run_status": "done"`. After one fail, correct the cause; after two, '
@@ -892,6 +993,9 @@ def format_graph_summary(graph: dict[str, Any], state_path: Path | None = None) 
         gate_line = f"- Hard gate: `command` — `{gate_detail}` (no skills)"
     else:
         gate_line = f"- Hard gate: `rubric` — {gate_detail} (grader skill: `{verify_node.get('skill', 'workflow')}`)"
+    build = graph.get("build") or {"mode": "off", "why": "small task"}
+    if build["mode"] == "off":
+        gate_line += f'\n- Blind build: off ({build["why"]}). `"build": "blind"` turns it on.'
     track = '- Track/resume: `python3 "$SDIR/graph-loop.py" compile-route --json-file <route.json> --init-dir .graph`'
     return (
         f"**Auto Graph Plan** (`scripts/graph-loop.py`): `{topology}`\n"

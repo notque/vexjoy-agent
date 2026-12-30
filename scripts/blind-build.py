@@ -197,8 +197,10 @@ def cmd_start(args: argparse.Namespace) -> int:
     for path in (brief, accept):
         if not path.is_file():
             raise UsageError(f"no such file: {path}")
-    skip = _untracked(args.repo)
-    base = _snapshot(args.repo, None, skip)
+    if args.since and args.mode != "review":
+        raise UsageError("--since is for --mode review: work that already exists cannot be built blind")
+    skip = [] if args.since else _untracked(args.repo)
+    base = _text(args.repo, "rev-parse", f"{args.since}^{{commit}}") if args.since else _snapshot(args.repo, None, skip)
     run = _home() / f"{args.key}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f')}"
     run.mkdir(mode=0o700)
     hidden = run / f"accept{accept.suffix}"
@@ -622,6 +624,7 @@ def _parser() -> argparse.ArgumentParser:
         "--accept", required=True, help="hidden script: takes the repo path, exits 0 only when the work is real"
     )
     p.add_argument("--mode", choices=("blind", "review"), default="blind")
+    p.add_argument("--since", help="with --mode review: the commit from before work that is already in the tree")
     p.add_argument("--suite", help="the repo's own test command, run on every version")
     p.add_argument("--setup", help="command that prepares a fresh clone (generated files, dependencies)")
     p.add_argument("--skills", nargs="*", default=[], help="skills each builder loads")

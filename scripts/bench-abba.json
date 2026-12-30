@@ -1,0 +1,17 @@
+{
+  "setup": ["python3 scripts/generate-skill-index.py", "python3 scripts/generate-agent-index.py"],
+  "cases": [
+    {"name": "unified gate on a shell command", "command": "python3 hooks/pretool-unified-gate.py",
+     "needs": ["hooks/pretool-unified-gate.py"],
+     "stdin": "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git status --short\"}}"},
+    {"name": "branch safety on a commit", "command": "python3 hooks/pretool-branch-safety.py",
+     "needs": ["hooks/pretool-branch-safety.py"],
+     "stdin": "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"git commit -m x\"}}"},
+    {"name": "antigravity hook adapter import", "command": "python3 hooks/agy-hook-adapter.py --help",
+     "needs": ["hooks/agy-hook-adapter.py"], "ok_codes": [0, 1, 2]},
+    {"name": "route safety check", "command": "python3 scripts/pre-route.py --request 'fix the failing test' --json-compact",
+     "needs": ["scripts/pre-route.py"]},
+    {"name": "skill index build", "command": "python3 scripts/generate-skill-index.py",
+     "needs": ["scripts/generate-skill-index.py"]}
+  ]
+}

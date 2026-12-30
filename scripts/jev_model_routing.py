@@ -92,10 +92,10 @@ AUTO_POLICIES_BY_PROVIDER: dict[str, dict[str, tuple[str, str]]] = {
         "max-power": ("gemini-4-neon-xhigh", "xhigh"),
     },
     "openai": {
-        "low-risk": ("gpt-5.6-terra", "high"),
-        "standard": ("gpt-5.6-sol", "high"),
-        "high-risk": ("gpt-5.6-sol", "xhigh"),
-        "max-power": ("gpt-5.6-sol", "max"),
+        "low-risk": ("gpt-6-luna", "high"),
+        "standard": ("gpt-6-sol", "high"),
+        "high-risk": ("gpt-6-astra", "high"),
+        "max-power": ("gpt-6-astra", "max"),
     },
 }
 

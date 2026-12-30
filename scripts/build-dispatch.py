@@ -214,8 +214,18 @@ VALID_COMPLEXITY = ("trivial", "simple", "medium", "complex")
 # Claude lanes remain supported by the native Agent tool. OpenAI selections
 # run through the Codex wrapper lane; their effort is explicit so route events
 # retain the actual benchmark choice rather than only a model family.
-GPT_56_MODELS = ("gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.6-luna")
-GPT_56_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+# `codex debug models` lists what the account can run. An unavailable model makes `codex exec` do nothing, so the
+# automatic table holds only listed models; scripts/external-agent.py proves the lane works before it is used.
+GPT_MODELS = (
+    "gpt-6-astra",
+    "gpt-6-sol",
+    "gpt-6-luna",
+    "gpt-5.6-luna",
+    # No longer served. Kept so past route records still validate.
+    "gpt-5.6-sol",
+    "gpt-5.6-terra",
+)
+GPT_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 LEGACY_GPT_55 = "gpt-5.5"
 GOOGLE_MODELS = (
     "gemini-4-neon",
@@ -257,17 +267,17 @@ GOOGLE_MODELS = (
     "pro",
 )
 AGY_SUBAGENT_MODEL_TIERS = ("inherit", "flash_lite", "flash", "pro")
-VALID_MODELS = ("inherit", "haiku", "sonnet", "opus", "fable", "codex", LEGACY_GPT_55, *GPT_56_MODELS, *GOOGLE_MODELS)
+VALID_MODELS = ("inherit", "haiku", "sonnet", "opus", "fable", "codex", LEGACY_GPT_55, *GPT_MODELS, *GOOGLE_MODELS)
 VALID_PROVIDERS = ("anthropic", "openai", "google", "antigravity", "other")
 ANTHROPIC_MODELS = ("fable", "opus", "sonnet", "haiku")
 
-# DeepSWE Pass@1 / cost benchmark defaults per provider lane.
-# `deterministic` deliberately has no model: use scripts.
+# Defaults per provider lane. `deterministic` deliberately has no model: use scripts.
+# The GPT-6 picks follow the CLI's own model descriptions. They are not benchmarked here.
 OPENAI_AUTO_POLICIES = {
-    "low-risk": ("gpt-5.6-terra", "high"),  # 54 / $1.13
-    "standard": ("gpt-5.6-sol", "high"),  # 69 / $3.47
-    "high-risk": ("gpt-5.6-sol", "xhigh"),  # 71 / $4.70
-    "max-power": ("gpt-5.6-sol", "max"),  # 73 / $8.39, explicit only
+    "low-risk": ("gpt-6-luna", "high"),
+    "standard": ("gpt-6-sol", "high"),
+    "high-risk": ("gpt-6-astra", "high"),
+    "max-power": ("gpt-6-astra", "max"),  # explicit only
 }
 # Anthropic lane, with the effort ladder from Anthropic's model guide
 # (skills/meta/d/references/model-task-fit.md).
@@ -511,8 +521,8 @@ def _optional_effort(value: object) -> str | None:
     effort = str(value).strip().lower()
     if not effort or effort == "-":
         return None
-    if effort not in GPT_56_EFFORTS:
-        raise InputError(f"'model_effort' {effort!r} — must be one of {'/'.join(GPT_56_EFFORTS)}")
+    if effort not in GPT_EFFORTS:
+        raise InputError(f"'model_effort' {effort!r} — must be one of {'/'.join(GPT_EFFORTS)}")
     return effort
 
 
@@ -544,7 +554,7 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
     (model=opus, model_effort=high, no model_policy) to escalate after a
     failed opus/medium attempt. Explicit haiku, sonnet, opus, and fable
     need no override, except opus/xhigh and opus/max or fable/max.
-    OpenAI lane defaults select GPT-5.6 Sol/Terra.  Effort is recorded in
+    OpenAI lane defaults select GPT-6 models.  Effort is recorded in
     the marker for all models; for Claude lanes it is advisory (the harness
     Agent tool does not accept per-call effort).
 
@@ -596,8 +606,8 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
                     f"use manual_model_override=true for another choice{hint}"
                 )
             override_model = model or expected_model
-            if provider == "openai" and override_model not in GPT_56_MODELS:
-                raise InputError("OpenAI model_policy overrides must use a GPT-5.6 model")
+            if provider == "openai" and override_model not in GPT_MODELS:
+                raise InputError("OpenAI model_policy overrides must use a GPT model")
             if provider == "anthropic" and override_model not in ANTHROPIC_MODELS:
                 raise InputError("Anthropic model_policy overrides must use a Claude model")
             if provider in ("google", "antigravity") and (
@@ -616,11 +626,11 @@ def resolve_model_selection(decision: dict, provider: str = "anthropic") -> tupl
     if model not in VALID_MODELS and not (provider in ("google", "antigravity") and model in _discovered_agy_models()):
         raise InputError(f"'model' {model!r} — must be one of {'/'.join(VALID_MODELS)}")
 
-    if model in GPT_56_MODELS:
+    if model in GPT_MODELS:
         if effort is None:
-            raise InputError("GPT-5.6 selections require 'model_effort'")
+            raise InputError("GPT selections require 'model_effort'")
         if not manual:
-            raise InputError("explicit GPT-5.6 selections require model_policy or manual_model_override=true")
+            raise InputError("explicit GPT selections require model_policy or manual_model_override=true")
         return model, effort
 
     if model == LEGACY_GPT_55:
@@ -1573,6 +1583,10 @@ def build_preamble(
     if resolve_router(decision) == _ROUTER_D:
         check_d_route(decision)
     marker = build_marker(decision)
+    try:
+        _load_graph_loop().build_proof(decision)
+    except ValueError as exc:
+        raise InputError(str(exc)) from exc
     presets = resolve_prompt_presets(decision)
     preset_banner = _prompt_presets.format_preset_banner(presets) if presets and _prompt_presets else ""
     # A review-only brief makes no changes, so it has nothing to ship or instrument.

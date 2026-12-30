@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -226,7 +227,9 @@ def test_compile_route_single_and_stack() -> None:
     assert [n["id"] for n in graph["nodes"]] == ["execute", "verify", "builder"]
     assert graph["nodes"][0]["stack"] == ["programming", "decisions"]
     assert graph["nodes"][1]["gate_kind"] == "command"
-    assert graph["nodes"][1]["verify_cmd"] == "pytest -q"
+    own, proof = graph["nodes"][1]["verify_cmd"].split(" && ")
+    assert own == "pytest -q"
+    assert proof.endswith(f"blind-build.py verify --key {graph['build']['key']}")
     assert graph["nodes"][1]["skill"] is None
     assert graph["nodes"][1]["stack"] == []
     summary = gl.format_graph_summary(graph)
@@ -933,7 +936,7 @@ def test_same_failure_three_times_stops_before_the_budget(tmp_path: Path) -> Non
 
 
 def test_changing_failures_still_require_strategic_review(tmp_path: Path) -> None:
-    state = _start(gl.compile_route({"skill": "workflow", "complexity": "complex"}), tmp_path)
+    state = _start(gl.compile_route({"skill": "review", "complexity": "complex"}), tmp_path)
     for number, left in enumerate((12, 7), 1):
         gl.advance_state(state, "execute", "pass")
         event = gl.advance_state(state, "verify", "fail", reason=f"{left} failed")
@@ -1394,3 +1397,117 @@ def test_rewriting_commits_during_a_run(repo: Path, how: str) -> None:
     assert gl._guard_changes(state) == []
     added.write_text("def test_added():\n    pass\n", encoding="utf-8")
     assert gl._guard_changes(state) == ["tests/test_added.py: 1 existing line(s) changed or removed"]
+
+
+# --- the blind build is how medium and complex work proves itself ---------------------------------------------------
+
+
+def _route(**over: Any) -> dict[str, Any]:
+    spec = {"request_verbatim": "add a cache", "intent": "add a cache"}
+    return {"skill": "programming", "complexity": "medium", "task_spec": spec, **over}
+
+
+@pytest.mark.parametrize(
+    ("over", "mode"),
+    [
+        ({}, "blind"),
+        ({"complexity": "complex"}, "blind"),
+        ({"workers": [{"scope": "a"}, {"scope": "b"}]}, "review"),
+        ({"complexity": "simple"}, "off"),
+        ({"complexity": "trivial"}, "off"),
+        ({"complexity": None}, "off"),
+        ({"complexity": "simple", "build": "blind"}, "blind"),
+        ({"skill": "research"}, "off"),
+        ({"skill": "research", "build": "blind"}, "blind"),
+        ({"prompt_presets": ["review-only"]}, "off"),
+        ({"prompt_presets": "review-only"}, "off"),
+        ({"skill": "a-skill-nobody-listed"}, "blind"),
+        ({"build": "off", "build_reason": "a version bump"}, "off"),
+    ],
+)
+def test_which_work_gets_a_blind_build(over: dict[str, Any], mode: str) -> None:
+    assert gl.build_proof(_route(**over))["mode"] == mode
+
+
+@pytest.mark.parametrize("over", [{"build": "off"}, {"build": "off", "build_reason": " "}, {"build": "skip"}])
+def test_the_proof_cannot_be_dropped_without_a_reason(over: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match="build"):
+        gl.compile_route(_route(**over))
+
+
+def test_the_same_request_keeps_its_build_key() -> None:
+    padded = {"request_verbatim": " add a cache\n", "intent": "add a cache"}
+    other = {"request_verbatim": "add a cache", "intent": "document the cache"}
+    key = gl.build_proof(_route())["key"]
+    assert gl.build_proof(_route(task_spec=padded))["key"] == key
+    assert gl.build_proof(_route(task_spec=other))["key"] != key
+
+
+def test_a_claim_of_done_does_not_pass_a_blind_build(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The mistake this exists for: a worker says the work is done, and nothing was built."""
+    monkeypatch.setenv("VEXJOY_BUILD_DIR", str(tmp_path / "builds"))
+    repo = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    monkeypatch.chdir(repo)
+    opened = gl.open_run(_route(), repo)
+    assert opened is not None
+    path, graph = opened
+    text = gl.format_graph_summary(graph, path)
+    assert "blind-build.py" in text and "collect" in text and "verdict" in text and "--skills programming" in text
+    state = gl._load_state(path)
+    gl.review_strategy(
+        state, "no cache exists yet", "a repeated read hits the cache", "reads repeat often", "add a small cache"
+    )
+    gl.advance_state(state, "execute", "pass")
+    with pytest.raises(ValueError, match="run-check"):
+        gl.advance_state(state, "verify", "pass", evidence="I built it and everything works")
+    event = gl.run_node_check(state, "verify")
+    assert event["result"] == "fail"
+    assert "NOT PROVEN: no build run was started" in state["nodes"]["verify"]["last_evidence"]
+    assert state["status"] != "done"
+
+
+@pytest.mark.parametrize(("files", "result"), [(3, "pass"), (4, "fail")])
+def test_a_small_task_cannot_quietly_become_a_big_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, files: int, result: str
+) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.chdir(tmp_path)
+    opened = gl.open_run(_route(complexity="simple", verify_cmd=f"{sys.executable} -c pass"), tmp_path)
+    assert opened is not None
+    state = gl._load_state(opened[0])
+    for n in range(files):
+        (tmp_path / f"m{n}.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "test_m.py").write_text("", encoding="utf-8")
+    (tmp_path / "notes.md").write_text("", encoding="utf-8")
+    gl.review_strategy(
+        state, "nothing exists yet", "the modules import cleanly", "the task is small", "edit the files directly"
+    )
+    gl.advance_state(state, "execute", "pass")
+    event = gl.run_node_check(state, "verify")
+    assert event["result"] == result
+    if result == "fail":
+        assert "too much for a small task" in state["nodes"]["verify"]["last_evidence"]
+
+
+def test_a_small_task_says_how_to_get_a_blind_build() -> None:
+    text = gl.format_graph_summary(gl.compile_route(_route(complexity="simple")))
+    assert 'Blind build: off (small task). `"build": "blind"` turns it on.' in text
+
+
+def test_the_printed_steps_match_the_mode(tmp_path: Path) -> None:
+    blind = gl.compile_route(_route(stack=["testing"], verify_cmd="pytest -q", test_edits=["tests/test_a.py"]))
+    text = gl._build_steps_text(blind)
+    assert "--suite 'pytest -q' --test-edits tests/test_a.py --skills programming testing" in text
+    assert "Two fresh agents build it apart" in text and "--mode review" not in text
+    review = gl._build_steps_text(gl.compile_route(_route(workers=[{"scope": "a"}, {"scope": "b"}])))
+    assert "Do the work here" in review and "--mode review" in review and "--suite" not in review
+
+
+def test_a_run_from_before_blind_builds_still_prints(tmp_path: Path) -> None:
+    graph = gl.compile_route(_route(verify_cmd="pytest -q", complexity="simple"))
+    del graph["build"]
+    for node in graph["nodes"]:
+        node.pop("stack", None)
+    text = gl.format_graph_summary(graph, tmp_path / "state.json")
+    assert "Blind build: off (small task)" in text and "blind-build.py" not in text

@@ -77,12 +77,12 @@ class _World:
         if name in self.result.killed:
             raise Killed
         with self.turn:
-            self.clock += self.rng.randint(1_000, 50_000)
+            self.clock += self.rng.randint(1_000, 50_000)  # planted-bug: ok - any small step will do
             self.pick()
             self.wait(name)
             if name in self.doom:
                 self.doom[name] -= 1
-                if self.doom[name] <= 0:
+                if self.doom[name] == 0:
                     self.result.killed.add(name)
                     self.result.trace.append(f"{name} KILLED before {what}")
                     raise Killed
@@ -138,7 +138,7 @@ def _patches(world: _World) -> list[Any]:
     def urandom(count: int, _real: Callable[[int], bytes] = os.urandom) -> bytes:
         return world.rng.randbytes(count) if world.me() else _real(count)
 
-    names = (f"tmp{world.rng.randrange(16**8):08x}" for _ in iter(int, 1))
+    names: Any = (f"tmp{world.rng.randrange(16**8):08x}" for _ in iter(int, 1))
     out.append(mock.patch.object(tempfile, "_name_sequence", names))
     out += [mock.patch.object(os, "urandom", urandom), mock.patch.object(random, "_urandom", urandom)]
     with contextlib.suppress(ImportError):

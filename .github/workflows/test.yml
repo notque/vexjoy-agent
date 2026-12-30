@@ -1,8 +1,10 @@
 name: Tests
 
+# Changes reach main through scripts/merge-queue.py: it pushes a candidate to queue/<id>, waits for the checks in
+# .vexjoy-queue.json on that exact commit, and then moves main to it. Main itself needs no second run.
 on:
   push:
-    branches: [main]
+    branches: ["queue/**"]
   pull_request:
     branches: [main]
   # Nightly full tier (test-full): slow, integration, and performance tests.
@@ -13,9 +15,9 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same PR cancels the older run; main and nightly runs always finish.
+# A newer push to the same PR cancels the older run; queue and nightly runs always finish.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -93,14 +95,13 @@ jobs:
       - run: python scripts/validate-references.py --report-skill-orphans
       # No claude.ai links or Claude attribution in commits, added lines, or PR text.
       - name: No claude links or attribution
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          PR_TEXT: "${{ github.event.pull_request.title }}\n${{ github.event.pull_request.body }}"
         run: |
-          if [ -n "$BASE_SHA" ] && git cat-file -e "$BASE_SHA" 2>/dev/null; then
-            python scripts/check-claude-links.py --range "$BASE_SHA..HEAD"
-          fi
-          printf '%s' "$PR_TEXT" | python scripts/check-claude-links.py --text-file -
+          set -o pipefail
+          python scripts/check-claude-links.py --range "origin/main..HEAD"
+          python -c 'import json, os; pr = json.load(open(os.environ["GITHUB_EVENT_PATH"])).get("pull_request") or {}; print(pr.get("title", ""), pr.get("body") or "", sep="\n")' \
+            | python scripts/check-claude-links.py --text-file -
+      # A changed skill needs a passing blinded A/B eval of exactly its current text.
+      - run: python scripts/skill-eval.py gate --base origin/main
       # AGENTS.md only (no CLAUDE.md), command frontmatter, plugin manifest parity.
       - run: python scripts/validate-entrypoints.py
       - run: python scripts/check-agy-skill-budget.py
@@ -137,9 +138,11 @@ jobs:
       # --dist loadfile keeps each file on one worker (module fixtures, shared
       # tmp state inside a file). PYTEST_SHARD splits files across the 4 shards
       # by measured time (conftest.py, .github/test-durations.json).
-      - run: python -m pytest --tb=short -q -n auto --dist loadfile
+      - run: python -m pytest --tb=short -q -n auto --dist loadfile --junitxml=results.xml
         env:
           PYTEST_SHARD: ${{ matrix.shard }}/4
+      # A green run that ran nothing is a failure.
+      - run: python scripts/check-test-count.py results.xml --min 500
 
   # Keeps the "test (3.10)" and "test (3.12)" check names. Fails, never skips,
   # when any shard fails, so a required check cannot pass on a skipped job.
@@ -156,7 +159,7 @@ jobs:
   test-full:
     # Full tier: every marker (-m "" clears the default filter), so the
     # slow+integration end-to-end tests and the timing benchmarks run here.
-    # Push to main, nightly, and manual runs only; PRs get the fast tier.
+    # Queue, nightly, and manual runs; PRs get the fast tier.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
@@ -170,7 +173,8 @@ jobs:
       - run: pip install -r requirements.lock pytest==9.0.3 pytest-xdist==3.8.0 numpy==2.2.6
       - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
       # -m on the command line replaces the pyproject default filter.
-      - run: python -m pytest --tb=short -q -m "not performance" -n auto --dist loadfile
+      - run: python -m pytest --tb=short -q -m "not performance" -n auto --dist loadfile --junitxml=results.xml
+      - run: python scripts/check-test-count.py results.xml --min 5000
       # Timing budgets run serially: parallel workers skew wall-clock asserts.
       - run: python -m pytest --tb=short -q -m performance -n 0
 
@@ -237,7 +241,7 @@ jobs:
       - env:
           PYTEST_SHARD: ${{ matrix.shard }}/2
         run: >
-          python -m pytest --tb=short -q -n auto --dist loadfile
+          python -m pytest --tb=short -q -n auto --dist loadfile --junitxml=results.xml
           hooks/tests/test_pretool_unified_gate.py
           hooks/tests/test_pretool_private_name_leak_gate.py
           hooks/tests/test_pretool_review_before_push_gate.py
@@ -270,6 +274,49 @@ jobs:
           scripts/tests/test_routing_manifest_pipelines.py
           scripts/tests/test_routing_manifest_triggers.py
           scripts/tests/test_validate_entrypoints.py
+      - run: python scripts/check-test-count.py results.xml --min 200
+
+  test-macos-shard:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - run: pip install -r requirements.lock pytest==9.0.3 pytest-xdist==3.8.0 numpy==2.2.6
+      - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
+      - run: python -m pytest --tb=short -q -n auto --dist loadfile --junitxml=results.xml
+        env:
+          PYTEST_SHARD: ${{ matrix.shard }}/2
+      - run: python scripts/check-test-count.py results.xml --min 1000
+
+  # The three names the merge queue waits for. Each fails, never skips, when its shards did not all pass.
+  linux:
+    if: always()
+    needs: [test-shard, test-full, node-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test-shard.result }} ${{ needs.test-full.result }} ${{ needs.node-tests.result }}" = "success success success"
+
+  macos:
+    if: always()
+    needs: test-macos-shard
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test-macos-shard.result }}" = "success"
+
+  windows:
+    if: always()
+    needs: test-windows-shard
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test-windows-shard.result }}" = "success"
 
   # Keeps the "test-windows" check name; fails, never skips, when a shard fails.
   test-windows:
@@ -309,10 +356,10 @@ jobs:
       - name: Smoke-test all registered hooks
         run: python scripts/smoke-test-hooks.py --ci
 
-  mutation-check:
-    # Report-only: mutates the hooks a PR changes and lists the mutants their tests miss.
-    if: github.event_name == 'pull_request'
+  planted-bugs:
+    # Plants bugs in the changed lines. Fails when the tests miss one, or when changed code has no test.
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
@@ -320,20 +367,25 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.lock pytest==9.0.3
-      - name: Mutate changed hooks
-        run: |
-          targets=$(python scripts/mutation-check.py --list | awk '$1 == "hook" {print $2}')
-          args=""
-          for f in $(git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -E '^hooks/[^/]+\.py$' || true); do
-            if echo "$targets" | grep -qx "$(basename "$f")"; then args="$args --hook $f"; fi
-          done
-          if [ -z "$args" ]; then
-            echo "No changed hook with tests; nothing to mutate." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          python scripts/mutation-check.py $args --workers 4 | tee mutation.txt
-          { echo '```'; cat mutation.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - run: pip install -r requirements.lock pytest==9.0.3 pytest-xdist==3.8.0
+      - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
+      - run: python scripts/planted-bugs.py --base origin/main
+
+  bench-abba:
+    # Old and new code interleaved. Fails when a hook or router script got slower or uses more memory.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml==6.0.3
+      # Lets the gate count retired instructions where the runner's hardware offers them.
+      - run: sudo sysctl -w kernel.perf_event_paranoid=1 || true
+      - run: python scripts/bench-abba.py --base origin/main
 
   trigger-ambiguity:
     # Advisory: audit-trigger-ambiguity.py always exits 0; this job is always green.

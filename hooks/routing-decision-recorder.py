@@ -151,7 +151,7 @@ _STACK_RE = re.compile(r"\bstack=\{([a-z0-9:_,-]*)\}", re.IGNORECASE)
 _PIPELINE_RE = re.compile(r"\bpipeline=([a-z0-9-]+)", re.IGNORECASE)
 
 # Requested selection, not an observed worker model. inherit means no override.
-# Model token on the marker line: `model=opus` or `model=-`. GPT-5.6 selections
+# Model token on the marker line: `model=opus` or `model=-`. GPT selections
 # carry an additional `effort=` token. Valid values match build-dispatch.py;
 # `model=-` or absent => null. Old markers remain readable.
 _MODEL_RE = re.compile(r"\bmodel=([a-z0-9._-]+|-)", re.IGNORECASE)
@@ -165,6 +165,9 @@ _VALID_MODELS = frozenset(
         "fable",
         "codex",
         "gpt-5.5",
+        "gpt-6-astra",
+        "gpt-6-sol",
+        "gpt-6-luna",
         "gpt-5.6-sol",
         "gpt-5.6-terra",
         "gpt-5.6-luna",

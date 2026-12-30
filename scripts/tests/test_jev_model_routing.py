@@ -270,7 +270,7 @@ class TestPurePolicy:
             ("anthropic", ("haiku", "low"), ("opus", "medium")),
             ("google", ("gemini-4-neon-low", "low"), ("gemini-4-neon-medium", "medium")),
             ("antigravity", ("gemini-4-neon-low", "low"), ("gemini-4-neon-medium", "medium")),
-            ("openai", ("gpt-5.6-terra", "high"), ("gpt-5.6-sol", "high")),
+            ("openai", ("gpt-6-luna", "high"), ("gpt-6-sol", "high")),
         ],
     )
     def test_providers_low_risk_and_standard(

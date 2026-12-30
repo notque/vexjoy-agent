@@ -1,0 +1,216 @@
+"""skill-eval.py ships a skill edit only on evidence, and the gate accepts only the exact text that was tested."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from lib.script_loader import load_script_module
+
+SCRIPT = Path(__file__).resolve().parents[1] / "skill-eval.py"
+skill_eval = load_script_module(SCRIPT, "skill_eval")
+CHECK = "import sys; sys.exit('good' not in open(sys.argv[1]).read())"
+OLD = "# Greet\n\n## Say hello\n\nHello.\n"
+NEW = OLD + "\n## Wave\n\nWave too.\n"
+
+
+class Lab:
+    def __init__(self, tmp: Path) -> None:
+        self.repo, self.runs = tmp / "repo", tmp / "runs"
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        ids = {f"GIT_{r}_{f}": "t@localhost" for r in ("AUTHOR", "COMMITTER") for f in ("NAME", "EMAIL")}
+        self.env = {**clean, **ids, "VEXJOY_SKILL_EVAL_DIR": str(self.runs)}
+        self.skill = self.repo / "skills" / "x" / "greet" / "SKILL.md"
+        self.skill.parent.mkdir(parents=True)
+        self.skill.write_text(OLD, encoding="utf-8")
+        self.cases([{"id": i, "task": f"greet {i}", "check": CHECK} for i in "abc"])
+        for args in (("init", "-q", "-b", "main"), ("add", "-A"), ("commit", "-qm", "x"), ("checkout", "-qb", "work")):
+            subprocess.run(["git", "-C", str(self.repo), *args], env=self.env, check=True, capture_output=True)
+
+    def cases(self, cases: list[dict]) -> None:
+        path = self.repo / "evals" / "skills" / "greet.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"cases": cases}), encoding="utf-8")
+
+    def __call__(self, command: str, *args: str) -> subprocess.CompletedProcess[str]:
+        name = () if command in {"gate", "audit"} else ("--skill", "greet")
+        extra = ("--base", "main") if command == "gate" else ()
+        extra = ("--base", "main", "--model", "m") if command == "start" else extra
+        cmd = [sys.executable, str(SCRIPT), "--repo", str(self.repo), command, *name, *extra, *args]
+        return subprocess.run(cmd, env=self.env, capture_output=True, text=True, timeout=60, check=False)
+
+    @property
+    def state(self) -> dict:
+        return json.loads(sorted(self.runs.glob("greet-*/state.json"))[-1].read_text(encoding="utf-8"))
+
+    def answer(self, old: str, new: str) -> None:
+        """One letter per case: g is a good answer, b a bad one, - none."""
+        words = {"g": "good", "b": "bad"}
+        for index, case in enumerate(self.state["cases"]):
+            for arm in case["arms"].values():
+                mark = (old if arm["arm"] == "old" else new)[index]
+                if mark in words:
+                    (Path(arm["box"]) / "answer.md").write_text(words[mark], encoding="utf-8")
+
+    def run(self, old: str, new: str) -> subprocess.CompletedProcess[str]:
+        assert self("start").returncode == 0
+        self.answer(old, new)
+        assert self("collect").returncode == 0
+        return self("verdict")
+
+
+@pytest.fixture
+def lab(tmp_path: Path) -> Lab:
+    return Lab(tmp_path)
+
+
+def test_an_edit_that_helps_ships_and_opens_the_gate(lab: Lab) -> None:
+    assert lab("gate").returncode == 0, "nothing changed"
+    lab.skill.write_text(NEW, encoding="utf-8")
+    assert lab("gate").returncode == 1
+    proc = lab.run("gbb", "ggb")
+    assert proc.returncode == 0 and "SHIP" in proc.stdout
+    assert lab("gate").returncode == 0
+    lab.skill.write_text(NEW + "One more line.\n", encoding="utf-8")
+    assert "no A/B eval covers this exact text" in lab("gate").stdout
+
+
+def test_a_regression_is_dropped_and_keeps_the_gate_shut(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    proc = lab.run("gbb", "bgg")
+    assert proc.returncode == 1 and "regressed on a" in proc.stdout
+    proc = lab("gate")
+    assert proc.returncode == 1 and "said drop" in proc.stdout
+
+
+def test_longer_with_zero_lift_is_dropped(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    proc = lab.run("ggb", "ggb")
+    assert proc.returncode == 1 and "zero lift" in proc.stdout
+
+
+def test_a_section_with_zero_lift_can_go(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    assert lab("start", "--ablate", "Nope").returncode == 2
+    assert lab("start", "--ablate", "Wave").returncode == 0
+    lab.answer("ggb", "ggb")
+    lab("collect")
+    assert lab("verdict").returncode == 0
+    lab.skill.write_text(OLD + "\n", encoding="utf-8")
+    assert lab("gate").returncode == 0, "the ablated text is the one that was tested"
+
+
+def test_a_failed_ablation_keeps_the_record_of_the_current_text(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    lab.run("gbb", "ggb")
+    lab("start", "--ablate", "Wave")
+    lab.answer("ggb", "gbb")
+    lab("collect")
+    assert lab("verdict").returncode == 1
+    assert lab("gate").returncode == 0
+
+
+def test_a_missing_answer_fails_its_case(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    proc = lab.run("ggg", "gg-")
+    assert proc.returncode == 1 and "regressed on c" in proc.stdout
+
+
+def test_a_run_in_which_nothing_passed_proves_nothing(lab: Lab) -> None:
+    lab.skill.write_text(OLD[:-2], encoding="utf-8")
+    assert lab.run("---", "---").returncode == 2
+
+
+def test_judges_decide_and_every_pick_is_needed(lab: Lab) -> None:
+    lab.cases([{"id": i, "task": "t", "judge": "clearer"} for i in "abc"])
+    lab.skill.write_text(NEW, encoding="utf-8")
+    lab("start")
+    lab.answer("ggg", "ggg")
+    assert lab("judge", "--case", "a", "--judge", "1", "--pick", "P", "--why", "w").returncode == 2, "not collected"
+    assert lab("collect").stdout.count("JUDGE") == 6
+    assert lab("verdict").returncode == 2
+    for case in lab.state["cases"]:
+        new = next(label for label, arm in case["arms"].items() if arm["arm"] == "new")
+        for judge in ("1", "2"):
+            pick = "tie" if judge == "2" else new
+            assert lab("judge", "--case", case["id"], "--judge", judge, "--pick", pick, "--why", "w").returncode == 0
+    proc = lab("verdict")
+    assert proc.returncode == 0 and "judges 3 new, 0 old, 3 tie" in proc.stdout
+    assert not list(lab.runs.glob("j-*")) and not list(lab.runs.glob("b-*")), "answers are cleaned up"
+
+
+def test_prompts_do_not_say_which_version_they_carry(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    out = lab("start").stdout
+    for line in out.splitlines()[:-1]:
+        path = Path(line.split(": ", 1)[1])
+        text = path.read_text(encoding="utf-8")
+        assert "check" not in text and " old" not in text and " new" not in text and "greet-" not in text
+    assert {arm["arm"] for case in lab.state["cases"] for arm in case["arms"].values()} == {"old", "new"}
+
+
+@pytest.mark.parametrize("cases", [[], [{"id": "a", "task": "t"}] * 3, [{"id": i, "task": "t"} for i in "abc"]])
+def test_weak_cases_are_refused(lab: Lab, cases: list[dict]) -> None:
+    lab.cases(cases)
+    lab.skill.write_text(NEW, encoding="utf-8")
+    assert lab("start").returncode == 2
+
+
+def test_an_unchanged_skill_has_nothing_to_test(lab: Lab) -> None:
+    assert lab("start").returncode == 2
+
+
+def test_audit_names_what_needs_work(lab: Lab) -> None:
+    long = lab.repo / "skills" / "x" / "long" / "SKILL.md"
+    long.parent.mkdir()
+    long.write_text("# L\n\n## Small\n\na\n\n## Huge\n" + "line\n" * 220, encoding="utf-8")
+    out = lab("audit").stdout
+    assert "greet (5 lines): never evaluated" in out
+    assert "no eval cases; 227 lines: try `start --ablate 'Huge'`" in out
+    assert out.index("- long") < out.index("- greet")
+    lab.skill.write_text(NEW, encoding="utf-8")
+    lab.run("gbb", "ggb")
+    assert "- greet" not in lab("audit").stdout
+    record = lab.repo / "evals" / "skills" / "results" / "greet.json"
+    record.write_text(record.read_text(encoding="utf-8").replace('"date": "20', '"date": "19'), encoding="utf-8")
+    assert "over 90 days old" in lab("audit").stdout
+    lab.skill.write_text(OLD, encoding="utf-8")
+    assert "text changed since its last eval" in lab("audit").stdout
+
+
+def _cases(*results: tuple[bool, bool]) -> list[dict]:
+    return [
+        {"id": str(i), "arms": {"P": {"arm": "old", "passed": o}, "Q": {"arm": "new", "passed": n}}}
+        for i, (o, n) in enumerate(results)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("results", "picks", "grew", "ship"),
+    [
+        ([(True, True)], ["new"], True, True),
+        ([(True, True)], ["old"], False, False),
+        ([(True, True)], ["new", "old"], True, False),
+        ([(True, True)], ["new", "old"], False, True),
+        ([(True, False), (False, True)], ["new"], False, False),
+        ([(False, True)], [], True, True),
+    ],
+)
+def test_decide(results: list, picks: list[str], grew: bool, ship: bool) -> None:
+    assert skill_eval.decide(_cases(*results), [{"arm": p} for p in picks], grew)[0] is ship
+
+
+def test_removing_a_section_takes_its_subsections() -> None:
+    text = "# A\n## B\nb\n### C\nc\n## D\nd\n"
+    assert skill_eval.without_section(text, "B") == "# A\n## D\nd\n"
+
+
+def test_a_step_before_start_says_what_to_run(lab: Lab) -> None:
+    proc = lab("collect")
+    assert proc.returncode == 2 and "run `start` first" in proc.stdout + proc.stderr

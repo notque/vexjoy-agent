@@ -821,51 +821,19 @@ def test_model_optional_for_trivial_and_simple():
 
 
 # ---------------------------------------------------------------------------
-# GPT-5.6 model policy: benchmark-backed automatic defaults and manual lanes.
+# GPT model policy: automatic defaults and manual lanes.
 # ---------------------------------------------------------------------------
-
-SUPPLIED_GPT_56_POINTS = {
-    ("gpt-5.6-sol", "max"): (73, 8.39, 60_000, 61),
-    ("gpt-5.6-sol", "xhigh"): (71, 4.70, 41_000, 44),
-    ("gpt-5.6-sol", "high"): (69, 3.47, 28_000, 37),
-    ("gpt-5.6-sol", "medium"): (61, 1.86, 18_000, 31),
-    ("gpt-5.6-sol", "low"): (45, 1.07, 11_000, 23),
-    ("gpt-5.6-terra", "max"): (70, 4.95, 72_000, 76),
-    ("gpt-5.6-terra", "xhigh"): (60, 2.13, 40_000, 43),
-    ("gpt-5.6-terra", "high"): (54, 1.13, 22_000, 34),
-    ("gpt-5.6-terra", "medium"): (35, 0.58, 12_000, 25),
-    ("gpt-5.6-terra", "low"): (24, 0.43, 8_600, 21),
-    ("gpt-5.6-luna", "max"): (67, 3.03, 73_000, 102),
-    ("gpt-5.6-luna", "xhigh"): (57, 1.54, 45_000, 71),
-    ("gpt-5.6-luna", "high"): (44, 0.78, 26_000, 49),
-    ("gpt-5.6-luna", "medium"): (11, 0.22, 8_200, 24),
-    ("gpt-5.6-luna", "low"): (2, 0.07, 3_100, 12),
-}
-
-
-def _dominates(candidate: tuple[int, float, int, int], target: tuple[int, float, int, int]) -> bool:
-    """Return whether ``candidate`` is at least as good on every supplied metric."""
-    candidate_pass, candidate_cost, candidate_tokens, candidate_steps = candidate
-    target_pass, target_cost, target_tokens, target_steps = target
-    return (
-        candidate_pass >= target_pass
-        and candidate_cost <= target_cost
-        and candidate_tokens <= target_tokens
-        and candidate_steps <= target_steps
-        and candidate != target
-    )
 
 
 @pytest.mark.parametrize(
     ("task_class", "model", "effort"),
     [
-        ("low-risk", "gpt-5.6-terra", "high"),
-        ("standard", "gpt-5.6-sol", "high"),
-        ("high-risk", "gpt-5.6-sol", "xhigh"),
+        ("low-risk", "gpt-6-luna", "high"),
+        ("standard", "gpt-6-sol", "high"),
+        ("high-risk", "gpt-6-astra", "high"),
     ],
 )
-def test_gpt_56_policy_selects_the_automatic_pareto_defaults(task_class, model, effort):
-    """Automatic task classes select only the documented benchmark defaults."""
+def test_gpt_policy_selects_the_automatic_defaults(task_class, model, effort):
     decision = _decision(model=None, model_policy=task_class, provider="openai")
     marker = bd.build_marker(decision)
 
@@ -875,21 +843,24 @@ def test_gpt_56_policy_selects_the_automatic_pareto_defaults(task_class, model, 
     assert recorder.parse_model_effort(marker) == effort
 
 
-def test_gpt_56_policy_points_are_not_dominated_on_supplied_metrics():
-    """Automatic choices cannot regress to a worse quality/cost/latency point."""
-    for policy, point in bd.AUTO_MODEL_POLICIES.items():
-        assert point in SUPPLIED_GPT_56_POINTS, f"{policy} is not in the supplied benchmark"
-        target = SUPPLIED_GPT_56_POINTS[point]
-        assert not any(_dominates(candidate, target) for candidate in SUPPLIED_GPT_56_POINTS.values()), (
-            f"{policy} selects dominated point {point}"
-        )
+def test_no_policy_picks_a_model_that_is_no_longer_served():
+    """`codex exec` with one of these names exits 0 and builds nothing."""
+    gone = {"gpt-5.6-sol", "gpt-5.6-terra", "gpt-5.5"}
+    assert not gone & {model for model, _ in bd.OPENAI_AUTO_POLICIES.values()}
+
+
+def test_the_two_openai_tables_agree():
+    import jev_model_routing
+
+    tables = [t for t in vars(jev_model_routing).values() if isinstance(t, dict) and "openai" in t]
+    assert tables and all(t["openai"] == bd.OPENAI_AUTO_POLICIES for t in tables)
 
 
 @pytest.mark.parametrize(
-    ("model", "effort"), [("gpt-5.6-sol", "low"), ("gpt-5.6-terra", "xhigh"), ("gpt-5.6-luna", "max")]
+    ("model", "effort"), [("gpt-5.6-sol", "low"), ("gpt-6-luna", "xhigh"), ("gpt-5.6-luna", "max")]
 )
-def test_all_supplied_gpt_56_variants_and_efforts_are_valid_manual_overrides(model, effort):
-    """Every supplied GPT-5.6 pair is representable without becoming an auto route."""
+def test_every_gpt_model_and_effort_is_a_valid_manual_override(model, effort):
+    """Every GPT pair is representable without becoming an auto route."""
     marker = bd.build_marker(_decision(model=model, model_effort=effort, manual_model_override=True))
     assert f"model={model}" in marker
     assert f"effort={effort}" in marker
@@ -903,7 +874,7 @@ def test_exceptional_max_power_requires_explicit_override():
     marker = bd.build_marker(
         _decision(model=None, model_policy="max-power", manual_model_override=True, provider="openai")
     )
-    assert "model=gpt-5.6-sol" in marker
+    assert "model=gpt-6-astra" in marker
     assert "effort=max" in marker
 
     # Anthropic max-power also requires override
@@ -1081,7 +1052,7 @@ def test_escalation_hint_stays_off_other_mismatches():
             bd.build_marker(_decision(**{"model": None, "model_policy": "high-risk", **extra}))
         assert "no model_policy" not in str(excinfo.value)
     with pytest.raises(bd.InputError) as excinfo:
-        bd.build_marker(_decision(model=None, model_policy="high-risk", model_effort="high", provider="openai"))
+        bd.build_marker(_decision(model=None, model_policy="high-risk", model_effort="medium", provider="openai"))
     assert "no model_policy" not in str(excinfo.value)
 
 
@@ -1268,10 +1239,10 @@ def test_provider_absent_defaults_to_anthropic():
 
 
 def test_provider_openai_uses_openai_table():
-    """provider='openai' routes through the GPT-5.6 policy table."""
+    """provider='openai' routes through the GPT policy table."""
     decision = _decision(model=None, model_policy="standard", provider="openai")
     marker = bd.build_marker(decision)
-    assert "model=gpt-5.6-sol" in marker
+    assert "model=gpt-6-sol" in marker
     assert "effort=high" in marker
 
 
@@ -1976,3 +1947,22 @@ def test_ceiling_overrides_must_be_positive_integers(bad):
 def test_main_thread_route_has_no_ceiling_line():
     decision = {"execution": "main", "skill": "testing", "complexity": "simple", "task_spec": {"intent": "fix a typo"}}
     assert "Ceilings:" not in _preamble(decision)
+
+
+def test_dropping_the_blind_build_needs_a_reason() -> None:
+    with pytest.raises(bd.InputError, match="build_reason"):
+        _preamble(_decision(complexity="medium", build="off"))
+    text = _preamble(_decision(complexity="medium", build="off", build_reason="renames one word"))
+    assert "Blind build: off (renames one word)" in text
+
+
+def test_medium_work_is_dispatched_with_the_blind_build() -> None:
+    assert "blind-build.py verify --key" in _preamble(_decision(complexity="medium"))
+
+
+def test_gpt_picks_need_their_effort_and_their_own_family() -> None:
+    with pytest.raises(bd.InputError, match="GPT selections require 'model_effort'"):
+        bd.build_marker(_decision(model="gpt-6-sol", manual_model_override=True))
+    crossed = {"model_policy": "standard", "model": "opus", "model_effort": "high", "manual_model_override": True}
+    with pytest.raises(bd.InputError, match="must use a GPT model"):
+        bd.build_marker(_decision(provider="openai", **crossed))

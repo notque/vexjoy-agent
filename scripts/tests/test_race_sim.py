@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
@@ -136,10 +137,12 @@ def test_a_dead_actor_cannot_act_from_its_cleanup_code(tmp_path: Path) -> None:
             for _ in range(100):
                 time.sleep(1)
         finally:
-            os.mkdir(tmp_path / "after death")
+            with contextlib.suppress(OSError):
+                os.mkdir(tmp_path / "after death")
 
     result = simulate(1, {"a": work}, kill=("a",))
-    assert "a" in result.killed and not (tmp_path / "after death").exists()
+    assert "a" in result.killed and len(result.trace) == race_sim._World(1, ["a"], ("a",)).doom["a"]
+    assert not (tmp_path / "after death").exists()
 
 
 def test_errors_are_reported() -> None:
