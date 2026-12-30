@@ -150,7 +150,10 @@ done
 
 # Sort for stable output
 if [[ ${#MISSING[@]} -gt 0 ]]; then
-    mapfile -t MISSING < <(printf '%s\n' "${MISSING[@]}" | sort)
+    # Not mapfile: macOS has bash 3.2.
+    SORTED=()
+    while IFS= read -r row; do SORTED+=("$row"); done < <(printf '%s\n' "${MISSING[@]}" | sort)
+    MISSING=("${SORTED[@]}")
 fi
 
 # Truncation
@@ -171,7 +174,9 @@ if $JSON_OUTPUT; then
         SORTED_INDICES+=("$i|${IFACE_NAMES[$i]}")
     done
     if [[ ${#SORTED_INDICES[@]} -gt 0 ]]; then
-        mapfile -t SORTED_INDICES < <(printf '%s\n' "${SORTED_INDICES[@]}" | sort -t'|' -k2)
+        SORTED=()
+        while IFS= read -r row; do SORTED+=("$row"); done < <(printf '%s\n' "${SORTED_INDICES[@]}" | sort -t'|' -k2)
+        SORTED_INDICES=("${SORTED[@]}")
     fi
 
     for entry in "${SORTED_INDICES[@]}"; do

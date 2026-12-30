@@ -47,6 +47,9 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import IO, Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # planted-bug: ok - position only
+from lib.marked_processes import marked
+
 CONFIG_NAME = ".vexjoy-queue.json"
 BATCH_SIZE = 3
 DEFAULT_TIMEOUT_S = 3600
@@ -124,8 +127,11 @@ def _processes() -> list[tuple[int, int, str]]:
     return found
 
 
-def kill_children(proc: subprocess.Popen[bytes]) -> None:
-    """Kill `proc` and every other descendant, whatever process group or session it moved to."""
+def kill_children(proc: subprocess.Popen[bytes], mark: str) -> None:
+    """Kill `proc` and every other descendant, whatever process group or session it moved to.
+
+    Only Linux hands over orphans. Elsewhere the *mark* in their environment finds them.
+    """
     deadline = time.monotonic() + 10
     while True:  # again, for what a process started just before it died
         family = {os.getpid()}
@@ -133,7 +139,8 @@ def kill_children(proc: subprocess.Popen[bytes]) -> None:
         while more := {pid for pid, ppid, _ in table if ppid in family} - family:
             family |= more
         living = [pid for pid, _, state in table if pid in family and pid != os.getpid() and state[0] != "Z"]
-        for pid in living:
+        left = [pid for pid in marked(mark) if pid not in living]
+        for pid in living + left:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
         proc.poll()  # before the loop below can take its exit code
@@ -141,9 +148,10 @@ def kill_children(proc: subprocess.Popen[bytes]) -> None:
             while os.waitpid(-1, os.WNOHANG)[0]:  # planted-bug: ok - the listing below finds what is left
                 pass
         except ChildProcessError:
-            return  # no child is left: the kernel's word, where a listing can miss a fork
+            if not left:
+                return  # no child is left: the kernel's word, where a listing can miss a fork
         if time.monotonic() > deadline:
-            raise QueueStop(f"gate processes would not stop: {living}")
+            raise QueueStop(f"gate processes would not stop: {living + left}")
         time.sleep(0.01)
 
 
@@ -436,13 +444,14 @@ class Queue:
             checkout = Path(tmp) / "checkout"
             git(work, "clone", "-q", "--shared", "--no-checkout", str(self.store), str(checkout))
             git(checkout, "checkout", "-q", "--detach", sha)
+            gate_id = uuid.uuid4().hex
             adopt_orphans(True)  # only now: a helper that git leaves running is not ours to kill
             try:
                 proc = subprocess.Popen(
                     gate["command"],
                     shell=True,
                     cwd=checkout,
-                    env={**ENV, "QUEUE_SHA": sha},
+                    env={**ENV, "QUEUE_SHA": sha, "QUEUE_GATE_ID": gate_id},
                     stdin=subprocess.DEVNULL,
                     stdout=out,
                     stderr=subprocess.STDOUT,
@@ -456,7 +465,7 @@ class Queue:
             except subprocess.TimeoutExpired:
                 timed_out = True
             finally:  # also ends what the gate left running in the background
-                kill_children(proc)
+                kill_children(proc, f"QUEUE_GATE_ID={gate_id}")
                 adopt_orphans(False)
             out.seek(0)
             text = out.read().decode("utf-8", "replace")

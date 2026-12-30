@@ -5,6 +5,7 @@ All tests use monkeypatched subprocess calls — never touches real crontab.
 
 import argparse
 import os
+import shutil
 import textwrap
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -506,6 +507,7 @@ class TestGenerateWrapper:
             assert (first.stat().st_mode & 0o777) == 0o600
 
     @pytest.mark.skipif(os.name != "posix", reason="Generated wrapper is a bash script")
+    @pytest.mark.skipif(shutil.which("flock") is None, reason="the wrapper needs flock")
     def test_generated_wrapper_logs_footer_when_claude_fails(self, tmp_path: Path) -> None:
         import subprocess
 

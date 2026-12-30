@@ -291,7 +291,7 @@ def test_squash_after_rebase_still_finds_pre_rebase_base(tmp_path):
         {"app.py": "from lib import parse_config\n\nCFG = parse_config('a.toml')\n"},
     )
     _commit(repo, {"app.py": "from lib import parse_config\n\nCFG = parse_config('b.toml')\n"}, "fixup")
-    env = {**_GIT_ENV, "GIT_SEQUENCE_EDITOR": "sed -i '2s/^pick/squash/'", "GIT_EDITOR": "true"}
+    env = {**_GIT_ENV, "GIT_SEQUENCE_EDITOR": "perl -pi -e 's/^pick/squash/ if $. == 2'", "GIT_EDITOR": "true"}
     subprocess.run(["git", "-C", str(repo), "rebase", "-q", "-i", "main"], check=True, capture_output=True, env=env)
     assert _git(repo, "rev-list", "--count", "main..HEAD") == "1"
     _, out, _ = _run(repo)

@@ -173,6 +173,7 @@ class TestBenchAndUtilityScripts:
         }
         assert "t.Parallel()" in proc.stderr
 
+    @pytest.mark.skipif(shutil.which("flock") is None, reason="the script needs flock")
     def test_kb_compile_cron_skips_invalid_autodiscovered_topic_dirs(self, tmp_path: Path) -> None:
         # Stage a mini repo layout with a copy of kb-compile-cron.sh and stub claude
         repo = tmp_path / "repo"

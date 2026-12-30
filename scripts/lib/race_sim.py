@@ -153,8 +153,8 @@ def _patches(world: _World) -> list[Any]:
     for call, real in list(vars(accessor).items()) if accessor else []:
         if real is real_open:
             out.append(mock.patch.object(accessor, call, staticmethod(opened)))
-        elif call in _CALLS and hasattr(os, call) and real is getattr(os, call):
-            out.append(mock.patch.object(accessor, call, staticmethod(wrap(call, getattr(os, call)))))
+        elif call in _CALLS and real is vars(os).get(call):
+            out.append(mock.patch.object(accessor, call, staticmethod(wrap(call, vars(os)[call]))))
     out += [mock.patch.object(time, n, simulated(f, getattr(time, n))) for n, f in now.items()]
     out += [mock.patch.object(time, n, f) for n, f in texts.items()]
     out.append(mock.patch.object(time, "sleep", sleep))

@@ -290,14 +290,19 @@ def test_pathlib_on_python_3_10_is_watched_too(tmp_path: Path, monkeypatch: pyte
     import builtins
     import pathlib
 
-    accessor = type("Accessor", (), {"open": staticmethod(builtins.open), "stat": os.stat, "touch": print})
+    accessor = type(
+        "Accessor", (), {"open": staticmethod(builtins.open), "stat": os.stat, "chmod": os.chmod, "link": print}
+    )
     accessor.open = builtins.open
     monkeypatch.setattr(pathlib, "_NormalAccessor", accessor, raising=False)
 
     def work() -> None:
         accessor().stat(tmp_path)
         accessor().open(tmp_path / "f", "w").close()
+        assert (accessor.chmod, accessor.link) == (os.chmod, print), "not calls that the seed orders"
 
-    trace = simulate(1, {"a": work}).trace
+    result = simulate(1, {"a": work})
+    assert not result.errors
+    trace = result.trace
     assert any("stat" in step for step in map(str, trace)) and any("fopen" in step for step in map(str, trace))
     assert accessor.open is builtins.open and accessor.stat is os.stat, "restored"

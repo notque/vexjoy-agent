@@ -13,6 +13,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "external-agent.py"
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="fake CLIs are shell scripts")
 
 WORKS = 'if [ "$1" = sandbox ]; then exit 0; fi\n[ -f probe.sh ] && bash probe.sh\n'
+OWN_SESSION = f"{sys.executable} -c 'import os, sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "
 REPORT = 'while [ $# -gt 0 ]; do [ "$1" = -o ] && echo "did it" > "$2"; shift; done\nexit 0\n'
 
 
@@ -144,7 +145,7 @@ def test_a_report_from_an_earlier_run_is_not_this_runs_report(tmp_path: Path) ->
     assert proc.returncode == 1 and "missing" in proc.stdout
 
 
-@pytest.mark.parametrize("escape", ["", "setsid "])
+@pytest.mark.parametrize("escape", ["", OWN_SESSION])
 @pytest.mark.parametrize("deaf", ["", "trap '' TERM\n"])
 def test_a_timeout_ends_what_the_agent_started(tmp_path: Path, escape: str, deaf: str) -> None:
     pid = tmp_path / "pid"

@@ -25,6 +25,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # planted-bug: ok - position only
+from lib.marked_processes import marked
+
 DEFAULT_MODEL = {"codex": "gpt-6-sol", "agy": "gemini-4-neon-medium", "claude": "claude-opus-5-6"}
 CLAUDE_TOOLS = ("Read", "Write", "Bash")
 MARK = "VEXJOY_AGENT_RUN"
@@ -62,34 +65,13 @@ def _family(root: int) -> list[int]:
     return found
 
 
-def _marked(mark: str) -> list[int]:
-    """Every process that inherited *mark*, also one whose parent is gone."""
-    if os.name == "nt":
-        return []
-    if not Path("/proc/self/environ").exists():
-        rows = subprocess.run(
-            ["ps", "-A", "-E", "-ww", "-o", "pid=,command="],
-            capture_output=True,
-            text=True,
-            errors="replace",
-            check=False,
-        )  # planted-bug: ok - macOS only, and CI runs these tests there
-        return [int(row.split()[0]) for row in rows.stdout.splitlines() if mark in row.split()]
-    found = []
-    for path in Path("/proc").glob("[0-9]*/environ"):
-        with contextlib.suppress(OSError):
-            if mark.encode() in path.read_bytes().split(b"\0"):
-                found.append(int(path.parent.name))
-    return found
-
-
 def _stop(proc: subprocess.Popen[str], mark: str) -> None:
     """End the agent and what it started. Its commands can have sessions of their own, so a group is not enough."""
     family = _family(proc.pid) if proc.poll() is None else []
     proc.terminate()  # A polite end lets the CLI stop its own commands first.
     with contextlib.suppress(subprocess.TimeoutExpired):
         proc.wait(3)
-    for pid in dict.fromkeys([*family, *_family(proc.pid), *_marked(mark)]):
+    for pid in dict.fromkeys([*family, *_family(proc.pid), *marked(mark)]):
         if pid != proc.pid:
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.kill(pid, signal.SIGKILL)
