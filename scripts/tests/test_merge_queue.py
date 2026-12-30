@@ -991,3 +991,23 @@ def test_github_that_never_lists_the_earlier_checks_judges_nothing(world: World)
     world.submit("a")
     assert "did not list the earlier checks" in world.run(1).stderr
     assert world.states() == ["bounced", "queued"]
+
+
+def test_a_marked_process_outside_the_tree_is_ended(monkeypatch: pytest.MonkeyPatch) -> None:
+    """How macOS finds an orphan: no process listing leads to it."""
+    queue = load_script_module(SCRIPT, "merge_queue")
+    monkeypatch.setattr(queue, "_processes", list)
+    orphan = subprocess.Popen(["sleep", "60"], env={**os.environ, "QUEUE_GATE_ID": "t1"})
+    done = subprocess.Popen(["true"])
+    queue.kill_children(done, "QUEUE_GATE_ID=t1")
+    assert not alive(orphan.pid)
+
+
+def test_a_process_that_will_not_stop_stops_the_queue(monkeypatch: pytest.MonkeyPatch) -> None:
+    queue = load_script_module(SCRIPT, "merge_queue")
+    monkeypatch.setattr(queue, "_processes", list)
+    monkeypatch.setattr(queue, "marked", lambda _mark: [99_999_999])
+    clock = iter(range(0, 1000, 4))
+    monkeypatch.setattr(queue.time, "monotonic", lambda: next(clock))
+    with pytest.raises(queue.QueueStop, match=r"would not stop: \[99999999"):
+        queue.kill_children(subprocess.Popen(["true"]), "x=y")
