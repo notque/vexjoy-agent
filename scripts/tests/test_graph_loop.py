@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import random
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1540,3 +1541,63 @@ def test_a_blind_build_gets_time_to_verify(tmp_path: Path) -> None:
         graph = gl.compile_route(_route(complexity=size, verify_cmd="true"))
         text = gl.format_graph_summary(graph, tmp_path / "state.json")
         assert (f"--timeout {gl.BLIND_BUILD_TIMEOUT_S}" in text) is longer
+
+
+# --- a repo with a merge queue ---------------------------------------------------------------------------------------
+
+LAND = 'python3 "$SDIR"/merge-queue.py land --repo . --ref BRANCH'
+
+
+def _queue_config(repo: Path, **over: object) -> None:
+    gate = {"type": "command", "command": "true", "count_pattern": "([0-9]+) passed"}
+    text = json.dumps({"branch": "main", "gate": gate, **over})
+    (repo / ".vexjoy-queue.json").write_text(text, encoding="utf-8")
+
+
+WORKERS = {"workers": [{"scope": "a"}, {"scope": "b"}]}
+DELEGATED = {"execution": "", "model": "inherit"}
+
+
+@pytest.mark.parametrize("route", [{}, WORKERS, DELEGATED], ids=["main", "main-parallel", "worker"])
+@pytest.mark.parametrize("auto", [True, False])
+def test_the_steps_use_the_queue_config(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, route: dict[str, object], auto: bool
+) -> None:
+    setup = "echo 'a b' && make $X"
+    _queue_config(repo, setup=setup, **({"auto_land": True} if auto else {}))
+    monkeypatch.chdir(repo / "src")
+    out = _dispatch(repo / "src", monkeypatch, **{"complexity": "medium", **route})
+    start = next(line for line in out.splitlines() if "blind-build.py" in line and " start " in line)
+    words = shlex.split(start.split("`")[1])
+    assert words[words.index("--setup") + 1] == setup
+    last = next(line for line in out.splitlines() if LAND in line)
+    assert out.index(last) > out.index("Refused idea")
+    assert "exit code" in last and "Report what landed" in last and "on a branch in a worktree" in last
+    assert ("after the user asks" in last) is not auto
+
+
+@pytest.mark.parametrize("route", [{}, WORKERS, DELEGATED], ids=["main", "main-parallel", "worker"])
+@pytest.mark.parametrize(
+    "bad",
+    [None, "{", "[]", '{"branch": "main"}', "[" * 100_000, "\udcff", "folder", '{"timeout_s": 1' + "0" * 400 + "}"],
+)
+def test_without_a_valid_queue_config_the_steps_stay_the_same(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, route: dict[str, object], bad: str | None
+) -> None:
+    before = _dispatch(repo, monkeypatch, **{"complexity": "medium", **route})
+    path = repo / ".vexjoy-queue.json"
+    if bad == "folder":
+        path.mkdir()
+    elif bad is not None:
+        path.write_bytes(bad.encode("utf-8", "surrogateescape"))
+    after = _dispatch(repo, monkeypatch, **{"complexity": "medium", **route})
+    assert "merge-queue.py" not in after
+    if route is DELEGATED:  # its prompt shows the state of the repo, where the file is news
+        before, after = (text[text.index("**Auto Graph Plan") : text.index("Refused idea")] for text in (before, after))
+    assert after == before
+    assert "blind-build.py" in after
+
+
+def test_small_work_gets_no_landing_steps(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _queue_config(repo, auto_land=True)
+    assert "merge-queue.py" not in _dispatch(repo, monkeypatch, verify_cmd="true")

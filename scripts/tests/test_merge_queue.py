@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -1011,3 +1012,398 @@ def test_a_process_that_will_not_stop_stops_the_queue(monkeypatch: pytest.Monkey
     monkeypatch.setattr(queue.time, "monotonic", lambda: next(clock))
     with pytest.raises(queue.QueueStop, match=r"would not stop: \[99999999"):
         queue.kill_children(subprocess.Popen(["true"]), "x=y")
+
+
+# --- passes that answer again ------------------------------------------------
+
+
+def named(world: World, name: str) -> list[dict[str, Any]]:
+    return [e for e in world.events() if e["event"] == name]
+
+
+def rewrite_events(world: World, change: Callable[[dict[str, Any]], object]) -> None:
+    """Change the log the way time, another version, or damage would."""
+    events = world.events()
+    for event in events:
+        change(event)
+    (path,) = world.queue.glob("*/events.jsonl")
+    path.write_text("".join(json.dumps(e) + "\n" for e in events))
+
+
+def aged(**delta: float) -> str:
+    return (datetime.now(timezone.utc) - timedelta(**delta)).isoformat(timespec="seconds")
+
+
+def landed_then_bad(world: World) -> str:
+    """Land `good`, then queue an entry that fails. Return the tip whose health the queue must learn."""
+    world.seed(world.config(world.log_gate("test ! -e bad")))
+    world.branch("good", {"good": "1"})
+    world.submit("good")
+    world.run(0)
+    world.branch("bad", {"bad": "1"})
+    world.submit("bad")
+    return world.tip()
+
+
+def test_a_pass_answers_for_the_health_of_the_target(world: World) -> None:
+    tip = landed_then_bad(world)
+    (passed,) = named(world, "gate_passed")
+    res = world.run(1)
+    assert world.gated() == ["good", "bad good"]  # and no third gate for the bare tip
+    (reused,) = named(world, "gate_reused")
+    assert (reused["sha"], reused["from_sha"], reused["passed_at"]) == (tip, tip, passed["ts"])
+    assert len([line for line in res.stdout.splitlines() if "reused" in line and tip[:12] in line]) == 1
+    assert world.states() == ["landed", "bounced"]
+
+
+@pytest.mark.parametrize("old_format", [True, False])
+def test_a_pass_survives_a_rewritten_history(world: World, old_format: bool) -> None:
+    before = landed_then_bad(world)
+    if old_format:
+        rewrite_events(world, lambda e: e.pop("tree", None))
+    world.git("fetch", "-q", "origin")
+    world.git("checkout", "-q", "-B", "again", "origin/main")
+    world.git("commit", "-q", "--amend", "-m", "said it better")
+    world.git("push", "-q", "-f", "origin", "again:main")
+    world.run(1)
+    assert world.gated() == ["good", "bad good"]
+    (reused,) = named(world, "gate_reused")
+    assert (reused["sha"], reused["from_sha"]) == (world.tip(), before)
+    assert world.tip() != before
+
+
+def test_a_pass_of_a_commit_that_is_gone_does_not_count(world: World) -> None:
+    landed_then_bad(world)
+    rewrite_events(world, lambda e: e.pop("tree", None) and e.update(sha="1" * 40))
+    world.run(1)
+    assert world.gated() == ["good", "bad good", "good"]
+
+
+@pytest.mark.parametrize(
+    ("ts", "counts"),
+    [
+        (lambda: aged(hours=23, minutes=58), True),
+        (lambda: aged(hours=24, minutes=1), False),
+        (lambda: aged(minutes=-5), False),
+        (lambda: "yesterday", False),
+        (lambda: "2999", False),
+        (lambda: datetime.now().isoformat(), False),  # no time zone
+        (lambda: 5, False),
+        (lambda: None, False),
+    ],
+)
+def test_only_a_pass_of_the_last_day_counts(world: World, ts: Callable[[], object], counts: bool) -> None:
+    landed_then_bad(world)
+    rewrite_events(world, lambda e: e["event"] == "gate_passed" and e.update(ts=ts()))
+    world.run(1)
+    assert world.gated() == ["good", "bad good"] + ([] if counts else ["good"])
+    assert world.states() == ["landed", "bounced"]
+
+
+def test_a_reuse_does_not_extend_the_day(world: World) -> None:
+    landed_then_bad(world)
+    world.run(1)
+    rewrite_events(world, lambda e: e["event"] == "gate_passed" and e.update(ts=aged(hours=25)))
+    world.submit("bad")
+    world.run(1)
+    assert world.gated() == ["good", "bad good", "bad good", "good"]
+
+
+def test_a_later_failure_ends_a_pass(world: World) -> None:
+    """A target that failed since its pass must not get its entries blamed."""
+    broken = world.tmp / "broken"
+    world.seed(world.config(world.log_gate(f"test ! -e '{broken}'")))
+    for name in "ab":
+        world.branch(name, {name: "1"})
+    world.submit("a")
+    world.run(0)
+    broken.touch()
+    world.submit("b")
+    assert "main is broken" in world.cli("run", "--fresh").stderr
+    assert "main is broken" in world.run(1).stderr
+    assert world.states() == ["landed", "queued"]
+
+
+def test_a_pass_says_nothing_about_a_gate_that_is_silent_now(world: World) -> None:
+    """During an outage a pass from before must not turn every entry into a bounce."""
+    outage = world.tmp / "outage"
+    world.seed(world.config(f"test ! -e '{outage}' || exit 127; echo 1 passed"))
+    for name in "ab":
+        world.branch(name, {name: "1"})
+    world.submit("a")
+    world.run(0)
+    outage.touch()
+    world.submit("b")
+    assert "could not start" in world.run(1).stderr
+    assert world.states() == ["landed", "queued"]
+
+
+def passed_but_not_pushed(world: World, check: str = "") -> None:
+    """The log of a run whose commit passed but never reached the origin."""
+    world.seed(world.config(world.log_gate(check)))
+    world.branch("a", {"a": "1"})
+    world.submit("a")
+    hook = world.origin / "hooks" / "pre-receive"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+    world.run(1)
+    hook.unlink()
+
+
+def test_a_candidate_that_passed_on_this_tip_is_pushed_without_a_gate(world: World) -> None:
+    passed_but_not_pushed(world)
+    world.run(0)
+    assert world.gated() == ["a"]
+    (reused,) = named(world, "gate_reused")
+    assert reused["sha"] == reused["from_sha"] == world.tip()
+
+
+def test_an_outage_after_a_reused_candidate_bounces_nothing(world: World) -> None:
+    passed_but_not_pushed(world, f"{{ test ! -e '{world.tmp}/outage' || exit 127; }}")
+    (world.tmp / "outage").touch()
+    world.branch("b", {"b": "1"})
+    world.submit("b", "--core")
+    assert "could not start" in world.run(1).stderr
+    assert world.states() == ["landed", "queued"]
+
+
+def test_the_same_tree_on_another_tip_is_gated(world: World) -> None:
+    """The gate may look at the difference from the target."""
+    passed_but_not_pushed(world)
+    world.git("commit", "-q", "--allow-empty", "-m", "moved main")
+    world.git("push", "-q", "origin", "main")
+    world.run(0)
+    assert world.gated() == ["a", "a"]
+    trees = {e["tree"] for e in named(world, "gate_passed")}
+    assert len(trees) == 1 and named(world, "gate_reused") == []
+
+
+def test_the_same_commit_on_another_tip_is_gated(world: World) -> None:
+    """Entries a and b passed together. With a on the target, b is the same commit but another difference."""
+    world.seed(world.config(world.log_gate()))
+    world.branch("a", {"a": "1"})
+    world.branch("b", {"b": "1"}, start="a")
+    passed_hook = world.origin / "hooks" / "pre-receive"
+    passed_hook.parent.mkdir(exist_ok=True)
+    passed_hook.write_text("#!/bin/sh\nexit 1\n")
+    passed_hook.chmod(0o755)
+    world.submit("b")
+    world.run(1)
+    passed_hook.unlink()
+    world.git("push", "-q", "origin", "a:main")
+    world.run(0)
+    assert world.tip() == world.git("rev-parse", "b")
+    assert world.gated() == ["a b", "a b"]
+
+
+@pytest.mark.parametrize("command", ["run", "land"])
+def test_fresh_ignores_passes_from_before(world: World, command: str) -> None:
+    landed_then_bad(world)
+    args = ["run"] if command == "run" else ["land", "--ref", "bad"]
+    assert world.cli(*args, "--fresh").returncode == 1
+    assert world.gated()[:3] == ["good", "bad good", "good"]
+    if command == "land":  # its second entry may use the pass that this command made
+        assert world.gated()[3:] == ["bad good"]
+
+
+def test_fresh_gates_a_candidate_again(world: World) -> None:
+    passed_but_not_pushed(world)
+    assert world.cli("run", "--fresh").returncode == 0
+    assert world.gated() == ["a", "a"]
+
+
+# --- land --------------------------------------------------------------------
+
+
+def start_land(world: World, *args: str) -> subprocess.Popen[str]:
+    cmd = [sys.executable, str(SCRIPT), "land", "--repo", str(world.user), *args]
+    return subprocess.Popen(cmd, env=world.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+
+def test_land_submits_and_lands(world: World) -> None:
+    world.seed(world.config("echo 1 passed"))
+    world.branch("a", {"a": "1"})
+    res = world.cli("land", "--ref", "a", "--core")
+    assert res.returncode == 0, res.stderr
+    assert world.subjects() == ["added a"]
+    assert named(world, "submitted")[0]["core"] is True
+    assert "landed 1-" in res.stdout
+
+
+def test_land_answers_for_its_own_entry_only(world: World) -> None:
+    world.seed(world.config("test ! -e bad && echo 1 passed || { echo saw bad; exit 1; }"))
+    for name in ("bad", "a"):
+        world.branch(name, {name: "1"})
+    world.submit("bad")
+    assert world.cli("land", "--ref", "a").returncode == 0
+    assert world.states() == ["bounced", "landed"]
+    res = world.cli("land", "--ref", "bad")
+    assert res.returncode == 1
+    assert "saw bad" in res.stdout
+
+
+def test_land_that_the_queue_stops_says_why(world: World) -> None:
+    world.seed(world.config("exit 1"))
+    world.branch("a", {"a": "1"})
+    res = world.cli("land", "--ref", "a")
+    assert res.returncode == 1
+    assert "main is broken" in res.stderr
+    assert world.states() == ["queued"]
+
+
+@pytest.mark.parametrize("args", [(), ("--ref", "no-such-ref"), ("--ref", "main")])
+def test_land_wrong_use_is_exit_2(world: World, args: tuple[str, ...]) -> None:
+    world.seed(world.config("echo 1 passed", presubmit="exit 1"))
+    assert world.cli("land", *args).returncode == 2
+
+
+@pytest.mark.parametrize("name", ["a", "bad"])
+def test_land_waits_for_the_run_that_takes_its_entry(world: World, name: str) -> None:
+    gate, started, release = blocking_gate(world)
+    world.seed(world.config(f"{gate}; test ! -e bad || {{ echo saw bad; exit 1; }}"))
+    for ref in ("first", name):
+        world.branch(ref, {ref: "1"})
+    world.submit("first")
+    run = world.start()
+    wait_for(started.exists)
+    land = start_land(world, "--ref", name)
+    wait_for(lambda: len(world.events()) and len(named(world, "submitted")) == 2)
+    release.touch()
+    out = land.communicate(timeout=60)[0]
+    run.wait(60)
+    assert land.returncode == (name == "bad"), out
+    assert ("saw bad" in out) == (name == "bad")
+    assert world.states() == ["landed", "bounced" if name == "bad" else "landed"]
+
+
+def test_land_takes_over_from_a_run_that_dies(world: World) -> None:
+    gate, started, release = blocking_gate(world)
+    world.seed(world.config(gate))
+    for ref in "ab":
+        world.branch(ref, {ref: "1"})
+    world.submit("a")
+    run = world.start()
+    wait_for(started.exists)
+    land = start_land(world, "--ref", "b")
+    assert land.stdout is not None
+    while "waiting" not in land.stdout.readline():
+        pass
+    run.kill()
+    run.wait(30)
+    release.touch()
+    land.communicate(timeout=60)
+    assert land.returncode == 0
+    assert world.states() == ["landed", "landed"]
+
+
+@pytest.mark.parametrize("same_run", [True, False])
+def test_a_fresh_entry_gets_fresh_gates_from_the_run_that_takes_it(world: World, same_run: bool) -> None:
+    """The other run may reuse an old pass for its own entries, but not for this one."""
+    gate, started, release = blocking_gate(world)
+    world.seed(world.config(world.log_gate(f"{{ test ! -e hold || {{ {gate}; }}; test ! -e bad; }}")))
+    for ref in ("a", "bad"):
+        world.branch(ref, {ref: "1"})
+    world.branch("hold", {"hold": "1", "bad": "1"})
+    world.submit("a", "--core")
+    if not same_run:
+        world.run(0)
+    world.submit("hold")
+    run = world.start()
+    wait_for(started.exists)
+    land = start_land(world, "--ref", "bad", "--fresh")
+    wait_for(lambda: len(named(world, "submitted")) == 3)
+    release.touch()
+    land.communicate(timeout=60)
+    run.wait(60)
+    assert land.returncode == 1
+    assert world.states() == ["landed", "bounced", "bounced"]
+    assert world.gated() == ["a", "a bad hold", "a bad", "a"]
+
+
+def test_many_lands_at_once_all_land(world: World) -> None:
+    world.seed(world.config("echo 1 passed"))
+    for i in range(5):
+        world.branch(f"b{i}", {f"b{i}": "1"})
+    lands = [start_land(world, "--ref", f"b{i}") for i in range(5)]
+    outs = [p.communicate(timeout=100)[0] for p in lands]
+    assert [p.returncode for p in lands] == [0] * 5, outs
+    assert world.states() == ["landed"] * 5
+
+
+# --- presubmit ---------------------------------------------------------------
+
+
+def test_presubmit_sees_the_commit_and_the_fresh_target(world: World) -> None:
+    seen = world.tmp / "seen"
+    look = f"{{ git rev-parse HEAD origin/main; git status --porcelain --ignored; }} > '{seen}'"
+    world.seed(world.config("echo 1 passed", presubmit=look))
+    world.branch("z", {"z": "1"})
+    world.submit("z")
+    world.run(0)  # the store now holds a target branch that is about to be old
+    sha = world.branch("a", {"a": "1", ".vexjoy-queue.json": world.config("echo 1 passed", presubmit="exit 1")})
+    move_main(world)
+    tip = world.tip()
+    world.write({"dirty": "1"})
+    res = world.cli("land", "--ref", "a")
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert seen.read_text().splitlines() == [sha, tip]
+    assert "presubmit" not in res.stdout
+
+
+@pytest.mark.parametrize("how", ["exit 1", "sleep 300", "no-such-command"])
+def test_a_failed_presubmit_submits_nothing_and_leaves_nothing_running(world: World, how: str) -> None:
+    pidfile = world.tmp / "pid"
+    command = f"echo the check broke; sleep 300 & echo $! > '{pidfile}'; {how}"
+    world.seed(world.config("echo 1 passed", timeout_s=2, presubmit=command))
+    world.branch("a", {"a": "1"})
+    res = world.cli("land", "--ref", "a")
+    assert res.returncode == 1
+    assert "the check broke" in res.stdout and "nothing was submitted" in res.stdout
+    assert ("timed out" in res.stdout) == (how == "sleep 300")
+    assert world.status() == []
+    assert not alive(int(pidfile.read_text()))
+    world.submit("a")  # does not run it
+    world.run(0)
+
+
+def test_land_killed_in_presubmit_leaves_nothing_running(world: World) -> None:
+    pidfile = world.tmp / "pid"
+    world.seed(world.config("echo 1 passed", presubmit=f"echo $$ > '{pidfile}'; sleep 300"))
+    world.branch("a", {"a": "1"})
+    land = start_land(world, "--ref", "a")
+    wait_for(lambda: pidfile.exists() and pidfile.read_text())
+    land.terminate()
+    land.communicate(timeout=30)
+    assert land.returncode == 128 + signal.SIGTERM
+    assert not alive(int(pidfile.read_text()))
+    assert world.status() == []
+
+
+def test_a_run_that_starts_does_not_remove_a_presubmit_checkout(world: World) -> None:
+    started, release = world.tmp / "p-started", world.tmp / "p-release"
+    wait = f"touch '{started}'; while ! test -e '{release}'; do sleep 0.05; done; test -e a"
+    world.seed(world.config("echo 1 passed", presubmit=wait))
+    world.branch("a", {"a": "1"})
+    land = start_land(world, "--ref", "a")
+    wait_for(started.exists)
+    world.run(0)
+    release.touch()
+    out = land.communicate(timeout=60)[0]
+    assert land.returncode == 0, out
+
+
+@pytest.mark.parametrize(
+    "extra", [{"presubmit": ""}, {"presubmit": 1}, {"setup": " "}, {"setup": None}, {"auto_land": "yes"}]
+)
+def test_optional_keys_are_validated(world: World, extra: dict[str, Any]) -> None:
+    world.seed(world.config("echo 1 passed", **extra))
+    world.branch("a", {"a": "1"})
+    assert next(iter(extra)) in world.cli("land", "--ref", "a").stderr
+    assert world.cli("submit", "--ref", "a").returncode == 2
+
+
+def test_setup_and_auto_land_change_nothing_for_the_queue(world: World) -> None:
+    world.seed(world.config("echo 1 passed", setup="exit 1", auto_land=True))
+    world.branch("a", {"a": "1"})
+    assert world.cli("land", "--ref", "a").returncode == 0

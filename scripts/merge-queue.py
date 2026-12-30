@@ -7,11 +7,24 @@ cut in half until one entry fails alone; that entry bounces and the rest land.
 
 Usage:
     python3 scripts/merge-queue.py submit --repo DIR --ref REF [--core]
-    python3 scripts/merge-queue.py run --repo DIR
+    python3 scripts/merge-queue.py run --repo DIR [--fresh]
+    python3 scripts/merge-queue.py land --repo DIR --ref REF [--core] [--fresh]
     python3 scripts/merge-queue.py status --repo DIR
+
+`land` is `submit` and `run` in one: it works on the queue until its own entry
+is decided, and waits while another run holds the queue.
+
+A gate pass of the last 24 hours is reused, never a failure: for the health of
+the target when the tree is the same, and for a candidate when the commit and
+the target tip are the same. `--fresh` ignores passes from before the command.
 
 The config is `.vexjoy-queue.json` at the root of the target branch on origin.
 Origin's default branch says which branch that is (`main` when it has none).
+Optional keys:
+    presubmit -- a quick shell command that `land` runs before it submits, in a
+                 clean checkout where `origin/<target branch>` is the current tip
+    setup     -- for `/do`: the command that prepares a fresh clone for a build
+    auto_land -- for `/do`: true when finished work lands without being asked
 
 State lives under $VEXJOY_QUEUE_DIR (default ~/.cache/vexjoy/queue), one
 directory per origin URL. `events.jsonl` there is the whole state: `status` and
@@ -19,8 +32,9 @@ a restarted `run` replay it. `store.git` is a private repository, so the user's
 checkout is only ever read. Needs a POSIX system and git 2.43 or newer.
 
 Exit codes:
-    0 -- submitted, or everything queued landed
+    0 -- submitted, or everything queued landed (`land`: its own entry landed)
     1 -- an entry bounced, or the queue stopped and left entries queued
+         (`land`: its own entry bounced, the queue stopped, or presubmit failed)
     2 -- wrong use, a refused ref, or a missing or invalid config
 """
 
@@ -42,17 +56,17 @@ import sys
 import tempfile
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import IO, Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # planted-bug: ok - position only
 from lib.marked_processes import marked
+from lib.queue_config import CONFIG_NAME, UsageError, parse_config
 
-CONFIG_NAME = ".vexjoy-queue.json"
 BATCH_SIZE = 3
-DEFAULT_TIMEOUT_S = 3600
+REUSE_LIMIT = timedelta(hours=24)  # how long a pass may answer for another run
 DEFAULT_POLL_S = "20"
 NO_ATTRIBUTES = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # git's empty tree
 TAIL_CHARS = 2000
@@ -68,10 +82,6 @@ REPO_ENV = {
     "GIT_PREFIX",
 }
 ENV = {k: v for k, v in os.environ.items() if k not in REPO_ENV}
-
-
-class UsageError(Exception):
-    """Wrong use, a refused ref, or a bad config: exit 2."""
 
 
 class QueueStop(Exception):
@@ -166,42 +176,6 @@ def take_lock(path: Path, wait: bool) -> IO[str] | None:
     return handle
 
 
-def parse_config(text: str) -> dict[str, Any]:
-    """Validate the config. Anything that could let an ungated commit through is an error."""
-
-    def need(ok: bool, what: str) -> None:
-        if not ok:
-            raise UsageError(f"invalid {CONFIG_NAME}: {what}")
-
-    def is_names(value: Any) -> bool:
-        return isinstance(value, list) and all(isinstance(v, str) and v for v in value)
-
-    try:
-        cfg = json.loads(text)
-    except ValueError as exc:
-        raise UsageError(f"invalid {CONFIG_NAME}: {exc}")
-    need(isinstance(cfg, dict), "not an object")
-    cfg = {"core": [], "timeout_s": DEFAULT_TIMEOUT_S, **cfg}
-    need(isinstance(cfg.get("branch"), str) and bool(cfg["branch"]), "branch must be a name")
-    need(is_names(cfg["core"]), "core must be a list of globs")
-    limit = cfg["timeout_s"]
-    need(type(limit) in (int, float) and math.isfinite(limit) and limit > 0, "timeout_s must be above zero")
-    gate = cfg.get("gate")
-    need(isinstance(gate, dict) and gate.get("type") in ("command", "github"), "gate.type must be command or github")
-    if gate["type"] == "command":
-        need(isinstance(gate.get("command"), str) and bool(gate["command"].strip()), "gate.command must be a command")
-        try:
-            groups = re.compile(gate["count_pattern"]).groups
-        except (KeyError, TypeError, re.error):
-            groups = 0
-        need(groups > 0, "gate.count_pattern must be a pattern with a group for the count")
-    else:
-        repo = gate.get("repo")
-        need(isinstance(repo, str) and bool(re.fullmatch(r"[\w.-]+/[\w.-]+", repo)), "gate.repo must be ACCOUNT/NAME")
-        need(is_names(gate.get("required")) and bool(gate["required"]), "gate.required must name at least one check")
-    return cfg
-
-
 class Queue:
     """The state of one origin: its event log and its private repository."""
 
@@ -220,6 +194,8 @@ class Queue:
         self.dir = base / f"{name}-{hashlib.sha256(self.url.encode()).hexdigest()[:12]}"
         self.store = self.dir / "store.git"
         self.events_path = self.dir / "events.jsonl"
+        # A fresh run reuses no pass from before this event.
+        self.first = 0  # planted-bug: ok - the first event is never a pass
 
     def _absolute(self, res: subprocess.CompletedProcess[bytes]) -> str:
         url = os.fsdecode(res.stdout.rstrip(b"\n"))
@@ -265,7 +241,7 @@ class Queue:
     def entries(self) -> dict[str, dict[str, Any]]:
         """Every entry by id, in submit order."""
         out: dict[str, dict[str, Any]] = {}
-        for ev in self.events():
+        for at, ev in enumerate(self.events()):
             if ev["event"] == "submitted":
                 out[ev["id"]] = {
                     "id": ev["id"],
@@ -274,6 +250,8 @@ class Queue:
                     "reason": None,
                     "landed_as": [],
                     "core": ev["core"],
+                    # Reuse no pass from before this event.
+                    "first": at if ev.get("fresh") else 0,  # planted-bug: ok - the first event is never a pass
                 }
             elif ev["event"] == "landed":
                 out[ev["id"]].update(state="landed", landed_as=ev["landed_as"])
@@ -429,26 +407,70 @@ class Queue:
 
     # --- gate ---------------------------------------------------------------
 
+    def earlier_pass(self, sha: str, tip: str, first: int) -> dict[str, Any] | None:
+        """The newest pass since event `first` that answers for `sha` on `tip`, unless a failure came after it.
+
+        The bare target (`sha` is `tip`) needs only the same tree. A candidate needs the same commit on the
+        same tip, because a gate can look at the difference between them.
+        """
+        want = self.tree(sha)
+        found = built = None
+        for ev in self.events()[first:]:
+            if ev["event"] == "batch_built":
+                built = (ev["sha"], ev["tip"])
+            if ev["event"] not in ("gate_passed", "gate_failed"):
+                continue
+            if sha != tip:
+                same = ev["sha"] == sha and built == (sha, tip)
+            elif "tree" in ev:
+                same = ev["tree"] == want
+            else:  # from before events had a tree
+                old = git_raw(self.store, "rev-parse", "--verify", "--quiet", f"{ev['sha']}^{{tree}}")
+                same = old.stdout.decode().strip() == want
+            if same and ev["event"] == "gate_failed":
+                found = None
+            elif same and is_recent(ev.get("ts")):
+                found = ev
+        return found
+
+    def reuse(self, sha: str, tip: str, first: int) -> tuple[bool | None, str] | None:
+        """What `gate` would return, from an earlier pass. None when there is none to reuse."""
+        old = self.earlier_pass(sha, tip, first)
+        if not old:
+            return None
+        self.log("gate_reused", sha=sha, from_sha=old["sha"], passed_at=old["ts"])
+        print(f"gate reused for {sha[:12]}: {old['sha'][:12]} passed at {old['ts']}", flush=True)
+        return True, old.get("output", "")
+
     def gate(self, cfg: dict[str, Any], sha: str) -> tuple[bool | None, str]:
         """Gate one commit. Return pass, fail, or None for a gate that gave no verdict, and what it showed."""
         self.log("gate_started", sha=sha)
         check = self._gate_command if cfg["gate"]["type"] == "command" else self._gate_github
         ok, shown = check(cfg["gate"], cfg["timeout_s"], sha)
-        self.log({True: "gate_passed", False: "gate_failed", None: "gate_silent"}[ok], sha=sha, output=shown)
+        self.log(
+            {True: "gate_passed", False: "gate_failed", None: "gate_silent"}[ok],
+            sha=sha,
+            tree=self.tree(sha),
+            output=shown,
+        )
         return ok, shown
 
-    def _gate_command(self, gate: dict[str, Any], timeout_s: float, sha: str) -> tuple[bool | None, str]:
-        work = self.dir / "work"
-        work.mkdir(exist_ok=True)
+    def _run_clean(self, command: str, timeout_s: float, sha: str, work: Path, ref: str = "") -> tuple[int | None, str]:
+        """Run a command in a clean checkout of `sha`. Return its exit code, or None for a timeout, and its output.
+
+        `ref` is a remote branch and its commit, for a checkout that must not see what the store holds.
+        """
         with tempfile.TemporaryDirectory(dir=work, ignore_cleanup_errors=True) as tmp, tempfile.TemporaryFile() as out:
             checkout = Path(tmp) / "checkout"
             git(work, "clone", "-q", "--shared", "--no-checkout", str(self.store), str(checkout))
+            if ref:
+                git(checkout, "update-ref", *ref.split(" "))
             git(checkout, "checkout", "-q", "--detach", sha)
             gate_id = uuid.uuid4().hex
             adopt_orphans(True)  # only now: a helper that git leaves running is not ours to kill
             try:
                 proc = subprocess.Popen(
-                    gate["command"],
+                    command,
                     shell=True,
                     cwd=checkout,
                     env={**ENV, "QUEUE_SHA": sha, "QUEUE_GATE_ID": gate_id},
@@ -468,13 +490,18 @@ class Queue:
                 kill_children(proc, f"QUEUE_GATE_ID={gate_id}")
                 adopt_orphans(False)
             out.seek(0)
-            text = out.read().decode("utf-8", "replace")
-        if timed_out:
+            return None if timed_out else proc.returncode, out.read().decode("utf-8", "replace")
+
+    def _gate_command(self, gate: dict[str, Any], timeout_s: float, sha: str) -> tuple[bool | None, str]:
+        work = self.dir / "work"
+        work.mkdir(exist_ok=True)
+        code, text = self._run_clean(gate["command"], timeout_s, sha, work)
+        if code is None:
             return None, f"the gate timed out after {timeout_s:g}s on {sha[:12]}:\n{_tail(text)}"
-        if proc.returncode in (126, 127):  # the shell's codes for a command it cannot run
-            return None, f"the gate could not start on {sha[:12]} (exit {proc.returncode}):\n{_tail(text)}"
-        if proc.returncode:
-            return False, f"gate failed (exit {proc.returncode}):\n{_tail(text)}"
+        if code in (126, 127):  # the shell's codes for a command it cannot run
+            return None, f"the gate could not start on {sha[:12]} (exit {code}):\n{_tail(text)}"
+        if code:
+            return False, f"gate failed (exit {code}):\n{_tail(text)}"
         counts = [m[1] or "" for m in re.finditer(gate["count_pattern"], text)]
         if not any(c.isdecimal() and int(c) > 0 for c in counts):
             return False, f"gate exited 0 but count_pattern found no number above zero:\n{_tail(text)}"
@@ -589,8 +616,8 @@ class Queue:
         self.log("bounced", id=entry_id, reason=reason)
         print(f"bounced {entry_id}: {reason}", flush=True)
 
-    def work(self) -> bool:
-        """Land or bounce until nothing is queued. Return whether everything landed."""
+    def work(self, until: str = "") -> bool:
+        """Land or bounce until nothing is queued, or entry `until` is decided. Return whether everything landed."""
         clean = True
         limit = BATCH_SIZE
         good_tip = ""  # a target commit that the gate passed in this run
@@ -599,8 +626,9 @@ class Queue:
         while True:
             tip, cfg = self.target("refs/heads/")
             self.recover(tip)
-            queued = [e for e in self.entries().values() if e["state"] == "queued"]
-            if not queued:
+            entries = self.entries()
+            queued = [e for e in entries.values() if e["state"] == "queued"]
+            if not queued or (until and entries[until]["state"] != "queued"):
                 return clean
             if tip != broken_tip:
                 waiting.clear()
@@ -639,9 +667,14 @@ class Queue:
             if not batch:
                 continue
 
+            first = max(self.first, *(entries[i]["first"] for i in batch))
+            if first > self.first:
+                good_tip = ""  # that gate may have run before a fresh entry came in
             self.log("batch_built", tip=tip, sha=head, ids=list(batch))
-            ok, shown = self.gate(cfg, head)
+            reused = self.reuse(head, tip, first)
+            ok, shown = reused or self.gate(cfg, head)
             # Silence can be the gate's own fault. Ask it about the target first, or an outage costs a wait per split.
+            # An earlier pass cannot say whether the gate works now, so none is reused here.
             if ok is None and tip not in (good_tip, broken_tip):
                 tip_ok, tip_shown = self.gate(cfg, tip)
                 if tip_ok is None:
@@ -664,10 +697,10 @@ class Queue:
                         continue
                     raise QueueStop(f"origin refused the push to {cfg['branch']}: {_git_error(res)}")
                 self.land(batch, already_there)
-                good_tip = head
+                good_tip = "" if reused else head
             else:
                 if tip not in (good_tip, broken_tip):
-                    tip_ok, tip_shown = self.gate(cfg, tip)
+                    tip_ok, tip_shown = self.reuse(tip, tip, first) or self.gate(cfg, tip)
                     if tip_ok is None:
                         raise QueueStop(tip_shown)
                     if not tip_ok:
@@ -690,6 +723,13 @@ class Queue:
         return now != tip
 
 
+def is_recent(ts: Any) -> bool:
+    """Whether an event's date can be read and lies in the last 24 hours."""
+    with contextlib.suppress(TypeError, ValueError):  # no text, no date, or a date without a time zone
+        return timedelta(0) <= datetime.now(timezone.utc) - datetime.fromisoformat(ts) <= REUSE_LIMIT
+    return False  # planted-bug: ok - None is no as well
+
+
 def poll_seconds() -> float:
     raw = os.environ.get("VEXJOY_QUEUE_POLL_S") or DEFAULT_POLL_S
     try:
@@ -701,30 +741,81 @@ def poll_seconds() -> float:
     return value
 
 
-def cmd_submit(queue: Queue, ref: str, core: bool) -> int:
+def named_commit(queue: Queue, ref: str) -> str:
     found = git_raw(queue.repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
     if ref.startswith("-") or found.returncode:
         raise UsageError(f"no commit named {ref}")
-    sha = found.stdout.decode().strip()
+    return found.stdout.decode().strip()
+
+
+def take_in(queue: Queue, ref: str, sha: str) -> tuple[str, dict[str, Any]]:
+    """Copy a commit to the store. Return the target tip and its config. The caller holds submit.lock."""
+    queue.open_store(("config.lock", "refs/submit/**/*.lock", "refs/entries/*.lock"))
+    tip, cfg = queue.target("refs/submit/")
+    git(queue.store, "fetch", "-q", "--no-tags", "--no-write-fetch-head", str(queue.user_git), sha)
+    try:
+        queue.replay(tip, sha, {})
+    except AddsNothing as exc:
+        raise UsageError(f"{ref} {exc}")
+    except Unfit:
+        pass  # what lands before it can still make it fit; `run` judges
+    return tip, cfg
+
+
+def submit(queue: Queue, ref: str, sha: str, **fields: bool) -> str:
     queue.make_dir()
     with take_lock(queue.dir / "submit.lock", wait=True):
-        queue.open_store(("config.lock", "refs/submit/**/*.lock", "refs/entries/*.lock"))
-        tip, _ = queue.target("refs/submit/")
-        git(queue.store, "fetch", "-q", "--no-tags", "--no-write-fetch-head", str(queue.user_git), sha)
-        try:
-            queue.replay(tip, sha, {})
-        except AddsNothing as exc:
-            raise UsageError(f"{ref} {exc}")
-        except Unfit:
-            pass  # what lands before it can still make it fit; `run` judges
+        take_in(queue, ref, sha)
         entry_id = f"{len(queue.entries()) + 1}-{sha[:8]}"
         git(queue.store, "update-ref", f"refs/entries/{entry_id}", sha)
-        queue.log("submitted", id=entry_id, sha=sha, ref=ref, core=core)
-    print(entry_id)
-    return 0
+        queue.log("submitted", id=entry_id, sha=sha, ref=ref, **fields)
+    print(entry_id, flush=True)
+    return entry_id
 
 
-def cmd_run(queue: Queue) -> int:
+def presubmit(queue: Queue, ref: str, sha: str) -> bool:
+    """Run the target branch's presubmit command on a commit. Return whether it may be submitted."""
+    queue.make_dir()
+    with take_lock(queue.dir / "submit.lock", wait=True):
+        tip, cfg = take_in(queue, ref, sha)
+    if "presubmit" not in cfg:
+        return True
+    # Not under queue.dir/work: a run that starts meanwhile empties that.
+    where = Path(tempfile.gettempdir())
+    base = f"refs/remotes/origin/{cfg['branch']} {tip}"
+    code, text = queue._run_clean(cfg["presubmit"], cfg["timeout_s"], sha, where, base)
+    if code != 0:
+        why = f"timed out after {cfg['timeout_s']:g}s" if code is None else f"failed (exit {code})"
+        print(f"{text.rstrip()}\npresubmit {why} on {sha[:12]}: nothing was submitted", flush=True)
+    return code == 0
+
+
+def unwind_on_signals() -> None:
+    """A polite kill, or Ctrl-C, unwinds, so the gate stops and its queue branch goes."""
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda signum, _frame: sys.exit(128 + signum))
+
+
+def work_on(queue: Queue, fresh: bool, until: str = "") -> bool:
+    """Clean up after a killed run, then work. The caller holds run.lock."""
+    with take_lock(queue.dir / "submit.lock", wait=True):
+        queue.open_store(("**/*.lock",))
+    shutil.rmtree(queue.dir / "work", ignore_errors=True)
+    try:
+        events = queue.events()
+        if fresh:
+            queue.first = len(events)
+        gone = {ev["branch"] for ev in events if ev["event"] == "queue_branch_deleted"}
+        for ev in events:
+            if ev["event"] == "queue_branch_created" and ev["branch"] not in gone:
+                queue.delete_branch(ev["branch"])
+        return queue.work(until)
+    except (QueueStop, UsageError) as exc:
+        queue.log("stopped", reason=str(exc))
+        raise
+
+
+def cmd_run(queue: Queue, fresh: bool) -> int:
     poll_seconds()
     queue.make_dir()
     held = take_lock(queue.dir / "run.lock", wait=False)
@@ -732,22 +823,35 @@ def cmd_run(queue: Queue) -> int:
         print("another run is working on this origin", file=sys.stderr)
         return 1
     with held:
-        # A polite kill, or Ctrl-C, unwinds, so the gate stops and its queue branch goes.
-        for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            signal.signal(sig, lambda signum, _frame: sys.exit(128 + signum))
-        with take_lock(queue.dir / "submit.lock", wait=True):
-            queue.open_store(("**/*.lock",))
-        shutil.rmtree(queue.dir / "work", ignore_errors=True)
-        try:
-            events = queue.events()
-            gone = {ev["branch"] for ev in events if ev["event"] == "queue_branch_deleted"}
-            for ev in events:
-                if ev["event"] == "queue_branch_created" and ev["branch"] not in gone:
-                    queue.delete_branch(ev["branch"])
-            return 0 if queue.work() else 1
-        except (QueueStop, UsageError) as exc:
-            queue.log("stopped", reason=str(exc))
-            raise
+        unwind_on_signals()
+        return 0 if work_on(queue, fresh) else 1
+
+
+def cmd_land(queue: Queue, ref: str, core: bool, fresh: bool) -> int:
+    poll_seconds()
+    unwind_on_signals()
+    sha = named_commit(queue, ref)  # once: the commit that presubmit saw is the one that lands
+    if not presubmit(queue, ref, sha):
+        return 1
+    # A run that is working now may take the entry, so the entry itself says that it wants fresh gates.
+    entry_id = submit(queue, ref, sha, core=core, fresh=fresh)
+    held = take_lock(queue.dir / "run.lock", wait=False)
+    if held is None:
+        print("another run is working on this origin: waiting for it", flush=True)
+        held = take_lock(queue.dir / "run.lock", wait=True)
+    with held:
+        entry = queue.entries()[entry_id]
+        if entry["state"] == "queued":
+            try:
+                work_on(queue, fresh, entry_id)
+            except (QueueStop, UsageError):
+                if queue.entries()[entry_id]["state"] == "queued":
+                    raise
+            entry = queue.entries()[entry_id]
+        else:
+            shown = entry["reason"] or f"as {' '.join(c[:12] for c in entry['landed_as'])}"
+            print(f"{entry['state']} {entry_id} by the other run: {shown}", flush=True)
+    return 0 if entry["state"] == "landed" else 1
 
 
 def cmd_status(queue: Queue) -> int:
@@ -762,19 +866,25 @@ def main(argv: list[str] | None = None) -> int:
     for name, text in (
         ("submit", "queue the commit a ref names now"),
         ("run", "gate and land until nothing is left to do"),
+        ("land", "submit a commit, then gate and land until it is decided"),
         ("status", "print every entry as JSON"),
     ):
         cmd = sub.add_parser(name, help=text)
         cmd.add_argument("--repo", type=Path, required=True, help="any checkout that has the origin")
-        if name == "submit":
+        if name in ("submit", "land"):
             cmd.add_argument("--ref", required=True, help="branch, tag, or commit to land")
             cmd.add_argument("--core", action="store_true", help="gate and land it alone")
+        if name in ("run", "land"):
+            cmd.add_argument("--fresh", action="store_true", help="reuse no gate pass from before this command")
     args = parser.parse_args(argv)
     try:
         queue = Queue(args.repo)
         if args.command == "submit":
-            return cmd_submit(queue, args.ref, args.core)
-        return cmd_run(queue) if args.command == "run" else cmd_status(queue)
+            submit(queue, args.ref, named_commit(queue, args.ref), core=args.core)
+            return 0
+        if args.command == "land":
+            return cmd_land(queue, args.ref, args.core, args.fresh)
+        return cmd_run(queue, args.fresh) if args.command == "run" else cmd_status(queue)
     except UsageError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2

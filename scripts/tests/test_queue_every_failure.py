@@ -106,3 +106,32 @@ def test_submits_and_runs_in_any_order_land_each_entry_once(
     assert world.cli("run").returncode == 0
     subjects = world.git("log", "--format=%s", "main", cwd=world.origin).splitlines()
     assert sorted(subjects[:-1]) == ["added a", "added b", "added c"], result.trace[-20:]
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_no_timing_leaves_the_entry_of_a_land_undecided(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, seed: int
+) -> None:
+    world = World(tmp_path)
+    world.seed(world.config("echo 1 passed"))
+    for name in "abc":
+        world.branch(name, {name: "1"})
+    for key, value in world.env.items():
+        monkeypatch.setenv(key, value)
+    monkeypatch.setattr(merge_queue.signal, "signal", lambda *_args: None)  # Only the main thread may set one.
+    world.submit("a")
+
+    def call(*args: str) -> int:
+        return merge_queue.main([args[0], "--repo", str(world.user), *args[1:]])
+
+    actors = {
+        "b": lambda: call("land", "--ref", "b"),
+        "c": lambda: call("land", "--ref", "c", *(["--fresh"] if seed % 2 else [])),
+        "run": lambda: call("run"),
+    }
+    result = simulate(seed, actors, kill=["run"] if seed % 3 == 0 else [])
+    assert not result.errors, result.errors
+    assert (result.values["b"], result.values["c"]) == (0, 0), result.trace[-20:]
+    assert {world.git("log", "-1", "--format=%s", e["sha"]): e["state"] for e in world.status()} == {
+        f"added {name}": "landed" for name in "abc"
+    }

@@ -112,8 +112,22 @@ Work in this repo lands without pull requests. `scripts/merge-queue.py` is the o
 1. **Branch** in a worktree.
 2. **Build.** Medium and complex work goes through `scripts/blind-build.py`: two builders, a hidden check, two blind reviewers.
 3. **Check** with `bash scripts/ci-local.sh --all`.
-4. **Submit**: `python3 scripts/merge-queue.py submit --repo . --ref my-branch`.
-5. **Run**: `python3 scripts/merge-queue.py run --repo .`. It replays up to 3 entries on `main`, waits for the Linux, macOS, and Windows checks on that exact commit, and pushes it. A failing entry bounces, and the clean ones land.
+4. **Land**: `python3 scripts/merge-queue.py land --repo . --ref my-branch`. It runs the `presubmit` command, submits the commit, and works on the queue until your entry is decided. If another run holds the queue, it waits. Exit 0 means that your entry landed. Exit 1 means that presubmit failed, the entry bounced, or the queue stopped, and the reason is printed. Exit 2 means wrong use or a bad config.
+
+`land` does two steps that you can also run apart. Neither runs `presubmit`:
+
+- `python3 scripts/merge-queue.py submit --repo . --ref my-branch` queues the commit.
+- `python3 scripts/merge-queue.py run --repo .` replays up to 3 entries on `main`, waits for the Linux, macOS, and Windows checks on that exact commit, and pushes it. A failing entry bounces, and the clean ones land.
+
+The queue reuses a pass that is at most 24 hours old: for the health of `main` when the tree is the same, and for a candidate when the commit and the tip of `main` are the same. It never reuses a failure. When a gate gives no verdict, the queue always runs it on `main` for real, to tell an outage from a bad entry. To run every gate again, add `--fresh` to `land` or `run`.
+
+Optional keys in `.vexjoy-queue.json`, read by the queue from `main` on origin and by `/do` from your working tree:
+
+| Key | Value | Used by |
+|---|---|---|
+| `presubmit` | A quick shell command. `land` runs it in a clean checkout of the commit, where `origin/main` is the current tip. A failure or a timeout (`timeout_s`) submits nothing | `land` |
+| `setup` | A shell command that prepares a fresh clone. `/do` passes it to `blind-build.py start --setup` | `/do` |
+| `auto_land` | `true`: finished `/do` work lands without a request. `false`, the default: only after the user asks | `/do` |
 
 ### Checks before `main`
 
