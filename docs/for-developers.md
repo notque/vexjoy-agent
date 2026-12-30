@@ -121,7 +121,7 @@ Work in this repo lands without pull requests. `scripts/merge-queue.py` is the o
 |---|---|
 | `scripts/planted-bugs.py` | The tests miss a small bug planted in a changed line. Exempt a line with `# planted-bug: ok - reason` |
 | `scripts/bench-abba.py` | A changed path takes more instructions, time, or memory than `main` in interleaved runs |
-| `scripts/skill-eval.py gate` | A skill changed and no blinded A/B eval shows that this exact text helps |
+| `scripts/skill-eval.py gate`, local only | A skill changed and no blinded A/B eval shows that this exact text helps. Skipped on a machine without eval cases |
 | `scripts/check-test-count.py` | A test job ran too few tests |
 | `scripts/tests/test_race_sim.py` and the race tests | A seeded schedule finds a race. The same seed replays it |
 
@@ -143,7 +143,7 @@ Each `AGENTS.md` rule that a program can judge has a check. "Proof" is a commit 
 | Work is built, not only reported as built | `scripts/blind-build.py`, required by `scripts/graph-loop.py` for medium and complex work | `scripts/tests/test_blind_build.py` |
 | A pass with zero tests proves nothing | `scripts/check-test-count.py` in CI | `scripts/tests/test_check_test_count.py` |
 | Opus unless the user names another model; no effort past `high` | `scripts/build-dispatch.py` | `scripts/tests/test_build_dispatch.py` |
-| A skill edit needs evidence | `scripts/skill-eval.py gate` in CI | `scripts/tests/test_skill_eval.py` |
+| A skill edit needs evidence | `scripts/skill-eval.py gate` in `scripts/ci-local.sh`, on machines that hold the eval cases | `scripts/tests/test_skill_eval.py` |
 
 These stay judgment, because no program can tell: dense writing, past tense, craft, when to dispatch, when to ask, and untrusted content that is only persuasive.
 

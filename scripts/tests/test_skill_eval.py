@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -24,10 +25,10 @@ NEW = OLD + "\n## Wave\n\nWave too.\n"
 
 class Lab:
     def __init__(self, tmp: Path) -> None:
-        self.repo, self.runs = tmp / "repo", tmp / "runs"
+        self.repo, self.runs, self.store = tmp / "repo", tmp / "runs", tmp / "store"
         clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         ids = {f"GIT_{r}_{f}": "t@localhost" for r in ("AUTHOR", "COMMITTER") for f in ("NAME", "EMAIL")}
-        self.env = {**clean, **ids, "VEXJOY_SKILL_EVAL_DIR": str(self.runs)}
+        self.env = {**clean, **ids, "VEXJOY_SKILL_EVAL_DIR": str(self.runs), "VEXJOY_SKILL_CASES": str(self.store)}
         self.skill = self.repo / "skills" / "x" / "greet" / "SKILL.md"
         self.skill.parent.mkdir(parents=True)
         self.skill.write_text(OLD, encoding="utf-8")
@@ -36,7 +37,7 @@ class Lab:
             subprocess.run(["git", "-C", str(self.repo), *args], env=self.env, check=True, capture_output=True)
 
     def cases(self, cases: list[dict]) -> None:
-        path = self.repo / "evals" / "skills" / "greet.json"
+        path = self.store / "greet.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"cases": cases}), encoding="utf-8")
 
@@ -179,7 +180,7 @@ def test_audit_names_what_needs_work(lab: Lab) -> None:
     lab.skill.write_text(NEW, encoding="utf-8")
     lab.run("gbb", "ggb")
     assert "- greet" not in lab("audit").stdout
-    record = lab.repo / "evals" / "skills" / "results" / "greet.json"
+    record = lab.store / "results" / "greet.json"
     record.write_text(record.read_text(encoding="utf-8").replace('"date": "20', '"date": "19'), encoding="utf-8")
     assert "over 90 days old" in lab("audit").stdout
     lab.skill.write_text(OLD, encoding="utf-8")
@@ -303,9 +304,27 @@ def test_the_order_of_files_does_not_change_the_digest() -> None:
 
 def test_a_skill_without_cases_is_told_to_write_them(lab: Lab) -> None:
     lab.skill.write_text(NEW, encoding="utf-8")
-    (lab.repo / "evals" / "skills" / "greet.json").unlink()
+    (lab.store / "greet.json").unlink()
     proc = lab("start")
-    assert proc.returncode == 2 and "no cases: write evals/skills/greet.json first" in proc.stderr
+    assert proc.returncode == 2 and f"no cases: write {lab.store / 'greet.json'} first" in proc.stderr
+
+
+def test_cases_and_results_stay_out_of_the_repo(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    assert lab.run("gbb", "ggb").returncode == 0
+    status = ["git", "-C", str(lab.repo), "status", "--porcelain"]
+    assert subprocess.run(status, env=lab.env, capture_output=True, text=True, check=True).stdout.split() == [
+        "M",
+        "skills/x/greet/SKILL.md",
+    ]
+
+
+def test_a_machine_without_cases_skips_the_gate_and_says_so(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    assert lab("gate").returncode == 1
+    shutil.rmtree(lab.store)
+    proc = lab("gate")
+    assert proc.returncode == 0 and "skipped" in proc.stdout
 
 
 def test_answers_and_judges_cannot_read_the_installed_rules(tmp_path: Path) -> None:

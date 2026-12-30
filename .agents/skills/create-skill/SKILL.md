@@ -10,7 +10,7 @@ A skill costs context in every task that loads it. It stays only if answers are 
 1. **Start from a real failure**: a task where the agent went wrong without the text. No failure, no skill.
 2. **Pick the place.** A rule a program can check becomes a check, not a skill. A fact for one job goes in that skill's
    `references/`. A judgment call goes in the skill. Extend a skill that already owns the topic.
-3. **Write the cases first**: `evals/skills/NAME.json`, 3 or more, from real failures. Each has a `check` (Python that reads the
+3. **Write the cases first**: `~/.local/share/vexjoy/skill-evals/NAME.json`, 3 or more, from real failures. Each has a `check` (Python that reads the
    answer file and exits 0 when it is right), a `judge` line that says what better means, or both. A case both sides always pass
    measures nothing: replace it.
 4. **Write the least text that could fix the failure.** Under 60 lines. Give the reason with a rule. Leave out what a good model

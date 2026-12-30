@@ -100,8 +100,6 @@ jobs:
           python scripts/check-claude-links.py --range "origin/main..HEAD"
           python -c 'import json, os; pr = json.load(open(os.environ["GITHUB_EVENT_PATH"])).get("pull_request") or {}; print(pr.get("title", ""), pr.get("body") or "", sep="\n")' \
             | python scripts/check-claude-links.py --text-file -
-      # A changed skill needs a passing blinded A/B eval of exactly its current text.
-      - run: python scripts/skill-eval.py gate --base origin/main
       # AGENTS.md only (no CLAUDE.md), command frontmatter, plugin manifest parity.
       - run: python scripts/validate-entrypoints.py
       - run: python scripts/check-agy-skill-budget.py

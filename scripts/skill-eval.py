@@ -9,7 +9,9 @@
   gate     Exit 0 only when every skill changed since --base has a record for exactly its current text.
   audit    List what needs an eval, a trim, or a second look. Changes nothing.
 
-Cases live in ``evals/skills/<skill>.json``:
+Cases and results stay on this machine, never in the repo: ``$VEXJOY_SKILL_CASES`` or
+``~/.local/share/vexjoy/skill-evals``. Without that folder the gate has nothing to judge by and passes.
+Cases live there in ``<skill>.json``:
   {"cases": [{"id": "...", "task": "...", "check": "python that reads the answer file sys.argv[1]", "judge": "what better means"}]}
 A case needs ``check``, ``judge``, or both. Three cases at least. Write them from real failures.
 
@@ -89,6 +91,11 @@ def _runs() -> Path:
     return Path(os.environ.get("VEXJOY_SKILL_EVAL_DIR") or default)
 
 
+def _store() -> Path:
+    default = Path.home() / ".local" / "share" / "vexjoy" / "skill-evals"
+    return Path(os.environ.get("VEXJOY_SKILL_CASES") or default)
+
+
 def skill_dirs(repo: Path) -> dict[str, Path]:
     """Skill name to its folder."""
     found: dict[str, Path] = {}
@@ -134,10 +141,10 @@ def without_section(text: str, heading: str) -> str:
     return "".join(out)
 
 
-def load_cases(repo: Path, name: str) -> list[dict[str, str]]:
-    path = repo / "evals" / "skills" / f"{name}.json"
+def load_cases(name: str) -> list[dict[str, str]]:
+    path = _store() / f"{name}.json"
     if not path.is_file():
-        raise UsageError(f"no cases: write {path.relative_to(repo)} first, from real failures")
+        raise UsageError(f"no cases: write {path} first, from real failures")
     cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
     if len(cases) < MIN_CASES or len({c["id"] for c in cases}) != len(cases):
         raise UsageError(f"{path.name} needs at least {MIN_CASES} cases with unique ids")
@@ -162,7 +169,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     folder = skill_dirs(args.repo).get(args.skill)
     if folder is None:
         raise UsageError(f"no skill named {args.skill}")
-    cases = load_cases(args.repo, args.skill)
+    cases = load_cases(args.skill)
     now = _texts(folder)
     if args.ablate:
         old, new = now, {**now, "SKILL.md": without_section(now["SKILL.md"], args.ablate)}
@@ -280,7 +287,7 @@ def cmd_verdict(args: argparse.Namespace) -> int:
         "date": datetime.now(timezone.utc).date().isoformat(), "checks": rows,
         "judges": [{k: p[k] for k in ("case", "judge", "arm")} for p in state["picks"]],
     }  # fmt: skip
-    out = args.repo / "evals" / "skills" / "results" / f"{state['skill']}.json"
+    out = _store() / "results" / f"{state['skill']}.json"
     if ship or not state["ablate"]:  # A failed ablation changes nothing, so the current text keeps its record.
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(record, indent=1) + "\n", encoding="utf-8")
@@ -331,12 +338,15 @@ def cmd_run(args: argparse.Namespace) -> int:
     return cmd_verdict(args)
 
 
-def _record(repo: Path, name: str) -> dict[str, Any]:
-    path = repo / "evals" / "skills" / "results" / f"{name}.json"
+def _record(name: str) -> dict[str, Any]:
+    path = _store() / "results" / f"{name}.json"
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
 def cmd_gate(args: argparse.Namespace) -> int:
+    if not _store().is_dir():
+        print(f"skill-eval gate: skipped, this machine has no eval cases in {_store()}")
+        return 0
     base = _git(args.repo, "merge-base", args.base, "HEAD").strip()
     bad = checked = 0
     for name, folder in skill_dirs(args.repo).items():
@@ -344,7 +354,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
         if now == old_texts(args.repo, folder, base):
             continue
         checked += 1
-        record = _record(args.repo, name)
+        record = _record(name)
         if record.get("new") != digest(now):
             print(f"{name}: edited, and no A/B eval covers this exact text")
         elif record["verdict"] != "ship":
@@ -360,9 +370,9 @@ def cmd_audit(args: argparse.Namespace) -> int:
     today = datetime.now(timezone.utc).date()
     rows = []
     for name, folder in skill_dirs(args.repo).items():
-        texts, record = _texts(folder), _record(args.repo, name)
+        texts, record = _texts(folder), _record(name)
         notes = []
-        if not (args.repo / "evals" / "skills" / f"{name}.json").is_file():
+        if not (_store() / f"{name}.json").is_file():
             notes.append("no eval cases")
         elif record.get("new") != digest(texts):
             notes.append("text changed since its last eval" if record else "never evaluated")

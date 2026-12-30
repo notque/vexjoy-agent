@@ -211,7 +211,9 @@ personal keep pull requests.
 Short judgment skills for work on this repo live in `.agents/skills/`: decide
 (`design-principles`, `project-goals`, `empirical-research`), ship
 (`blind-review`, `perf-analysis`), and evolve (`create-skill`). Every skill
-edit needs a blinded A/B eval that passes (`scripts/skill-eval.py`).
+edit needs a blinded A/B eval that passes (`scripts/skill-eval.py`). Cases and
+results stay on the local machine, never in the repo. `scripts/ci-local.sh`
+checks them before a push.
 
 ## Branch cleanup
 
