@@ -125,6 +125,28 @@ Work in this repo lands without pull requests. `scripts/merge-queue.py` is the o
 | `scripts/check-test-count.py` | A test job ran too few tests |
 | `scripts/tests/test_race_sim.py` and the race tests | A seeded schedule finds a race. The same seed replays it |
 
+### Rules and what enforces them
+
+Each `AGENTS.md` rule that a program can judge has a check. "Proof" is a commit or test in which the check stops a real or planted breach.
+
+| Rule | Enforced by | Proof |
+|---|---|---|
+| Commit subjects: one lowercase sentence, no type prefix, no final period | `scripts/check-message-style.py` in the `commit-msg` hook | `d42cf204`, `14b74e13`, `886f7086`, `265ce72a` |
+| No Claude links or attribution in commits | `scripts/check-claude-links.py` in the `commit-msg` hook | `19fd266c` |
+| Lint passes before a push | The `pre-push` hook runs `scripts/ci-local.sh` | `scripts/tests/test_pre_push_hook.py`, and nine past commits whose CI lint failed |
+| Never a `CLAUDE.md` | `tests/test_agents_rules.py` | `7283b8e2` added one |
+| No quoted prompts or personal attributions | `scripts/check-prompt-leak.py` in CI and `pre-commit` | `scripts/tests/test_no_prompt_leak.py` |
+| No links into `adr/` | `scripts/validate-doc-links.py` | `2f2a7fe5`, `ad88070f` |
+| No direct commits on `main` | `hooks/pretool-branch-safety.py` | `hooks/tests/test_pretool_branch_safety.py` |
+| Only tested commits reach `main` | `scripts/merge-queue.py` and `.github/workflows/test.yml` | `scripts/tests/test_merge_queue.py`, and `scripts/tests/test_queue_every_failure.py` runs all 128 ways a batch of three can fail |
+| Merge only on green checks in other repos | `hooks/ci-merge-gate.py` | `hooks/tests/test_ci_merge_gate.py` |
+| Work is built, not only reported as built | `scripts/blind-build.py`, required by `scripts/graph-loop.py` for medium and complex work | `scripts/tests/test_blind_build.py` |
+| A pass with zero tests proves nothing | `scripts/check-test-count.py` in CI | `scripts/tests/test_check_test_count.py` |
+| Opus unless the user names another model; no effort past `high` | `scripts/build-dispatch.py` | `scripts/tests/test_build_dispatch.py` |
+| A skill edit needs evidence | `scripts/skill-eval.py gate` in CI | `scripts/tests/test_skill_eval.py` |
+
+These stay judgment, because no program can tell: dense writing, past tense, craft, when to dispatch, when to ask, and untrusted content that is only persuasive.
+
 ### Pull requests
 
 Contributors, and any other repo, use this cycle:

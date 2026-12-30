@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -254,3 +255,35 @@ def test_run_stops_when_an_agent_fails_or_a_judge_gives_no_pick(lab: Lab, robot:
     assert proc.returncode == 2 and "gave no pick" in proc.stderr
     robot.write_text(good, encoding="utf-8")
     assert lab("run").returncode == 0, "a second try keeps the answers"
+
+
+def test_wrong_input_is_named(lab: Lab) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    proc = lab("start", "--base", "nowhere")
+    assert proc.returncode == 2 and "failed" in proc.stderr
+    with pytest.raises(skill_eval.UsageError, match="no section named 'Nope'"):
+        skill_eval.without_section(OLD, "Nope")
+    lab("start")
+    lab.answer("ggg", "ggg")
+    lab("collect")
+    proc = lab("judge", "--case", "zzz", "--judge", "1", "--pick", "P", "--why", "w")
+    assert proc.returncode == 2 and "no judged case zzz" in proc.stderr
+    assert "1 changed skills" in lab("gate").stdout
+
+
+def test_the_default_repo_is_the_one_that_holds_the_script() -> None:
+    cmd = [sys.executable, str(SCRIPT), "audit"]
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=60, check=True).stdout
+    assert re.search(r": [1-9]\d* skills need a look", out)
+
+
+def test_runs_live_outside_home_and_in_a_folder_of_our_own(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An agent loads each AGENTS.md above its folder, so a run under home tests that file and not the skill."""
+    monkeypatch.delenv("VEXJOY_SKILL_EVAL_DIR", raising=False)
+    monkeypatch.setattr(skill_eval.tempfile, "gettempdir", lambda: "/elsewhere")
+    assert skill_eval._runs().parent == Path("/elsewhere")
+    monkeypatch.setenv("VEXJOY_SKILL_EVAL_DIR", str(lab.runs))
+    monkeypatch.setattr(skill_eval.os, "getuid", lambda: -1, raising=False)
+    lab.skill.write_text(NEW, encoding="utf-8")
+    start = ["--repo", str(lab.repo), "start", "--skill", "greet", "--base", "main", "--model", "m"]
+    assert skill_eval.main(start) == 2 and not list(lab.runs.glob("greet-*"))

@@ -663,7 +663,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"blind-build: {exc}", file=sys.stderr)
         return 2
     finally:
-        if time.monotonic() - started > 60:
+        if time.monotonic() - started > 60:  # planted-bug: ok - prints how long a slow step took
             print(f"blind-build {args.command}: {time.monotonic() - started:.0f}s", file=sys.stderr)
 
 

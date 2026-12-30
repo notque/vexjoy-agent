@@ -71,7 +71,7 @@ def probe(provider: str, model: str, timeout: int = 180) -> tuple[bool, str]:
         cwd = Path(tmp)
         if provider == "codex":
             # Codex can start its sandbox without a model call.
-            code, output = _call(["codex", "sandbox", "--", "true"], cwd, 60)
+            code, output = _call(["codex", "sandbox", "--", "true"], cwd, 60)  # planted-bug: ok - a time limit
             if code:
                 return False, _explain(output)
         token = secrets.token_hex(8)

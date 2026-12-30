@@ -347,3 +347,8 @@ def test_the_log_keeps_every_claim(bench: Bench) -> None:
     lines = (Path(bench.state["dir"]) / "events.jsonl").read_text(encoding="utf-8").splitlines()
     last = json.loads(lines[-1])
     assert last["event"] == "block" and last["reproduced"] is True and last["id"] == 1
+
+
+def test_a_setup_that_fails_is_named(bench: Bench) -> None:
+    proc = bench.start("--setup", "echo no such package; exit 3")
+    assert proc.returncode == 2 and "setup failed (exit 3)" in proc.stderr and "no such package" in proc.stderr

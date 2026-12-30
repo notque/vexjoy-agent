@@ -91,7 +91,7 @@ def _measure(command: str, cwd: Path, stdin_fd: int, env: dict[str, str]) -> Sam
     os.close(write)
     with os.fdopen(read, "rb") as pipe:
         raw = pipe.read()
-    os.waitpid(pid, 0)
+    os.waitpid(pid, 0)  # planted-bug: ok - the pipe is at its end, so the child is gone
     code, count, cpu, peak = json.loads(raw)
     return Sample(code, count if count > 0 else None, cpu, peak)
 

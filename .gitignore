@@ -1,6 +1,7 @@
-# Claude Code configuration directory (except repo-tracked settings)
+# Claude Code configuration directory (except repo-tracked settings, and the link to .agents/skills)
 .claude/*
 !.claude/settings.json
+!.claude/skills
 
 # Claude Code local project config (machine-specific, may hold paths/history)
 .claude.json
@@ -150,6 +151,7 @@ tmp/
 evals/*
 # But track A/B test design files (cases, rubrics, methodology)
 !evals/README.md
+!evals/skills/
 !evals/new-skills-ab-test/
 !evals/dense-complete-writing/
 !evals/router-value/

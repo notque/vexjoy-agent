@@ -144,7 +144,18 @@ def _patches(world: _World) -> list[Any]:
     with contextlib.suppress(ImportError):
         import fcntl
 
-        out.append(mock.patch.object(fcntl, "flock", wrap("flock", fcntl.flock)))
+        real_flock = fcntl.flock
+
+        def flock(handle: Any, flags: int) -> None:
+            """Waiting for a lock gives up the turn, so that the actor that holds it can let go."""
+            while True:
+                world.step("flock")
+                if world.me() is None or flags & (fcntl.LOCK_NB | fcntl.LOCK_UN):
+                    return real_flock(handle, flags)
+                with contextlib.suppress(BlockingIOError):
+                    return real_flock(handle, flags | fcntl.LOCK_NB)
+
+        out.append(mock.patch.object(fcntl, "flock", flock))
     return out
 
 

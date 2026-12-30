@@ -455,7 +455,7 @@ def generate_text(
     body = {
         "model": TEXT_MODEL,
         # Opus 5.6 always thinks, and thinking counts against max_tokens.
-        "max_tokens": 4096,
+        "max_tokens": 4096,  # planted-bug: ok - any limit with room to think
         "output_config": {"effort": effort if effort in {"low", "medium", "high"} else "low"},
         "messages": [{"role": "user", "content": prompt}],
     }

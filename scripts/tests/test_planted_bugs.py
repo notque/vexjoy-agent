@@ -54,6 +54,13 @@ class Repo:
         return subprocess.run(cmd, env=self.env, capture_output=True, text=True, timeout=300, check=False)
 
 
+def _module():
+    sys.path.insert(0, str(SCRIPT.parent))
+    from lib.script_loader import load_script_module
+
+    return load_script_module(SCRIPT, "planted_bugs")
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> Repo:
     made = Repo(tmp_path)
@@ -115,7 +122,10 @@ def test_the_real_file_is_never_edited(repo: Repo) -> None:
 
 
 def test_unknown_base_is_an_error(repo: Repo) -> None:
-    assert repo("--base", "nowhere").returncode != 0
+    assert (
+        repo("--base", "nowhere").returncode != 0
+        and "planted-bugs: git merge-base failed" in repo("--base", "nope").stderr
+    )
 
 
 def test_how_much_text_is_shown_is_not_a_bug(repo: Repo) -> None:
@@ -141,15 +151,34 @@ def test_cap_limits_the_bugs_and_json_reports_them(repo: Repo) -> None:
 
 
 def test_defaults_and_limits_are_not_bugs_but_the_rest_of_the_line_is(repo: Repo) -> None:
-    sys.path.insert(0, str(SCRIPT.parent))
-    from lib.script_loader import load_script_module
-
-    planted = load_script_module(SCRIPT, "planted_bugs")
+    planted = _module()
     numbers, flags = planted.tuning(
         "add(default=40)\nadd(default=1)\nrun(timeout=60)\nx = t[-800:]\ny = t[2:]\n"
         "add(required=True)\nrun(check=True)\nadd(default=40, n=5)\n"
+        "WAIT_SECONDS = 60\nWAIT = 60\ndef f(size=60, *, n=1): pass\ndef g(a, timeout=60): pass\nrun(text=False)\n"
     )
-    assert numbers == {1, 3, 4} and flags == {6}
+    assert numbers == {1, 3, 4, 9, 12} and flags == {6, 13}
+
+
+def test_an_exit_code_of_zero_is_not_planted_as_none(tmp_path: Path) -> None:
+    planted = _module()
+    text = "def main():\n    return 0\n\n\ndef count():\n    return 0\n\n\nrun(text=True)\nrun(text=False)\n"
+    (tmp_path / "x.py").write_text(text, encoding="utf-8")
+    bugs, _ = planted.plan(tmp_path, "x.py", set(range(1, 11)), 99, 0)
+    nones = [b.line for b in bugs if "`None`" in b.description]
+    assert nones == [6] and not [b for b in bugs if b.line in {9, 10} and "` -> `" in b.description]
+
+
+def test_which_files_are_code_and_which_tests_cover_a_hook(tmp_path: Path) -> None:
+    planted = _module()
+    assert planted.is_code("a/b.py") and not planted.is_code("a/test_b.py") and not planted.is_code("a/conftest.py")
+    folder = tmp_path / "hooks" / "tests"
+    folder.mkdir(parents=True)
+    name, tests = next(iter(planted.TEST_OVERRIDES.items()))
+    for file in (*tests, "test_plain.py"):
+        (folder / file).write_text("", encoding="utf-8")
+    assert planted.tests_for(tmp_path, f"hooks/{name}") == [f"hooks/tests/{t}" for t in tests]
+    assert planted.tests_for(tmp_path, "hooks/plain.py") == ["hooks/tests/test_plain.py"]
 
 
 def test_a_comment_above_exempts_a_long_line(repo: Repo) -> None:

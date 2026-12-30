@@ -32,6 +32,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
@@ -82,7 +83,9 @@ def _git(repo: Path, *args: str) -> str:
 
 
 def _runs() -> Path:
-    return Path(os.environ.get("VEXJOY_SKILL_EVAL_DIR") or Path.home() / ".cache" / "vexjoy" / "skill-evals")
+    # Outside the home folder: an agent also loads each AGENTS.md above its folder, and that would hide what the skill does.
+    default = Path(tempfile.gettempdir()) / f"vexjoy-skill-evals-{os.getuid() if hasattr(os, 'getuid') else 'user'}"
+    return Path(os.environ.get("VEXJOY_SKILL_EVAL_DIR") or default)
 
 
 def skill_dirs(repo: Path) -> dict[str, Path]:
@@ -166,6 +169,10 @@ def cmd_start(args: argparse.Namespace) -> int:
     if old == new:
         raise UsageError("the skill did not change")
     run = _runs() / f"{args.skill}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%f')}"
+    runs = _runs()
+    runs.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if hasattr(os, "getuid") and runs.stat().st_uid != os.getuid():
+        raise UsageError(f"{runs} belongs to another user: set VEXJOY_SKILL_EVAL_DIR")
     run.mkdir(parents=True, mode=0o700)
     state: dict[str, Any] = {
         "dir": str(run), "skill": args.skill, "ablate": args.ablate, "old": digest(old), "new": digest(new),

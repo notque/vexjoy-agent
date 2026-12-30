@@ -124,6 +124,16 @@ def test_code_that_never_worked_is_nothing_to_compare(tmp_path: Path) -> None:
     assert proc.returncode == 0 and "did not work on the old code (exit 3)" in proc.stdout
 
 
+def test_each_round_pairs_both_runs_of_each_side(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The order is old, new, new, old. The first two runs only warm up."""
+    runs = iter([0, 0, 1, 10, 20, 2])
+    monkeypatch.setattr(bench, "measure", lambda *_a: bench.Sample(0, None, float(next(runs)), 1))
+    seen = []
+    monkeypatch.setattr(bench, "verdict", lambda old, new, _limit: seen.append((old, new)) or (1.0, False))
+    bench.run_case({"name": "n", "command": "c"}, tmp_path, tmp_path, 1, {})
+    assert ([(1.0, 2.0)], [(10.0, 20.0)]) in seen
+
+
 def test_an_unknown_commit_is_named(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="unknown commit nowhere"):
         bench.checkout(SCRIPT.parents[1], "nowhere", tmp_path / "x", [])

@@ -1,8 +1,8 @@
 ---
 name: codex
-description: "Run GPT work through the Codex CLI."
+description: "Run benchmark-selected GPT-5.6 work through the Codex CLI."
 user-invocable: false
-compatibility: "Requires codex CLI on PATH; /do supplies the selected GPT model and reasoning effort."
+compatibility: "Requires codex CLI on PATH; /do supplies the selected GPT-5.6 model and reasoning effort."
 routing:
   force_route: true
   triggers:
@@ -11,7 +11,6 @@ routing:
     - dispatch to codex
     - run on codex
     - codex analysis
-    - gpt-6
     - gpt-5.6
   pairs_with:
     - data
@@ -21,9 +20,9 @@ routing:
   not_for: "a Codex second-opinion review of a diff or PR (use pr-workflow)"
 ---
 
-# Codex — the GPT Execution Lane
+# Codex — the GPT-5.6 Execution Lane
 
-Run a GPT task through the Codex CLI (`codex exec`) and return the result. This file is the canonical home of `codex exec`
+Run a GPT-5.6 task through the Codex CLI (`codex exec`) and return the result. This file is the canonical home of `codex exec`
 mechanics. The Agent tool's `model` parameter covers Claude models only, so GPT work needs this lane.
 
 Under Claude Code, use it only on explicit request or cross-provider escalation, never as the automatic default.
@@ -33,22 +32,22 @@ Under Claude Code, use it only on explicit request or cross-provider escalation,
 | PR or code review via codex (`codex exec review`, finding triage) | `skills/process/pr-workflow/references/codex-review.md` |
 | Second-opinion review framing, severity, synthesis | `skills/review/review/SKILL.md` |
 
-## Phase 1: DECIDE — does this task belong on GPT?
+## Phase 1: DECIDE — does this task belong on GPT-5.6?
 
-Policy mirror — canonical copy: `skills/meta/do/references/model-selection.md` (edit there first, then here).
+Policy mirror — canonical copy: `skills/meta/do/references/model-selection.md` (edit there first, then here). It also holds the measured scores, costs, tokens, and steps behind each pick.
 
 | Task class | Model / effort |
 |---|---|
-| Low-risk assistance | `gpt-6-luna` / `high` |
-| Standard implementation | `gpt-6-sol` / `high` |
-| High-risk implementation or review | `gpt-6-astra` / `high` |
-| Exceptional explicit escalation | `gpt-6-astra` / `max` |
+| Low-risk assistance | `gpt-5.6-terra` / `high` |
+| Standard implementation | `gpt-5.6-sol` / `high` |
+| High-risk implementation or review | `gpt-5.6-sol` / `xhigh` |
+| Exceptional explicit escalation | `gpt-5.6-sol` / `max` |
 
-Run deterministic work as scripts, not through Codex. The `/do` model policy selects the lane and passes model plus effort. Every other model and effort is manual-only. `gpt-5.6-sol`, `gpt-5.6-terra`, and `gpt-5.5` are no longer served.
+Run deterministic work as scripts, not through Codex. The `/do` model policy selects the lane and passes model plus effort. Legacy GPT-5.5, all Luna choices, and the other non-default GPT-5.6 settings are manual-only; do not substitute them automatically.
 
 You may escalate when the output misses the bar, but `max` needs an explicit override.
 
-**Gate**: task has a GPT policy selection. Otherwise route to scripts or the policy's Claude pick and stop here.
+**Gate**: task has a GPT-5.6 policy selection. Otherwise route to scripts or the policy's Claude pick and stop here.
 
 ## Phase 2: WRAP
 
@@ -56,9 +55,7 @@ You may escalate when the output misses the bar, but `max` needs an explicit ove
 - Fan-out: one thin Claude wrapper agent (`model: "opus"`) per data source writes the prompt, runs it, and returns the result.
 - Under the Codex harness it is reversed: Claude models need the wrapper.
 
-Run `python3 ~/.claude/scripts/external-agent.py probe --provider codex` first. It makes Codex prove that it can run a command.
-`codex exec` can exit 0 having done nothing, because the model is not served or the sandbox cannot start, so its exit code alone
-is not evidence. If the probe exits 3, or Codex is absent, do not turn the sandbox off or open the network: use the policy's Claude pick (`model: "opus"` for code work) and say in one line
+Run `command -v codex` first. If it is absent, use the policy's Claude pick (`model: "opus"` for code work) and say in one line
 which lane ran.
 
 ## Phase 3: PROMPT — write a self-contained prompt

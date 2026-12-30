@@ -65,6 +65,7 @@ def changed_lines(repo: Path, base: str) -> dict[str, set[int]]:
             out.setdefault(current, set()).update(range(first, first + count))
     for path in filter(None, _git(repo, "ls-files", "-o", "--exclude-standard", "-z").split("\0")):
         if is_code(path):
+            # planted-bug: ok - there is no line 0
             out[path] = set(range(1, len((repo / path).read_text(encoding="utf-8").splitlines()) + 1))
     return {path: lines for path, lines in sorted(out.items()) if lines}
 
@@ -87,7 +88,8 @@ def tuning(source: str) -> tuple[set[int], set[int]]:
     """Lines whose only numbers, and lines whose only booleans, choose no result a test could be asked for.
 
     A number is one when it is a slice bound of 10 or more (how much text is shown) or a default or time limit.
-    A boolean is one when argparse or a cleanup call takes it as an option.
+    So is one in a constant named ``*_SECONDS`` or a parameter default named ``timeout``.
+    A boolean is one when argparse or a cleanup call takes it as an option, or when it only decodes output.
     """
     numbers: dict[int, list[bool]] = {}
     flags: dict[int, list[bool]] = {}
@@ -96,6 +98,13 @@ def tuning(source: str) -> tuple[set[int], set[int]]:
     bounds = {id(n) for s in nodes if isinstance(s, ast.Slice) for n in ast.walk(s)}
     options = {id(k.value): k.arg for k in nodes if isinstance(k, ast.keyword)}
     for node in nodes:
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name):
+            if node.targets[0].id.endswith("_SECONDS"):
+                options[id(node.value)] = "timeout"
+        elif isinstance(node, ast.arguments) and node.defaults:
+            named = zip(node.args[-len(node.defaults) :], node.defaults, strict=True)
+            options |= {id(value): "timeout" for arg, value in named if arg.arg == "timeout"}
+    for node in nodes:
         if not isinstance(node, ast.Constant):
             continue
         if type(node.value) is int:
@@ -103,7 +112,7 @@ def tuning(source: str) -> tuple[set[int], set[int]]:
             numbers.setdefault(node.lineno, []).append(quiet and node.value >= 4)
         elif type(node.value) is bool:
             flags.setdefault(node.lineno, []).append(
-                options.get(id(node)) in {"required", "ignore_errors", "flush", "exist_ok"}
+                options.get(id(node)) in {"required", "ignore_errors", "flush", "exist_ok", "parents", "text"}
             )
     return {n for n, quiet in numbers.items() if all(quiet)}, {n for n, quiet in flags.items() if all(quiet)}
 
@@ -120,9 +129,17 @@ def plan(repo: Path, path: str, lines: set[int], cap: int, seed: int) -> tuple[l
     exempt = sorted(marked & lines)
     every = mutate.generate(source, path, cap=sys.maxsize, seed=seed).mutants
     numbers, flags = tuning(source)
+    exits = {
+        n.lineno
+        for f in ast.walk(ast.parse(source))
+        if isinstance(f, ast.FunctionDef) and (f.name == "main" or f.name.startswith("cmd_"))
+        for n in ast.walk(f)
+        if isinstance(n, ast.Return) and text[n.lineno - 1].strip() == "return 0"
+    }  # sys.exit treats None as 0.
     mine = [m for m in every if m.line in lines and m.line not in exempt]
     mine = [m for m in mine if not (m.line in numbers and NUMBER.fullmatch(m.description))]
     mine = [m for m in mine if not (m.line in flags and FLAG.fullmatch(m.description))]
+    mine = [m for m in mine if not (m.line in exits and "`None`" in m.description)]
     if len(mine) > cap:
         # Spread the sample over the file. Order by a hash so that a new line does not reshuffle the rest.
         mine = sorted(mine, key=lambda m: mutate.seed_for(m.diff, seed))[:cap]

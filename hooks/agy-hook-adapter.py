@@ -104,7 +104,7 @@ _QUEUE_LOCK_NAME = "deferred.lock"
 _LOCK_WAIT_SECONDS = 1.0
 _LOCK_POLL_SECONDS = 0.01
 _STALE_TEMP_SECONDS = 86_400  # a temp file this old belongs to a killed writer
-_last_stamp = 0
+_last_stamp = 0  # planted-bug: ok - any stamp before now will do
 
 
 def _private_fallback_dir() -> Path | None:

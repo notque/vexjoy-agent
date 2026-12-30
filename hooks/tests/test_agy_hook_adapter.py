@@ -1066,3 +1066,16 @@ def test_empty_drain_and_leftover_temp_files(adapter, queue_dir: Path, monkeypat
 def test_queue_files_are_owner_only(adapter, queue_dir: Path):
     adapter.queue_deferred_context("conv-private", "private advisory")
     assert {p.stat().st_mode & 0o777 for p in queue_dir.iterdir()} == {0o600}
+
+
+def test_a_missing_folder_holds_no_messages(adapter, tmp_path: Path):
+    assert adapter._pending_files(tmp_path / "none", "queued-") == []
+
+
+def test_a_message_that_cannot_be_queued_is_reported(adapter, queue_dir: Path, monkeypatch, capsys):
+    def full(*_args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(adapter, "_write_queue", full)
+    adapter.queue_deferred_context("c", "text")
+    assert "could not queue an advisory: disk full" in capsys.readouterr().err

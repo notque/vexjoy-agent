@@ -174,3 +174,50 @@ def test_a_killed_actor_drops_its_lock(tmp_path: Path) -> None:
 
     for seed in range(10):
         assert simulate(seed, {"hold": hold, "take": take}, kill=("hold",)).values["take"] is True
+
+
+def test_a_kill_always_has_a_step_to_land_on() -> None:
+    dooms = {race_sim._World(seed, ["a"], ["a"]).doom["a"] for seed in range(500)}
+    assert min(dooms) == 1 and max(dooms) == 40
+
+
+def test_a_bytes_path_is_named_in_the_trace() -> None:
+    assert race_sim._label("open", (b"/x/y",)) == "open y" and race_sim._label("open", ("/x/z",)) == "open z"
+
+
+def test_a_thread_outside_the_simulation_gets_the_real_calls(tmp_path: Path) -> None:
+    seen: dict[str, object] = {}
+
+    def outsider() -> None:
+        started = time.perf_counter()
+        time.sleep(0.2)
+        seen["slept"] = time.perf_counter() - started
+        seen["random"] = os.urandom(4)
+        os.close(os.open(tmp_path / "f", os.O_CREAT | os.O_WRONLY))
+        seen["done"] = True
+
+    def actor() -> bytes:
+        thread = threading.Thread(target=outsider)
+        thread.start()
+        thread.join()
+        return os.urandom(8)
+
+    first, second = (simulate(3, {"a": actor}) for _ in range(2))
+    assert seen["done"] and seen["slept"] >= 0.2 and len(seen["random"]) == 4
+    assert first.values["a"] == second.values["a"] and len(first.values["a"]) == 8
+
+
+def test_waiting_for_a_lock_lets_the_holder_finish(tmp_path: Path) -> None:
+    fcntl = pytest.importorskip("fcntl")
+    inside: list[str] = []
+
+    def work(name: str) -> None:
+        with (tmp_path / "lock").open("a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            inside.append(name)
+            time.sleep(1)
+            assert inside == [name]
+            inside.clear()
+
+    for seed in range(20):
+        assert not simulate(seed, {n: lambda n=n: work(n) for n in "abc"}).errors
