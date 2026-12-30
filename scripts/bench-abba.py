@@ -98,6 +98,7 @@ def _measure(command: str, cwd: Path, stdin_fd: int, env: dict[str, str]) -> Sam
         raw = pipe.read()
     os.waitpid(pid, 0)  # planted-bug: ok - the pipe is at its end, so the child is gone
     code, count, cpu, wall, peak = json.loads(raw)
+    # planted-bug: ok - needs a hardware counter, which test machines may refuse
     return Sample(code, count if count > 0 else None, cpu, wall, peak)
 
 

@@ -297,7 +297,7 @@ jobs:
       - run: python scripts/check-test-count.py results.xml --min 1000
       # Renames race differently on macOS, and one run seldom shows it.
       - if: matrix.shard == 1
-        run: for _ in $(seq 20); do python -m pytest -q hooks/tests/test_agy_hook_adapter.py -k concurrent_writers || exit 1; done
+        run: for _ in $(seq 20); do python -m pytest -q -n 0 hooks/tests/test_agy_hook_adapter.py -k concurrent_writers || exit 1; done
 
   # The three names the merge queue waits for. Each fails, never skips, when its shards did not all pass.
   linux:

@@ -60,7 +60,8 @@ class Bench:
 
     @property
     def state(self) -> dict:
-        return json.loads(next((self.tmp / "builds").glob("k-*/state.json")).read_text(encoding="utf-8"))
+        newest = max((self.tmp / "builds").glob("k-*/state.json"))
+        return json.loads(newest.read_text(encoding="utf-8"))
 
     def build(self, one: str | None, two: str | None) -> None:
         for name, text in (("one", one), ("two", two)):
@@ -234,6 +235,11 @@ def test_a_weakened_test_fails_the_version(bench: Bench) -> None:
     root = Path(bench.state["candidates"]["one"]["repo"])
     (root / "test_old.py").write_text("def test_a():\n    assert 1\n", encoding="utf-8")
     assert "weakened test: test_old.py" in bench("collect").stdout
+    bench.start("--test-edits", "test_old.py")
+    bench.build(GOOD, LONGER)
+    root = Path(bench.state["candidates"]["one"]["repo"])
+    (root / "test_old.py").write_text("def test_a():\n    assert 1\n", encoding="utf-8")
+    assert "weakened test:" not in bench("collect").stdout, "the task asked for this edit"
 
 
 def test_review_copies_carry_no_trace_of_the_builder(bench: Bench) -> None:
@@ -465,7 +471,7 @@ def test_a_version_that_first_passes_after_the_last_review_does_not_win(bench: B
     bench.build(None, GOOD)
     bench("collect")
     out = bench("verdict").stdout
-    assert "shipped builder one" in out and "no reviewer saw it" in out
+    assert "shipped builder one" in out and out.count("no reviewer saw it") == 1
 
 
 def test_giving_up_works_when_nothing_ever_passed(bench: Bench) -> None:

@@ -246,6 +246,13 @@ def test_run_answers_judges_and_decides(lab: Lab, robot: Path, tmp_path: Path) -
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="the fake CLI is a shell script")
+def test_run_takes_a_tie(lab: Lab, robot: Path) -> None:
+    text = robot.read_text(encoding="utf-8")
+    robot.write_text(text.replace("'P: better'", "'Tie: same'").replace("'**Q** better'", "'tie'"), encoding="utf-8")
+    assert "judges 0 new, 0 old, 6 tie" in lab("run").stdout
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake CLI is a shell script")
 def test_run_stops_when_an_agent_fails_or_a_judge_gives_no_pick(lab: Lab, robot: Path) -> None:
     good = robot.read_text(encoding="utf-8")
     robot.write_text("#!/bin/bash\nexit 5\n", encoding="utf-8")
