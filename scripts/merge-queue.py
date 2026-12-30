@@ -502,7 +502,9 @@ class Queue:
                 return max((run["id"] for run in self._check_runs(gate["repo"], sha, deadline)), default=0)
             except FileNotFoundError:
                 raise QueueStop("the gate could not start: gh is not installed")
-            except (subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+            except (subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError) as exc:
+                if "No commit found for SHA" in (getattr(exc, "stderr", None) or ""):
+                    return 0  # GitHub's 422 for a commit that nobody pushed yet, so nothing checked it
                 time.sleep(min(poll_seconds(), max(0.0, deadline - time.monotonic())))
         return None
 

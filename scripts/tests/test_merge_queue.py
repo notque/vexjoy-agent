@@ -34,9 +34,8 @@ sha, page = re.fullmatch(r"repos/o/n/commits/([0-9a-f]{{40}})/check-runs\?per_pa
 refs = subprocess.run(["git", "-C", {origin!r}, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads/queue"],
                       capture_output=True, text=True).stdout
 rule = (home / "rule.py").read_text()
-if not refs and "refs" not in rule:  # GitHub has no check for a commit that nobody pushed
-    print(json.dumps({{"total_count": 0, "check_runs": []}}))
-    sys.exit()
+if not refs and "refs" not in rule:  # what GitHub says about a commit that nobody pushed
+    sys.exit(f"gh: No commit found for SHA: {{sha}} (HTTP 422)")
 with (home / "gh.log").open("a") as log:
     log.write(json.dumps({{"argv": sys.argv[1:], "sha": sha, "refs": refs}}) + "\n")
 polls = len((home / "gh.log").read_text().splitlines())

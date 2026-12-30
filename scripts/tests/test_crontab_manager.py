@@ -538,3 +538,21 @@ class TestGenerateWrapper:
         assert "Run complete:" in proc.stdout
         assert "exit: 42" in proc.stdout
         assert (tmp_path / "logs" / ".lock").exists()
+
+
+def test_add_works_from_the_command_line(capsys: pytest.CaptureFixture[str]) -> None:
+    fake = FakeCrontab(SAMPLE_CRONTAB)
+    argv = [
+        "crontab-manager.py",
+        "add",
+        "--tag",
+        "t1",
+        "--schedule",
+        "1 5 * * 1",
+        "--command",
+        "/bin/true",
+        "--dry-run",
+    ]
+    with patch.object(sys, "argv", argv), patch.object(crontab_manager.subprocess, "run", fake.run):
+        assert crontab_manager.main() == 0
+    assert "1 5 * * 1 /bin/true" in capsys.readouterr().out and fake.installed is None

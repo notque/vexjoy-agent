@@ -497,7 +497,7 @@ def cmd_generate_wrapper(args: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Safe crontab management for Claude Code cron jobs.")
-    sub = parser.add_subparsers(dest="command")
+    sub = parser.add_subparsers(dest="action")  # not "command": `add` has an option of that name
 
     # list
     sub.add_parser("list", help="List crontab entries")
@@ -544,11 +544,11 @@ def main() -> int:
         "generate-wrapper": cmd_generate_wrapper,
     }
 
-    if not args.command:
+    if not args.action:
         parser.print_help()
         return 1
 
-    return commands[args.command](args)
+    return commands[args.action](args)
 
 
 if __name__ == "__main__":
