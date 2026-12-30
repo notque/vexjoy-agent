@@ -15,6 +15,7 @@ import contextlib
 import datetime
 import io
 import os
+import pathlib
 import random
 import sys
 import tempfile
@@ -145,8 +146,15 @@ def _patches(world: _World) -> list[Any]:
         "ctime": lambda secs=None: time.asctime(real_localtime(at(secs))),
     }
     out = [mock.patch.object(os, c, wrap(c, getattr(os, c))) for c in _CALLS if hasattr(os, c)]
-    opened = wrap("fopen", builtins.open)
+    real_open = builtins.open
+    opened = wrap("fopen", real_open)
     out += [mock.patch.object(builtins, "open", opened), mock.patch.object(io, "open", opened)]
+    accessor = getattr(pathlib, "_NormalAccessor", None)  # Python 3.10: pathlib keeps its own references
+    for call, real in list(vars(accessor).items()) if accessor else []:
+        if real is real_open:
+            out.append(mock.patch.object(accessor, call, staticmethod(opened)))
+        elif call in _CALLS and hasattr(os, call) and real is getattr(os, call):
+            out.append(mock.patch.object(accessor, call, staticmethod(wrap(call, getattr(os, call)))))
     out += [mock.patch.object(time, n, simulated(f, getattr(time, n))) for n, f in now.items()]
     out += [mock.patch.object(time, n, f) for n, f in texts.items()]
     out.append(mock.patch.object(time, "sleep", sleep))

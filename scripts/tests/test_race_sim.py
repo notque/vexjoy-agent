@@ -283,3 +283,21 @@ def test_every_clock_follows_the_seed() -> None:
     time.sleep(1.1)
     assert simulate(3, {"a": work}).values["a"] == first and first[-1] == 1970
     assert abs(time.mktime(time.localtime()) - time.time()) < 5, "the real clock is back"
+
+
+def test_pathlib_on_python_3_10_is_watched_too(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """There pathlib calls `os` through a class that took its references at import."""
+    import builtins
+    import pathlib
+
+    accessor = type("Accessor", (), {"open": staticmethod(builtins.open), "stat": os.stat, "touch": print})
+    accessor.open = builtins.open
+    monkeypatch.setattr(pathlib, "_NormalAccessor", accessor, raising=False)
+
+    def work() -> None:
+        accessor().stat(tmp_path)
+        accessor().open(tmp_path / "f", "w").close()
+
+    trace = simulate(1, {"a": work}).trace
+    assert any("stat" in step for step in map(str, trace)) and any("fopen" in step for step in map(str, trace))
+    assert accessor.open is builtins.open and accessor.stat is os.stat, "restored"

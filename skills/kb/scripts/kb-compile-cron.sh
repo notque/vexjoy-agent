@@ -69,6 +69,10 @@ fi
 mkdir -p "$LOG_DIR" && chmod 700 "$LOG_DIR"
 
 # Prevent concurrent runs
+if ! command -v flock >/dev/null; then
+    echo "ERROR: flock is not installed, so runs could overlap (macOS: brew install flock)" >&2
+    exit 1
+fi
 exec 9>"$LOCKFILE"
 if ! flock -n 9; then
     echo "$(date -Iseconds) SKIP: another kb-compile instance is running" >> "$LOG_DIR/cron.log"
