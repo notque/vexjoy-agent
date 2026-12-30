@@ -5,6 +5,7 @@
   collect  Run each case's hidden check on every answer. A missing answer fails. Prints the judge prompts.
   judge    Record a blind judge's pick for one case.
   run      Do all of it after `start`: headless Claude answers and judges every case, then the verdict.
+           Under another harness it refuses: give the printed prompts to that harness's own agents.
   verdict  Ship or drop. Writes the record that the gate reads.
   gate     Exit 0 only when every skill changed since --base has a record for exactly its current text.
   audit    List what needs an eval, a trim, or a second look. Changes nothing.
@@ -316,6 +317,13 @@ def _ask(agent: ModuleType, folder: Path, prompt: Path, model: str) -> str:
 
 def cmd_run(args: argparse.Namespace) -> int:
     """Answer, check, judge, and decide. Safe to repeat: finished answers and picks are kept."""
+    detect = load_script_module(Path(__file__).with_name("detect-workflow-capability.py"), "detect_harness")
+    harness = detect.detect_harness(dict(os.environ))
+    if harness not in ("claude-code", "unknown"):
+        raise UsageError(
+            f"`run` starts Claude, and this is {harness}. Give each file that `start` printed to a fresh agent of this "
+            "harness, then use `collect`, `judge`, and `verdict`"
+        )
     agent = load_script_module(Path(__file__).with_name("external-agent.py"), "external_agent")
     state = _load(args)
     boxes = [Path(arm["box"]) for case in state["cases"] for arm in case["arms"].values()]

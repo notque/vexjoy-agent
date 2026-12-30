@@ -922,8 +922,8 @@ def _build_steps_text(graph: dict[str, Any]) -> str:
         "of it works. Show it to no builder.\n"
         f"  2. `{start}`. It refuses a script that already passes. Read why it fails now.\n"
         f"  3. {builders[0].upper()}{builders[1:]}. Then `{tool} collect {key}`.\n"
-        "  4. Give each printed reviewer file to one fresh agent that built nothing here. When the user "
-        'named another vendor, `python3 "$SDIR/external-agent.py" probe --provider codex` (or `agy`) must pass first.\n'
+        "  4. Give each printed reviewer file to one fresh agent that built nothing here, each on a different model "
+        "when this harness offers more than one. Never start another harness.\n"
         f"  5. `{tool} block {key} --label X --reviewer 1 --claim ... --requirement N --repro FILE` for each bug: only one "
         f"that reproduces counts. `{tool} passed {key} --reviewer 1 --model M --ran ...` for each reviewer.\n"
         "  6. A version with a bug goes back to its builder once: fix, `collect`, fresh reviewers. Two rounds at most.\n"

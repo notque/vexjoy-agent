@@ -291,7 +291,8 @@ def cmd_start(args: argparse.Namespace) -> int:
     _save(state, "started", mode=args.mode, base_exit=code)
     if args.mode == "blind":
         print(
-            "Give each file above to one fresh agent, as its whole prompt. Another vendor's model needs the user's word."
+            "Give each file above to one fresh agent, as its whole prompt, each on a different model when this harness "
+            "offers more than one. Never start another harness."
         )
         print("Never tell a builder about the other one or the acceptance script. When both finish, run `collect`.")
     else:
@@ -461,7 +462,8 @@ def _write_reviewer_prompts(state: dict[str, Any], live: list[str]) -> None:
         )  # fmt: skip
         print(f"REVIEWER {number}: {prompt}")
     print(
-        "Give each file above to one fresh agent that built nothing here. Then `block` each bug and `passed` each reviewer."
+        "Give each file above to one fresh agent that built nothing here, each on a different model when this harness "
+        "offers more than one. Never start another harness. Then `block` each bug and `passed` each reviewer."
     )
 
 
@@ -595,6 +597,9 @@ def _report(state: dict[str, Any], winner: str | None) -> str:
         rows.append("No bugs claimed.")
     rows += ["", "## What the reviewers ran", ""]
     rows += [f"- Round {r['round']}, reviewer {r['reviewer']} ({r['model']}): {r['ran']}" for r in state["reviews"]]
+    models = {r["model"].strip().lower() for r in state["reviews"]}
+    if len(models) == 1:
+        rows += ["", f"Every review ran on {state['reviews'][0]['model']}, so the reviewers can share blind spots."]
     return "\n".join(rows) + "\n"
 
 

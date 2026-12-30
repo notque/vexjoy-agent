@@ -17,13 +17,18 @@ OWN_SESSION = f"{sys.executable} -c 'import os, sys; os.setsid(); os.execvp(sys.
 REPORT = 'while [ $# -gt 0 ]; do [ "$1" = -o ] && echo "did it" > "$2"; shift; done\nexit 0\n'
 
 
-def _run(tmp_path: Path, fake: str, *args: str, provider: str = "codex") -> subprocess.CompletedProcess[str]:
+def _run(
+    tmp_path: Path, fake: str, *args: str, provider: str = "codex", session: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """*session* is the environment marker of the harness that this runs in."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     cli = bin_dir / provider
     cli.write_text("#!/bin/bash\n" + fake, encoding="utf-8")
     cli.chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+    harness = ("CLAUDE", "CODEX", "ANTIGRAVITY", "FACTORY", "DROID")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(harness)}
+    env |= {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"} | ({session: "1"} if session else {})
     cmd = [sys.executable, str(SCRIPT), *args, "--provider", provider]
     return subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60, check=False)
 
@@ -80,6 +85,27 @@ def test_a_failing_cli_fails_even_with_a_report(tmp_path: Path) -> None:
 def test_probe_alone_reports_a_working_cli(tmp_path: Path) -> None:
     proc = _run(tmp_path, WORKS, "probe")
     assert proc.returncode == 0 and "ran a command" in proc.stdout
+
+
+@pytest.mark.parametrize(
+    ("session", "provider", "code"),
+    [
+        ("CLAUDECODE", "codex", 2),
+        ("CLAUDECODE", "agy", 2),
+        ("CODEX_HOME", "claude", 2),
+        ("CODEX_THREAD_ID", "claude", 2),
+        ("CODEX_SESSION_ID", "claude", 2),
+        ("FACTORY_SESSION_ID", "claude", 2),
+        ("CODEX_HOME", "codex", 0),
+        ("CLAUDECODE", "claude", 0),
+        ("ANTIGRAVITY_AGENT", "agy", 0),
+    ],
+)
+def test_a_session_starts_only_its_own_harness(tmp_path: Path, session: str, provider: str, code: int) -> None:
+    proc = _run(tmp_path, f"touch {tmp_path}/ran\n" + WORKS, "probe", provider=provider, session=session)
+    assert proc.returncode == code, proc.stdout + proc.stderr
+    assert (tmp_path / "ran").exists() is (code == 0)
+    assert code == 0 or "never starts another harness" in proc.stderr
 
 
 def test_run_needs_its_paths(tmp_path: Path) -> None:

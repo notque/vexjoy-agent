@@ -339,6 +339,16 @@ def test_answers_and_judges_cannot_read_the_installed_rules(tmp_path: Path) -> N
     assert cmd[-3:] == ["--disable-slash-commands", "--disallowedTools", "Read(~/**)"]
 
 
+@pytest.mark.parametrize("marker", ["CODEX_HOME", "ANTIGRAVITY_AGENT", "FACTORY_SESSION_ID"])
+def test_run_never_starts_claude_from_another_harness(lab: Lab, marker: str) -> None:
+    lab.skill.write_text(NEW, encoding="utf-8")
+    assert lab("start").returncode == 0
+    lab.env = {k: v for k, v in lab.env.items() if not k.startswith("CLAUDE")} | {marker: "1"}
+    proc = lab("run")
+    assert proc.returncode == 2 and "starts Claude, and this is" in proc.stderr
+    assert not list(lab.runs.glob("greet-*/**/answer.md"))
+
+
 def test_a_longer_name_with_the_same_start_is_another_skill(lab: Lab) -> None:
     lab.skill.write_text(NEW, encoding="utf-8")
     assert lab("start").returncode == 0

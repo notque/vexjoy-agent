@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Run Codex, Antigravity, or Claude Code as a worker, and fail when it could not really work.
+"""Run this harness's own CLI as a headless worker, and fail when it could not really work.
+
+A session never starts another harness: Claude Code starts only claude, Codex only codex, Antigravity only agy.
 
 These CLIs can exit 0 after every command they tried was refused. This script first makes the CLI prove that it
 can run a command in the target directory, and passes the task on only then.
@@ -27,9 +29,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # planted-bug: ok - position only
 from lib.marked_processes import marked
+from lib.script_loader import load_script_module
 
 DEFAULT_MODEL = {"codex": "gpt-6-sol", "agy": "gemini-4-neon-medium", "claude": "claude-opus-5-6"}
 CLAUDE_TOOLS = ("Read", "Write", "Bash")
+HARNESS_CLI = {"claude-code": "claude", "codex": "codex", "antigravity": "agy"}
 MARK = "VEXJOY_AGENT_RUN"
 _USERNS = Path("/proc/sys/kernel/apparmor_restrict_unprivileged_userns")
 
@@ -145,6 +149,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path)
     parser.add_argument("--timeout", type=int, default=3600)
     args = parser.parse_args(argv)
+    detect = load_script_module(Path(__file__).with_name("detect-workflow-capability.py"), "detect_harness")
+    harness = detect.detect_harness(dict(os.environ))
+    if harness != "unknown" and HARNESS_CLI.get(harness) != args.provider:
+        parser.error(f"this session runs in {harness}, and it never starts another harness ({args.provider})")
     model = args.model or DEFAULT_MODEL[args.provider]
     if args.action == "run" and not (args.dir and args.prompt_file and args.out):
         parser.error("run needs --dir, --prompt-file, and --out")

@@ -67,7 +67,7 @@ _MARKERS: list[tuple[str, tuple[str, ...]]] = [
             "ANTIGRAVITY_CONVERSATION_ID",
         ),
     ),
-    ("codex", ("CODEX_HOME", "CODEX_HOOKS_DIR")),
+    ("codex", ("CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_HOME", "CODEX_HOOKS_DIR")),
     ("factory", ("FACTORY_SESSION_ID", "FACTORY_HOME", "DROID_SESSION_ID", "DROID_HOME")),
 ]
 

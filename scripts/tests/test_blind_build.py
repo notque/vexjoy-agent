@@ -327,6 +327,17 @@ def test_each_step_says_what_comes_next(bench: Bench) -> None:
     assert "work tree, not committed" in bench("verdict").stdout
 
 
+@pytest.mark.parametrize(("second", "warned"), [("M ", True), ("n", False)])
+def test_the_report_says_when_every_review_ran_on_one_model(bench: Bench, second: str, warned: bool) -> None:
+    bench.start()
+    bench.build(GOOD, GOOD)
+    out = bench("collect").stdout
+    assert "different model" in out and "Never start another harness" in out
+    for number, model in (("1", "m"), ("2", second)):
+        assert bench("passed", "--reviewer", number, "--model", model, "--ran", "all").returncode == 0
+    assert ("Every review ran on m, so" in bench("verdict").stdout) is warned
+
+
 def test_an_edit_after_the_review_is_named(bench: Bench) -> None:
     bench.start()
     bench.build(GOOD, LONGER)

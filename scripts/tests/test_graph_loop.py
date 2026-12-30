@@ -1500,6 +1500,9 @@ def test_the_printed_steps_match_the_mode(tmp_path: Path) -> None:
     text = gl._build_steps_text(blind)
     assert "--suite 'pytest -q' --test-edits tests/test_a.py --skills programming testing" in text
     assert "Two fresh agents build it apart" in text and "--mode review" not in text
+    assert (
+        "each on a different model" in text and "Never start another harness" in text and "external-agent" not in text
+    )
     review = gl._build_steps_text(gl.compile_route(_route(workers=[{"scope": "a"}, {"scope": "b"}])))
     assert "Do the work here" in review and "--mode review" in review and "--suite" not in review
 
