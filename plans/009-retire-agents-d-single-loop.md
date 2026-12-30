@@ -84,7 +84,7 @@ Built:
 - `skills/meta/d/SKILL.md` v3.0 (17,616 to 13,353 bytes), SPEC, EVAL,
   `references/jev-classifier-design.md`, `references/router-metrics.md`.
 - `scripts/golden_eval/`: 14 frozen tasks, fixture repo, routing runner (run:
-  `scripts/routing-ab-results/d-single-loop-v1/`), end-to-end runner (built,
+  `d-single-loop-v1/`), end-to-end runner (built,
   not launched).
 - Tests: `test_d_gate.py`, `test_router_metrics.py`, `test_golden_eval.py`,
   recorder and route-stats cases.

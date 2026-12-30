@@ -240,7 +240,7 @@ _DISPATCH_REASON_RE = re.compile(
 _D_FLAG_RE = re.compile(r"\b(verify=required)\b", re.IGNORECASE)
 
 # Handoff-completeness telemetry. Thin handoffs failed acceptance 3/3 and
-# rich ones passed 3/3 (scripts/routing-ab-results/handoff-context-v1), so
+# rich ones passed 3/3 in an A/B run, so
 # every [do-route] Agent dispatch records how many task-spec labels its
 # prompt carries. The seven labels, in report order; scripts/build-dispatch.py
 # emits the first six as `**Label:**` and the last as a section heading. A

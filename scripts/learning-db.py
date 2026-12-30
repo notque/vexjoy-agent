@@ -1266,7 +1266,7 @@ def _read_handoff_report() -> dict:
 def cmd_handoff_report(args: argparse.Namespace) -> None:
     """Show how complete /do handoffs are: spec_score, prompt size, underspecified rate.
 
-    Baseline before measurement (scripts/routing-ab-results/handoff-context-v2/VERDICT.md):
+    Baseline before measurement, from an A/B run:
     handoff median 3.7k chars, `path:line` present in 11-28%, verbatim request ~0%.
     """
     init_db()

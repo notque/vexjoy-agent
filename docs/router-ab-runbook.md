@@ -17,8 +17,8 @@ prompt edits, re-rank policies) with the existing blind A/B harness. One harness
    manifest *commands* as strings, so the challenger command can live on another
    branch's worktree (e.g. `python3 ../wt-cost-diet/scripts/routing-manifest.py --tiered`).
 2. **Pick a run dir.** Every run gets a fresh subdirectory; completed runs in
-   `scripts/routing-ab-results/` are never overwritten:
-   `OUT=scripts/routing-ab-results/<change>-<date>`
+   `~/.local/share/vexjoy/routing-ab/results/` are never overwritten:
+   `OUT=~/.local/share/vexjoy/routing-ab/results/<change>-<date>`
 3. **Emit per-arm prompts.**
    ```sh
    python3 scripts/routing-ab-test.py --emit-prompts --out-dir "$OUT" \
@@ -127,7 +127,7 @@ interactively (`claude auth login`) — no scripted workaround.
 
 `routing-ab-test.py` cannot call models (no API key, by design). A runner — the
 orchestrator session or a human — bridges, exactly as in the semantic-first run
-whose artifacts sit in `scripts/routing-ab-results/`:
+whose artifacts sit in `~/.local/share/vexjoy/routing-ab/results/`:
 
 - For each `"$OUT"/prompts/<arm>/<id>.txt` (legacy: `prompts/<id>.txt`), send the
   file content verbatim as a single prompt to **Haiku** (`--model haiku`, now Haiku 5.5; earlier runs used `claude-haiku-4-5`, the
@@ -180,10 +180,13 @@ from `feat/outcome-routing-loop:scripts/route-value-eval.py`.
 
 ## Adding corpus cases or buckets
 
-Corpus: `scripts/routing-ab-corpus.json` (v1.3, 274 cases). Rules:
+Cases and results stay on the machine that runs the tests, in `~/.local/share/vexjoy/routing-ab`
+(`$VEXJOY_ROUTING_AB` overrides it), because the cases hold real requests. Never commit them.
+
+Corpus: `corpus.json` in that folder. Rules:
 
 - **Append only.** The 49 legacy v1.0 cases are pinned by SHA-256 in
-  `scripts/tests/test_routing_ab_harness.py`; editing them breaks CI.
+  `scripts/tests/test_routing_ab_harness.py`; editing them fails that test on a machine that has the corpus.
 - Schema per case: `{request, expected_agent, expected_skill, category, bucket,
   notes}` + optional `expected_pipeline` (default null), `acceptable` (list of
   `{agent, skill}` alternates), `uncertain: true` (best-effort gold label).
@@ -272,12 +275,12 @@ the Opus orchestrator session driving it.
 ## Prior results
 
 - Semantic-first experiment (49-case corpus, Arm A deterministic-first vs Arm B
-  semantic-first): artifacts in `scripts/routing-ab-results/` (answers,
+  semantic-first): artifacts in `~/.local/share/vexjoy/routing-ab/results/` (answers,
   `answers-v2/` git-rule fix retest, scoreboard). Outcome:
   A ≡ B at 89.8% strict; the win was the git-rule prompt fix (~91.8%, zero
   guard violations); Option B (semantic-first + safety net) shipped.
 - Fast-path eligibility map for corpus v1.1:
-  `scripts/routing-ab-results/pre-route-map-v1.1/` (deterministic, regenerate
+  `~/.local/share/vexjoy/routing-ab/results/pre-route-map-v1.1/` (deterministic, regenerate
   any time with `--pre-route-map`).
 
 ## Completed experiments
@@ -285,8 +288,7 @@ the Opus orchestrator session driving it.
 1. **Tiered manifest** (`feat/do-cost-diet`): REJECTED twice, 2026-06-10.
    tiered-v1 failed gates (c) safety and (d) stub-tier; the stub-attribution
    fix (`c1080c04`) re-ran as tiered-v2 and failed the same two gates.
-   Verdicts: `scripts/routing-ab-results/tiered-v1/VERDICT.md`,
-   `scripts/routing-ab-results/tiered-v2/VERDICT.md`. Do not re-queue without
+   Do not re-queue without
    a mechanism change beyond attribution text.
 2. **Force-route fast path**: SHIPPED in `skills/meta/do/SKILL.md` Phase 2,
    keyed on pre-route `confidence: high` + `force_route` for pr-workflow and

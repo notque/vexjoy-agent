@@ -261,7 +261,7 @@ _UNITY_PROSE_GUARD: set[str] = {
 }
 
 # Safety-net triggers the INDEX files lack. The routing A/B corpus
-# (scripts/routing-ab-corpus.json, buckets paraphrase-git and
+# (kept on the local machine, buckets paraphrase-git and
 # paraphrase-security) holds genuine git/security requests phrased without any
 # INDEX keyword; these force-route skills MUST catch them so quality gates
 # always run. Merged into the skill's INDEX triggers at load time, so each

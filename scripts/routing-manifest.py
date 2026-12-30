@@ -23,8 +23,7 @@ one stays only when the request names its domain
 apply). With neither flag every entry renders, as the session cache holds it.
 
 --tiered is REJECTED for production routing: two blind A/B runs failed
-gates (c) safety misses and (d) stub-tier (verdicts in
-scripts/routing-ab-results/tiered-v1|v2/VERDICT.md on PR #771's branch).
+gates (c) safety misses and (d) stub-tier (see docs/router-ab-runbook.md).
 The flag stays for experimentation only; the /do router uses the full
 manifest (no flag).
 

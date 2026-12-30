@@ -38,6 +38,7 @@ def test_project_skills_reach_git() -> None:
     assert proc.returncode == 1
 
 
-def test_no_skill_eval_cases_or_results_are_tracked() -> None:
-    """They stay on the machine that runs the evals."""
-    assert [p for p in _tracked() if p.startswith("evals/skills/")] == []
+def test_no_ab_test_cases_or_results_are_tracked() -> None:
+    """They hold real requests, so they stay on the machine that runs the tests."""
+    private = ("evals/skills/", "scripts/routing-ab-results/", "scripts/routing-ab-corpus")
+    assert [p for p in _tracked() if p.startswith(private)] == []

@@ -3,3 +3,5 @@
 # Use it only for paths that live outside this repo by design (a user's project,
 # a private overlay). Fix drift instead of listing it. An entry that matches
 # nothing is reported as stale.
+skills/meta/toolkit/references/blind-ab-tests.md :: scripts/routing-ab-results/* :: A/B results stay on the machine that ran them
+skills/meta/d/references/jev-classifier-design.md :: scripts/routing-ab-corpus.json :: the routing corpus stays on the machine that runs the A/B tests

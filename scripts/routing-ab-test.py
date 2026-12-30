@@ -79,7 +79,7 @@ stages and a human/agent runner bridges them:
                    check: safety buckets must be fast-path eligible, guard
                    bucket must not. Exit 0/1.
 
---out-dir (default scripts/routing-ab-results) redirects ALL artifacts; prior
+--out-dir (default ~/.local/share/vexjoy/routing-ab/results) redirects ALL artifacts; prior
 completed runs in the default directory must never be overwritten — give every
 new run its own subdirectory.
 
@@ -110,6 +110,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import random
 import re
 import shlex
@@ -119,8 +120,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "scripts"
-CORPUS = SCRIPTS / "routing-ab-corpus.json"
-RESULTS = SCRIPTS / "routing-ab-results"
+# The cases hold real requests, so they and every result stay on this machine, never in the repo.
+PRIVATE = Path(os.environ.get("VEXJOY_ROUTING_AB") or Path.home() / ".local" / "share" / "vexjoy" / "routing-ab")
+CORPUS = PRIVATE / "corpus.json"
+RESULTS = PRIVATE / "results"
 PROMPTS_DIR = RESULTS / "prompts"
 ANSWERS_DIR = RESULTS / "answers"
 
@@ -1354,11 +1357,11 @@ def main() -> int:
         "--out-dir",
         type=Path,
         default=None,
-        help="Artifact directory (default scripts/routing-ab-results). Use a fresh subdirectory per run; "
+        help="Artifact directory (default ~/.local/share/vexjoy/routing-ab/results). Use a fresh subdirectory per run; "
         "never overwrite a completed run.",
     )
     parser.add_argument(
-        "--corpus", type=Path, default=None, help="Corpus path (default scripts/routing-ab-corpus.json)."
+        "--corpus", type=Path, default=None, help="Corpus path (default ~/.local/share/vexjoy/routing-ab/corpus.json)."
     )
     parser.add_argument(
         "--baseline-arm", default=None, help="--gate/--pilot-check: baseline arm name (default: first arm)."

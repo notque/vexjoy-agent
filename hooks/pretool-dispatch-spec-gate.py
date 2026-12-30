@@ -27,7 +27,7 @@ silent path. stdin is read through ``lib/stdin_timeout`` (2 s bound, about
 1 ms to import). ``hook_utils`` imports lazily on the emit path only; its
 module-level imports cost about 50 ms.
 
-Defect this guards (scripts/routing-ab-results/handoff-context-v2/VERDICT.md):
+Defect this guards, found in an A/B run:
 the router hand-assembled the Agent prompt and dropped the repo-state block.
 """
 

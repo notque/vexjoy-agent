@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -28,8 +29,9 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESS = REPO_ROOT / "scripts" / "routing-ab-test.py"
-REAL_CORPUS = REPO_ROOT / "scripts" / "routing-ab-corpus.json"
-REAL_RESULTS = REPO_ROOT / "scripts" / "routing-ab-results"
+PRIVATE = Path(os.environ.get("VEXJOY_ROUTING_AB") or Path.home() / ".local" / "share" / "vexjoy" / "routing-ab")
+REAL_CORPUS = PRIVATE / "corpus.json"
+REAL_RESULTS = PRIVATE / "results"
 FIX = Path(__file__).parent / "fixtures" / "routing_ab"
 GOLDEN = FIX / "golden"
 
@@ -112,6 +114,7 @@ def run_legacy_pipeline(mod) -> Path:
 # --------------------------------------------------------------------------- #
 # Corpus schema + legacy immutability
 # --------------------------------------------------------------------------- #
+@pytest.mark.skipif(not REAL_CORPUS.is_file(), reason="the corpus stays on the machine that runs the A/B tests")
 class TestCorpus:
     @pytest.fixture(scope="class")
     def cases(self) -> list[dict]:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Eval driver: run scripts/routing-ab-corpus.json (274 cases) through the /d
-route, live, and write scripts/routing-ab-results/<out-dir>/.
+"""Eval driver: run ~/.local/share/vexjoy/routing-ab/corpus.json (274 cases) through the /d
+route, live, and write ~/.local/share/vexjoy/routing-ab/results/<out-dir>/.
 
 One case runs the route /d used until version 4.0.0 (now an eval arm): `jev-route.py` prepare (safety force route
 and attachment evidence), a session-model pick (`scripts/d_route_model.py`,
@@ -27,7 +27,7 @@ run it, read the VERDICT.md it writes, done. Give a new run its own
 --out-dir; never overwrite a completed run.
 
 Usage:
-    python3 scripts/jev-eval.py --out-dir scripts/routing-ab-results/d-router-v3-2026-10-15
+    python3 scripts/jev-eval.py --out-dir ~/.local/share/vexjoy/routing-ab/results/d-router-v3-2026-10-15
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import statistics
 import sys
 import tempfile
@@ -43,11 +44,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CORPUS_PATH = REPO_ROOT / "scripts" / "routing-ab-corpus.json"
+PRIVATE = Path(os.environ.get("VEXJOY_ROUTING_AB") or Path.home() / ".local" / "share" / "vexjoy" / "routing-ab")
+CORPUS_PATH = PRIVATE / "corpus.json"
 # Historical context only -- NOT re-measured in this run (see VERDICT.md).
 SELF_ROUTE_BASELINE_NOTE = (
     "57.6% (57/99, corpus v1.1, 2026-06-10, deterministic exact-pair gate, "
-    "see scripts/routing-ab-results/self-route-v1/VERDICT.md)"
+    "see ~/.local/share/vexjoy/routing-ab/results/self-route-v1/VERDICT.md)"
 )
 
 # Each case is one Jev evaluation plus one model call. Four workers keep a run
@@ -292,7 +294,7 @@ def write_verdict(out_dir: Path, summary: dict, corpus_version: str, model: str)
     lines.append(f"# /d Router Eval -- VERDICT (run: {out_dir.name})")
     lines.append("")
     lines.append(
-        f"Live run of scripts/jev-eval.py against scripts/routing-ab-corpus.json "
+        f"Live run of scripts/jev-eval.py against ~/.local/share/vexjoy/routing-ab/corpus.json "
         f"(v{corpus_version}, {summary['n']} cases). Each case ran `jev-route.py` prepare (pre-route.py's "
         "safety force route and one Jev evaluation of the attachment questions), a session-model pick "
         f"(`claude -p --model {model}` reading /do's rule text and the routing manifest), "

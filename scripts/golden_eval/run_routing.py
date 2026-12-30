@@ -17,8 +17,8 @@ Every row records start and end timestamps for replay. Results go to a fresh
 `--out-dir`; `--score DIR` rescores saved rows.
 
 Usage:
-  nice -n 10 python3 scripts/golden_eval/run_routing.py --out-dir scripts/routing-ab-results/<new> --runs 2
-  python3 scripts/golden_eval/run_routing.py --score scripts/routing-ab-results/<dir>
+  nice -n 10 python3 scripts/golden_eval/run_routing.py --out-dir ~/.local/share/vexjoy/routing-ab/results/<new> --runs 2
+  python3 scripts/golden_eval/run_routing.py --score ~/.local/share/vexjoy/routing-ab/results/<dir>
 """
 
 from __future__ import annotations
