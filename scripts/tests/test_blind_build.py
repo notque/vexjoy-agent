@@ -491,3 +491,16 @@ def test_a_finished_draft_is_work(bench: Bench) -> None:
     bench.start("--mode", "review")
     (bench.repo / "add.py").write_text(GOOD, encoding="utf-8")
     assert "PASS" in bench("collect").stdout
+
+
+def test_a_bug_set_aside_after_the_last_check_no_longer_blocks(bench: Bench) -> None:
+    bench.start()
+    bench.build(FAKE, None)
+    for blocked in (False, True):
+        bench("collect")
+        if blocked:
+            assert bench.block("one").returncode == 0
+        bench.review()
+    assert "bug 1 still shows" in bench("collect").stdout
+    assert bench("drop", "--id", "1", "--why", "the repro is wrong").returncode == 0
+    assert "shipped builder one" in bench("verdict").stdout

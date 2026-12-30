@@ -529,6 +529,8 @@ def cmd_drop(args: argparse.Namespace) -> int:
     if block is None:
         raise UsageError(f"no open bug {args.id}")
     block.update(status="dropped", why=f"reproduced, set aside: {args.why}")
+    cand = state["candidates"][block["candidate"]]
+    cand["problems"] = [p for p in cand.get("problems", []) if not p.startswith(f"bug {args.id} still shows:")]
     _save(state, "drop", id=args.id, why=args.why)
     print(f"bug {args.id} set aside. The report shows it with your reason.")
     return 0
