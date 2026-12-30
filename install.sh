@@ -185,7 +185,8 @@ _write_git_hook() {
 }
 
 # post-merge: engine sync after git pull. pre-commit: private-leak gate (spec 7.5).
-# commit-msg: no claude.ai links or Claude attribution in commit messages.
+# commit-msg: no claude.ai links or Claude attribution in commit messages, and the subject style.
+# pre-push: the CI lint job.
 install_git_hooks() {
     [ "${VEXJOY_NO_GIT_HOOKS:-0}" = "1" ] && return 0
     if [ -f "${SCRIPT_DIR}/.git" ]; then
@@ -236,7 +237,35 @@ HOOK
 REPO_DIR="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 [ -f "$REPO_DIR/scripts/check-claude-links.py" ] || exit 0
 command -v python3 >/dev/null 2>&1 || exit 0
-python3 "$REPO_DIR/scripts/check-claude-links.py" --message-file "$1"
+python3 "$REPO_DIR/scripts/check-claude-links.py" --message-file "$1" || exit 1
+[ -f "$REPO_DIR/scripts/check-message-style.py" ] || exit 0
+python3 "$REPO_DIR/scripts/check-message-style.py" --message-file "$1"
+HOOK
+    _write_git_hook pre-push << 'HOOK'
+#!/usr/bin/env bash
+# Written by vexjoy-agent install.sh: runs the CI lint job (scripts/ci-local.sh) before a push,
+# so a stale generated file or a lint error fails here and not in CI. Deleting a branch skips it.
+# It checks the checked-out files, so it skips a push of a commit that is not checked out.
+REPO_DIR="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+HEAD_SHA="$(git rev-parse HEAD 2>/dev/null)" || exit 0
+RUN=0
+while read -r _ local_sha _ _; do
+  [ "$local_sha" = "$HEAD_SHA" ] && RUN=1
+done
+[ "$RUN" = 1 ] || exit 0
+[ -f "$REPO_DIR/scripts/ci-local.sh" ] || exit 0
+command -v python3 >/dev/null 2>&1 && command -v ruff >/dev/null 2>&1 || {
+  echo "[vexjoy-agent] pre-push checks skipped: python3 or ruff is not installed" >&2
+  exit 0
+}
+# Git exports these to hooks; the checks run git in other directories.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+if ! OUT="$(cd "$REPO_DIR" && bash scripts/ci-local.sh --allow-missing-tools 2>&1)"; then
+  printf '%s\n' "$OUT" | tail -n 40 >&2
+  echo "[vexjoy-agent] push blocked: CI lint would fail. Run: bash scripts/ci-local.sh" >&2
+  exit 1
+fi
+exit 0
 HOOK
 }
 
