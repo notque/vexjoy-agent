@@ -1,10 +1,9 @@
 name: Tests
 
-# Changes reach main through scripts/merge-queue.py: it pushes a candidate to queue/<id>, waits for the checks in
-# .vexjoy-queue.json on that exact commit, and then moves main to it. Main itself needs no second run.
+# Work lands on main without a pull request, after the tests pass locally. This run then covers macOS and Windows.
 on:
   push:
-    branches: ["queue/**"]
+    branches: [main]
   pull_request:
     branches: [main]
   # Nightly full tier (test-full): slow, integration, and performance tests.
@@ -15,7 +14,7 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same PR cancels the older run; queue and nightly runs always finish.
+# A newer push to the same PR cancels the older run; main and nightly runs always finish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -97,7 +96,7 @@ jobs:
       - name: No claude links or attribution
         run: |
           set -o pipefail
-          python scripts/check-claude-links.py --range "origin/main..HEAD"
+          python scripts/check-claude-links.py --range "${{ github.event_name == 'push' && github.event.before || 'origin/main' }}..HEAD"
           python -c 'import json, os; pr = json.load(open(os.environ["GITHUB_EVENT_PATH"])).get("pull_request") or {}; print(pr.get("title", ""), pr.get("body") or "", sep="\n")' \
             | python scripts/check-claude-links.py --text-file -
       # AGENTS.md only (no CLAUDE.md), command frontmatter, plugin manifest parity.
@@ -302,7 +301,7 @@ jobs:
       - if: matrix.shard == 1
         run: for _ in $(seq 20); do python -m pytest -q -n 0 hooks/tests/test_agy_hook_adapter.py -k concurrent_writers || exit 1; done
 
-  # The three names the merge queue waits for. Each fails, never skips, when its shards did not all pass.
+  # One name per system. Each fails, never skips, when its shards did not all pass.
   linux:
     if: always()
     needs: [test-shard, test-full, node-tests]
@@ -381,7 +380,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.lock pytest==9.0.3 pytest-xdist==3.8.0
       - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
-      - run: python scripts/planted-bugs.py --base origin/main --shard ${{ matrix.shard }}/4
+      - run: python scripts/planted-bugs.py --base ${{ github.event_name == 'push' && github.event.before || 'origin/main' }} --shard ${{ matrix.shard }}/4
 
   planted-bugs:
     if: always()
@@ -404,7 +403,7 @@ jobs:
       - run: pip install pyyaml==6.0.3
       # Lets the gate count retired instructions where the runner's hardware offers them.
       - run: sudo sysctl -w kernel.perf_event_paranoid=1 || true
-      - run: python scripts/bench-abba.py --base origin/main
+      - run: python scripts/bench-abba.py --base ${{ github.event_name == 'push' && github.event.before || 'origin/main' }}
 
   trigger-ambiguity:
     # Advisory: audit-trigger-ambiguity.py always exits 0; this job is always green.

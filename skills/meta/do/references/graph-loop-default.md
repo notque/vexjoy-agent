@@ -72,30 +72,17 @@ work out readiness yourself. Give parallel workers one node each: updates are lo
 
 | Route | Build proof |
 |---|---|
-| Medium or complex, one part | `blind`: two builders, a hidden check, two reviewers |
-| `workers` on separate parts | `review`: one build, the hidden check, two reviewers |
+| Medium, or `workers` on separate parts | `review`: one build, a hidden check, two blind reviewers |
+| Complex, `security`, or a high-risk `model_policy` | `blind`: the same, with two builders who cannot see each other |
 | Trivial or simple | None. If it changes more than 3 code files that are not tests, the gate fails: dispatch it again as medium with `blind-build.py start --mode review --since COMMIT` |
 | A skill that builds nothing (review, research, writing, PR work) or `review-only` | None |
 
 `"build"` in the route sets the mode by hand. `"off"` needs `"build_reason"`, and the summary shows it to the user.
 
 - Two rounds of review at most. After that, `verdict` ships a version that passes everything or says that none did.
+- When two builds fail the hidden check the same way, suspect the check. A wrong check needs a new `start`.
 - Report every claim: what reproduced, what did not, and what was fixed.
 - Name the models in each seat. Builders and reviewers on one model share its blind spots, so say when that happened.
-
-## Lanes and the merge queue
-
-Large work splits into lanes, one worktree and branch each. No lane writes to `main`.
-
-| Lane | Owns |
-|---|---|
-| Coordinator (main thread) | Strategy, triage, audits, `submit`, and the queue |
-| Feature | Builds and fixes |
-| Performance | Build and run speed, measured with `bench-abba.py` |
-
-`merge-queue.py` replays submitted commits on `main` in batches of at most 3, and core files go alone. It gates the exact
-commit it pushes. When a batch fails, it finds the fault by bisection, bounces it, and lands the rest. A bounced entry goes
-back to its lane with the reason that `status` shows.
 
 ## Choose the shape
 

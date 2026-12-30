@@ -24,7 +24,7 @@ Goal 3 is also a limit: no higher goal permits a leak or lost work. Stop and rep
 | Question or one-line edit | You looked at the result |
 | 1-3 files | A check that failed before passes now |
 | More files, or a design choice | Blind build: hidden check, two blind reviews, `verify` exits 0 |
-| Landing | The merge queue's checks passed on the exact commit |
+| Landing | The full tests passed on the exact commit, after its rebase on `main` |
 | Skill text | A blinded A/B eval says ship |
 | Speed or memory | Interleaved runs show it, with the noise stated |
 

@@ -94,25 +94,6 @@ def test_shard_assignment_covers_every_file_once_and_balances() -> None:
     assert conftest._shard_assignment(files, 4) == conftest._shard_assignment(list(reversed(files)), 4)
 
 
-def test_only_the_slow_independent_files_spread_over_the_workers(pytestconfig):
-    """One slow file on one worker sets how long the whole run takes."""
-    pytest.importorskip("xdist")
-    import conftest
-
-    class Config:
-        def getoption(self, name: str) -> str:
-            return {"dist": "loadfile", "maxschedchunk": None}.get(name, "")
-
-        def getvalue(self, name: str) -> list[str]:
-            return ["popen"]
-
-    scheduler = conftest.pytest_xdist_make_scheduler(Config(), None)
-    for path in sorted(conftest._SPREAD_FILES):
-        assert (_REPO_ROOT / path).is_file(), f"{path} is gone: remove it from _SPREAD_FILES"
-        assert scheduler._split_scope(f"{path}::test_a[1]") != scheduler._split_scope(f"{path}::test_a[2]")
-    assert scheduler._split_scope("tests/test_x.py::a") == scheduler._split_scope("tests/test_x.py::b")
-
-
 def test_most_test_files_have_a_recorded_time():
     """The CI split guesses for a file with no time, and too many guesses leave one group far slower than the rest."""
     known = json.loads((_REPO_ROOT / ".github" / "test-durations.json").read_text(encoding="utf-8"))

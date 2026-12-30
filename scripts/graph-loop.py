@@ -50,9 +50,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))  # planted-bug: ok - position only
-from lib.queue_config import CONFIG_NAME, UsageError, parse_config
-
 NODE_KINDS = frozenset({"task", "loop", "fanout", "verify", "builder"})
 EDGE_WHEN = frozenset({"pass", "fail", "gap", "always"})
 NODE_STATUSES = frozenset({"pending", "done", "blocked", "escalated"})
@@ -720,6 +717,11 @@ def _extract_verify_cmd(decision: dict[str, Any]) -> tuple[str | list[str] | Non
     return command, None
 
 
+def _skills(decision: dict[str, Any]) -> list[Any]:
+    stack = decision.get("stack")
+    return [decision.get("skill"), *(stack if isinstance(stack, list) else [])]
+
+
 def build_proof(decision: dict[str, Any]) -> dict[str, str]:
     """How this route proves its work: {"mode": blind|review|off, "why": ..., "key": ...}.
 
@@ -740,7 +742,9 @@ def build_proof(decision: dict[str, Any]) -> dict[str, str]:
             return {"mode": "off", "why": "not a build"}
         if size not in {"medium", "complex"}:
             return {"mode": "off", "why": "small task"}
-        chosen = "review" if decision.get("workers") else "blind"
+        risky = decision.get("model_policy") in {"high-risk", "max-power"} or "security" in _skills(decision)
+        # The reviewers catch the bugs. A second builder costs a third more, so it is for work where a miss is dear.
+        chosen = "blind" if (size == "complex" or risky) and not decision.get("workers") else "review"
     raw_spec = decision.get("task_spec")
     spec: dict[str, Any] = raw_spec if isinstance(raw_spec, dict) else {}
     # Two parts of one request have different intents, so each one gets its own build run.
@@ -899,26 +903,7 @@ def compile_route(decision: dict[str, Any]) -> dict[str, Any]:
     return graph
 
 
-def _queue_config(state_path: Path) -> dict[str, Any] | None:
-    """The merge queue config in the work tree that holds the run. None without a valid one."""
-    root = _toplevel(state_path.parent)
-    # The queue itself reports a bad config; a route goes out without it.
-    with suppress(OSError, ValueError, OverflowError, RecursionError, UsageError):
-        return parse_config((root / CONFIG_NAME).read_text(encoding="utf-8")) if root else None
-    return None
-
-
-def _landing_text(config: dict[str, Any]) -> str:
-    """The steps after a shipped build, in a repo with a merge queue."""
-    when = "Then land it" if config["auto_land"] else "Only after the user asks to land it"
-    return (
-        f'\n- **{when}**, once `"run_status": "done"`: commit the shipped version on a branch in a worktree, and run '
-        '`python3 "$SDIR"/merge-queue.py land --repo . --ref BRANCH` there. Read the exit code: 0 landed, 1 bounced, '
-        "stopped, or failed presubmit, 2 wrong use. Report what landed, or the printed reason."
-    )
-
-
-def _build_steps_text(graph: dict[str, Any], setup: str = "") -> str:
+def _build_steps_text(graph: dict[str, Any]) -> str:
     """The blind build, as commands. Empty when the route has none."""
     build = graph.get("build") or {"mode": "off"}
     if build["mode"] == "off":
@@ -929,8 +914,7 @@ def _build_steps_text(graph: dict[str, Any], setup: str = "") -> str:
     skills = list(dict.fromkeys(s for n in loops for s in [n["skill"], *(n.get("stack") or [])]))
     suite = f" --suite {shlex.quote(build['suite'])}" if build.get("suite") else ""
     tests = f" --test-edits {shlex.join(graph['test_edits'])}" if graph.get("test_edits") else ""
-    prepare = f" --setup {shlex.quote(setup)}" if setup else ""
-    start = f"{tool} start {key} --brief BRIEF.md --accept ACCEPT.py{prepare}{suite}{tests}"
+    start = f"{tool} start {key} --brief BRIEF.md --accept ACCEPT.py{suite}{tests}"
     if build["mode"] == "blind":
         builders = "two fresh agents build it apart, each with one printed builder file as its whole prompt"
         start += f" --skills {shlex.join(skills)}"
@@ -943,8 +927,11 @@ def _build_steps_text(graph: dict[str, Any], setup: str = "") -> str:
         "  1. Outside the repo, write a brief with numbered requirements that covers every item of the request, and an "
         "acceptance script that takes the repo path, uses the result the way its user would, and exits 0 only when all "
         "of it works. Show it to no builder.\n"
-        f"  2. `{start}`. It refuses a script that already passes. Read why it fails now.\n"
-        f"  3. {builders[0].upper()}{builders[1:]}. Then `{tool} collect {key}`.\n"
+        f"  2. `{start}`. It refuses a script that already passes. Read why it fails now. "
+        "Add `--setup CMD` when a fresh clone needs an install step first.\n"
+        f"  3. {builders[0].upper()}{builders[1:]}. Then `{tool} collect {key}`. If the "
+        "hidden check fails, read why before you blame the work: the check can be wrong, above all when two builds fail "
+        "it the same way. A wrong check needs a new `start`.\n"
         "  4. Give each printed reviewer file to one fresh agent that built nothing here, each on a different model "
         "when this harness offers more than one. Never start another harness.\n"
         f"  5. `{tool} block {key} --label X --reviewer 1 --claim ... --requirement N --repro FILE` for each bug: only one "
@@ -962,7 +949,6 @@ def _run_steps_text(graph: dict[str, Any], state_path: Path) -> str:
     work = [n["id"] for n in graph["nodes"] if n["kind"] == "loop"]
     verify = next(n for n in graph["nodes"] if n["kind"] == "verify")
     build = graph.get("build") or {"mode": "off"}
-    config = _queue_config(state_path) if build["mode"] != "off" else None
     if _has_verify_cmd(verify.get("verify_cmd")):
         limit = "" if build["mode"] == "off" else f" --timeout {BLIND_BUILD_TIMEOUT_S}"
         check = f"{runner} run-check {path} --node verify{limit}"
@@ -980,13 +966,12 @@ def _run_steps_text(graph: dict[str, Any], state_path: Path) -> str:
     return (
         f"- Run opened: `{path}`. The thread that dispatches owns it. A dispatched worker does not advance it.\n"
         f"{strategy}"
-        f"{_build_steps_text(graph, config.get('setup', '') if config else '')}"
+        f"{_build_steps_text(graph)}"
         f"- After the work of {', '.join(f'`{w}`' for w in work)}: "
         f"`{runner} advance {path} --node {work[0] if len(work) == 1 else '<worker>'} --result pass`, then `{check}`\n"
         f'- The task is done only at `"run_status": "done"`. After one fail, correct the cause; after two, '
         f"the runner requires strategic review before more attempts. Protect existing tests except scoped, justified edits.\n"
         f"- Refused idea: `reject {path} --approach A --why W`. Will not finish: `close {path} --reason R`"
-        f"{_landing_text(config) if config else ''}"
     )
 
 

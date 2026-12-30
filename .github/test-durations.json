@@ -253,7 +253,6 @@
   "scripts/tests/test_manifest.py": 0.16,
   "scripts/tests/test_marked_processes.py": 0.25,
   "scripts/tests/test_mcp_registry.py": 0.01,
-  "scripts/tests/test_merge_queue.py": 94.16,
   "scripts/tests/test_model_choice_docs.py": 0.04,
   "scripts/tests/test_mutation_check.py": 6.79,
   "scripts/tests/test_no_prompt_leak.py": 1.82,
@@ -274,7 +273,6 @@
   "scripts/tests/test_prompt_diagnostics.py": 0.95,
   "scripts/tests/test_prompt_eval.py": 0.87,
   "scripts/tests/test_prompt_presets.py": 0.61,
-  "scripts/tests/test_queue_every_failure.py": 179.66,
   "scripts/tests/test_race_sim.py": 4.24,
   "scripts/tests/test_record_misroute.py": 0.3,
   "scripts/tests/test_reference_loading.py": 0.03,
@@ -435,6 +433,5 @@
   "tests/test_ci_local_script.py": 0.59,
   "tests/test_learning_db_and_routing_outcomes.py": 0.18,
   "tests/test_pytest_config.py": 0.06,
-  "tests/test_queue_config.py": 0.06,
   "tests/test_review_false_positive_capture.py": 2.21
 }

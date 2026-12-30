@@ -65,7 +65,7 @@ mechanics: `skills/meta/do/SKILL.md`.
 
 - Run the tests and inspect exit codes and test counts; never assume code is correct, and a pass with zero tests run proves nothing.
 - Give concrete execution proof, even for trivial changes.
-- Medium and complex builds go through `scripts/blind-build.py`, which the dispatch opens by itself: two builders, a hidden check, two blind reviewers. Never report such work as built until `verify` exits 0.
+- Medium and complex builds go through `scripts/blind-build.py`, which the dispatch opens by itself: a hidden check and two blind reviewers. Complex or risky work also gets two builders who cannot see each other's work. Never report such work as built until `verify` exits 0.
 - Dispatch each planned subagent; never collapse a plan into one worker.
 - Instrument new behavior, bug fixes, retries, fallbacks, and error paths with telemetry (structured logs, counters, timings, or reason codes; redact secrets and PII) so failures surface instead of hiding silently — you cannot fix what you cannot measure.
 
@@ -202,11 +202,10 @@ blocks merge conflicts, `--admin`, and `--force` everywhere.
 ## Landing work
 
 Personal repos use no pull requests. Commit on a branch in a worktree, then
-land it with `scripts/merge-queue.py submit` and `run`
-(`skills/process/pr-workflow/references/queue.md`). In this repo the queue is
-the only writer to `main`, and it tests the exact commit it pushes on Linux,
-macOS, and Windows. Never push to `main` around it. Repos that are not
-personal keep pull requests.
+rebase it on `main`, run the full tests on that commit, and push it as a
+fast-forward (`skills/process/pr-workflow/references/land.md`). GitHub then runs
+the macOS and Windows tests on `main`: watch them, and fix a failure first.
+Repos that are not personal keep pull requests.
 
 Short judgment skills for work on this repo live in `.agents/skills/`: decide
 (`design-principles`, `project-goals`, `empirical-research`), ship
@@ -217,7 +216,7 @@ checks them before a push.
 
 ## Branch cleanup
 
-After a PR merges or the queue lands a branch, delete its local and remote branch and its worktree
+After a PR merges or a branch lands, delete its local and remote branch and its worktree
 (`gh pr merge --delete-branch` after `git worktree remove`). Delete a
 `worktree-agent-*` branch once the worker's commits are merged or
 cherry-picked. For a backlog of stale or unmerged branches, run

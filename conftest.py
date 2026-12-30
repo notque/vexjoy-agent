@@ -314,25 +314,6 @@ def _shard_assignment(files: list[str], total: int) -> dict[str, int]:
     return assignment
 
 
-# Slow files whose tests share nothing. loadfile keeps a file on one worker, so each of these alone set how long a
-# whole run took. Their tests spread over the workers; every other file stays together.
-_SPREAD_FILES = frozenset({"scripts/tests/test_queue_every_failure.py", "scripts/tests/test_merge_queue.py"})
-
-
-@pytest.hookimpl(optionalhook=True)
-def pytest_xdist_make_scheduler(config: pytest.Config, log: Any) -> Any:
-    if config.getoption("dist") != "loadfile":
-        return None
-    from xdist.scheduler import LoadFileScheduling
-
-    class SpreadSlowFiles(LoadFileScheduling):
-        def _split_scope(self, nodeid: str) -> str:
-            path = super()._split_scope(nodeid)
-            return nodeid if path in _SPREAD_FILES else path
-
-    return SpreadSlowFiles(config, log)
-
-
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     spec = os.environ.get("PYTEST_SHARD", "").strip()
     if not spec:

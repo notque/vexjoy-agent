@@ -98,14 +98,14 @@ or `close` it with a reason. A missing capability is `--result gap`. Engine: `re
 
 - Before substantial work, demonstrate the simplest direct approach and compare the actual user outcome; don't automate an unproven approach. Use the strategy review command printed by the graph. Without a graph, record it in one line. If a direct trial is unavailable or outside scope, say why.
 - Choose `verify_cmd` before you start. It must fail if the work is not done. A mechanical check is evidence, not a replacement for viewing or exercising a subjective result. After two failed attempts, stop retrying and review the premise; choose a materially different approach or close.
-- **Medium and complex builds are blind by default.** The dispatch prints the steps: two agents build apart, a hidden check
-  runs on both, two fresh agents review them unnamed, and only a bug that reproduces counts. The run cannot finish without
-  that proof, so follow the steps; a worker's "done" is a claim. Trivial and simple work skips it. Set `"build":"blind"` to
-  turn it on, or `"build":"off"` with `"build_reason"` when the user says to skip it.
+- **Blind reviewers check every medium and complex build.** The dispatch prints the steps: a hidden check runs on the work,
+  two fresh agents try to break it, and only a bug that reproduces counts. Complex or risky work also gets two builders who
+  cannot see each other. The run cannot finish without that proof; a worker's "done" is a claim. Set `"build":"blind"` when
+  the user asks for two builders, `"review"` for one, or `"off"` with `"build_reason"` when the user says to skip it.
 - Done means every item of the request, checked in the real result. Compare the list before you say so.
 - Workers commit on their own branch and report the SHA. They do not push, open a PR, or touch `main`.
-- In a personal repo with `.vexjoy-queue.json`, work lands without a PR: `merge-queue.py submit --repo . --ref BRANCH`, then
-  `merge-queue.py run --repo .`. The queue is the only writer to `main`. Landing still needs the user's request.
+- In a personal repo, work lands without a PR: rebase on `main`, run the full tests, then `git push origin HEAD:main`. Landing
+  still needs the user's request.
 - User limits go in as given: `prompt_presets` takes `strict-scope`, `review-only`, `spike`, `ship`, `local-only`, `deeper`.
 
 **Model choice.** Set `model` from the task type, not `inherit`.

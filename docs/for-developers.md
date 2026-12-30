@@ -107,29 +107,15 @@ The `/do` router connects the components. After creating one, test it with a req
 
 ## Landing a change
 
-Work in this repo lands without pull requests. `scripts/merge-queue.py` is the only writer to `main`:
+Work in this repo lands without pull requests:
 
 1. **Branch** in a worktree.
-2. **Build.** Medium and complex work goes through `scripts/blind-build.py`: two builders, a hidden check, two blind reviewers.
-3. **Check** with `bash scripts/ci-local.sh --all`.
-4. **Land**: `python3 scripts/merge-queue.py land --repo . --ref my-branch`. It runs the `presubmit` command, submits the commit, and works on the queue until your entry is decided. If another run holds the queue, it waits. Exit 0 means that your entry landed. Exit 1 means that presubmit failed, the entry bounced, or the queue stopped, and the reason is printed. Exit 2 means wrong use or a bad config.
+2. **Build.** Medium work goes through `scripts/blind-build.py`: a hidden check and two blind reviewers. Complex or risky work also gets two builders who cannot see each other's work.
+3. **Rebase** on `origin/main`, then **check** with `bash scripts/ci-local.sh --all` and `python3 scripts/planted-bugs.py --base origin/main`.
+4. **Land**: `git push origin HEAD:main`. If origin refuses it, go back to step 3.
+5. **Watch** the run on `main`, which adds macOS and Windows. Fix a failure before other work.
 
-`land` does two steps that you can also run apart. Neither runs `presubmit`:
-
-- `python3 scripts/merge-queue.py submit --repo . --ref my-branch` queues the commit.
-- `python3 scripts/merge-queue.py run --repo .` replays up to 3 entries on `main`, waits for the Linux, macOS, and Windows checks on that exact commit, and pushes it. A failing entry bounces, and the clean ones land.
-
-The queue reuses a pass that is at most 24 hours old: for the health of `main` when the tree is the same, and for a candidate when the commit and the tip of `main` are the same. It never reuses a failure. When a gate gives no verdict, the queue always runs it on `main` for real, to tell an outage from a bad entry. To run every gate again, add `--fresh` to `land` or `run`.
-
-Optional keys in `.vexjoy-queue.json`, read by the queue from `main` on origin and by `/do` from your working tree:
-
-| Key | Value | Used by |
-|---|---|---|
-| `presubmit` | A quick shell command. `land` runs it in a clean checkout of the commit, where `origin/main` is the current tip. A failure or a timeout (`timeout_s`) submits nothing | `land` |
-| `setup` | A shell command that prepares a fresh clone. `/do` passes it to `blind-build.py start --setup` | `/do` |
-| `auto_land` | `true`: finished `/do` work lands without a request. `false`, the default: only after the user asks | `/do` |
-
-### Checks before `main`
+### Checks
 
 | Check | Fails when |
 |---|---|
@@ -152,7 +138,6 @@ Each `AGENTS.md` rule that a program can judge has a check. "Proof" is a commit 
 | No quoted prompts or personal attributions | `scripts/check-prompt-leak.py` in CI and `pre-commit` | `scripts/tests/test_no_prompt_leak.py` |
 | No links into `adr/` | `scripts/validate-doc-links.py` | `2f2a7fe5`, `ad88070f` |
 | No direct commits on `main` | `hooks/pretool-branch-safety.py` | `hooks/tests/test_pretool_branch_safety.py` |
-| Only tested commits reach `main` | `scripts/merge-queue.py` and `.github/workflows/test.yml` | `scripts/tests/test_merge_queue.py`, and `scripts/tests/test_queue_every_failure.py` runs all 128 ways a batch of three can fail |
 | Merge only on green checks in other repos | `hooks/ci-merge-gate.py` | `hooks/tests/test_ci_merge_gate.py` |
 | Work is built, not only reported as built | `scripts/blind-build.py`, required by `scripts/graph-loop.py` for medium and complex work | `scripts/tests/test_blind_build.py` |
 | A pass with zero tests proves nothing | `scripts/check-test-count.py` in CI | `scripts/tests/test_check_test_count.py` |
@@ -205,7 +190,7 @@ Fixtures: `scripts/tests/fixtures/` for script test data. Hook tests inline thei
 
 **Attribution.** No "Generated with Claude Code" or `Co-Authored-By` lines; the repo's `.claude/settings.json` sets `attribution` to empty strings. Session links stay out too.
 
-**Branch safety.** Create feature branches for all work; the merge queue lands them. The `pretool-branch-safety.py` hook enforces this by blocking commits to protected branches.
+**Branch safety.** Create feature branches for all work; push them to `main` once the tests pass. The `pretool-branch-safety.py` hook enforces this by blocking commits to protected branches.
 
 **Review before push.** In any repo that is not a non-fork repo under your configured GitHub account (`VEXJOY_GH_ACCOUNT`, else the value `install.sh` records in `~/.claude/vexjoy/config.json`; with none, every repo needs a review), `pretool-review-before-push-gate.py` blocks `git push`, `git subtree push`, `gh pr create`, and `gh pr edit --base` until `/pr-review` has recorded the commit with `scripts/review-record.py mark`. Each fix commit needs its own review. Title, body, and label edits and `gh pr ready` pass. Not caught: git aliases (`git p`), nested `$( $(...) )` substitutions, and PR creation through `gh api`. Commands it cannot judge (an unresolvable `cd` or `GIT_DIR` target, `git $SUB push`) are denied. It fails closed on purpose: a repo under your account that also has a mirror or colleague remote, or an origin that uses an ssh host alias, counts as not mine and needs a review.
 
