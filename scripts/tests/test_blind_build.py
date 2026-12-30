@@ -570,3 +570,26 @@ def test_clean_leaves_only_the_run_and_what_verify_reads(bench: Bench) -> None:
     left = {p.name.split("-")[0] for p in (bench.tmp / "builds").iterdir()}
     assert left == {"k", "w"} and len(list((bench.tmp / "builds").glob("w-*"))) == 1
     assert bench("verify").returncode == 0
+
+
+def test_the_log_counts_what_beat_the_loser_and_outlives_the_worktree(bench: Bench) -> None:
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-C", str(main), *args], env=bench.env, check=True, capture_output=True)
+
+    main, bench.repo = bench.repo, bench.tmp / "elsewhere"
+    git("worktree", "add", "-q", str(bench.repo))
+    bench.start()
+    bench.build(FAKE, GOOD)
+    bench("collect")
+    bench.block("one")
+    bench.block("one")
+    bench.review()
+    assert bench("verdict").returncode == 0
+    git("worktree", "remove", "--force", str(bench.repo))
+    cmd = [sys.executable, str(SCRIPT), "log", "--repo", str(main)]
+    out = subprocess.run(cmd, env=bench.env, capture_output=True, text=True, check=True).stdout
+    assert out.splitlines()[-1].endswith("| not recorded | 1 | 0 |"), out
+    other = bench.tmp / "unrelated"
+    subprocess.run(["git", "init", "-q", str(other)], env=bench.env, check=True)
+    out = subprocess.run([*cmd[:-1], str(other)], env=bench.env, capture_output=True, text=True, check=True).stdout
+    assert "| k |" not in out

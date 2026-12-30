@@ -89,6 +89,11 @@ def _text(root: Path | str, *args: str, env: dict[str, str] | None = None) -> st
     return _git(root, *args, env=env).decode("utf-8", "replace").strip()
 
 
+def _shared(repo: Path) -> str:
+    """The git folder that all worktrees of a repository share. It outlives the worktree a build ran in."""
+    return _text(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+
+
 def _home() -> Path:
     root = Path(os.environ.get("VEXJOY_BUILD_DIR") or Path.home() / ".cache" / "vexjoy" / "builds")
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -251,6 +256,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     shutil.copy(brief, run / "brief.md")
     state: dict[str, Any] = {
         "dir": str(run), "key": args.key, "repo": str(args.repo), "mode": args.mode, "base": base,
+        "shared": _shared(args.repo),
         "skip": {p: _digest(args.repo / p) for p in skip}, "reviewed": [],
         "accept": str(hidden), "accept_sha": hashlib.sha256(hidden.read_bytes()).hexdigest(), "suite": args.suite,
         "setup": args.setup, "test_edits": args.test_edits, "timeout": args.timeout, "status": "building", "round": 0,
@@ -689,16 +695,18 @@ def cmd_tokens(args: argparse.Namespace) -> int:
 
 def cmd_log(args: argparse.Namespace) -> int:
     """A later fix is a commit whose subject starts with "fix" or "revert" and that touches a file of the build."""
+    shared = _shared(args.repo)
     print("| Build | Shipped | Tokens | Bugs caught before landing | Later fixes |\n|---|---|---|---|---|")
     for path in sorted(_home().glob("*/state.json")):
         state = json.loads(path.read_text(encoding="utf-8"))
-        if state["repo"] != str(args.repo) or not state.get("shipped_at"):
+        if state.get("shared") != shared or not state.get("shipped_at"):
             continue
         since = f"--since={state['shipped_at']}"
         rows = _text(args.repo, "log", "--reverse", since, "--format=%s", "--", *state["files"]).splitlines()
         # The oldest commit is the build itself.
         fixes = sum(row.lower().startswith(("fix", "revert")) for row in rows[1:])
-        caught = sum(b["status"] == "fixed" for b in state["blocks"])
+        # Fixed, or left open in the version that lost. Two reviewers who report one broken requirement caught one bug.
+        caught = len({(b["candidate"], b["requirement"]) for b in state["blocks"] if b["status"] in {"fixed", "open"}})
         tokens = sum(state.get("tokens", {}).values())
         day = datetime.fromtimestamp(state["shipped_at"], timezone.utc).date()
         print(f"| {state['key']} | {day} | {f'{tokens:,}' if tokens else 'not recorded'} | {caught} | {fixes} |")
