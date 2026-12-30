@@ -70,7 +70,7 @@ def _home(tmp_path: Path, timeouts: dict[str, object]) -> Path:
 
 
 def _env(home: Path) -> dict[str, str]:
-    return {**os.environ, "HOME": str(home)}
+    return {**os.environ, "HOME": str(home), "USERPROFILE": str(home)}  # Path.home() reads USERPROFILE on Windows
 
 
 def test_validate_rejects_a_timeout_over_600_seconds(tmp_path: Path) -> None:

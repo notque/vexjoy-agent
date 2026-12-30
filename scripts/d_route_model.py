@@ -89,7 +89,7 @@ def manifest_for(request: str) -> str:
         return subprocess.run(
             [sys.executable, str(SCRIPTS / "routing-manifest.py"), "--request-file", path],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             check=True,
             cwd=str(REPO),
         ).stdout

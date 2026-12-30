@@ -250,6 +250,14 @@ def stage_copy(src: Path, dest: Path, guard: Guard, files: tuple[str, ...] | Non
     return tmp
 
 
+def carry_added(old: Path, staged: Path, rels: tuple[str, ...]) -> None:
+    """Copy the files *rels* the user added to the dir *old* into the *staged* copy that replaces it."""
+    for rel in rels:
+        dest = staged / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(old / rel, dest)
+
+
 def stage_link(target: Path, dest: Path, guard: Guard) -> Path:
     """Create a symlink to *target* in a temp sibling of *dest* and return it. *dest* is not touched."""
     guard.check(dest)

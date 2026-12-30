@@ -167,6 +167,29 @@ def test_python_digest_matches_bash_check(fake_home):
     assert bash_digest == mc.compute_input_hash(sdir)
 
 
+def test_empty_manifest_is_not_cached(fake_home):
+    """The generator exits 0 with headings only when it fails; caching that hides every skill."""
+    stub = 'import sys\nprint("SKILLS:\\n\\nPIPELINES:")\nprint("cause", file=sys.stderr)\n'
+    (scripts_dir(fake_home) / "routing-manifest.py").write_text(stub)
+    status = mc.refresh(scripts_dir(fake_home))
+    assert "zero entries" in status and "cause" in status
+    assert not mc.CACHE_FILE.exists()
+
+
+def test_cache_keeps_characters_outside_the_console_code_page(fake_home):
+    stub = 'import sys\nsys.stdout.buffer.write("SKILLS:\\n  demo: a \\u2192 b \\u201d\\n".encode())\n'
+    (scripts_dir(fake_home) / "routing-manifest.py").write_text(stub)
+    assert mc.refresh(scripts_dir(fake_home)) == "refreshed"
+    assert "a \u2192 b \u201d" in mc.CACHE_FILE.read_text(encoding="utf-8")
+
+
+def test_output_in_another_encoding_is_not_cached(fake_home):
+    stub = 'import sys\nsys.stdout.buffer.write("SKILLS:\\n  demo: caf\\u00e9\\n".encode("cp1252"))\n'
+    (scripts_dir(fake_home) / "routing-manifest.py").write_text(stub)
+    assert "not UTF-8" in mc.refresh(scripts_dir(fake_home))
+    assert not mc.CACHE_FILE.exists()
+
+
 def run_hook(home: Path) -> subprocess.CompletedProcess:
     env = dict(os.environ, HOME=str(home), USERPROFILE=str(home))
     return subprocess.run(
