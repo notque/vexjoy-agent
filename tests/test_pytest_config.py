@@ -1,5 +1,6 @@
 """Contract tests for repository-wide pytest collection settings."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -91,3 +92,34 @@ def test_shard_assignment_covers_every_file_once_and_balances() -> None:
         if total > 1:
             assert max(loads) - min(loads) <= max(weights.values()), loads
     assert conftest._shard_assignment(files, 4) == conftest._shard_assignment(list(reversed(files)), 4)
+
+
+def test_only_the_slow_independent_files_spread_over_the_workers(pytestconfig):
+    """One slow file on one worker sets how long the whole run takes."""
+    pytest.importorskip("xdist")
+    import conftest
+
+    class Config:
+        def getoption(self, name: str) -> str:
+            return {"dist": "loadfile", "maxschedchunk": None}.get(name, "")
+
+        def getvalue(self, name: str) -> list[str]:
+            return ["popen"]
+
+    scheduler = conftest.pytest_xdist_make_scheduler(Config(), None)
+    for path in sorted(conftest._SPREAD_FILES):
+        assert (_REPO_ROOT / path).is_file(), f"{path} is gone: remove it from _SPREAD_FILES"
+        assert scheduler._split_scope(f"{path}::test_a[1]") != scheduler._split_scope(f"{path}::test_a[2]")
+    assert scheduler._split_scope("tests/test_x.py::a") == scheduler._split_scope("tests/test_x.py::b")
+
+
+def test_most_test_files_have_a_recorded_time():
+    """The CI split guesses for a file with no time, and too many guesses leave one group far slower than the rest."""
+    known = json.loads((_REPO_ROOT / ".github" / "test-durations.json").read_text(encoding="utf-8"))
+    files = [
+        p.relative_to(_REPO_ROOT).as_posix()
+        for d in ("hooks/tests", "scripts/tests", "tests")
+        for p in (_REPO_ROOT / d).glob("test_*.py")
+    ]
+    missing = sorted(set(files) - set(known))
+    assert len(missing) <= len(files) // 10, f"time these with --junitxml and add them: {missing}"

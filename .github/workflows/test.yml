@@ -161,8 +161,10 @@ jobs:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         python-version: ["3.10", "3.12"]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -172,9 +174,12 @@ jobs:
       - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
       # -m on the command line replaces the pyproject default filter.
       - run: python -m pytest --tb=short -q -m "not performance" -n auto --dist loadfile --junitxml=results.xml
-      - run: python scripts/check-test-count.py results.xml --min 5000
+        env:
+          PYTEST_SHARD: ${{ matrix.shard }}/2
+      - run: python scripts/check-test-count.py results.xml --min 2500
       # Timing budgets run serially: parallel workers skew wall-clock asserts.
       - run: python -m pytest --tb=short -q -m performance -n 0
+        if: matrix.shard == 1
 
   routing-benchmark:
     runs-on: ubuntu-latest
@@ -279,7 +284,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -291,7 +296,7 @@ jobs:
       - run: python scripts/generate-skill-index.py && python scripts/generate-agent-index.py
       - run: python -m pytest --tb=short -q -n auto --dist loadfile --junitxml=results.xml
         env:
-          PYTEST_SHARD: ${{ matrix.shard }}/2
+          PYTEST_SHARD: ${{ matrix.shard }}/4
       - run: python scripts/check-test-count.py results.xml --min 1000
       # Renames race differently on macOS, and one run seldom shows it.
       - if: matrix.shard == 1
